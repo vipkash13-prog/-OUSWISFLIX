@@ -334,7 +334,7 @@ static void toast_draw(void) {
   gfx_opacity_pop();
 }
 static double exitAt = -10;
-void exit_ask(void) { if (NOW - exitAt < 2.5) { app_quit(); return; } exitAt = NOW; toast(T("Press again to exit"), 2500, "\001back"); }
+void exit_ask(void) { extern void exitask_open(void); (void)exitAt; exitask_open(); } /* OUSWISFLIX: a question with Yes and No (screens/exitask.c), never an exit on a second press */
 
 /* ---- the clock ---- */
 static char clockTxt[16], clockOld[16]; static Timer1 clockAnim; static double clockAt, clockFlashAt = -10; static int clockQuick;
