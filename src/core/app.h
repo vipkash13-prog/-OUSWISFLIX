@@ -103,13 +103,15 @@ void  app_clock_face_slot(float *cx, float *cy, float *d); /* where the face of 
 float app_hold_k(double since);        /* 0..1 of a hold begun then, on the same clock as the card menu's line */
 
 /* ---- the top bar ---- */
-#define NAV_SET 0       /* the bar reads Settings, Search, the three tabs (as the page) */
+#define NAV_SET 0       /* the bar reads Settings, Search, then the tabs (as the page) */
 #define NAV_SEARCH 1
-#define NAV_DISC 2
-#define NAV_HOME 3
-#define NAV_LIB 4
-#define NAV_FACE 5      /* the face of the one watching, beside Search (only with profiles: screens/whos.c) */
-typedef struct { int idx, active; int want; double swAt; Nudge nudge; Tween px, pw, pill; float pillShown; Tween cornerF[2], cornerS[2], dotK[2]; Tween setRot; float chipX[6], chipW[6]; int laidOut; } TopNav;
+#define NAV_HOME 2      /* OUSWISFLIX: Home, Series, Movies, My List */
+#define NAV_DISC 3      /* Series (Discover, its type series) */
+#define NAV_MOV 4       /* Movies (Discover, its type movie) */
+#define NAV_LIB 5       /* My List (the Library) */
+#define NAV_FACE 6      /* the face of the one watching, beside Search (only with profiles: screens/whos.c) */
+#define NAV_NTAB 4      /* the tabs: NAV_HOME .. NAV_LIB */
+typedef struct { int idx, active; int want; double swAt; Nudge nudge; Tween px, pw, pill; float pillShown; Tween cornerF[2], cornerS[2], dotK[2]; Tween setRot; float chipX[7], chipW[7]; int laidOut; } TopNav;
 extern TopNav topNav;
 void topnav_focus(void);
 void topnav_draw(void);
@@ -155,5 +157,5 @@ void app_quit(void);
 int  app_quitting(void);
 
 /* the page colour */
-#define PAGE RGB(8, 8, 9) /* OUSWISFLIX: near black */
+#define PAGE RGB(20, 20, 20) /* OUSWISFLIX: #141414 */
 #endif

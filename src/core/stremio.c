@@ -172,13 +172,33 @@ static int board_defs(CatalogDef *out, int max, int from) {
   return n;
 }
 /* Home: every installed catalog, in the addons' order (it showed the first 8 and dropped the rest) */
+/* OUSWISFLIX: Home's own rows first, as a streaming service's home has them (Cinemeta's public catalogs, no account
+   needed): Top 10 Today, Trending Now, New Releases, then rows by genre; the installed addons' catalogs after them (one
+   that asks the very same catalog is not shown twice) */
+static int ox_home_defs(CatalogDef *out, int max) {
+  int n = 0; char yr[24]; { time_t t = time(NULL); struct tm tm; localtime_r(&t, &tm); snprintf(yr, sizeof yr, "genre=%d", tm.tm_year + 1900); }
+  static const char *const R[][5] = { /* title, type, path, extra, key */
+    { "Top 10 Today", "movie", CINEMETA "/catalog/movie/top", "", "ox_top10" },
+    { "Trending Now", "series", CINEMETA "/catalog/series/top", "", "ox_trend" },
+    { "New Releases", "movie", CINEMETA "/catalog/movie/year", "YEAR", "ox_new" },
+    { "Action", "movie", CINEMETA "/catalog/movie/top", "genre=Action", "ox_g_action" },
+    { "Comedy", "movie", CINEMETA "/catalog/movie/top", "genre=Comedy", "ox_g_comedy" },
+    { "Drama Series", "series", CINEMETA "/catalog/series/top", "genre=Drama", "ox_g_drama_s" },
+    { "Thriller", "movie", CINEMETA "/catalog/movie/top", "genre=Thriller", "ox_g_thriller" },
+    { "Animation", "movie", CINEMETA "/catalog/movie/top", "genre=Animation", "ox_g_anim" },
+    { "Crime", "movie", CINEMETA "/catalog/movie/top", "genre=Crime", "ox_g_crime" },
+    { "Sci-Fi", "movie", CINEMETA "/catalog/movie/top", "genre=Sci-Fi", "ox_g_scifi" },
+    { "Horror", "movie", CINEMETA "/catalog/movie/top", "genre=Horror", "ox_g_horror" } };
+  for (size_t i = 0; i < sizeof R / sizeof R[0] && n < max; i++) { const char *ex = !strcmp(R[i][3], "YEAR") ? yr : R[i][3];
+    def_set(&out[n++], R[i][0], R[i][1], R[i][2], *ex ? ex : NULL, 1, R[i][4]); }
+  return n;
+}
 int sb_home_defs(CatalogDef *out, int max) {
-  int n = board_defs(out, max, 0);
-  if (!n) {
-    const char *defs[4][4] = { { "Popular · Movies", "movie", CINEMETA "/catalog/movie/top", "cin_m_top" }, { "Popular · Series", "series", CINEMETA "/catalog/series/top", "cin_s_top" },
-      { "Top Rated · Movies", "movie", CINEMETA "/catalog/movie/imdbRating", "cin_m_ir" }, { "Top Rated · Series", "series", CINEMETA "/catalog/series/imdbRating", "cin_s_ir" } };
-    for (int i = 0; i < 4 && n < max; i++) def_set(&out[n++], defs[i][0], defs[i][1], defs[i][2], NULL, 1, defs[i][3]);
-  }
+  int n = ox_home_defs(out, max), k = n;
+  { int m = board_defs(out + n, max - n, 0); /* the installed catalogs, those the rows above already ask left out */
+    for (int i = 0; i < m; i++) { int dup = 0; for (int j = 0; j < k && !dup; j++) dup = !strcmp(out[j].path, out[n + i].path) && !strcmp(out[j].extra, out[n + i].extra);
+      if (!dup) { if (n + i != k) out[k] = out[n + i]; k++; } }
+    n = k; }
   n += traktrows_defs(out + n, max - n); /* Trakt's rows last, as the official Trakt addon's come (none when the account has that addon) */
   return n;
 }
