@@ -327,12 +327,10 @@ static void dc_check(void) {
       char b[512]; const char *bu = it->background[0] ? sb_bg_small(it, b, sizeof b) : sb_poster_of(it, b, sizeof b); snprintf(DC.fb, sizeof DC.fb, "%s", bu ? bu : ""); free(it); } }
   float W = SB_W - 96; DC.name = mname(); DC.nameN = text_wrap_count(DC.name, W * 0.7f, 2, 78, 800, -1.6f);
   { char ml[200]; const char *rel = js_str(D.meta, "releaseInfo", js_str(D.meta, "year", "")); const char *rt = js_str(D.meta, "runtime", ""); const char *ir = js_str(D.meta, "imdbRating", ""); char irb[16] = "";
-    char rtb[32]; { int mn = sb_runtime_min(rt); if (mn) { sb_fmt_runtime(mn, rtb, sizeof rtb); rt = rtb; } } /* OUSWISFLIX: in the app's language */
     /* the rating as a number too (some addons send 7.5, not "7.5"), else the one the card had (its line from the catalog) */
     { const cJSON *n = cJSON_GetObjectItemCaseSensitive(D.meta, "imdbRating"); if (cJSON_IsNumber(n) && n->valuedouble > 0) { snprintf(irb, sizeof irb, "%.1f", n->valuedouble); ir = irb; } }
     if (!*ir) { const char *q = strstr(D.p.it.metaLine, "IMDb "); if (q) { q += 5; size_t k = 0; while (k + 1 < sizeof irb && ((q[k] >= '0' && q[k] <= '9') || q[k] == '.')) { irb[k] = q[k]; k++; } irb[k] = 0; ir = irb; } }
     if (D.meta) snprintf(ml, sizeof ml, "%s %s %s%s", rel, rt, *ir ? "IMDb " : "", ir); else snprintf(ml, sizeof ml, "%s", D.p.it.metaLine);
-    { const char *ag = rating_label(D.p.it.type, D.p.it.id); if (*ag) { size_t l = strlen(ml); snprintf(ml + l, sizeof ml - l, "   %s", ag); } } /* OUSWISFLIX: the age rating on the info line */
     char gen[200] = ""; const cJSON *gs = js_arr(D.meta, "genres"); if (gs) { int n = 0; const cJSON *g; cJSON_ArrayForEach(g, gs) { if (n >= 3 || !cJSON_IsString(g)) break; size_t l = strlen(gen); snprintf(gen + l, sizeof gen - l, "%s%s", n ? T(", ") : "", T(g->valuestring)); n++; } }
     const char *ln = js_str(D.meta, "locName", ""), *ll = js_str(D.meta, "locLogo", ""); /* a translated name beside an English logo */
     meta_prep(&DC.mp[0], ml, gen, NULL, 27); meta_prep(&DC.mp[1], ml, gen, *ln && !*ll ? ln : NULL, 27); }
@@ -812,7 +810,9 @@ static void draw(void) {
     else if (now - D.openAt < 0.9) { y += nameH; drewLogo = 1; } } /* waiting for the text art: the name's place is kept, empty (it fades in when it comes) */
   if (!drewLogo) { char sk[80]; snprintf(sk, sizeof sk, "logo:%s", ID()); int n = sx_text_wrapped(sk, DC.name, lx, y, W * 0.7f, 2, 78, 800, WHITE_A(255), -1.6f, al, 78 * 1.04f); y += n * 78 * 1.04f; }
   y += 22;
-  meta_draw_p(&DC.mp[drewLogo ? 1 : 0], lx, y, WHITE_A(230), al); y += text_line_height(27);
+  { float mw = meta_draw_p(&DC.mp[drewLogo ? 1 : 0], lx, y, WHITE_A(230), al); const char *ag = rating_label(D.p.it.type, D.p.it.id); /* OUSWISFLIX: the age rating in its box after the line */
+    if (*ag) { float aw = text_width(ag, 23, 600, 0) + 16, ah = text_line_height(23) + 2, gx = mw > 0 ? mw + 16 : 0, bx = rtl ? lx - gx - aw : lx + gx, by = y + (text_line_height(27) - ah) / 2; gfx_ring(bx, by, aw, ah, 3, 2, WHITE_A(190)); text_draw(ag, bx + aw / 2, by + 1, 23, 600, WHITE_A(230), 0, 0, ALIGN_CENTER); } }
+  y += text_line_height(27);
   /* the facts: the awards in gold, the country */
   if (D.nfacts) { y += 12; float fx = lx, fy = y, flh = text_line_height(24);
     for (int i = 0; i < 3; i++) { if (!D.facts[i][0]) continue; uint32_t c = i == 0 ? RGB(0xf5, 0xc5, 0x18) : WHITE_A(204); float iw = 24 + 8;

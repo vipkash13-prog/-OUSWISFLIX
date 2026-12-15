@@ -321,29 +321,15 @@ int sb_disc_genres(char (*out)[48], int max, const char *type) {
 void sb_meta_line(const cJSON *m, char *out, size_t cap) {
   const char *rel = js_str(m, "releaseInfo", NULL); char yr[32] = ""; if (rel && *rel) copy_str(yr, sizeof yr, rel); else { double y = js_num(m, "year", 0); if (y) snprintf(yr, sizeof yr, "%d", (int)y); else copy_str(yr, sizeof yr, js_str(m, "year", "")); }
   const char *rt = js_str(m, "runtime", ""); const cJSON *ir = cJSON_GetObjectItemCaseSensitive(m, "imdbRating"); char irs[16] = "";
-  char rtb[32]; { int mn = sb_runtime_min(rt); if (mn) { sb_fmt_runtime(mn, rtb, sizeof rtb); rt = rtb; } } /* OUSWISFLIX: "175 min" in the app's language (2 س 55 د) */
   if (cJSON_IsNumber(ir)) snprintf(irs, sizeof irs, "%.1f", ir->valuedouble); else if (cJSON_IsString(ir) && ir->valuestring[0]) copy_str(irs, sizeof irs, ir->valuestring);
   snprintf(out, cap, "%s%s%s%s%s%s", yr, (*yr && (*rt || *irs)) ? "   " : "", rt, (*rt && *irs) ? "   " : "", *irs ? "IMDb " : "", irs);
 }
-/* OUSWISFLIX: a ready-made line kept from another language: its running time said again in today's ("2h 55min" <-> "2 س 55 د") */
-static int rt_at(const char *p, int *len) { /* minutes of a running time starting at p, its length in *len; 0 none */
-  const char *q = p; int h = -1, m = -1;
-  for (int part = 0; part < 2; part++) { if (*q < '0' || *q > '9') break; int v = 0; const char *d = q; while (*d >= '0' && *d <= '9') v = v * 10 + (*d++ - '0'); const char *u = d; while (*u == ' ') u++;
-    if (h < 0 && m < 0 && (!strncmp(u, "h", 1) && strncmp(u, "hour", 4) ? 1 : !strncmp(u, "\xd8\xb3", 2))) { h = v; q = u + (u[0] == 'h' ? 1 : 2); }
-    else if (m < 0 && (!strncmp(u, "min", 3) || !strncmp(u, "\xd8\xaf", 2))) { m = v; q = u + (u[0] == 'm' ? 3 : 2); }
-    else break;
-    const char *sp = q; while (*sp == ' ') sp++; if (*sp >= '0' && *sp <= '9' && m < 0) q = sp; else break; }
-  if (h < 0 && m < 0) return 0; *len = (int)(q - p); return (h > 0 ? h * 60 : 0) + (m > 0 ? m : 0); }
-static void ml_relocal(char *s, size_t cap) {
-  for (char *p = s; *p; p++) { if (*p < '0' || *p > '9' || (p > s && p[-1] >= '0' && p[-1] <= '9')) continue; int len = 0, mn = rt_at(p, &len); if (!mn || len < 2) continue;
-    char rt[32], out[256]; sb_fmt_runtime(mn, rt, sizeof rt); if (!strncmp(p, rt, (size_t)len) && (int)strlen(rt) == len) return;
-    snprintf(out, sizeof out, "%.*s%s%s", (int)(p - s), s, rt, p + len); copy_str(s, cap, out); return; } }
 void sb_fill_item(Item *it, const cJSON *m, const char *type) {
   memset(it, 0, sizeof *it);
   copy_str(it->id, sizeof it->id, js_str(m, "id", js_str(m, "_id", ""))); copy_str(it->type, sizeof it->type, js_str(m, "type", type ? type : ""));
   copy_str(it->name, sizeof it->name, js_str(m, "name", "")); copy_str(it->poster, sizeof it->poster, js_str(m, "poster", "")); copy_str(it->background, sizeof it->background, js_str(m, "background", ""));
   copy_str(it->logo, sizeof it->logo, js_str(m, "logo", "")); copy_str(it->description, sizeof it->description, js_str(m, "description", ""));
-  const char *ml = js_str(m, "metaLine", NULL); if (ml) { copy_str(it->metaLine, sizeof it->metaLine, ml); ml_relocal(it->metaLine, sizeof it->metaLine); } else sb_meta_line(m, it->metaLine, sizeof it->metaLine); /* the cached slim list keeps it ready-made */
+  const char *ml = js_str(m, "metaLine", NULL); if (ml) { copy_str(it->metaLine, sizeof it->metaLine, ml); } else sb_meta_line(m, it->metaLine, sizeof it->metaLine); /* the cached slim list keeps it ready-made */
   { const char *ps = js_str(m, "posterShape", ""); it->shape = !strcmp(ps, "landscape") ? 1 : !strcmp(ps, "square") ? 2 : 0; } /* (#116: the card's shape, as the addon asks) */
 }
 void itemlist_free(ItemList *l) { if (l) { free(l->items); free(l); } }
