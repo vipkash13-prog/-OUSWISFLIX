@@ -104,7 +104,7 @@ static int arrSnap;
 static struct { int on, btn; Tween k; char id[SB_ID]; Item it; } HB; /* OUSWISFLIX: Home's banner (hb_draw) */
 static int hb_layout(void); static const Item *hb_item(Board *b); static int hb_key(Board *b, int k);
 static int editing(const Board *b) { return b->kind == 0 && (ED.arr || ED.ak.v > 0.001f); } /* (Arrange rows showing) */
-static int focusOn(Board *b) { return cur() == b && !topNav.active && !spotOn(b) && !(b->kind == 0 && ED.on); } /* (the studio open: Home's focus rests where it is, a quiet ring) */
+static int focusOn(Board *b) { return cur() == b && !topNav.active && !spotOn(b) && !(b->kind == 0 && ED.on) && !(b->kind == 0 && HB.on && hb_layout()); } /* (OUSWISFLIX: the banner focused: no card framed in the rows) */ /* (the studio open: Home's focus rests where it is, a quiet ring) */
 #define RD_D 178.0f /* a live badge's diameter */
 static float RK(const Row *r) { return r->k > 0 ? r->k : 1; }
 /* ---- Home's layouts (homeStyle, a person's): 0 Classic, 1 Cinema, 3 Unfold (2 was Billboard, dropped 2026-11-20: a
