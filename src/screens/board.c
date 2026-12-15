@@ -152,7 +152,7 @@ enum { SH_NONE, SH_TOP };
 static float uf_u(const Row *r) { return clampf(r->uk.v, 0, 1); }
 /* OUSWISFLIX: Unfold's Top 10: bigger posters that never open, each with its big figure in the room before it */
 #define UF_TK 1.3f
-#define UF_TROOM 150.0f
+#define UF_TROOM 175.0f
 static int uf_top10(const Row *r) { return r->shape == SH_TOP && !WIDE(r) && !r->round; }
 static float uf_room(const Row *r) { return uf_top10(r) ? UF_TROOM * RK(r) : 0; }
 static float uf_h(const Row *r) { float c = r->round ? UF_RD : WIDE(r) ? UF_WH : uf_top10(r) ? UF_PH * UF_TK : UF_PH; return c + (UF_SH - c) * uf_u(r); }
@@ -1583,9 +1583,9 @@ static float ufNameK = 1; /* (Unfold: how much of a badge's name shows; a row op
    out of a small card) */
 static void card_at(const Row *r, const Item *it, const CardPrep *cp, float x, float y, float cw, float ch, int load, int bold, int gone) {
   if (top_fig(r) && it >= r->items.items && it < r->items.items + r->items.n && it - r->items.items < 10) { /* OUSWISFLIX: the Top 10's figure behind its poster, on its reading side (right in Arabic), the poster over a little of its edge; one look for all ten, focused or not: a dark fill, a light grey edge */
-    int i = (int)(it - r->items.items), rtl = app_rtl(); char nb[4]; snprintf(nb, sizeof nb, "%d", i + 1); float k = RK(r), px = ch * 0.74f, ov = 26 * k, room = (LY(r) == LY_UNFOLD ? UF_TROOM : TOPN_W) * k + ov - 10 * k;
+    int i = (int)(it - r->items.items), rtl = app_rtl(); char nb[4]; snprintf(nb, sizeof nb, "%d", i + 1); float k = RK(r), px = ch * 1.05f, ov = 14 * k, room = (LY(r) == LY_UNFOLD ? UF_TROOM : TOPN_W) * k + ov - 10 * k;
     float tw = text_width(nb, (int)px, 900, -8) + 8, sx = tw > room ? room / tw : 1; /* (10: narrowed to its room, never over the poster before it) */
-    float fx = rtl ? x + cw - ov : x + ov, fy = y + ch - text_line_height((int)px) * 0.96f; int al = rtl ? ALIGN_LEFT : ALIGN_RIGHT;
+    float fx = rtl ? x + cw - ov : x + ov, fy = y + ch - text_line_height((int)px) * 0.96f + 0.157f * px; /* (its foot on the poster's) */ int al = rtl ? ALIGN_LEFT : ALIGN_RIGHT;
     if (sx < 1) gfx_scale_push(sx, 1, fx, fy);
     for (int d = 0; d < 16; d++) { float a = d * 0.392699f; text_draw(nb, fx + 3.5f * k * cosf(a), fy + 3.5f * k * sinf(a), (int)px, 900, RGB(0xa6, 0xa6, 0xa6), -8, 0, al); } /* the edge */
     text_draw(nb, fx, fy, (int)px, 900, RGB(0x0c, 0x0c, 0x0c), -8, 0, al);
