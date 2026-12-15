@@ -639,7 +639,7 @@ static void draw_btns(float lx, int rtl) {
   /* the accent pill under the focused button (mirrored for right-to-left) */
   tween_to(&D.pgDim, revpanel_page_k() > 0 && !revpanel_page_btns() ? 1 : 0, 0.2f, EASE_IN_OUT); tween_tick(&D.pgDim, app_dt()); /* down in the reviews: the pill stays, dimmed */
   if (D.pgDim.v > 0.001f) gfx_opacity_push(1 - 0.6f * D.pgDim.v);
-  if (D.pill.a.v > 0.001f) { float px = rtl ? lx - D.pill.x.v - D.pill.w.v : lx + D.pill.x.v; gfx_offset_push(px - D.pill.x.v + nx, ny); fpill_draw(&D.pill, -1, 0.96f); gfx_offset_pop();
+  if (D.pill.a.v > 0.001f) { float px = rtl ? lx - D.pill.x.v - D.pill.w.v : lx + D.pill.x.v; gfx_offset_push(px - D.pill.x.v + nx, ny); { float s = fpill_scale(&D.pill, 0.96f), cx = D.pill.x.v + D.pill.w.v / 2, cy = D.pill.y.v + D.pill.h.v / 2; gfx_opacity_push(D.pill.a.v); if (s != 1) gfx_scale_push(s, s, cx, cy); gfx_rrect(D.pill.x.v, D.pill.y.v, D.pill.w.v, D.pill.h.v, D.pill.h.v / 2, WHITE_A(255)); if (s != 1) gfx_scale_pop(); gfx_opacity_pop(); } /* OUSWISFLIX: the focus a white pill, as a streaming service's title page */ gfx_offset_pop();
     float hk = D.hk.v; if (hk > 0.001f && D.zone == 0) { float pw = D.pill.w.v, sw = pw * hk; gfx_clip_push(rtl ? px + nx + pw - sw : px + nx, ny, sw, BD); gfx_rrect(px + nx, ny, pw, BD, BD / 2, WHITE_A(70)); gfx_clip_pop(); } } /* (the hold filling it from the start: the pill's own shape, uncovered as it goes) */
   if (D.pgDim.v > 0.001f) gfx_opacity_pop();
   dc_check();
@@ -649,9 +649,10 @@ static void draw_btns(float lx, int rtl) {
     if (b->kind == B_MARK && (b->f || b->la.v > 0.001f)) { draw_mark(b, i, rtl, lx, fo, fy); continue; }
     if (D.col < 2) { float hw = b->f ? BD + lw + 26 : BD; hit_add(rtl ? x + BD - hw : x, 0, hw, BD, btn_focus, NULL, i, 0); }
     int eyeOn = DC.wNow; { Item ep; if ((b->kind == B_EYE || b->kind == B_MARK) && revpanel_page_episode(&ep)) eyeOn = lib_is_marked_watched(&ep); }
-    uint32_t base = b->kind == B_PLAY ? acc_a(0.55f) : ((b->kind == B_EYE && eyeOn) || (b->kind == B_MARK && (DC.mark >= TASTE_LIKE || eyeOn))) ? acc_a(0.4f) : WHITE_A(46); /* (a title loved or liked: its mark lit as the eye is) */
+    uint32_t base = b->kind == B_PLAY ? WHITE_A(235) : ((b->kind == B_EYE && eyeOn) || (b->kind == B_MARK && (DC.mark >= TASTE_LIKE || eyeOn))) ? acc_a(0.4f) : WHITE_A(46); /* (a title loved or liked: its mark lit as the eye is) */
     if (b->fb.v < 0.999f) gfx_circle(x + BD / 2 + fo, BD / 2 + fy, BD / 2, col_alpha(base, 1 - b->fb.v)); /* its own glass; the pill shows through once focused */
-    uint32_t fg = b->f ? ACC_FG : WHITE_A(255);
+    if (b->kind != B_PLAY && b->fb.v < 0.999f) gfx_ring(x + fo, fy, BD, BD, BD / 2, 2, WHITE_A((int)(170 * (1 - b->fb.v)))); /* OUSWISFLIX: the round buttons outlined */
+    uint32_t fg = b->f || (b->kind == B_PLAY && b->fb.v < 0.5f) ? RGB(20, 20, 20) : WHITE_A(255); /* (OUSWISFLIX: dark on the white Play and on the white focus) */
     icon_draw(icon, rtl ? x + BD - 21 - 34 + fo : x + 21 + fo, 21 + fy, 34, fg);
     if (b->la.v > 0.001f) { float hk = b->kind == B_PLAY ? D.lblA.v : 0; gfx_opacity_push(b->la.v * (1 - hk)); text_draw(lbl, rtl ? x + BD - 66 + fo : x + 66 + fo, (BD - text_line_height(26)) / 2 + fy, 26, 600, fg, 0, 0, rtl ? ALIGN_RIGHT : ALIGN_LEFT); gfx_opacity_pop();
       if (hk > 0.001f) { gfx_opacity_push(b->la.v * hk); text_draw(T("Hold for streams"), rtl ? x + BD - 66 + fo : x + 66 + fo, (BD - text_line_height(26)) / 2 + fy, 26, 600, fg, 0, 0, rtl ? ALIGN_RIGHT : ALIGN_LEFT); gfx_opacity_pop(); } } }
