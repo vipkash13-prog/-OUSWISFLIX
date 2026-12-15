@@ -4,7 +4,8 @@ plugins {
 }
 
 /* the app's names in one place (the rename changes them here and in src/platform/androidtv/atv.h) */
-def APP_ID = 'app.stremioorigin.tv'
+def APP_ID = 'app.stremioorigin.tv'   /* the Java package (namespace): kept as the source has it */
+def PKG_ID = 'io.ouswis.flix'          /* OUSWISFLIX: the installed app's own id (beside any other app) */
 
 def keyProps = new Properties()
 def keyPropsFile = new File(System.getProperty('user.home'), 'origin-build/android/keys/tv.properties')
@@ -18,7 +19,7 @@ android {
     compileSdk 36
 
     defaultConfig {
-        applicationId APP_ID
+        applicationId PKG_ID
         minSdk 21
         targetSdk 35
         /* the version is the TV app's (pkg/appinfo.json): one train for every platform */

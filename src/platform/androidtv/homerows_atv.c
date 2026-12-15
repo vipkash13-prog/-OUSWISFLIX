@@ -1,6 +1,6 @@
 /* Android TV's home screen: what the user is watching, in the TV's own rows (Java: HomeRows). Android 8 and up: the
    system's Play Next / Watch Next row (a part-watched title: continue; a show's new episode: next) and the app's own
-   row, "Stremio Origin"; Android 5 to 7: the launcher's recommendations. The list is Continue Watching as Home shows
+   row, "OUSWISFLIX"; Android 5 to 7: the launcher's recommendations. The list is Continue Watching as Home shows
    it (lib_cw_items), sent to Java as JSON when it changes (Trakt's paused titles in it when that setting is on): a few seconds after the library settles, and at most once a
    minute while it keeps moving (a film playing saves its place every few seconds). No switch in the app: the TV's own
    settings turn each row off and on (Settings, Device Preferences, Home screen). Signed out, the list is empty:

@@ -355,7 +355,7 @@ static char *rescrub(const char *s) { const char *t = s; if (t[0] >= '0' && t[0]
   return !strncmp(t, "[crash] ", 8) ? strdup(s) : logscrub_line(s); }
 char *applog_bundle(void) {
   Buf b = { 0 }; char ts[32], l[512]; iso_now(ts);
-  snprintf(l, sizeof l, "Stremio Origin logs - %s\n", ts); b_add(&b, l);
+  snprintf(l, sizeof l, "OUSWISFLIX logs - %s\n", ts); b_add(&b, l);
 #if defined(__ANDROID__) && defined(SB_GITREV)
   snprintf(l, sizeof l, "app %s %s (build %s)", SB_APP_ID, update_current(), SB_GITREV); b_add(&b, l); /* (the build its crash addresses belong to: dist/dbg/<build>) */
 #else

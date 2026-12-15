@@ -1,4 +1,4 @@
-![Stremio Origin](docs/header-rounded.png)
+![Stremio Origin](header-rounded.png)
 
 <p align="center">
   <img src="docs/logo-pill.png" width="200" alt="Stremio Origin" align="middle">
@@ -48,10 +48,10 @@
 - 28 languages, Arabic included (right to left); updates and Share logs from the app
 
 ## Install
-Install with the Downloader app, code **2557412**. Or open the APK from [Releases](https://github.com/stremio-origin/androidtv/releases) on your Android TV. Allow installs from unknown apps when Android asks. One APK covers 32-bit and 64-bit Android TVs. [Step by step](docs/install.md).
+Install with the Downloader app, code **2557412**. Or open the APK from [Releases](https://github.com/stremio-origin/androidtv/releases) on your Android TV. Allow installs from unknown apps when Android asks. One APK covers 32-bit and 64-bit Android TVs. [Step by step](install.md).
 
 ## Compatibility
-Android 5.0 or later. Developed and tested on Android TV emulators (Android 12). Please tell me how it runs on yours. [More](docs/compatibility.md).
+Android 5.0 or later. Developed and tested on Android TV emulators (Android 12). Please tell me how it runs on yours. [More](compatibility.md).
 
 ## Privacy
 - Sign-in goes directly to Stremio. Your account stays on the Android TV.
@@ -76,6 +76,6 @@ Stremio Origin uses Trakt but is not endorsed or certified by Trakt.
 - Video: [AndroidX Media3](https://github.com/androidx/media) (Apache-2.0), with [Jellyfin's FFmpeg audio decoder](https://github.com/jellyfin/jellyfin-androidx-media).
 
 ## Licence
-GPL-3.0, see [LICENSE](LICENSE). Third-party components and their licences: [third_party/licenses/README.txt](third_party/licenses/README.txt).
+GPL-3.0, see [LICENSE](../LICENSE). Third-party components and their licences: [third_party/licenses/README.txt](../third_party/licenses/README.txt).
 
 Provided as is, for personal use on devices you own.
