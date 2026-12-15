@@ -86,6 +86,7 @@ if [ "${SB_ENGINE:-1}" = 1 ]; then
   for T in atv-arm64 atv-armv7; do say "torrent engine $T"; bash "$ROOT/tools/build-engine.sh" "$T"; done
 fi
 if [ "${SB_FFMPEG:-1}" = 1 ]; then
+  rustup target add aarch64-linux-android armv7-linux-androideabi >/dev/null   # (the Dolby Vision part, tools/dovi: Rust)
   for T in atv-arm64 atv-armv7; do say "sound converter $T"; bash "$ROOT/tools/build-ffmpeg.sh" "$T"; done
   say "seek previews"; bash "$ROOT/tools/androidtv/build-prev.sh"
 fi
@@ -93,4 +94,5 @@ fi
 # ---- the APK -------------------------------------------------------------------------------------
 say "APK ($MODE)"
 bash "$ROOT/tools/androidtv/apk.sh" "$MODE"
+if [ "$MODE" = release ]; then say "APK (debug, for the emulator test only)"; bash "$ROOT/tools/androidtv/apk.sh" debug; fi
 ls -l "$ROOT"/dist/*.apk

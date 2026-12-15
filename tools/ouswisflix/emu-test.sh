@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# OUSWISFLIX: the app on an Android emulator, driven by the remote's keys (adb's D-pad events, as the TV remote sends):
+# installs the APK, opens it without an account (the default rows: SB_SKIP_LOGIN, a debug build only), walks Home,
+# a title page, Search and Settings with the D-pad, in English and then in Arabic (right to left), and saves a picture
+# of each screen. Fails when the app is not running at the end of a walk, or when it crashed (logcat).
+# Usage: tools/ouswisflix/emu-test.sh <debug.apk> <out-dir>
+set -uo pipefail
+APK="$1"; OUT="$2"; mkdir -p "$OUT"
+PKG=io.ouswis.flix; ACT=app.stremioorigin.tv.MainActivity
+fail=0
+shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "picture: $1"; }
+key() { adb shell input keyevent "$1"; sleep "${2:-1.2}"; }
+alive() { adb shell pidof "$PKG" >/dev/null 2>&1; }
+start() { # lang
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell am start -W -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1" >/dev/null
+  sleep 45   # the first start: assets copied, the default catalogs and their posters fetched
+}
+walk() { # tag
+  local t="$1"
+  shot "$t-01-home"
+  key DPAD_DOWN; shot "$t-02-row1"
+  key DPAD_RIGHT; key DPAD_RIGHT; shot "$t-03-row1-card3"
+  key DPAD_DOWN; key DPAD_DOWN; shot "$t-04-row3"
+  key DPAD_CENTER 6; shot "$t-05-detail"
+  key DPAD_DOWN; shot "$t-06-detail-down"
+  key BACK 3; shot "$t-07-back-home"
+  for i in 1 2 3 4 5 6; do key DPAD_UP 0.6; done; shot "$t-08-topbar"
+  key DPAD_LEFT; shot "$t-09-topbar-left"
+  key DPAD_LEFT; key DPAD_CENTER 4; shot "$t-10-search-or-settings"
+  key BACK 2; shot "$t-11-after-back"
+  if alive; then echo "$t: the app is running after the walk"; else echo "error: $t: the app is not running after the walk"; fail=1; fi
+  adb logcat -d > "$OUT/$t-logcat.txt" 2>/dev/null
+  if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT/$t-logcat.txt" | grep -v "SB_JAVA" | head -5; then echo "error: $t: a crash in the log"; fail=1; fi
+}
+
+adb wait-for-device
+adb shell getprop ro.product.cpu.abilist
+adb install -r -g "$APK" || { echo "error: install failed"; exit 1; }
+adb shell dumpsys package "$PKG" | grep -E "versionName|versionCode|primaryCpuAbi" | head -3
+
+start; walk en
+
+# Arabic, right to left: the emulator's own language changed (as the TV's would be)
+adb root >/dev/null 2>&1; sleep 3
+adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
+until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
+start; walk ar
+
+exit $fail

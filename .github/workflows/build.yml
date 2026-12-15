@@ -30,6 +30,7 @@ jobs:
             ~/origin-build/mac
             ~/origin-build/engine
             ~/origin-build/ffmpeg
+            ~/origin-build/dovi
             ~/origin-build/android/gradle-8.11.1
             ~/origin-build/android/work-atv
             build/atv-arm64-v8a/deps
@@ -66,4 +67,35 @@ jobs:
         with:
           name: ouswisflix-apk
           path: dist/*.apk
+          retention-days: 1
+
+  emulator:
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: ouswisflix-apk
+          path: dist
+      - name: تفعيل المحاكاة
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: التشغيل والريموت على المحاكي (عربي وإنجليزي)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          target: google_apis
+          arch: x86_64
+          profile: tv_1080p
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tools/ouswisflix/emu-test.sh "$(ls dist/*debug.apk | head -1)" shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ouswisflix-shots
+          path: shots
           retention-days: 1
