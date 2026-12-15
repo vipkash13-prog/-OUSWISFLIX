@@ -1874,7 +1874,7 @@ static void hb_draw(Board *b, float A) {
   gfx_opacity_pop(); }
 static void uf_draw(Board *b, float A) {
   int f0 = first_visible_row(b, 0, 1); if (f0 < 0) return; float clipTop = 90, y = uf_top(b, f0); int vis = 0;
-  if (b->kind == 0 && hb_layout()) { tween_to(&HB.k, HB.on || (topNav.active && HB.btn >= 0 && b->rowIdx == f0 && HB.k.to > 0.5f) ? 1 : 0, 0.34f, EASE_CSS_EASE); tween_tick(&HB.k, app_dt()); hb_draw(b, A); y += HB_PUSH * HB.k.v; } /* (OUSWISFLIX: the banner, the rows under it) */
+  if (b->kind == 0 && hb_layout()) { tween_to(&HB.k, HB.on || (topNav.active && HB.btn >= 0 && b->rowIdx == f0 && HB.k.to > 0.5f) ? 1 : 0, 0.34f, EASE_CSS_EASE); tween_tick(&HB.k, app_dt()); hb_draw(b, A); y += (150 + HB_PUSH - y) * HB.k.v; } /* (OUSWISFLIX: the rows start under the banner wherever the focused row would stand) */ /* (OUSWISFLIX: the banner, the rows under it) */
   gfx_clip_push(0, clipTop, SB_W, SB_H - clipTop);
   for (int i = f0; i < b->n; i++) { Row *r = &b->rows[i]; if (!row_on(b, i)) continue; float h = row_h(r), cb = y + cards_dy(r) + card_h(r) + (r->round ? UF_NAMES * RK(r) * (1 - clampf(r->uk.v * 2, 0, 1)) : 0); /* (a live row's foot: under its badges' names, which fade with it, never left floating under the bar) */
     if (y < SB_H && cb > clipTop) { float fa = clampf((cb - clipTop) / 80, 0, 1); if (fa > 0.003f) row_put(b, r, i, y, A * fa, vis++); }
@@ -2236,6 +2236,7 @@ void board_reask_url_prefix(const char *pfx) { Board *b = &boards[0]; if (!b->bu
 void board_addons_changed(void) { boards[0].built = 0; boards[1].built = 0; boards[1].nfeat = 0; } /* (an addon on or off, or another profile's: Home and Discover made again, their catalogs as they are now) */
 /* the bar hands the focus down: the first row (Discover: its spotlight) */
 void board_from_bar(void) { Board *b = cur(); if (!b) return; int n = first_visible_row(b, 0, 1); b->rowIdx = n >= 0 ? n : 0;
+  if (b->kind == 0 && hb_layout()) { HB.on = 1; HB.btn = 0; } /* OUSWISFLIX: Down from the bar: the banner first, as a streaming service's */
   if (b->kind == 1) { b->featOn = 1; feat_arm(b); } hero_soon(b, hs_ms(b)); }
 /* the titles of the moment for the screensaver: the spotlight, then the first rows of Home and Discover (6 of each) */
 int board_saver_items(Item *out, int max) {
