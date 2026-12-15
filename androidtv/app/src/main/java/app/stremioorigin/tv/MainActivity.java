@@ -78,6 +78,8 @@ public class MainActivity extends SDLActivity {
            opens it (the update source and the log address among them) */
         boolean hooks = (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 || getResources().getBoolean(R.bool.dev_hooks);
         String env = hooks && getIntent() != null ? getIntent().getStringExtra("env") : null;
+        if (hooks && env == null) try { File tf = new File(getFilesDir(), "test.env"); if (tf.exists()) { byte[] tb = new byte[(int) tf.length()]; FileInputStream ti = new FileInputStream(tf); int tn = ti.read(tb); ti.close(); env = new String(tb, 0, Math.max(tn, 0), "UTF-8").trim(); } } catch (Throwable e) { } /* OUSWISFLIX: the test's settings from a file too (tools/ouswisflix/emu-test.sh; a debug build only) */
+        if (env != null) startLog("[java] test settings: " + env);
         if (env != null) for (String kv : env.split(";")) { int i = kv.indexOf('='); if (i > 0) try { android.system.Os.setenv(kv.substring(0, i).trim(), kv.substring(i + 1), true); } catch (Throwable e) { } }
         /* test builds only (the same gate): a Java crash, or Android's own thread held 14 s, 20 s after the start, for the
            crash reports' Java path (SB_JAVA_CRASH_TEST / SB_JAVA_FREEZE_TEST; the message carries what the scrub takes out) */

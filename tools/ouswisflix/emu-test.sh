@@ -13,7 +13,8 @@ key() { adb shell input keyevent "$1"; sleep "${2:-1.2}"; }
 alive() { adb shell pidof "$PKG" >/dev/null 2>&1; }
 start() { # lang
   adb shell am force-stop "$PKG"; adb logcat -c
-  adb shell am start -W -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1" >/dev/null
+  adb shell "run-as $PKG sh -c 'echo SB_SKIP_LOGIN=1 > files/test.env'" || echo "warning: could not write the test settings"
+  adb shell am start -W -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1"
   sleep 45   # the first start: assets copied, the default catalogs and their posters fetched
 }
 walk() { # tag
@@ -40,6 +41,7 @@ adb shell getprop ro.product.cpu.abilist
 adb install -r -g "$APK" || { echo "error: install failed"; exit 1; }
 adb shell dumpsys package "$PKG" | grep -E "versionName|versionCode|primaryCpuAbi" | head -3
 
+for i in $(seq 1 30); do adb shell ping -c1 -W2 v3-cinemeta.strem.io >/dev/null 2>&1 && break; sleep 2; done; echo "network: $(adb shell ping -c1 -W2 v3-cinemeta.strem.io >/dev/null 2>&1 && echo up || echo down)"
 start; walk en
 
 # Arabic, right to left: the emulator's own language changed (as the TV's would be)
