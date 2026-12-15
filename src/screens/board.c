@@ -1784,9 +1784,9 @@ static void ci_draw(Board *b, float A) {
    Up to the top bar. While the rows have the focus it has gone up out of the page ---- */
 #define HB_X 48.0f
 #define HB_Y 112.0f
-#define HB_H 560.0f
+#define HB_H 770.0f
 #define HB_R 18.0f
-#define HB_PUSH 600.0f /* the rows lower this far while it shows */
+#define HB_PUSH (HB_Y + HB_H + 48 - 150) /* the rows lower this far while it shows: only the next row's title in view under it */
 static int hb_layout(void) { return style_shown() == LY_UNFOLD && home_edit_available() && !home_rows_only(); }
 static const Item *hb_item(Board *b) { /* the featured title: the first of Home's catalog rows that came with a picture */
   for (int i = 0; i < b->n; i++) { const Row *r = &b->rows[i]; if (!r->hasDef || !r->items.n || r->round) continue;
@@ -1816,7 +1816,7 @@ static void hb_draw(Board *b, float A) {
   gfx_ring(x, y, w, h, HB_R, 1, WHITE_A(foc ? 60 : 24));
   float pad = 56, tx = rtl ? x + w - pad : x + pad, TW = w * 0.46f, by = y + h - pad - 64; /* the buttons' top */
   /* the words, from the buttons up: two lines of description, the facts, the logo (or the name) */
-  float dy = by - 26 - 2 * 38; { int n = text_wrap_count(it->description, TW, 2, 28, 400, 0); if (n > 2) n = 2; if (n > 0) text_draw_wrapped(it->description, tx, by - 26 - n * 38, TW, n, 28, 400, WHITE_A(235), 0, al, 38); dy = by - 26 - (n > 0 ? n : 0) * 38; }
+  float dy = by - 30 - 3 * 40; { int n = text_wrap_count(it->description, TW, 3, 30, 400, 0); if (n > 3) n = 3; if (n > 0) text_draw_wrapped(it->description, tx, by - 30 - n * 40, TW, n, 30, 400, WHITE_A(235), 0, al, 40); dy = by - 30 - (n > 0 ? n : 0) * 40; }
   float fy = dy - 14 - text_line_height(26); if (it->metaLine[0]) text_draw(it->metaLine, tx, fy, 26, 600, WHITE_A(230), 0, TW, al); else fy = dy;
   { char lu[512]; logo_src(it, lu, sizeof lu); float lw, lh; GLuint lt; float ly;
     if (lu[0] && !img_failed(lu) && logo_fit(lu, 560, 170, &lw, &lh, &lt)) { ly = fy - 20 - lh; gfx_image(lt, rtl ? tx - lw : tx, ly, lw, lh, 0, WHITE_A(255), 0, 0, 1, 1); }
