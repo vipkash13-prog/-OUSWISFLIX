@@ -150,9 +150,14 @@ enum { SH_NONE, SH_TOP };
    whose cards are all as tall as its unit (uk: how far the row has grown): posters 240x360, 16:9 cards 480x360 (their
    landscape picture cover-cropped, made for that size), a live row's badges become 240x360 tiles. One band, nothing under the cards */
 static float uf_u(const Row *r) { return clampf(r->uk.v, 0, 1); }
-static float uf_h(const Row *r) { float c = r->round ? UF_RD : WIDE(r) ? UF_WH : UF_PH; return c + (UF_SH - c) * uf_u(r); }
-static float uf_w(const Row *r) { float c = r->round ? UF_RD : WIDE(r) ? UF_WW : UF_PW; return c + ((WIDE(r) ? UF_NW : UF_SW) - c) * uf_u(r); }
-static float uf_step(const Row *r) { return (uf_w(r) + 16 + 4 * uf_u(r)) * RK(r); } /* from one card to the next, as drawn (compact 16 apart, grown 20) */
+/* OUSWISFLIX: Unfold's Top 10: bigger posters that never open, each with its big figure in the room before it */
+#define UF_TK 1.3f
+#define UF_TROOM 150.0f
+static int uf_top10(const Row *r) { return r->shape == SH_TOP && !WIDE(r) && !r->round; }
+static float uf_room(const Row *r) { return uf_top10(r) ? UF_TROOM * RK(r) : 0; }
+static float uf_h(const Row *r) { float c = r->round ? UF_RD : WIDE(r) ? UF_WH : uf_top10(r) ? UF_PH * UF_TK : UF_PH; return c + (UF_SH - c) * uf_u(r); }
+static float uf_w(const Row *r) { float c = r->round ? UF_RD : WIDE(r) ? UF_WW : uf_top10(r) ? UF_PW * UF_TK : UF_PW; return c + ((WIDE(r) ? UF_NW : UF_SW) - c) * uf_u(r); }
+static float uf_step(const Row *r) { return (uf_w(r) + 16 + 4 * uf_u(r)) * RK(r) + uf_room(r); } /* from one card to the next, as drawn (compact 16 apart, grown 20) */
 #define UF_TILE(u) sstep(0.42f, 0.58f, u) /* a live or 16:9 row growing: its compact cards hand over to the grown ones half way, quickly (two logos or two names of one card never seen side by side for long) */
 #define UF_HAND(r) ((r)->round ? 0.12f : 0.35f) /* how far a unit opens before it has taken over from its card (a live tile's unit starts as its tile exactly: it takes over at once) */
 static float uf_band(const Row *r) { return uf_h(r); } /* the row's band, as it grows */
@@ -181,10 +186,10 @@ static float row_h(const Row *r) { if (r->filt) return FILT_H; if (r->grid) retu
     return (cards_dy(r) + band + after) * (r->closing || r->opening ? r->hk : 1); }
   return (18 * GK(r) + text_line_height(title_px(r)) + 26 * GK(r) + card_h(r) + 34 * GK(r) + (r->round ? 44 * RK(r) : 0)) * (r->closing || r->opening ? r->hk : 1); } /* (a live badge: its name under it) */ /* (a row closing: its height goes as the ones under it move up) */
 #define TOPN_W 150.0f /* OUSWISFLIX: a Top 10 figure's room before its poster (Classic) */
-static int top_fig(const Row *r) { return r->shape == SH_TOP && LY(r) == LY_CLASSIC && !WIDE(r) && !r->round; }
+static int top_fig(const Row *r) { return r->shape == SH_TOP && (LY(r) == LY_CLASSIC || LY(r) == LY_UNFOLD) && !WIDE(r) && !r->round; }
 static float step_of(const Row *r) { int ly = LY(r);
   if (ly == LY_CINEMA) return (r->round ? CI_RSTEP : CI_W + CI_GAP) * RK(r);
-  if (ly == LY_UNFOLD) return ((r->round ? UF_RD : WIDE(r) ? UF_WW : UF_PW) + 16) * RK(r); /* (the compact step: the row's scroll counts in it, open or not) */
+  if (ly == LY_UNFOLD) return ((r->round ? UF_RD : WIDE(r) ? UF_WW : uf_top10(r) ? UF_PW * UF_TK : UF_PW) + 16) * RK(r) + uf_room(r); /* (the compact step: the row's scroll counts in it, open or not) */
   return card_w(r) + RGAP * RK(r) + (top_fig(r) ? TOPN_W * RK(r) : 0); }
 static int grid_cols(void) { return (int)((SB_W - 96 + RGAP) / (GC_W + RGAP)); }
 static float row_x0(const Row *r) { if (!r->grid) return 48 + (top_fig(r) ? TOPN_W * RK(r) : 0); int n = grid_cols(); return (SB_W - (n * (GC_W + RGAP) - RGAP)) / 2; } /* (the grid centred under the centred strip) */
@@ -1554,8 +1559,8 @@ static void lay_shapes(Board *b) {
   int ly = b->kind == 0 ? style_shown() : 0, top = 0;
   for (int i = 0; i < b->n; i++) { Row *r = &b->rows[i]; unsigned char sh = SH_NONE;
     int cat = r->hasDef && !r->shelved && !r->closing, there = cat ? !(r->answered && !r->items.n) : 0;
-    if ((ly == LY_CINEMA || ly == LY_CLASSIC) && there && !top && rank_name(r->title) && (!r->answered || r->items.n >= 5)) { sh = SH_TOP; top = 1; } /* (OUSWISFLIX: Classic too, its figures big beside the posters) */
-    if (sh == SH_TOP && ly == LY_CLASSIC && r->answered && r->items.n > 10) { r->items.n = 10; r->more = 0; } /* (ten, no more) */
+    if ((ly == LY_CINEMA || ly == LY_CLASSIC || ly == LY_UNFOLD) && there && !top && rank_name(r->title) && (!r->answered || r->items.n >= 5)) { sh = SH_TOP; top = 1; } /* (OUSWISFLIX: Classic too, its figures big beside the posters) */
+    if (sh == SH_TOP && (ly == LY_CLASSIC || ly == LY_UNFOLD) && r->answered && r->items.n > 10) { r->items.n = 10; r->more = 0; } /* (ten, no more) */
     if (sh != r->shape) { r->shape = sh; slide_row(r); tween_set(&r->off, r->off.to); } } }
 /* a channel as a tile (Unfold's open row): dark glass, its logo in the middle, its name under it */
 static void live_tile(const Item *it, float x, float y, float w, float h, int bold) {
@@ -1577,11 +1582,14 @@ static float ufNameK = 1; /* (Unfold: how much of a badge's name shows; a row op
 /* a card at Home's size: drawn at its own size and scaled whole, its words and badges with it (never words spilling
    out of a small card) */
 static void card_at(const Row *r, const Item *it, const CardPrep *cp, float x, float y, float cw, float ch, int load, int bold, int gone) {
-  if (top_fig(r) && it >= r->items.items && it < r->items.items + r->items.n && it - r->items.items < 10) { /* OUSWISFLIX: the Top 10's figure, big, its foot on the poster's, half under the poster */
-    int i = (int)(it - r->items.items), rtl = app_rtl(); char nb[4]; snprintf(nb, sizeof nb, "%d", i + 1); float px = ch * 0.72f, k = RK(r), fx = rtl ? x + cw - 22 * k : x + 22 * k, fy = y + ch - text_line_height((int)px) * 0.98f;
-    int al = rtl ? ALIGN_LEFT : ALIGN_RIGHT; /* (its end against the poster) */
-    for (int d = 0; d < 8; d++) { float a = d * 0.785398f; text_draw(nb, fx + 4 * cosf(a), fy + 4 * sinf(a), (int)px, 900, WHITE_A(200), -6, 0, al); } /* the outline */
-    text_draw(nb, fx, fy, (int)px, 900, PAGE, -6, 0, al); }
+  if (top_fig(r) && it >= r->items.items && it < r->items.items + r->items.n && it - r->items.items < 10) { /* OUSWISFLIX: the Top 10's figure behind its poster, on its reading side (right in Arabic), the poster over a little of its edge; one look for all ten, focused or not: a dark fill, a light grey edge */
+    int i = (int)(it - r->items.items), rtl = app_rtl(); char nb[4]; snprintf(nb, sizeof nb, "%d", i + 1); float k = RK(r), px = ch * 0.74f, ov = 26 * k, room = (LY(r) == LY_UNFOLD ? UF_TROOM : TOPN_W) * k + ov - 10 * k;
+    float tw = text_width(nb, (int)px, 900, -8) + 8, sx = tw > room ? room / tw : 1; /* (10: narrowed to its room, never over the poster before it) */
+    float fx = rtl ? x + cw - ov : x + ov, fy = y + ch - text_line_height((int)px) * 0.96f; int al = rtl ? ALIGN_LEFT : ALIGN_RIGHT;
+    if (sx < 1) gfx_scale_push(sx, 1, fx, fy);
+    for (int d = 0; d < 16; d++) { float a = d * 0.392699f; text_draw(nb, fx + 3.5f * k * cosf(a), fy + 3.5f * k * sinf(a), (int)px, 900, RGB(0xa6, 0xa6, 0xa6), -8, 0, al); } /* the edge */
+    text_draw(nb, fx, fy, (int)px, 900, RGB(0x0c, 0x0c, 0x0c), -8, 0, al);
+    if (sx < 1) gfx_scale_pop(); }
   int ly = LY(r); float k = ly == LY_UNFOLD ? ch / own_h(r) : RK(r); if (k != 1) { gfx_scale_push(k, k, x, y); cw /= k; ch /= k; }
   if (ly == LY_UNFOLD) { cw = roundf(cw); ch = roundf(ch); } /* (Unfold: its own size whole, 240 never 239.99: the picture asked for is the one made, never a blank card for a frame while a row grows) */
   if (r->round && !badge(r)) live_tile(it, x, y, cw, ch, bold);
@@ -1705,7 +1713,7 @@ static float lay_row_top(Board *b, int i) { int ly = style_shown();
    else in the row moves), and its leading edge counted from the screen's (the cards after the unit pushed along by what
    it has grown) */
 static float uf_e(const Row *r, int i) { float d = fabsf(i - r->fc.v); return d >= 1 ? 0 : (1 - d) * clampf(r->uk.v, 0, 1); }
-static float uf_x(const Row *r, int i) { float k = RK(r); return 48 + (i - r->off.v / step_of(r)) * uf_step(r) + (UF_UW - uf_w(r)) * k * uf_u(r) * clampf(i - r->fc.v, 0, 1); }
+static float uf_x(const Row *r, int i) { float k = RK(r); return 48 + uf_room(r) + (i - r->off.v / step_of(r)) * uf_step(r) + (UF_UW - uf_w(r)) * k * uf_u(r) * clampf(i - r->fc.v, 0, 1); }
 /* a card gone past the leading margin (the row scrolled): it fades out as it goes under, none left by a whole step: never
    a sliver of a card in the margin */
 static float uf_edge(const Row *r, int i) { float x = uf_x(r, i); return x >= 48 ? 1 : 1 - sstep(0.05f, 0.85f, (48 - x) / uf_step(r)); }
@@ -1734,7 +1742,7 @@ static void lay_tick(Board *b, float dt) {
       LS.ciRow = base; snprintf(LS.ciKey, sizeof LS.ciKey, "%s", key); } }
   else if (ly == LY_UNFOLD) { /* the focused row's card opens on the stage (170), the one it leaves folds; the page moves with them */
     int stage = ov || (b->kind == 0 && HB.on && hb_layout()) ? -1 : base, run = LS.ufA.on && !LS.snap; /* (OUSWISFLIX: the banner focused: every row compact) */ /* (run: a row change while the last one still glides) */
-    for (int i = 0; i < b->n; i++) { Row *r = &b->rows[i]; float t = i == stage ? 1 : 0;
+    for (int i = 0; i < b->n; i++) { Row *r = &b->rows[i]; float t = i == stage && !uf_top10(r) ? 1 : 0; /* (OUSWISFLIX: the Top 10 never opens: its posters stay posters) */
       if (!r->ukSet || LS.snap || (t > 0 && r->uk.v < 0.02f)) tween_set(&r->fc, (float)r->col); /* (a row opening: its card opens where it is) */
       else if (t > 0 && r->fc.to != (float)r->col) tween_to(&r->fc, (float)r->col, UF_T_COL, r->off.on && r->off.t <= dt * 1.5f ? r->off.ease : UF_EASE(r->fc.on || r->off.on)); /* (along the row: the unit goes to the next card, on the curve its row's scroll just took) */
       if (!r->ukSet || LS.snap) { tween_set(&r->uk, t); r->ukSet = 1; } else if (r->uk.to != t) tween_to(&r->uk, t, UF_T_ROW, UF_EASE(run)); }
@@ -1959,7 +1967,7 @@ static void uf_frost_draw(GLuint ft, float ax, float aw, float ux, float uw, flo
     if (pw > 0.5f) { float F = ufPwF > pw ? ufPwF : pw, du = UF_FSPAN / F; gfx_clip_push(ux, cy, pw, uh); gfx_image(ft, ux, cy, pw + R, uh, R, T1, UF_FSPAN * pw / F, 1, -R * du, 0); gfx_clip_pop(); } } }
 /* the unit's plain panel (a channel's, All channels'; a title's while its frost is made, or on a TV without one): the
    theme's colour, deep */
-static uint32_t uf_panel(Board *b) { return col_mix(0xff14151bu, lay_theme(b), 0.15f); }
+static uint32_t uf_panel(Board *b) { (void)b; return 0xff1f1f1fu; } /* OUSWISFLIX: plain dark grey, no red in it */
 /* a picture coming in: since when it has been there (it fades in, UF_ART_T; one already loaded when first asked for is
    there at once) */
 typedef struct { char url[512]; int w; double at; unsigned used; } UfSeen; static UfSeen ufSeen[8];
@@ -2076,8 +2084,7 @@ static void uf_row_draw(Board *b, Row *r, int ri, float y, int near, float rowA)
   if (!edit) { float k = RK(r), bl = y + BL(tpx_f(r)), tx = rtl ? SB_W - 48 : 48; int t0 = (int)(26 * k + 0.5f), t1 = (int)(30 * k + 0.5f); if (t0 < 22) t0 = 22; if (t1 < 22) t1 = 22; uint32_t tc = WHITE_A((int)(153 + 102 * u));
     if (t0 == t1 || u <= 0.001f || u >= 0.999f) { int tp = u < 0.5f ? t0 : t1; text_draw(T(r->title), tx, bl - BL(tp), tp, 700, tc, -0.3f, SB_W - 260, rtl ? ALIGN_RIGHT : ALIGN_LEFT); }
     else { float sc = (t0 + (t1 - t0) * u) / t1; gfx_scale_push(sc, sc, tx, bl); text_draw(T(r->title), tx, bl - BL(t1), t1, 700, tc, -0.3f, SB_W - 260, rtl ? ALIGN_RIGHT : ALIGN_LEFT); gfx_scale_pop(); } /* (growing: its open size's one picture scaled on its baseline, never a second size made half way: no jump, no frame without it) */
-    if (u > 0.01f && b->kind == 0 && !editing(b)) { int n = 0, at = 0; for (int i = 0; i < b->n; i++) if (row_on(b, i)) { n++; if (i == ri) at = n; } char nb[24]; snprintf(nb, sizeof nb, "%d / %d", at, n);
-      text_draw(nb, rtl ? 48 : SB_W - 48, y + BL(tpx_f(r)) - BL(24), 24, 500, WHITE_A((int)(128 * u)), 0, 0, rtl ? ALIGN_LEFT : ALIGN_RIGHT); } }
+    /* (OUSWISFLIX: no page counter by the row's title) */ }
   float cy = y + cards_dy(r), cw = card_w(r), ch = card_h(r), stepC = step_of(r), offc = r->off.v / stepC, tile = r->round || WIDE(r) ? UF_TILE(u) : 0;
   prep_check(r); lift_fade(1);
   int i0 = (int)floorf(offc) - 1, i1 = (int)offc + (int)(SB_W / uf_step(r)) + 1; if (i0 < 0) i0 = 0; if (i1 > r->items.n - 1) i1 = r->items.n - 1;
