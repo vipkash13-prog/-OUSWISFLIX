@@ -69,6 +69,34 @@ jobs:
           path: dist/*.apk
           retention-days: 1
 
+  test-release:
+    needs: apk
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ouswisflix-apk
+          path: dist
+      - name: تحديث الإصدار التجريبي ouswisflix-test (ليس إصداراً رسمياً)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          set -e
+          APK=$(ls dist/*-release.apk 2>/dev/null | head -1); [ -n "$APK" ] || { echo "لا نسخة موقعة في هذا البناء: الإصدار التجريبي لم يتغير"; exit 0; }
+          cp "$APK" OUSWISFLIX.apk; sha256sum OUSWISFLIX.apk
+          N="نسخة تجريبية للتلفزيون، ليست إصداراً رسمياً. من البناء رقم ${{ github.run_number }} (التشغيل ${{ github.run_id }})، موقعة بمفتاح المستودع."
+          if gh release view ouswisflix-test -R "$R" >/dev/null 2>&1; then
+            gh release edit ouswisflix-test -R "$R" --prerelease --title ouswisflix-test --notes "$N"
+            gh release upload ouswisflix-test OUSWISFLIX.apk -R "$R" --clobber
+          else
+            gh release create ouswisflix-test OUSWISFLIX.apk -R "$R" --prerelease --title ouswisflix-test --notes "$N" --target "${{ github.sha }}"
+          fi
+          gh api -X DELETE "repos/$R/git/refs/heads/ci-test-release" >/dev/null 2>&1 || true   # (the one-off branch that published build 12)
+          echo "https://github.com/$R/releases/download/ouswisflix-test/OUSWISFLIX.apk"
+
   emulator:
     needs: apk
     runs-on: ubuntu-24.04

@@ -115,8 +115,7 @@ static double glowT0 = -1; /* the glows' own clock: kept past signing in, the st
 void login_glows_draw(void) {
   if (glowT0 < 0) glowT0 = app_now(); float t = (float)(app_now() - glowT0);
   float a = fmodf(t / 22, 2), b = fmodf(t / 27, 2); a = a > 1 ? 2 - a : a; b = b > 1 ? 2 - b : b; a = ease_apply(EASE_IN_OUT, a); b = ease_apply(EASE_IN_OUT, b);
-  if (!getenv("SB_NOGLASS")) { blob(-380 + 550 + 760 * a, -420 + 550 + 300 * a, RGB(140, 92, 255), 0.55f);
-  blob(SB_W + 420 - 550 - 820 * b, SB_H + 480 - 550 - 260 * b, RGB(96, 140, 255), 0.42f); }
+  (void)a; (void)b; (void)blob; /* OUSWISFLIX: the sign-in page plain black, no glows */
 }
 /* the glows, small, for the glass over them (made in the tick each frame: they move; never while drawing, no target is nested) */
 static GfxTarget glowT; static int glowOk = -1, glowFresh;
@@ -127,20 +126,21 @@ void login_glow_bake(void) {
 }
 GLuint login_glow_tex(void) { return glowOk > 0 && glowFresh ? glowT.tex : 0; }
 /* the liquid glass over the glows (the bar's), and the accent's glass lit over it when focused */
-static void lpill(float x, float y, float w, float h, float r, int foc, int seed) {
-  lglass_liquid(login_glow_tex(), x, y, w, h, r, x / SB_W, 1 - y / SB_H, (x + w) / SB_W, 1 - (y + h) / SB_H, foc ? 1.15f : 0.85f, 0, seed, w < 300);
-  if (foc) { gfx_rrect_v(x, y, w, h, r, col_alpha(ACC2 | 0xff000000u, 0.46f), col_alpha(ACC | 0xff000000u, 0.36f)); gfx_rrect_v(x, y, w, h, r, WHITE_A(40), WHITE_A(0)); gfx_ring(x, y, w, h, r, 1.2f, WHITE_A(70)); }
-  lglass_light(0);
+static void lpill(float x, float y, float w, float h, float r, int foc, int seed) { /* OUSWISFLIX: flat fields and a red button, no glass */
+  (void)r; float rr = 4;
+  if (seed == 6) { gfx_rrect(x, y, w, h, rr, foc ? RGB(0xf4, 0x1f, 0x29) : RGB(0xe3, 0x12, 0x1b)); if (foc) gfx_ring(x - 4, y - 4, w + 8, h + 8, rr + 3, 3, WHITE_A(255)); return; }
+  gfx_rrect(x, y, w, h, rr, foc ? RGB(69, 69, 69) : RGB(51, 51, 51)); if (foc) gfx_ring(x, y, w, h, rr, 2, WHITE_A(255)); else gfx_ring(x, y, w, h, rr, 1, RGB(128, 128, 128));
 }
 void login_backdrop_draw(void) {
   static char url[600]; if (!url[0]) snprintf(url, sizeof url, "file://%s/splashbg.jpg", plat_asset_dir());
-  gfx_rect(0, 0, SB_W, SB_H, PAGE | 0xff000000u); float asp; GLuint t = img_get(url, 1920, 1080, &asp);
-  if (t) { float u0, v0, u1, v1; img_cover_uv(asp, SB_W / SB_H, 0, &u0, &v0, &u1, &v1); gfx_image(t, 0, 0, SB_W, SB_H, 0, WHITE_A(255), u0, v0, u1, v1); }
+  gfx_rect(0, 0, SB_W, SB_H, RGB(0, 0, 0)); (void)url; /* OUSWISFLIX: plain black */
   login_glows_draw();
 }
 static void draw(void) {
   login_glows_draw();
   int rtl = app_rtl();
+  { static char wu[1100]; if (!wu[0]) snprintf(wu, sizeof wu, "file://%s/wordmark.png", plat_asset_dir()); /* OUSWISFLIX: the wordmark at the page's top corner */
+    float asp = 0; GLuint wt = img_get(wu, 400, 54, &asp); float wh = 54, ww = asp > 0 ? wh * asp : 400; if (wt) gfx_image(wt, rtl ? SB_W - 64 - ww : 64, 44, ww, wh, 0, WHITE_A(255), 0, 0, 1, 1); }
   /* the box: QR half | divider | form half, centred */
   float h2 = text_line_height(40), qrH = h2 + 10 + text_line_height(24) + 26 + 300 + 20 + text_line_height(46) + (L.stat[0] ? 14 + text_line_height(24) : 0);
   float lin = 18 * 2 + text_line_height(28), fH = h2 + 22 + lin + 16 + lin + 16 + 10 + (16 * 2 + text_line_height(29)) + 16 + 28;

@@ -275,6 +275,14 @@ int main(int argc, char **argv) {
   gl_config(getenv("SB_GLCFG") ? atoi(getenv("SB_GLCFG")) : 0); /* 0 RGBA8, 1 RGB8 (no alpha), 2 RGB565: which surface the compositor takes without a copy */
   store_init(plat_data_dir()); /* before the window: the drawing size is a setting */
 #ifdef SB_ANDROIDTV
+  { /* OUSWISFLIX: a test build's settings handed over by its Java side in a file as well (data/test.env: written only by a
+       debug or test build, removed otherwise), set here in case Android's setenv did not reach this part */
+    char tp[1100]; snprintf(tp, sizeof tp, "%s/test.env", plat_data_dir()); FILE *tf = fopen(tp, "rb");
+    if (tf) { char b[2048]; size_t n = fread(b, 1, sizeof b - 1, tf); fclose(tf); b[n] = 0; int k = 0;
+      for (char *sv = NULL, *kv = strtok_r(b, ";\n\r", &sv); kv; kv = strtok_r(NULL, ";\n\r", &sv)) { char *eq = strchr(kv, '='); if (!eq || eq == kv) continue; *eq = 0; setenv(kv, eq + 1, 1); k++; }
+      fprintf(stderr, "[dev] test settings from the file: %d (skip sign-in: %s)\n", k, getenv("SB_SKIP_LOGIN") ? "yes" : "no"); } }
+#endif
+#ifdef SB_ANDROIDTV
   { /* a start that dies in its first seconds (a TV whose driver refuses something new) leaves this mark behind: the next
        start then skips what the start added lately (the GPU's measures, Android's own picture decoder) and says so */
     snprintf(atvStartMark, sizeof atvStartMark, "%s/starting", plat_data_dir()); snprintf(atvStartMarkJ, sizeof atvStartMarkJ, "%s/starting.java", plat_data_dir()); FILE *f = fopen(atvStartMark, "r"); atvSafeStart = f != NULL; if (f) fclose(f);
