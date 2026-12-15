@@ -32,6 +32,7 @@
 #include "screens/tasteoffer.h"
 #include "screens/player.h"
 #include "screens/lib.h"
+#include "core/json.h" /* (OUSWISFLIX: the banner reads a title's place) */
 
 #define MAXROWS 128 /* every installed catalog has its row (the answers' tokens carry the row in 7 bits) */
 #define FEAT_ROW (MAXROWS - 1) /* a token's row for a spotlight title */
@@ -100,6 +101,8 @@ static struct { int on, pending, fromSet, cat, inCard, sel, confirm, arr, picked
 static void home_size_tick(float dt);
 static void st_rest_ring(float x, float y, float w, float h, float r, int ring);
 static int arrSnap;
+static struct { int on, btn; Tween k; char id[SB_ID]; Item it; } HB; /* OUSWISFLIX: Home's banner (hb_draw) */
+static int hb_layout(void); static const Item *hb_item(Board *b); static int hb_key(Board *b, int k);
 static int editing(const Board *b) { return b->kind == 0 && (ED.arr || ED.ak.v > 0.001f); } /* (Arrange rows showing) */
 static int focusOn(Board *b) { return cur() == b && !topNav.active && !spotOn(b) && !(b->kind == 0 && ED.on); } /* (the studio open: Home's focus rests where it is, a quiet ring) */
 #define RD_D 178.0f /* a live badge's diameter */
@@ -1204,6 +1207,7 @@ static void board_enter_k(Board *b) {
   for (int i = 0; i < b->n; i++) { slide_row(&b->rows[i]); tween_set(&b->rows[i].off, b->rows[i].off.to); }
   tween_set(&b->hostY, 0); b->fastBg = 1; hero_soon(b, 70);
   if (b->kind == 0) LS.snap = 1; /* (the layouts' pages where they stand, never gliding from where they were) */
+  if (b->kind == 0 && hb_layout()) { HB.on = 1; HB.btn = 0; tween_set(&HB.k, 1); } /* OUSWISFLIX: Home opens on its banner */
 }
 static void board_leave(void) {
   for (int i = 0; i < 2; i++) { Board *b = &boards[i]; if (cur() == b) continue; /* another board: the last title leaves at once (its own will fade in) */
@@ -1257,6 +1261,7 @@ static int board_key(Board *b, int k) {
     if (k == K_UP) { topnav_focus(); return 1; } /* (For you: its moments first, in fy_key) */
     if (k == K_OK) { const Item *it = focused_of(b); if (it) { if (FY.on && !FY.trail) taste_row_opened(it->id); app_open_item(it); } return 1; }
     return k != K_BACK; }
+  if (b->kind == 0 && hb_layout() && hb_key(b, k)) return 1; /* (OUSWISFLIX: the banner) */
   if (!b->n || b->rowIdx >= b->n) { if (k == K_UP) topnav_focus(); return 1; }
   if (b->rows[b->rowIdx].filt && filt_key(b, k)) return 1;
   if (k == K_BACK && b->kind == 1 && b->rows[b->rowIdx].filt) { topNav.idx = !strcmp(FL.type, "series") ? NAV_DISC : NAV_MOV; topnav_focus(); return 1; } /* Back on the strip: up to the bar, on Discover's own tab */
@@ -1264,7 +1269,7 @@ static int board_key(Board *b, int k) {
   if (k == K_RIGHT) move_h(b, 1);
   else if (k == K_LEFT) move_h(b, -1);
   else if (k == K_DOWN) { int n = first_visible_row(b, b->rowIdx + 1, 1); if (n >= 0) { grid_carry(b, b->rowIdx, n); uf_carry(b, b->rowIdx, n); b->rowIdx = n; hero_soon(b, hs_ms(b)); disc_more(b); } else nudge_start(&r->nudge, K_DOWN); }
-  else if (k == K_UP) { int n = first_visible_row(b, b->rowIdx - 1, -1); if (n >= 0) { grid_carry(b, b->rowIdx, n); uf_carry(b, b->rowIdx, n); b->rowIdx = n; hero_soon(b, hs_ms(b)); } else if (b->kind == 1) { b->featOn = 1; hero_soon(b, hs_ms(b)); feat_arm(b); } else topnav_focus(); }
+  else if (k == K_UP) { int n = first_visible_row(b, b->rowIdx - 1, -1); if (n >= 0) { grid_carry(b, b->rowIdx, n); uf_carry(b, b->rowIdx, n); b->rowIdx = n; hero_soon(b, hs_ms(b)); } else if (b->kind == 1) { b->featOn = 1; hero_soon(b, hs_ms(b)); feat_arm(b); } else if (hb_layout() && hb_item(b)) { HB.on = 1; HB.btn = 0; sound_focus(); } else topnav_focus(); } /* (OUSWISFLIX: up from the first row, the banner) */
   else if (k == K_OK) { const Item *it = focused_of(b); if (it) app_open_item(it); }
   else if (k == K_BACK && b->kind == 1 && r->grid) { int f = 0; while (f < b->n && !b->rows[f].filt) f++; if (f >= b->n) return 0; /* Discover's grid: Back goes to its top, the first pill (Back there: the bar) */
     b->rowIdx = f; b->rows[f].col = 0; hero_soon(b, hs_ms(b)); }
@@ -1276,7 +1281,7 @@ static int board_key(Board *b, int k) {
 static int edit_key(Board *b, int k);
 static int key_home(int k) { if (ED.on) return edit_key(&boards[0], k); return board_key(&boards[0], k); } /* (the studio open: every key is its own) */
 static int key_disc(int k) { return board_key(&boards[1], k); }
-static const Item *focused_cur(void) { Board *b = cur(); if (b && b->kind == 1 && FY.focus) return NULL; /* (For you's moment pill: OK is its own) */ return b && !(b->kind == 0 && ED.on) ? focused_of(b) : NULL; } /* (the studio: no card menu) */
+static const Item *focused_cur(void) { Board *b = cur(); if (b && b->kind == 1 && FY.focus) return NULL; if (b && b->kind == 0 && HB.on && hb_layout()) return NULL; /* (OUSWISFLIX: the banner's buttons take OK) */ /* (For you's moment pill: OK is its own) */ return b && !(b->kind == 0 && ED.on) ? focused_of(b) : NULL; } /* (the studio: no card menu) */
 /* the pointer on a card: the highlight moves there, the row follows as for the arrows */
 static void card_focus(int r, int c) { Board *b = cur(); if (!b || r >= b->n || (b->kind == 0 && ED.on)) return; Row *row = &b->rows[r]; if (c >= row->items.n) return; int was = topNav.active; if (!was && !spotOn(b) && r == b->rowIdx && c == row->col) return;
   if (!b->ptrHold) { b->ptrHold = 1; b->holdRow = spotOn(b) ? -1 : b->rowIdx; } /* pointed at: highlighted where it is, nothing slides or scrolls under the hand */
@@ -1727,7 +1732,7 @@ static void lay_tick(Board *b, float dt) {
       if (!same && LS.ciRow >= 0 && LS.ciRow < b->n && base >= 0 && !LS.snap) { LS.ciFrom = LS.ciRow; LS.ciDir = base > LS.ciRow ? 1 : -1; LS.ciAt = now; } else LS.ciFrom = -1;
       LS.ciRow = base; snprintf(LS.ciKey, sizeof LS.ciKey, "%s", key); } }
   else if (ly == LY_UNFOLD) { /* the focused row's card opens on the stage (170), the one it leaves folds; the page moves with them */
-    int stage = ov ? -1 : base, run = LS.ufA.on && !LS.snap; /* (run: a row change while the last one still glides) */
+    int stage = ov || (b->kind == 0 && HB.on && hb_layout()) ? -1 : base, run = LS.ufA.on && !LS.snap; /* (OUSWISFLIX: the banner focused: every row compact) */ /* (run: a row change while the last one still glides) */
     for (int i = 0; i < b->n; i++) { Row *r = &b->rows[i]; float t = i == stage ? 1 : 0;
       if (!r->ukSet || LS.snap || (t > 0 && r->uk.v < 0.02f)) tween_set(&r->fc, (float)r->col); /* (a row opening: its card opens where it is) */
       else if (t > 0 && r->fc.to != (float)r->col) tween_to(&r->fc, (float)r->col, UF_T_COL, r->off.on && r->off.t <= dt * 1.5f ? r->off.ease : UF_EASE(r->fc.on || r->off.on)); /* (along the row: the unit goes to the next card, on the curve its row's scroll just took) */
@@ -1773,8 +1778,61 @@ static void ci_draw(Board *b, float A) {
     float cx = rtl ? SB_W - 48 - tw - 22 : 48 + tw + 22; gfx_scale_push(1.35f, 1.35f, cx, 1048 - 9); chev_draw(cx, 1048 - 9, -0.5f, 0, WHITE_A(115)); gfx_scale_pop(); }
   gfx_opacity_pop(); }
 /* Unfold: every row in its place (under the bar; a row folding away fades in its last 80 px going under it) */
+/* ---- OUSWISFLIX: the banner above Home's rows (Unfold): a rounded card of the featured title, its picture shaded
+   from its start side and its foot, its logo, its facts, two lines of its words, and two buttons, Play and More info.
+   The remote stops on it (Home opens there): Left / Right between the buttons, OK takes one, Down goes to the rows,
+   Up to the top bar. While the rows have the focus it has gone up out of the page ---- */
+#define HB_X 48.0f
+#define HB_Y 112.0f
+#define HB_H 560.0f
+#define HB_R 18.0f
+#define HB_PUSH 600.0f /* the rows lower this far while it shows */
+static int hb_layout(void) { return style_shown() == LY_UNFOLD && home_edit_available() && !home_rows_only(); }
+static const Item *hb_item(Board *b) { /* the featured title: the first of Home's catalog rows that came with a picture */
+  for (int i = 0; i < b->n; i++) { const Row *r = &b->rows[i]; if (!r->hasDef || !r->items.n || r->round) continue;
+    for (int c = 0; c < r->items.n && c < 3; c++) { const Item *it = &r->items.items[c]; if (it->background[0] && !live_type(it->type)) { if (strcmp(HB.id, it->id)) { snprintf(HB.id, sizeof HB.id, "%s", it->id); HB.it = *it; } return &HB.it; } } }
+  return HB.id[0] ? &HB.it : NULL; }
+static void hb_play(const Item *it) { /* Play: as Play from Home (a film its best stream; a series the episode it is at, else its page plays it) */
+  if (strcmp(it->type, "series")) { player_choose_best(it->type, it->id, it->id); return; }
+  const cJSON *st = js_obj(lib_get(it->id), "state"); const char *v = st && js_num(st, "timeOffset", 0) > 0 ? js_str(st, "video_id", "") : "";
+  if (v[0] && strcmp(v, it->id)) { player_choose_best(it->type, it->id, v); return; }
+  DetailParams p; memset(&p, 0, sizeof p); p.it = *it; p.playNow = 1; app_go(SCR_DETAIL, &p, 0); }
+static void hb_info(const Item *it) { DetailParams p; memset(&p, 0, sizeof p); p.it = *it; app_go(SCR_DETAIL, &p, 0); }
+static int hb_key(Board *b, int k) { /* 1: the banner took the key */
+  if (!HB.on) return 0; const Item *it = hb_item(b); k = app_mirror_key(k);
+  if (k == K_LEFT || k == K_RIGHT) { int n = k == K_RIGHT ? 1 : 0; if (n != HB.btn) { HB.btn = n; sound_focus(); } else nudge_start(&b->nudge, k); return 1; }
+  if (k == K_OK) { if (it) { if (HB.btn == 0) hb_play(it); else hb_info(it); } return 1; }
+  if (k == K_DOWN) { int n = first_visible_row(b, 0, 1); if (n >= 0) { HB.on = 0; b->rowIdx = n; hero_soon(b, hs_ms(b)); sound_focus(); } return 1; }
+  if (k == K_UP || k == K_BACK) { topnav_focus(); return 1; }
+  return 1; }
+static void hb_draw(Board *b, float A) {
+  float k = HB.k.v; if (k <= 0.003f || A <= 0.003f) return; const Item *it = hb_item(b); if (!it) return;
+  int rtl = app_rtl(), al = rtl ? ALIGN_RIGHT : ALIGN_LEFT, foc = HB.on && !topNav.active; float x = HB_X, w = SB_W - 2 * HB_X, y = HB_Y - (1 - k) * (HB_H + HB_Y), h = HB_H;
+  gfx_opacity_push(A * k);
+  gfx_rrect(x, y, w, h, HB_R, RGB(32, 32, 32));
+  { float asp = 0; GLuint t = img_get(it->background, (int)w, (int)h, &asp); if (t && asp > 0) { float u0, v0, u1, v1; img_cover_uv(asp, w / h, 0, &u0, &v0, &u1, &v1); gfx_image(t, x, y, w, h, HB_R, WHITE_A(255), u0, v0, u1, v1); } }
+  if (rtl) gfx_rrect_h(x + w * 0.35f, y, w * 0.65f, h, HB_R, BLACK_A(0), BLACK_A(215)); else gfx_rrect_h(x, y, w * 0.65f, h, HB_R, BLACK_A(215), BLACK_A(0)); /* the words' side shaded */
+  gfx_rrect_v(x, y + h * 0.45f, w, h * 0.55f, HB_R, BLACK_A(0), BLACK_A(170)); /* and the foot */
+  gfx_ring(x, y, w, h, HB_R, 1, WHITE_A(foc ? 60 : 24));
+  float pad = 56, tx = rtl ? x + w - pad : x + pad, TW = w * 0.46f, by = y + h - pad - 64; /* the buttons' top */
+  /* the words, from the buttons up: two lines of description, the facts, the logo (or the name) */
+  float dy = by - 26 - 2 * 38; { int n = text_wrap_count(it->description, TW, 2, 28, 400, 0); if (n > 2) n = 2; if (n > 0) text_draw_wrapped(it->description, tx, by - 26 - n * 38, TW, n, 28, 400, WHITE_A(235), 0, al, 38); dy = by - 26 - (n > 0 ? n : 0) * 38; }
+  float fy = dy - 14 - text_line_height(26); if (it->metaLine[0]) text_draw(it->metaLine, tx, fy, 26, 600, WHITE_A(230), 0, TW, al); else fy = dy;
+  { char lu[512]; logo_src(it, lu, sizeof lu); float lw, lh; GLuint lt; float ly;
+    if (lu[0] && !img_failed(lu) && logo_fit(lu, 560, 170, &lw, &lh, &lt)) { ly = fy - 20 - lh; gfx_image(lt, rtl ? tx - lw : tx, ly, lw, lh, 0, WHITE_A(255), 0, 0, 1, 1); }
+    else { ly = fy - 20 - 2 * 70; text_draw_wrapped(it->name, tx, ly, TW, 2, 64, 800, WHITE_A(255), -1.2f, al, 70); } }
+  /* the buttons: Play and More info, pills; the focused one white with dark words */
+  const char *lb[2] = { T("Play"), T("More info") }, *ic[2] = { "play", "info" }; float bx = tx;
+  for (int i = 0; i < 2; i++) { float bw = 40 + 34 + 14 + text_width(lb[i], 30, 700, 0) + 44, bh = 64, X = rtl ? bx - bw : bx; int f = foc ? HB.btn == i : i == 0;
+    gfx_rrect(X, by, bw, bh, bh / 2, f ? WHITE_A(255) : RGBA(109, 109, 110, 170)); uint32_t fg = f ? RGB(20, 20, 20) : WHITE_A(255);
+    if (foc && HB.btn == i) gfx_ring(X - 5, by - 5, bw + 10, bh + 10, bh / 2 + 5, 3, WHITE_A(200));
+    float ix = rtl ? X + bw - 40 - 34 : X + 40; icon_draw(ic[i], ix, by + bh / 2 - 17, 34, fg);
+    text_draw(lb[i], rtl ? ix - 14 : ix + 34 + 14, by + bh / 2 - text_line_height(30) / 2.0f, 30, 700, fg, 0, 0, al);
+    bx = rtl ? X - 20 : X + bw + 20; }
+  gfx_opacity_pop(); }
 static void uf_draw(Board *b, float A) {
   int f0 = first_visible_row(b, 0, 1); if (f0 < 0) return; float clipTop = 90, y = uf_top(b, f0); int vis = 0;
+  if (b->kind == 0 && hb_layout()) { tween_to(&HB.k, HB.on || (topNav.active && HB.btn >= 0 && b->rowIdx == f0 && HB.k.to > 0.5f) ? 1 : 0, 0.34f, EASE_CSS_EASE); tween_tick(&HB.k, app_dt()); hb_draw(b, A); y += HB_PUSH * HB.k.v; } /* (OUSWISFLIX: the banner, the rows under it) */
   gfx_clip_push(0, clipTop, SB_W, SB_H - clipTop);
   for (int i = f0; i < b->n; i++) { Row *r = &b->rows[i]; if (!row_on(b, i)) continue; float h = row_h(r), cb = y + cards_dy(r) + card_h(r) + (r->round ? UF_NAMES * RK(r) * (1 - clampf(r->uk.v * 2, 0, 1)) : 0); /* (a live row's foot: under its badges' names, which fade with it, never left floating under the bar) */
     if (y < SB_H && cb > clipTop) { float fa = clampf((cb - clipTop) / 80, 0, 1); if (fa > 0.003f) row_put(b, r, i, y, A * fa, vis++); }
