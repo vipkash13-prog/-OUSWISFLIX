@@ -51,7 +51,7 @@ fetch() { # url file sha256 (every download pinned by its checksum)
 fetch https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.2/mbedtls-3.6.2.tar.bz2 "$ORIGIN_BUILD/src/mbedtls-3.6.2.tar.bz2" 8b54fb9bcf4d5a7078028e0520acddefb7900b3e66fec7f7175bb5b7d85ccdca
 fetch https://curl.se/download/curl-8.11.1.tar.xz "$ORIGIN_BUILD/src/curl-8.11.1.tar.xz" c7ca7db48b0909743eaef34250da02c19bc61d4f1dcedd6603f109409536ab56
 if [ ! -f "$ORIGIN_BUILD/mac/SDL2-2.30.12/CMakeLists.txt" ]; then
-  fetch https://github.com/libsdl-org/SDL/releases/download/release-2.30.12/SDL2-2.30.12.tar.gz "$ORIGIN_BUILD/src/SDL2-2.30.12.tar.gz" ac356ea42a6d0ff4e4ffe5a8dcb8a2a3e3ae6c18d23dd66ee5d1e9d2e9aa1e73
+  fetch https://github.com/libsdl-org/SDL/releases/download/release-2.30.12/SDL2-2.30.12.tar.gz "$ORIGIN_BUILD/src/SDL2-2.30.12.tar.gz" ac356ea55e8b9dd0b2d1fa27da40ef7e238267ccf9324704850d5d47375b48ea
   tar -xzf "$ORIGIN_BUILD/src/SDL2-2.30.12.tar.gz" -C "$ORIGIN_BUILD/mac"
 fi
 
