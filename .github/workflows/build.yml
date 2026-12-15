@@ -72,6 +72,8 @@ jobs:
   emulator:
     needs: apk
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
@@ -93,6 +95,17 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash tools/ouswisflix/emu-test.sh "$(ls dist/*debug.apk | head -1)" shots
+      - name: صور الشاشات إلى فرع ci-shots
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d shots ] || exit 0
+          mkdir -p pub && for f in shots/*.png; do [ -f "$f" ] && convert "$f" -resize 1280x720 -quality 82 "pub/$(basename "${f%.png}").jpg"; done
+          cp shots/*-logcat.txt pub/ 2>/dev/null || true
+          cd pub && git init -q -b ci-shots && git config user.name ci && git config user.email ci@users.noreply.github.com
+          echo "run ${{ github.run_id }} · ${{ github.sha }}" > RUN.txt && git add -A && git commit -qm "صور تشغيل ${{ github.run_id }}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" ci-shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:

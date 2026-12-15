@@ -31,6 +31,7 @@ walk() { # tag
   key BACK 2; shot "$t-11-after-back"
   if alive; then echo "$t: the app is running after the walk"; else echo "error: $t: the app is not running after the walk"; fail=1; fi
   adb logcat -d > "$OUT/$t-logcat.txt" 2>/dev/null
+  echo "---- $t: the app's log (last lines) ----"; grep -E "StremioOrigin|SDL|io.ouswis.flix|AndroidRuntime|DEBUG  |libc  |ActivityManager: (Start|Kill|Process)|ActivityTaskManager: (START|Displayed)" "$OUT/$t-logcat.txt" | tail -80 | cut -c1-240; echo "----"
   if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT/$t-logcat.txt" | grep -v "SB_JAVA" | head -5; then echo "error: $t: a crash in the log"; fail=1; fi
 }
 
