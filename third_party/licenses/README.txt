@@ -15,3 +15,5 @@ Android TV app (the APK) also ships:
 - libsbprev.so: seek previews, FFmpeg 7.1.1 with only its H.264 and HEVC decoders (LGPL 2.1 or later, ffmpeg-LGPL-2.1.txt),
   unmodified, built by tools/androidtv/build-prev.sh; a shared library of its own, so it can be rebuilt and replaced.
 The app itself is GPL-3.0.
+OUSWISFLIX: a modified version of Stremio Origin for Android TV (github.com/stremio-origin/androidtv), GPL-3.0 like it;
+  its complete source and the changes are at github.com/vipkash13-prog/-OUSWISFLIX. The OUSWISFLIX name, logo and icon are its own.
