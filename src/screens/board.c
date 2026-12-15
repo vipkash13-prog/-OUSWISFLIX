@@ -136,7 +136,8 @@ static int LY(const Row *r) { return r->home ? style_shown() : 0; } /* (the layo
 #define UF_NAMES 62.0f /* a compact badge's name under it: two lines of 20 at most */
 #define UF_SW 240.0f   /* the unit (a poster's picture is made at 240x360: the card's and the unit's the same one) */
 #define UF_SH 360.0f
-#define UF_UW 1180.0f
+#define UF_UW 640.0f /* OUSWISFLIX: the opened card is its 16:9 picture alone (its words under it), as a streaming service's TV rows */
+#define UF_WORDS 150.0f /* OUSWISFLIX: the room under the opened card for its facts and words */
 #define UF_AW 640.0f
 #define UF_NW 480.0f   /* a 16:9 row grown: its cards 480x360, their landscape picture cover-cropped (one whole card and the next one's start beside the unit, the unit at its first or second place) */
 #define UF_T_ROW 0.41f /* Unfold's motion (its note: uf_row_draw; times before the app's speed, 0.83: 0.34 s seen): a row up or down, the row arrived at growing and opening its card, the one left shrinking, the page gliding: one clock; */
@@ -175,7 +176,7 @@ static float GK(const Row *r) { float c = RK(r); return c < 1 ? c - (c - (1 - (1
    others 20) */
 static float cards_dy(const Row *r) { int ly = LY(r); if (!ly) return r->grid ? 18 : 18 * GK(r) + text_line_height(title_px(r)) + 26 * GK(r); return BL(tpx_f(r)) + (ly == LY_CINEMA ? 22 : 20) * RK(r); }
 static float row_h(const Row *r) { if (r->filt) return FILT_H; if (r->grid) return 18 + card_h(r) + 34; int ly = LY(r);
-  if (ly) { float k = RK(r), band = ly == LY_CINEMA ? CI_H * k : uf_band(r) * k + (r->round ? (ly == LY_UNFOLD ? UF_NAMES : 40) * k * (1 - clampf(r->uk.v * 2, 0, 1)) : 0); /* (a compact badge: its name under it, its room closing as the row opens) */
+  if (ly) { float k = RK(r), band = ly == LY_CINEMA ? CI_H * k : uf_band(r) * k + UF_WORDS * k * uf_u(r) /* (OUSWISFLIX: the opened card's words under it) */ + (r->round ? (ly == LY_UNFOLD ? UF_NAMES : 40) * k * (1 - clampf(r->uk.v * 2, 0, 1)) : 0); /* (a compact badge: its name under it, its room closing as the row opens) */
     float after = ly == LY_UNFOLD ? 66 * k - BL(26 * k) : 60 * k - BL(30 * k); /* (the foot of the cards to the next title's baseline: Cinema 60, Unfold 66) */
     return (cards_dy(r) + band + after) * (r->closing || r->opening ? r->hk : 1); }
   return (18 * GK(r) + text_line_height(title_px(r)) + 26 * GK(r) + card_h(r) + 34 * GK(r) + (r->round ? 44 * RK(r) : 0)) * (r->closing || r->opening ? r->hk : 1); } /* (a live badge: its name under it) */ /* (a row closing: its height goes as the ones under it move up) */
@@ -490,7 +491,7 @@ static void on_feat(ItemList *l, int cached, void *ud) {
 #define FY_TOP (TREND_Y + 84)
 #define FY_PUSH 102.0f      /* how much lower the strip and the grid sit while the shelf shows */
 #define FY_X0 48.0f        /* the shelf's first poster, from the start edge (Unfold's) */
-#define FY_UW UF_UW        /* a poster unfolded: Unfold's unit, 1180 wide */
+#define FY_UW 1180.0f      /* a poster unfolded: Discover's For you unit, 1180 wide (OUSWISFLIX: Unfold's own is narrower now) */
 static uint32_t acc_light(void);
 static float hl_over(float hx, float hw, float x, float w);
 static int logo_fit(const char *u, float maxW, float maxH, float *w, float *h, GLuint *t);
@@ -2057,24 +2058,13 @@ static void uf_unit(Board *b, Row *r, int ri, int ci, float cy, int active) {
   if (melt) uf_melt(ax, aw, cy, uh, fw, gap, R, pc, rtl); /* (a channel's side into the panel) */
   gfx_rrect_v(ux, cy, uw, uh * 0.5f, R, WHITE_A(10), WHITE_A(0)); /* (a little light from above, over picture and glass alike: one surface, no step at the seam) */
   /* the words: the title's, once the hero has it (they fade in with it), in the panel from x 724 */
-  if (b->heroSet && !strcmp(b->view.id, it->id) && u > 0.6f) { HeroView *v = &b->view; HeroLay *hl = hero_lay(b); float ha = b->heroA.v * sstep(0.6f, 1, u) * sstep(1140 * s, 1178 * s, uw), tx = rtl ? ux + uw - 676 * s : ux + 676 * s; /* (the row it is leaving keeps its words while they fade) */
-    float in = (1 - b->heroA.v) * (b->heroA.to > 0.5f && app_now() - LS.ufAt < 1.2 ? 1 : 0), /* (only after a move: words that change later, better details arriving, fade in place) */ wx = ri == b->rowIdx ? (rtl ? -1 : 1) * LS.ufDir * 16 * in : 0, wy = ri == b->rowIdx && !LS.ufDir ? 10 * in : 0; /* (coming in: from the side the focus came, or rising a little as the row opens; going out they stay put) */
-    if (ha > 0.003f) { gfx_clip_push(ux, cy, uw, uh); gfx_opacity_push(ha); gfx_offset_push(wx, wy); gfx_scale_push(s, s, tx, cy); /* (unscaled from here: the panel's own numbers) */
-      float nx = 0; /* (a channel's name on two lines: what is under it that much lower) */
-      if (chan) { int px = text_width(v->name, 52, 800, -1.2f) > 470 ? 40 : 52, nl = text_wrap_count(v->name, 470, 2, px, 800, -1.2f); float my = 56 - BL(22) + cy - 8, mw = chan_mark(v, tx, my, 1.0f, 1, uf_panel(b)); /* (LIVE, Checking… or Off air: on one line over the name, never reaching into it) */
-        if (!all) { char cb[96]; if (chan_cat(v->id, cb, sizeof cb)[0]) text_draw(cb, rtl ? tx - mw - 18 : tx + mw + 18, my + 18 - text_line_height(22) / 2.0f, 22, 500, WHITE_A(175), 0.3f, 300, al); } /* (where it comes from, beside it, as the Classic hero has it) */ /* its name whole: smaller and on two lines when it is long, never cut at the panel's edge */
-        if (nl > 1) { text_draw_wrapped(v->name, tx, cy + 126 - 52 * 1.1f, 470, 2, px, 800, WHITE_A(255), -1.2f, al, px * 1.1f); nx = px * 1.1f * 2 - 52 * 1.1f; } else text_draw(v->name, tx, cy + 126 - px * 1.1f, px, 800, WHITE_A(255), -1.2f, 470, al); }
-      else { float kb = 126 - head_h(b, 470, 80, 52) - 12; if (kb > 56) kb = 56; if (b->kickU[0]) text_draw(b->kickU, tx, cy + kb - BL(22), 22, 700, WHITE_A(190), 2.0f, 470, al); head_draw(b, tx, cy + 126, 470, 80, 52, 1, 1); } /* (on 56, higher over a tall logo) */
-      facts_draw(b, &hl->mpL, tx, cy + 174 + nx - BL(24), 24, WHITE_A(225), 470, 0);
-      if (all) { int tot = 0, nc = live_catalogs(); for (int c = 0; c < nc; c++) { int n = live_catalog(c, NULL, NULL); if (n > 0) tot += n; } /* All channels: what it is and what is in it, where a title's description stands */
-        int dn = text_wrap_count(T("All your live add-ons, in one place."), 470, 2, 22, 400, 0); text_draw_wrapped(T("All your live add-ons, in one place."), tx, cy + 194 - 4, 470, 2, 22, 400, WHITE_A(205), 0, al, 28);
-        if (tot > 0) { char nb[16], cb[16], line[160]; snprintf(nb, sizeof nb, "%d", tot); snprintf(cb, sizeof cb, "%d", nc); snprintf(line, sizeof line, "%s  \xc2\xb7  %s", T1("{n} channels", "n", nb), nc == 1 ? T("1 catalog") : T1("{n} catalogs", "n", cb)); text_draw(line, tx, cy + 194 - 4 + (dn > 0 ? dn : 1) * 28 + 12, 22, 500, WHITE_A(160), 0, 470, al); } }
-      int pl = play_pill(b);
-      float pTop = 360 - 20 - play_h(24); int mxl = pl ? (int)((pTop - 16 - 190) / 28) : 4; if (mxl > 4) mxl = 4; if (mxl < 1) mxl = 1;
-      if (!chan && v->desc[0]) { int dn; const char *dd = desc_fit(v->desc, 470, mxl, 22, &dn); text_draw_wrapped(dd, tx, cy + 194 - 4, 470, dn, 22, 400, WHITE_A(205), 0, al, 28); } /* (never cut mid-text: desc_fit) */
-      if (pl) play_line(b, &b->viewIt, tx, cy + pTop, 24, 1, al); /* (at the glass's foot) */
-      else if (b->vLeft[0] && !chan && !r->wide) text_draw(b->vLeft, tx, cy + 336 - BL(22), 22, 600, WHITE_A(200), 0, 470, al);
-      gfx_scale_pop(); gfx_offset_pop(); gfx_opacity_pop(); gfx_clip_pop(); } }
+  if (b->heroSet && !strcmp(b->view.id, it->id) && u > 0.6f) { HeroView *v = &b->view; HeroLay *hl = hero_lay(b); float ha = b->heroA.v * sstep(0.6f, 1, u); /* OUSWISFLIX: the title's logo on its picture, its facts and words under the card */
+    if (ha > 0.003f) { gfx_opacity_push(ha); float pad = 22 * s, lx = rtl ? ux + uw - pad : ux + pad, bx = rtl ? ux + uw : ux, ty = cy + uh + 20;
+      if (!chan) { gfx_clip_push(ux, cy, uw, uh); gfx_rrect_v(ux, cy + uh * 0.5f, uw, uh * 0.5f, R, BLACK_A(0), BLACK_A(175)); head_draw(b, lx, cy + uh - pad, uw * 0.6f, 110 * s, (int)(44 * s), 2, 1); gfx_clip_pop(); }
+      if (chan) text_draw(v->name, bx, ty, 30, 800, WHITE_A(255), -0.6f, uw, al);
+      else facts_draw(b, &hl->mpL, bx, ty, 26, WHITE_A(235), uw, 0);
+      if (!chan && v->desc[0]) { int dn; const char *dd = desc_fit(v->desc, uw, 3, 26, &dn); text_draw_wrapped(dd, bx, ty + 42, uw, dn, 26, 400, WHITE_A(205), 0, al, 34); }
+      gfx_opacity_pop(); } }
   if (active) { if (ED.rest.v > 0.003f) st_rest_ring(ux, cy, uw, uh, R, 1); else gfx_ring_out(ux - 4, cy - 4, uw + 8, uh + 8, R + 4, 5, WHITE_A(255)); float hp = app_hold_progress(); if (hp > 0) hold_trace_draw(ux, cy, uw, uh, R, ease_apply(EASE_IN_OUT, hp)); }
   else if (b->kind == 0 && ED.on && ri == b->rowIdx && ci == r->col) st_rest_ring(ux, cy, uw, uh, R, 1); /* (the studio open: resting) */
   gfx_opacity_pop(); }
