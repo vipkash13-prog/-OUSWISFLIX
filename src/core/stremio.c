@@ -193,7 +193,32 @@ static int ox_home_defs(CatalogDef *out, int max) {
     def_set(&out[n++], R[i][0], R[i][1], R[i][2], *ex ? ex : NULL, 1, R[i][4]); }
   return n;
 }
+/* OUSWISFLIX: the Series and Movies pages are Home's own page for one type (its banner, its Top 10, its rows by genre);
+   a genre picked from their Genres menu: that genre's rows alone */
+extern const char *board_home_type(void); extern const char *board_home_genre(void);
+static int ox_type_defs(CatalogDef *out, int max, const char *ty, const char *genre) {
+  int n = 0, sr = !strcmp(ty, "series"); char yr[24], top[160], rat[160], yrp[160], ex[96]; { time_t t = time(NULL); struct tm tm; localtime_r(&t, &tm); snprintf(yr, sizeof yr, "genre=%d", tm.tm_year + 1900); }
+  snprintf(top, sizeof top, CINEMETA "/catalog/%s/top", ty); snprintf(rat, sizeof rat, CINEMETA "/catalog/%s/imdbRating", ty); snprintf(yrp, sizeof yrp, CINEMETA "/catalog/%s/year", ty);
+  if (genre && *genre) { snprintf(ex, sizeof ex, "genre=%s", genre);
+    if (n < max) def_set(&out[n++], "Popular", ty, top, ex, 1, sr ? "oxs_gp" : "oxm_gp");
+    if (n < max) def_set(&out[n++], "Top Rated", ty, rat, ex, 1, sr ? "oxs_gr" : "oxm_gr");
+    return n; }
+  if (n < max) def_set(&out[n++], sr ? "Top 10 Series Today" : "Top 10 Movies Today", ty, top, NULL, 1, sr ? "oxs_top10" : "oxm_top10");
+  if (n < max) def_set(&out[n++], "New Releases", ty, yrp, yr, 1, sr ? "oxs_new" : "oxm_new");
+  if (n < max) def_set(&out[n++], "Top Rated", ty, rat, NULL, 1, sr ? "oxs_rated" : "oxm_rated");
+  static const char *const GM[] = { "Action", "Comedy", "Drama", "Thriller", "Animation", "Crime", "Sci-Fi", "Horror", "Romance", "Family", "Documentary" };
+  static const char *const GS[] = { "Drama", "Comedy", "Crime", "Action", "Animation", "Mystery", "Sci-Fi", "Thriller", "Documentary", "Reality-TV", "Family" };
+  const char *const *G = sr ? GS : GM; for (int i = 0; i < 11 && n < max; i++) { char key[32], k2[32]; snprintf(ex, sizeof ex, "genre=%s", G[i]); snprintf(k2, sizeof k2, "%s", G[i]); for (char *q = k2; *q; q++) if (*q == '-') *q = '_'; snprintf(key, sizeof key, "ox%c_g_%s", sr ? 's' : 'm', k2);
+    def_set(&out[n++], G[i], ty, top, ex, 1, key); }
+  return n;
+}
+int sb_home_typed; /* set by Home's board while it makes its own rows (the launcher's rows and live TV always Home's) */
 int sb_home_defs(CatalogDef *out, int max) {
+  { const char *ty = sb_home_typed ? board_home_type() : ""; if (*ty) { int n = ox_type_defs(out, max, ty, board_home_genre()), k = n; if (*board_home_genre()) return n;
+      int m = board_defs(out + n, max - n, 0); /* the installed catalogs of that type after its own rows */
+      for (int i = 0; i < m; i++) { if (strcmp(out[n + i].type, ty)) continue; int dup = 0; for (int j = 0; j < k && !dup; j++) dup = !strcmp(out[j].path, out[n + i].path) && !strcmp(out[j].extra, out[n + i].extra);
+        if (!dup) { if (n + i != k) out[k] = out[n + i]; k++; } }
+      return k; } }
   int n = ox_home_defs(out, max), k = n;
   { int m = board_defs(out + n, max - n, 0); /* the installed catalogs, those the rows above already ask left out */
     for (int i = 0; i < m; i++) { int dup = 0; for (int j = 0; j < k && !dup; j++) dup = !strcmp(out[j].path, out[n + i].path) && !strcmp(out[j].extra, out[n + i].extra);
@@ -296,6 +321,7 @@ int sb_disc_genres(char (*out)[48], int max, const char *type) {
 void sb_meta_line(const cJSON *m, char *out, size_t cap) {
   const char *rel = js_str(m, "releaseInfo", NULL); char yr[32] = ""; if (rel && *rel) copy_str(yr, sizeof yr, rel); else { double y = js_num(m, "year", 0); if (y) snprintf(yr, sizeof yr, "%d", (int)y); else copy_str(yr, sizeof yr, js_str(m, "year", "")); }
   const char *rt = js_str(m, "runtime", ""); const cJSON *ir = cJSON_GetObjectItemCaseSensitive(m, "imdbRating"); char irs[16] = "";
+  char rtb[32]; { int mn = sb_runtime_min(rt); if (mn) { sb_fmt_runtime(mn, rtb, sizeof rtb); rt = rtb; } } /* OUSWISFLIX: "175 min" in the app's language (2 س 55 د) */
   if (cJSON_IsNumber(ir)) snprintf(irs, sizeof irs, "%.1f", ir->valuedouble); else if (cJSON_IsString(ir) && ir->valuestring[0]) copy_str(irs, sizeof irs, ir->valuestring);
   snprintf(out, cap, "%s%s%s%s%s%s", yr, (*yr && (*rt || *irs)) ? "   " : "", rt, (*rt && *irs) ? "   " : "", *irs ? "IMDb " : "", irs);
 }

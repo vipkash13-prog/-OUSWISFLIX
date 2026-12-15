@@ -12,4 +12,6 @@ typedef void (*RatingCb)(const Rating *r, void *ud);
 void rating_get(const char *type, const char *id, RatingCb cb, void *ud);
 /* the certification as an age: 0 all ages, 7, 12, 13, 16, 18...; -1 when it says none we can read */
 int rating_age(const Rating *r);
+/* OUSWISFLIX: "16+" for an info line, asked for once; "" until known */
+const char *rating_label(const char *type, const char *id);
 #endif

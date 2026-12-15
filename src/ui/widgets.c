@@ -329,7 +329,7 @@ static int card_body(const Item *it, const CardPrep *cp, float x, float y, float
       gfx_rrect(bx, y + 12, tw, th, 11, RGBA(20, 20, 20, 199)); text_draw(cp->left, bx + 13, y + 12 + 5, 22, 700,
  WHITE_A(255), 0.2f, 0, ALIGN_LEFT); }
     if (it->progress > 0) { float bw = w - 28, pw = bw * (it->progress > 1 ? 1 : it->progress); /* inset and rounded, never edge to edge; the accent a touch lighter */
-      gfx_rrect(x + 14, y + h - 13 - 6, bw, 6, 3, WHITE_A(61)); if (pw >= 1) gfx_rrect(app_rtl() ? x + 14 + bw - pw : x + 14, y + h - 13 - 6, pw, 6, 3, col_mix(ACC, 0xffffffffu, 0.2f)); }
+      gfx_rrect(x + 14, y + h - 13 - 6, bw, 6, 3, WHITE_A(61)); if (pw >= 1) gfx_rrect(app_rtl() ? x + 14 + bw - pw : x + 14, y + h - 13 - 6, pw, 6, 3, RGB(0xe5, 0x09, 0x14)); }
   }
   gfx_clip_pop();
   return shown;

@@ -375,7 +375,7 @@ static Screen page = { NULL, NULL, key, tick, draw, NULL, NULL, text_in, origin,
 static struct { int on, landed; double at, landAt; float sx, sy, sd; char id[12]; } X;
 void whos_bar_face(float cx, float cy, float d, float focus) {
   if ((W.choosing && W.chooseAt > 0) || (X.on && !(X.landed && app_now() - X.landAt > 0.48))) return; /* (its own face is on its way there) */
-  const Profile *p = profiles_get(profiles_active()); if (!p) return;
+  const Profile *p = profiles_get(profiles_active()); static Profile plain; if (!p) { plain.seed = 7; plain.pal = 0; p = &plain; } /* OUSWISFLIX: no profiles yet: a plain face */
   /* now and then a look round or a double blink: alive, never moving from its place */
   static double funAt = 14, funGo; static int fun; double now = app_now(); if (now > funAt) { funGo = now; fun ^= 1; funAt = now + 24 + fmod(now * 7.3, 16); }
   float ft = (float)((now - funGo) / 1.3), lx = 0, bl = 0; if (ft >= 0 && ft < 1) { if (fun) lx = sinf(ft * 6.2832f) * 0.9f; else bl = (ft < 0.12f || (ft > 0.3f && ft < 0.42f)) ? 1 : 0; }
