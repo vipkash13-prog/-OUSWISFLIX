@@ -2236,7 +2236,7 @@ void board_bg_face(BgFace *f) {
   static Tween dk; static double at; static int init; double now = app_now(); float dt = at > 0 ? (float)(now - at) : 0; if (dt > 0.1f) dt = 0.1f;
   int st = style_shown(); float wd = SCR == SCR_HOME && st == LY_UNFOLD ? 1.f : 0.f;
   if (!init) { init = 1; tween_set(&dk, wd); } if (now != at) { at = now; tween_to(&dk, wd, 0.32f, EASE_CSS_EASE); tween_tick(&dk, dt); } /* (asked twice in a frame: ticked once) */
-  uint32_t fl = dk.v > 0.002f ? col_mix(LAY_FLAT, lay_theme(&boards[0]), 0.09f) : LAY_FLAT; /* (the flat page itself a shade of the theme) */
+  uint32_t fl = LAY_FLAT; /* (OUSWISFLIX: the page its own black, never a shade of the theme) */
   f->fade = 1 - dk.v; f->flat = (fl & 0x00ffffffu) | ((uint32_t)(dk.v * 255 + .5f) << 24); }
 /* no background trailer behind Unfold (no backdrop) */
 int board_bg_hidden(void) { return SCR == SCR_HOME && style_shown() == LY_UNFOLD; }

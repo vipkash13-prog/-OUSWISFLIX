@@ -1187,7 +1187,7 @@ static Tween glassA; static char glassUrl[1100];
 static void glass_draw(void) {
   static int noGlass = -1; if (noGlass < 0) noGlass = getenv("SB_NOGLASS") != NULL; /* read once */
   if (noGlass) return; /* an experiment: the page without its full-screen layers */
-  int wantGlass = SCR == SCR_LOGIN; /* (Search shares Settings' plain base and its two glows) */
+  int wantGlass = 0; /* OUSWISFLIX: the sign-in page plain black (no picture behind it) */ /* (Search shares Settings' plain base and its two glows) */
   tween_to(&glassA, wantGlass ? 1 : 0, 0.4f, EASE_OUT); tween_tick(&glassA, DT);
   if (!glassUrl[0]) { extern const char *plat_asset_dir(void); snprintf(glassUrl, sizeof glassUrl, "file://%s/splashbg.jpg", plat_asset_dir()); }
   if (glassA.v > 0.001f) { float asp; GLuint t = img_get(glassUrl, 1920, 1080, &asp); if (t) { float u0, v0, u1, v1; img_cover_uv(asp, SB_W / SB_H, 0, &u0, &v0, &u1, &v1); gfx_image(t, 0, 0, SB_W, SB_H, 0, WHITE_A((int)(255 * glassA.v)), u0, v0, u1, v1); } }
@@ -1204,7 +1204,7 @@ static void ambient_draw(void) {
   if (want && !ambIn) { ambIn = 1; if (ambA.v < 0.02f) orbs_place(o, srch, 4); } /* arriving: out of the middle, wide, to their corners */
   if (!want) ambIn = 0;
   tween_to(&ambA, want ? 1 : 0, want ? 0.45f : 0.42f, EASE_CSS_EASE); tween_tick(&ambA, DT);
-  if (ambA.v <= 0.001f) return;
+  if (ambA.v <= 0.001f || 1) return; /* OUSWISFLIX: no coloured glows on Settings, Search or the guide: the page plain */
   /* coming in or going: quick and plain to see; between the two pages: a slow glide; going, they rush in towards the
      middle and spread as they fade, melting into the next page's colours */
   orbs_step(o, (float)DT, srch, want ? 1 : 5, want ? (ambA.v < 0.98f ? 7.5f : 2.6f) : 8.0f);
