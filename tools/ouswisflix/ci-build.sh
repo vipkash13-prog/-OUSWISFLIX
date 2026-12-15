@@ -22,9 +22,10 @@ say() { echo; echo "==== $*"; }
 if [ ! -d "$ANDROID_HOME/ndk/$NDKVER" ]; then
   say "NDK $NDKVER"
   SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-  yes | "$SDKM" --install "ndk;$NDKVER" >/dev/null
+  (yes 2>/dev/null || true) | "$SDKM" --install "ndk;$NDKVER" >/dev/null || true
+  [ -x "$ANDROID_HOME/ndk/$NDKVER/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ] || { echo "error: NDK $NDKVER not installed" >&2; exit 1; }
 fi
-yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;35.0.0" >/dev/null || true
+(yes 2>/dev/null || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;35.0.0" >/dev/null || true
 ln -sfn "$ANDROID_HOME" "$ORIGIN_BUILD/android/sdk"
 # the original scripts name the Mac toolchain folder; on Linux the same tools live in linux-x86_64
 P="$ANDROID_HOME/ndk/$NDKVER/toolchains/llvm/prebuilt"
