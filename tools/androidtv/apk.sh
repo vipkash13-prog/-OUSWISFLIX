@@ -22,7 +22,7 @@ PROPS="$KEYS/tv.properties"
 
 export ANDROID_HOME="$TOOLS/sdk"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
-GRADLE="$TOOLS/gradle-8.11.1/bin/gradle"
+GRADLE="${GRADLE:-$TOOLS/gradle-8.11.1/bin/gradle}"   # (OUSWISFLIX: the build machine may give its own Gradle)
 
 [ -d "$ANDROID_HOME" ] || { echo "error: Android SDK not found at $ANDROID_HOME" >&2; exit 1; }
 [ -x "$GRADLE" ] || { echo "error: Gradle not found at $GRADLE" >&2; exit 1; }
@@ -33,6 +33,7 @@ jdk_major() {
 }
 JDK=""
 for c in \
+  "${JAVA_HOME:-}" \
   "$(brew --prefix openjdk 2>/dev/null || true)/libexec/openjdk.jdk/Contents/Home" \
   "$(brew --prefix openjdk@17 2>/dev/null || true)/libexec/openjdk.jdk/Contents/Home" \
   "$(/usr/libexec/java_home -v 23 2>/dev/null || true)" \
