@@ -1972,8 +1972,13 @@ static void tray_swap_step(void) {
   mo_to(&TM.swA, 1, .18f, C_OUT, 0);
 }
 static int tray_key(int k) {
+  int raw = k; /* (the key as the remote sent it) */
   if (nfx_cards() && (P.tray.zone == 1 || P.tray.zone == 2)) k = app_mirror_key(k); /* OUSWISFLIX: the cards and tabs laid out from the reading start */
-  if (P.tray.onBtn) { if (k == K_OK) close_tray(); else if (k == K_UP) P.tray.onBtn = 0; else if (k == K_LEFT || k == K_RIGHT) { close_tray(); P.bIdx = k == K_RIGHT ? (P.bIdx + 1 < P.nbtn ? P.bIdx + 1 : P.bIdx) : (P.bIdx > 0 ? P.bIdx - 1 : 0); } else if (k == K_BACK) close_tray(); return 1; }
+  if (P.tray.onBtn) { if (k == K_OK) close_tray(); else if (k == K_UP) P.tray.onBtn = 0;
+    else if (raw == K_LEFT || raw == K_RIGHT) { close_tray(); /* OUSWISFLIX: along the buttons' row as the screen shows it (mirrored in Arabic), as without the tray */
+      int pl = btn_pill(P.bIdx), d = app_mirror_key(raw) == K_RIGHT ? 1 : -1, j = P.bIdx + d; while (j >= 0 && j < P.nbtn && btn_pill(j) != pl) j += d;
+      if (j >= 0 && j < P.nbtn) { P.bIdx = j; if (!pl) P.lastIcon = j; } }
+    else if (k == K_BACK) close_tray(); return 1; }
   if (src_tray()) { /* the sources: Left / Right go from tab to tab wherever the focus is; Up from the first stream reaches the tabs */
     if (k == K_LEFT || k == K_RIGHT) { int to = P.tray.tab + (k == K_RIGHT ? 1 : -1); if (to >= 0 && to < P.tray.ntabs) { tray_tab(to); SR.moved = 0; } else nudge_start(&P.nudge, k); return 1; }
     if (k == K_BACK) { if (P.tray.kind == 5) { P.tray.zone = 0; tray_back(); } else close_tray(); return 1; } /* (Back: out at once, from the tabs or the list) */
