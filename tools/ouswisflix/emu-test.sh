@@ -30,6 +30,13 @@ walk() { # tag
   key DPAD_LEFT; shot "$t-09-topbar-left"
   key DPAD_LEFT; key DPAD_CENTER 4; shot "$t-10-search-or-settings"
   key BACK 2; shot "$t-11-after-back"
+  # the other pages from the top bar (its order: the one watching, Search, Settings, Home, Series, Movies, My Space; Arabic: right to left)
+  local fw=DPAD_RIGHT bk=DPAD_LEFT; [ "$t" = ar ] && { fw=DPAD_LEFT; bk=DPAD_RIGHT; }
+  tobar() { for i in 1 2 3 4 5 6; do key DPAD_UP 0.5; done; for i in 1 2 3 4 5 6 7; do key "$bk" 0.5; done; }
+  tobar; key "$fw"; key DPAD_CENTER 4; shot "$t-12-search"; key BACK 2
+  tobar; key "$fw"; key "$fw"; key DPAD_CENTER 4; shot "$t-13-settings"; key BACK 2
+  tobar; for i in 1 2 3 4 5 6; do key "$fw" 0.6; done; key DPAD_CENTER 4; shot "$t-14-myspace"; key BACK 2
+  tobar; key DPAD_CENTER 4; shot "$t-15-profile"; key BACK 2
   if alive; then echo "$t: the app is running after the walk"; else echo "error: $t: the app is not running after the walk"; fail=1; fi
   adb logcat -d > "$OUT/$t-logcat.txt" 2>/dev/null
   echo "---- $t: the app's log (last lines) ----"; grep -E "StremioOrigin|SDL|io.ouswis.flix|AndroidRuntime|DEBUG  |libc  |ActivityManager: (Start|Kill|Process)|ActivityTaskManager: (START|Displayed)" "$OUT/$t-logcat.txt" | tail -80 | cut -c1-240; echo "----"
