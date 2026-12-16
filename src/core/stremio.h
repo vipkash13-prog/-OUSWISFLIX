@@ -15,6 +15,7 @@
 /* a catalog entry / library card */
 typedef struct {
   char id[SB_ID], type[16], name[256], poster[512], background[512], logo[512], description[1024], metaLine[96];
+  char genre[48]; /* OUSWISFLIX: its first genre (the banner's and the row card's facts) */
   char videoId[SB_VID]; float progress, left; int cw;
   int ep; char epName[256];      /* an episode card on a title page: its menu offers the streams */
   int newEp; double airAt;       /* Continue Watching: new episodes out since it was watched; Upcoming: when it airs */

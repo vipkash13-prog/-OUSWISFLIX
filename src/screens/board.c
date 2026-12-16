@@ -1843,6 +1843,26 @@ static int hb_key(Board *b, int k) { /* 1: the banner took the key */
   if (k == K_DOWN) { int n = first_visible_row(b, 0, 1); if (n >= 0) { HB.on = 0; b->rowIdx = n; hero_soon(b, hs_ms(b)); sound_focus(); } return 1; }
   if (k == K_UP || k == K_BACK) { topnav_focus(); return 1; }
   return 1; }
+/* OUSWISFLIX: a title's facts as a streaming service's banner says them: its kind • genre • year • length • age */
+static void facts_line(const Item *it, char *out, size_t cap, int withKind) {
+  static MetaParts mp; static char mk[SB_ID + 100]; static unsigned mg; char kk[SB_ID + 100]; snprintf(kk, sizeof kk, "%s|%s", it->id, it->metaLine);
+  if (strcmp(kk, mk) || mg != i18n_gen()) { snprintf(mk, sizeof mk, "%s", kk); mg = i18n_gen(); meta_prep(&mp, it->metaLine, NULL, NULL, 26); }
+  const char *pt[6]; int n = 0; int sr = !strcmp(it->type, "series");
+  if (withKind) pt[n++] = T(sr ? "Series" : "Movie");
+  if (it->genre[0]) pt[n++] = T(it->genre);
+  if (mp.year[0]) pt[n++] = mp.year;
+  if (mp.rt[0]) pt[n++] = mp.rt;
+  const char *ag = rating_label(it->type, it->id); if (*ag) pt[n++] = ag;
+  out[0] = 0; for (int i = 0; i < n; i++) { size_t l = strlen(out); snprintf(out + l, cap - l, "%s%s", i ? "  \u2022  " : "", pt[i]); } }
+/* small dark badges ("Newly added", the Top 10), from x toward the reading start (rtl: rightward); returns nothing */
+static void banner_badges(const Item *it, float xe, float y) {
+  int rtl = app_rtl(); float x = xe; const char *lb[2]; int n = 0, top = t10_rank(it->id);
+  if (item_new(it)) lb[n++] = T("Newly added"); if (top) lb[n++] = T("Top 10 badge");
+  for (int i = 0; i < n; i++) { int t = lb[i] == T("Top 10 badge"); float tw = text_width(lb[i], 24, 700, 0), mw = t ? 26 : 18, bw = tw + mw + 40, bh = 50, X = rtl ? x : x - bw;
+    gfx_rrect(X, y, bw, bh, 10, RGBA(0, 0, 0, 170)); float ix = rtl ? X + bw - 14 - mw : X + 14;
+    if (t) t10_mark(ix, y + (bh - 32) / 2, 32 * 0.85f); else gfx_rrect(ix, y + bh / 2 - 9, 18, 18, 4, RGB(0xe5, 0x09, 0x14));
+    text_draw(lb[i], rtl ? ix - 10 : ix + mw + 10, y + (bh - text_line_height(24)) / 2, 24, 700, WHITE_A(255), 0, 0, rtl ? ALIGN_RIGHT : ALIGN_LEFT);
+    x = rtl ? X + bw + 14 : X - 14; } }
 static void hb_draw(Board *b, float A) {
   float k = HB.k.v; if (k <= 0.003f || A <= 0.003f) return; const Item *it = hb_item(b); if (!it) return;
   int rtl = app_rtl(), al = rtl ? ALIGN_RIGHT : ALIGN_LEFT, foc = HB.on && !topNav.active; float x = HB_X, w = SB_W - 2 * HB_X, y = HB_Y - (1 - k) * (HB_H + HB_Y), h = HB_H;
@@ -1855,17 +1875,14 @@ static void hb_draw(Board *b, float A) {
   float pad = 56, tx = rtl ? x + w - pad : x + pad, TW = w * 0.46f, by = y + h - pad - 64; /* the buttons' top */
   /* the words, from the buttons up: two lines of description, the facts, the logo (or the name) */
   float dy = by - 30 - 3 * 40; { int n = text_wrap_count(it->description, TW, 3, 30, 400, 0); if (n > 3) n = 3; if (n > 0) text_draw_wrapped(it->description, tx, by - 30 - n * 40, TW, n, 30, 400, WHITE_A(235), 0, al, 40); dy = by - 30 - (n > 0 ? n : 0) * 40; }
-  float fy = dy - 14 - text_line_height(26); if (it->metaLine[0]) { static MetaParts hbm; static char hbk[SB_ID + 100]; static unsigned hbg; char kk[SB_ID + 100]; snprintf(kk, sizeof kk, "%s|%s", it->id, it->metaLine); if (strcmp(kk, hbk) || hbg != i18n_gen()) { snprintf(hbk, sizeof hbk, "%s", kk); hbg = i18n_gen(); meta_prep(&hbm, it->metaLine, NULL, NULL, 26); } /* (its parts in the app's language: 2 س 55 د) */
-      float mw = meta_draw_p(&hbm, tx, fy, WHITE_A(230), al); const char *ag = rating_label(it->type, it->id); /* OUSWISFLIX: the age rating in its box after the facts */
-      if (*ag) { float aw = text_width(ag, 22, 600, 0) + 16, ah = text_line_height(22) + 2, bx = rtl ? tx - mw - 16 - aw : tx + mw + 16, by2 = fy + (text_line_height(26) - ah) / 2; gfx_ring(bx, by2, aw, ah, 3, 2, WHITE_A(200)); text_draw(ag, bx + aw / 2, by2 + 1, 22, 600, WHITE_A(230), 0, 0, ALIGN_CENTER); } } else fy = dy;
-  { int rk = t10_rank(it->id); if (rk) { char n[8], ln[96]; snprintf(n, sizeof n, "%d", rk); snprintf(ln, sizeof ln, "%s", T1("#{n} in Top 10 Today", "n", n)); float ms = 40, ry = fy - 12 - ms; /* OUSWISFLIX: its place in the Top 10, with the mark */
-      t10_mark(rtl ? tx - ms * 0.8f : tx, ry, ms); text_draw(ln, rtl ? tx - ms * 0.8f - 14 : tx + ms * 0.8f + 14, ry + (ms - text_line_height(28)) / 2, 28, 700, WHITE_A(255), 0, 0, al); fy = ry; } }
+  float fy = dy - 14 - text_line_height(28); { char fl[256]; facts_line(it, fl, sizeof fl, 1); if (fl[0]) text_draw(fl, tx, fy, 28, 700, WHITE_A(235), 0, TW, al); else fy = dy; } /* OUSWISFLIX: kind • genre • year • length • age */
+  banner_badges(it, rtl ? x + 40 : x + w - 40, y + h - 40 - 50); /* (the far bottom corner: "Newly added", the Top 10) */
   { char lu[512]; logo_src(it, lu, sizeof lu); float lw, lh; GLuint lt; float ly;
     if (lu[0] && !img_failed(lu) && logo_fit(lu, 560, 170, &lw, &lh, &lt)) { ly = fy - 20 - lh; gfx_image(lt, rtl ? tx - lw : tx, ly, lw, lh, 0, WHITE_A(255), 0, 0, 1, 1); }
     else { ly = fy - 20 - 2 * 70; text_draw_wrapped(it->name, tx, ly, TW, 2, 64, 800, WHITE_A(255), -1.2f, al, 70); } }
   /* the buttons: Play and More info, pills; the focused one white with dark words */
   char gl[96]; snprintf(gl, sizeof gl, "%s", homeGenre[0] ? T(homeGenre) : T("Genres")); /* (OUSWISFLIX: the genre shown, or Genres) */
-  const char *lb[3] = { T("Play"), T("More info"), gl }, *ic[3] = { "play", "info", "lib_all" }; float bx = tx; int nbt = homeType[0] ? 3 : 2;
+  const char *lb[3] = { T("Watch"), T("More info"), gl }, *ic[3] = { "play", "info", "lib_all" }; float bx = tx; int nbt = homeType[0] ? 3 : 2;
   for (int i = 0; i < nbt; i++) { float bw = 40 + 34 + 14 + text_width(lb[i], 30, 700, 0) + 44, bh = 64, X = rtl ? bx - bw : bx; int f = foc ? HB.btn == i : i == 0;
     gfx_rrect(X, by, bw, bh, bh / 2, f ? WHITE_A(255) : RGBA(109, 109, 110, 170)); uint32_t fg = f ? RGB(20, 20, 20) : WHITE_A(255);
     if (foc && HB.btn == i) gfx_ring(X - 5, by - 5, bw + 10, bh + 10, bh / 2 + 5, 3, WHITE_A(200));
@@ -1875,6 +1892,8 @@ static void hb_draw(Board *b, float A) {
   gfx_opacity_pop(); }
 static void uf_draw(Board *b, float A) {
   int f0 = first_visible_row(b, 0, 1); if (f0 < 0) return; float clipTop = 90, y = uf_top(b, f0); int vis = 0;
+  if (b->kind == 0 && hb_layout() && HB.k.v < 0.999f && focusOn(b)) { const Item *fi = focused_of(b); static char bgId[SB_ID]; static Tween bgA; if (fi && strcmp(fi->id, bgId)) { snprintf(bgId, sizeof bgId, "%s", fi->id); tween_set(&bgA, 0); } tween_to(&bgA, 1, 0.5f, EASE_CSS_EASE); tween_tick(&bgA, app_dt()); /* OUSWISFLIX: the focused title's picture, faint, behind the page */
+    if (fi && fi->background[0]) { float asp = 0; GLuint t = img_get(fi->background, SB_W / 2, SB_H / 2, &asp); if (t && asp > 0) { float u0, v0, u1, v1; img_cover_uv(asp, (float)SB_W / SB_H, 0, &u0, &v0, &u1, &v1); float a = 0.32f * bgA.v * (1 - HB.k.v) * A; gfx_image(t, 0, 0, SB_W, SB_H, 0, WHITE_A((int)(255 * a)), u0, v0, u1, v1); gfx_rrect_v(0, SB_H * 0.4f, SB_W, SB_H * 0.6f, 0, BLACK_A(0), col_alpha(PAGE, a > 0 ? 0.9f : 0)); } } }
   if (b->kind == 0 && hb_layout()) { tween_to(&HB.k, HB.on || (topNav.active && HB.btn >= 0 && b->rowIdx == f0 && HB.k.to > 0.5f) ? 1 : 0, 0.34f, EASE_CSS_EASE); tween_tick(&HB.k, app_dt()); hb_draw(b, A); y += (150 + HB_PUSH - y) * HB.k.v; } /* (OUSWISFLIX: the rows start under the banner wherever the focused row would stand) */ /* (OUSWISFLIX: the banner, the rows under it) */
   gfx_clip_push(0, clipTop, SB_W, SB_H - clipTop);
   for (int i = f0; i < b->n; i++) { Row *r = &b->rows[i]; if (!row_on(b, i)) continue; float h = row_h(r), cb = y + cards_dy(r) + card_h(r) + (r->round ? UF_NAMES * RK(r) * (1 - clampf(r->uk.v * 2, 0, 1)) : 0); /* (a live row's foot: under its badges' names, which fade with it, never left floating under the bar) */
@@ -2104,8 +2123,10 @@ static void uf_unit(Board *b, Row *r, int ri, int ci, float cy, int active) {
     if (ha > 0.003f) { gfx_opacity_push(ha); float pad = 22 * s, lx = rtl ? ux + uw - pad : ux + pad, bx = rtl ? ux + uw : ux, ty = cy + uh + 20;
       if (!chan) { gfx_clip_push(ux, cy, uw, uh); gfx_rrect_v(ux, cy + uh * 0.5f, uw, uh * 0.5f, R, BLACK_A(0), BLACK_A(175)); head_draw(b, lx, cy + uh - pad, uw * 0.6f, 110 * s, (int)(44 * s), 2, 1); gfx_clip_pop(); }
       if (chan) text_draw(v->name, bx, ty, 30, 800, WHITE_A(255), -0.6f, uw, al);
-      else facts_draw(b, &hl->mpL, bx, ty, 26, WHITE_A(235), uw, 0);
-      if (!chan && v->desc[0]) { int dn; const char *dd = desc_fit(v->desc, uw, 3, 26, &dn); text_draw_wrapped(dd, bx, ty + 42, uw, dn, 26, 400, WHITE_A(205), 0, al, 34); }
+      else { char fl[256]; facts_line(it, fl, sizeof fl, 1); text_draw(fl, bx, ty, 26, 700, WHITE_A(235), 0, uw * 1.6f, al); (void)hl; } /* OUSWISFLIX: kind • genre • year • length • age */
+      if (!chan && v->desc[0]) { int dn; const char *dd = desc_fit(v->desc, uw * 1.6f, 2, 26, &dn); text_draw_wrapped(dd, bx, ty + 42, uw * 1.6f, dn, 26, 400, WHITE_A(215), 0, al, 36); }
+      { int rk = chan ? 0 : t10_rank(it->id); if (rk) { char n[8], ln[96]; snprintf(n, sizeof n, "%d", rk); snprintf(ln, sizeof ln, "%s", T1("#{n} in Top 10 Today", "n", n)); float ms = 30 * s, nx = rtl ? ux + 22 * s : ux + uw - 22 * s, ny = cy + uh - 18 * s - ms; /* (OUSWISFLIX: in the card's far foot, its place in the Top 10) */
+          float tw = text_width(ln, (int)(22 * s), 700, 0); float mx = rtl ? nx + tw + 10 * s : nx - tw - 10 * s - ms * 0.8f; t10_mark(mx, ny, ms); text_draw(ln, rtl ? nx : nx - tw, ny + (ms - text_line_height((int)(22 * s))) / 2, (int)(22 * s), 700, WHITE_A(255), 0, 0, ALIGN_LEFT); } }
       gfx_opacity_pop(); } }
   if (active) { if (ED.rest.v > 0.003f) st_rest_ring(ux, cy, uw, uh, R, 1); else gfx_ring_out(ux - 4, cy - 4, uw + 8, uh + 8, R + 4, 5, WHITE_A(255)); float hp = app_hold_progress(); if (hp > 0) hold_trace_draw(ux, cy, uw, uh, R, ease_apply(EASE_IN_OUT, hp)); }
   else if (b->kind == 0 && ED.on && ri == b->rowIdx && ci == r->col) st_rest_ring(ux, cy, uw, uh, R, 1); /* (the studio open: resting) */

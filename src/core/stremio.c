@@ -329,6 +329,7 @@ void sb_fill_item(Item *it, const cJSON *m, const char *type) {
   copy_str(it->id, sizeof it->id, js_str(m, "id", js_str(m, "_id", ""))); copy_str(it->type, sizeof it->type, js_str(m, "type", type ? type : ""));
   copy_str(it->name, sizeof it->name, js_str(m, "name", "")); copy_str(it->poster, sizeof it->poster, js_str(m, "poster", "")); copy_str(it->background, sizeof it->background, js_str(m, "background", ""));
   copy_str(it->logo, sizeof it->logo, js_str(m, "logo", "")); copy_str(it->description, sizeof it->description, js_str(m, "description", ""));
+  { const cJSON *g = cJSON_GetObjectItemCaseSensitive(m, "genres"), *g0 = cJSON_IsArray(g) ? cJSON_GetArrayItem(g, 0) : NULL; copy_str(it->genre, sizeof it->genre, cJSON_IsString(g0) ? g0->valuestring : js_str(m, "genre1", "")); } /* OUSWISFLIX */
   const char *ml = js_str(m, "metaLine", NULL); if (ml) { copy_str(it->metaLine, sizeof it->metaLine, ml); } else sb_meta_line(m, it->metaLine, sizeof it->metaLine); /* the cached slim list keeps it ready-made */
   { const char *ps = js_str(m, "posterShape", ""); it->shape = !strcmp(ps, "landscape") ? 1 : !strcmp(ps, "square") ? 2 : 0; } /* (#116: the card's shape, as the addon asks) */
 }
@@ -385,7 +386,7 @@ static void on_catalog(int st, const unsigned char *b, size_t len, void *ud) {
     /* the slim list is what is cached; a copy under 12 h old stays on screen (the fresh order shows next launch) */
     cJSON *slim = cJSON_CreateArray(); for (int i = 0; i < l->n; i++) { Item *it = &l->items[i]; cJSON *o = cJSON_CreateObject();
       cJSON_AddStringToObject(o, "id", it->id); cJSON_AddStringToObject(o, "type", it->type); cJSON_AddStringToObject(o, "name", it->name); cJSON_AddStringToObject(o, "poster", it->poster);
-      cJSON_AddStringToObject(o, "background", it->background); cJSON_AddStringToObject(o, "logo", it->logo); cJSON_AddStringToObject(o, "description", it->description); if (it->shape) cJSON_AddStringToObject(o, "posterShape", it->shape == 1 ? "landscape" : "square"); /* (#116: only when not a poster: a plain list's copy stays as it was) */ cJSON_AddStringToObject(o, "metaLine", it->metaLine); cJSON_AddItemToArray(slim, o); }
+      cJSON_AddStringToObject(o, "background", it->background); cJSON_AddStringToObject(o, "logo", it->logo); cJSON_AddStringToObject(o, "description", it->description); if (it->genre[0]) cJSON_AddStringToObject(o, "genre1", it->genre); if (it->shape) cJSON_AddStringToObject(o, "posterShape", it->shape == 1 ? "landscape" : "square"); /* (#116: only when not a poster: a plain list's copy stays as it was) */ cJSON_AddStringToObject(o, "metaLine", it->metaLine); cJSON_AddItemToArray(slim, o); }
     char *txt = cJSON_PrintUnformatted(slim); cJSON_Delete(slim);
     int same = r->cachedJson && !strcmp(r->cachedJson, txt);
     int fresh = r->cachedJson && cat_kept_fresh(r->key, j, r->type) && !shape_new(r->cachedJson, txt);
@@ -405,7 +406,7 @@ static void cat_work(CatJob *k) {
     ItemList *l = list_from_metas(metas, r->type, r->n);
     cJSON *slim = cJSON_CreateArray(); for (int i = 0; i < l->n; i++) { Item *it = &l->items[i]; cJSON *o = cJSON_CreateObject();
       cJSON_AddStringToObject(o, "id", it->id); cJSON_AddStringToObject(o, "type", it->type); cJSON_AddStringToObject(o, "name", it->name); cJSON_AddStringToObject(o, "poster", it->poster);
-      cJSON_AddStringToObject(o, "background", it->background); cJSON_AddStringToObject(o, "logo", it->logo); cJSON_AddStringToObject(o, "description", it->description); if (it->shape) cJSON_AddStringToObject(o, "posterShape", it->shape == 1 ? "landscape" : "square"); /* (#116: only when not a poster: a plain list's copy stays as it was) */ cJSON_AddStringToObject(o, "metaLine", it->metaLine); cJSON_AddItemToArray(slim, o); }
+      cJSON_AddStringToObject(o, "background", it->background); cJSON_AddStringToObject(o, "logo", it->logo); cJSON_AddStringToObject(o, "description", it->description); if (it->genre[0]) cJSON_AddStringToObject(o, "genre1", it->genre); if (it->shape) cJSON_AddStringToObject(o, "posterShape", it->shape == 1 ? "landscape" : "square"); /* (#116: only when not a poster: a plain list's copy stays as it was) */ cJSON_AddStringToObject(o, "metaLine", it->metaLine); cJSON_AddItemToArray(slim, o); }
     char *txt = cJSON_PrintUnformatted(slim); cJSON_Delete(slim);
     k->same = r->cachedJson && txt && !strcmp(r->cachedJson, txt);
     k->fresh = r->cachedJson && cat_kept_fresh(r->key, k->j, r->type) && !shape_new(r->cachedJson, txt);
