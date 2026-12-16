@@ -109,6 +109,27 @@ PY
   if alive; then echo "$t: the app is running after the old layout"; else echo "error: $t: the app is not running after the old layout"; fail=1; fi
 }
 
+# the remote's arrows as the screen shows the buttons (Arabic: the reading start on the right): Home's banner, Play and
+# More info, then the exit question, Yes and No; each arrow must move toward the side it points to
+rwalk() { # tag
+  local t="$1" toward2=DPAD_RIGHT toward1=DPAD_LEFT; [ "$t" = ar ] && { toward2=DPAD_LEFT; toward1=DPAD_RIGHT; }
+  start; adb logcat -c
+  key "$toward1"; shot "$t-60-banner-play"
+  key "$toward2"; shot "$t-61-banner-more-info"
+  key "$toward1"; shot "$t-62-banner-play-again"
+  key BACK 1.5; key BACK 2; shot "$t-63-exit-question"
+  key "$toward1"; shot "$t-64-exit-yes"
+  key "$toward2"; shot "$t-65-exit-no"
+  key BACK 2
+  local lg; lg=$(adb logcat -d | grep -E "\[home\] banner button|\[exit\] focus"); echo "$lg" | cut -c1-160
+  # (the banner opens on Play: toward Play stays, toward More info moves there, toward Play again comes back; the question opens on No)
+  local hb ex; hb=$(echo "$lg" | grep -o "banner button: [a-z]*" | cut -d' ' -f3 | tr '\n' ' '); ex=$(echo "$lg" | grep -o "exit\] focus: [a-z]*" | cut -d' ' -f3 | tr '\n' ' ')
+  echo "$t: banner moves: $hb / exit question moves: $ex"
+  [ "$hb" = "info play " ] || { echo "error: $t: the banner's arrows do not move toward the side they point to"; fail=1; }
+  [ "$ex" = "yes no " ] || { echo "error: $t: the exit question's arrows do not move toward the side they point to"; fail=1; }
+  if alive; then echo "$t: the app is running after the arrows"; else echo "error: $t: the app is not running after the arrows (the exit question took a wrong key)"; fail=1; fi
+}
+
 adb wait-for-device
 adb shell getprop ro.product.cpu.abilist
 adb install -r -g "$APK" || { echo "error: install failed"; exit 1; }
@@ -121,6 +142,6 @@ start; walk en; pwalk en
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar
+start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar
 
 exit $fail

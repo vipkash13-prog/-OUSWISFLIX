@@ -1887,9 +1887,9 @@ static void hb_play(const Item *it) { /* Play: as Play from Home (a film its bes
   DetailParams p; memset(&p, 0, sizeof p); p.it = *it; p.playNow = 1; app_go(SCR_DETAIL, &p, 0); }
 static void hb_info(const Item *it) { DetailParams p; memset(&p, 0, sizeof p); p.it = *it; app_go(SCR_DETAIL, &p, 0); }
 static int hb_key(Board *b, int k) { /* 1: the banner took the key */
-  if (!HB.on) return 0; const Item *it = hb_item(b); k = app_mirror_key(k);
+  if (!HB.on) return 0; const Item *it = hb_item(b); /* (the key comes already as the reading order sees it: core/app.c mirrors it once in Arabic) */
   int nb = homeType[0] ? 3 : 2; if (HB.btn >= nb) HB.btn = nb - 1; /* (OUSWISFLIX: the Series / Movies page: Genres too) */
-  if (k == K_LEFT || k == K_RIGHT) { int n = HB.btn + (k == K_RIGHT ? 1 : -1); if (n >= 0 && n < nb) { HB.btn = n; sound_focus(); } else nudge_start(&b->nudge, k); return 1; }
+  if (k == K_LEFT || k == K_RIGHT) { int n = HB.btn + (k == K_RIGHT ? 1 : -1); if (n >= 0 && n < nb) { HB.btn = n; sound_focus(); fprintf(stderr, "[home] banner button: %s\n", n == 0 ? "play" : n == 1 ? "info" : "genres"); } else nudge_start(&b->nudge, k); return 1; }
   if (k == K_OK) { if (HB.btn == 2) { extern void genremenu_open(const char *type); genremenu_open(homeType); return 1; } if (it) { if (HB.btn == 0) hb_play(it); else hb_info(it); } return 1; }
   if (k == K_DOWN) { int n = first_visible_row(b, 0, 1); if (n >= 0) { HB.on = 0; b->rowIdx = n; hero_soon(b, hs_ms(b)); sound_focus(); } return 1; }
   if (k == K_UP || k == K_BACK) { topnav_focus(); return 1; }

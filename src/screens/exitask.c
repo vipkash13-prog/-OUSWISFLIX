@@ -7,12 +7,12 @@
 #include "ui/gfx.h"
 #include "ui/text.h"
 #include "ui/sound.h"
+#include <stdio.h>
 #include <string.h>
 
 static struct { int open, sel; Tween a; } X; /* sel: 0 Yes, 1 No */
-static int key(int k) {
-  k = app_mirror_key(k);
-  if (k == K_LEFT || k == K_RIGHT) { int s = k == K_RIGHT ? 1 : 0; if (s != X.sel) { X.sel = s; sound_focus(); } return 1; }
+static int key(int k) { /* (the key comes already as the reading order sees it: core/app.c mirrors it once in Arabic) */
+  if (k == K_LEFT || k == K_RIGHT) { int s = k == K_RIGHT ? 1 : 0; if (s != X.sel) { X.sel = s; sound_focus(); fprintf(stderr, "[exit] focus: %s\n", s ? "no" : "yes"); } return 1; }
   if (k == K_OK) { if (X.sel == 0) { app_quit(); return 1; } k = K_BACK; }
   if (k == K_BACK) { X.open = 0; tween_to(&X.a, 0, 0.16f, EASE_CSS_EASE); app_overlay = NULL; return 1; }
   return 1; /* (every other key stays with the question) */
