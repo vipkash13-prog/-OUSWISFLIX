@@ -61,6 +61,7 @@ int  sb_disc_defs_f(CatalogDef *out, int max, const char *type, const char *genr
 int  sb_disc_genres(char (*out)[48], int max, const char *type); /* the genres the installed catalogs of that type offer */
 /* cached copy first (cb with cached=1), then the fresh one if it differs; the list is malloc'd for the callback owner */
 void sb_catalog(const CatalogDef *def, void (*cb)(ItemList *list, int cached, void *ud), void *ud);
+void sb_genre_def(CatalogDef *d, const char *genre); /* OUSWISFLIX: a genre's most popular films (Cinemeta), the art behind its tile */
 void sb_catalog_url(const char *url, const char *type, int n, void (*cb)(ItemList *list, int cached, void *ud), void *ud);
 void sb_catalog_recheck(const char *url, const char *type, int n, void (*cb)(ItemList *list, int cached, void *ud), void *ud); /* a big list asked past cacheMaxAge: only a change or gone comes back */
 /* the next page of a catalog that pages: everything from item `skip` on (never cached). list NULL: the request failed

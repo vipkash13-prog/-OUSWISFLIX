@@ -152,6 +152,8 @@ static void def_set(CatalogDef *d, const char *title, const char *type, const ch
   memset(d, 0, sizeof *d); copy_str(d->title, sizeof d->title, title); copy_str(d->type, sizeof d->type, type); copy_str(d->path, sizeof d->path, path);
   copy_str(d->extra, sizeof d->extra, extra ? extra : ""); d->skip = skip; copy_str(d->key, sizeof d->key, key); def_url(d);
 }
+/* OUSWISFLIX: a genre's most popular films (the poster behind its tile on Home) */
+void sb_genre_def(CatalogDef *d, const char *genre) { char ex[96], k[48]; snprintf(ex, sizeof ex, "genre=%s", genre); snprintf(k, sizeof k, "oxg_a_%s", genre); def_set(d, genre, "movie", CINEMETA "/catalog/movie/top", ex, 0, k); }
 /* every installed catalog a board can show, in addon order (as the official board): one asked with nothing chosen,
    or with the first option of each required property (Cinemeta's "year" with this year); never one that needs a
    search or a list of ids. from: how many to pass over first */

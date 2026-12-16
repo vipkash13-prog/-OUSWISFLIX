@@ -135,6 +135,22 @@ rwalk() { # tag
   if alive; then echo "$t: the app is running after the arrows"; else echo "error: $t: the app is not running after the arrows (the exit question took a wrong key)"; fail=1; fi
 }
 
+# Home's genres: the tiles (colour, poster, name), one opened (its name over its banner, its own rows only), Back home
+gwalk() { # tag
+  local t="$1" fw=DPAD_RIGHT; [ "$t" = ar ] && fw=DPAD_LEFT
+  start
+  for i in 1 2 3 4; do key DPAD_DOWN 2.5; done; sleep 4; shot "$t-70-genres"
+  key "$fw" 1.5; shot "$t-71-genres-second"
+  key DPAD_CENTER 10; shot "$t-72-genre-page"
+  key DPAD_DOWN 3; shot "$t-73-genre-page-row"
+  key BACK 2; key BACK 4; shot "$t-74-genres-back-home"
+  local lg ga; lg=$(adb logcat -d); ga=$(echo "$lg" | grep -c "\[home\] genre art:"); echo "$t: genre tiles with a poster: $ga"
+  [ "$ga" -ge 1 ] || echo "warning: $t: no genre tile got its poster (the film list may not have answered)"
+  echo "$lg" > "$OUT/$t-genres-logcat.txt"
+  if echo "$lg" | grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash with the genres"; fail=1; fi
+  if alive; then echo "$t: the app is running after the genres"; else echo "error: $t: the app is not running after the genres"; fail=1; fi
+}
+
 adb wait-for-device
 adb shell getprop ro.product.cpu.abilist
 adb install -r -g "$APK" || { echo "error: install failed"; exit 1; }
@@ -147,6 +163,6 @@ start; walk en; pwalk en
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar
+start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar
 
 exit $fail

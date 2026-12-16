@@ -306,9 +306,20 @@ static void allch_tile(float x, float y, float w, float h) { livewall_card(x, y,
 static int card_body(const Item *it, const CardPrep *cp, float x, float y, float w, float h, int wide, int label, int loadArt) {
   int shown; CardPrep own;
   if (!strcmp(it->id, LIVE_ALL_ID)) { allch_tile(x, y, w, h); return 1; }
-  if (!strcmp(it->type, "ox_genre")) { /* OUSWISFLIX: a genre's tile on Home: dark glass, a soft light from above, its name in the middle */
-    gfx_rrect_v(x, y, w, h, CARD_R, RGB(58, 58, 64), RGB(30, 30, 34)); gfx_ring(x, y, w, h, CARD_R, 1.5f, WHITE_A(40));
-    int fs = h > 150 ? 40 : 32; text_draw(it->name, x + w / 2, y + (h - text_line_height(fs)) / 2, fs, 800, WHITE_A(240), 0, w - 24, ALIGN_CENTER); return 1; }
+  if (!strcmp(it->type, "ox_genre")) { /* OUSWISFLIX: a genre's tile on Home: its own colours in a gradient, one of its posters faint and tilted at the far end, its name bold and white (the focus: the row's white frame) */
+    static const char *const GK[] = { "Drama", "Action", "Comedy", "Romance", "Thriller", "Horror", "Animation", "Crime", "Sci-Fi", "Documentary", "Family", "Mystery" };
+    static const uint32_t GA[] = { 0x7a1f3d, 0xb3261e, 0xd98a00, 0xc2185b, 0x37474f, 0x4a0e0e, 0x1e88e5, 0x263238, 0x283593, 0x2e7d32, 0x00897b, 0x4527a0 },
+                          GB[] = { 0x2b0a1a, 0x3a0b08, 0x5a2a00, 0x4a0626, 0x0d1316, 0x120303, 0x0b2b52, 0x07090b, 0x0a0f33, 0x0b2a0d, 0x002b26, 0x150a33 };
+    int gi = 0; for (int q = 0; q < 12; q++) if (!strcmp(it->id + (strncmp(it->id, "genre:", 6) ? 0 : 6), GK[q])) { gi = q; break; }
+    uint32_t ca = 0xff000000u | GA[gi], cb = 0xff000000u | GB[gi]; int rtl = i18n_rtl();
+    gfx_rrect_h(x, y, w, h, CARD_R, rtl ? cb : ca, rtl ? ca : cb); /* (bright on the name's side, deep at the far end) */
+    if (it->poster[0]) { float asp = 0; GLuint t = img_get(it->poster, 220, 330, &asp); /* the poster: about the card's height, turned a little, faint, clipped inside the corners */
+      if (t && asp > 0) { float ph = h * 1.15f, pw = ph * asp, px = rtl ? x + w * 0.04f : x + w - pw - w * 0.04f, py = y + h * 0.08f;
+        gfx_clip_push(x + CARD_R * 0.6f, y + 2, w - CARD_R * 1.2f, h - 4); gfx_image_rot(t, px, py, pw, ph, rtl ? -12.0f : 12.0f, WHITE_A(105), 0, 0, 1, 1); gfx_clip_pop(); } }
+    gfx_rrect_v(x, y + h * 0.4f, w, h * 0.6f, CARD_R, BLACK_A(0), BLACK_A(90)); /* a soft shade at the foot */
+    gfx_ring(x, y, w, h, CARD_R, 1.5f, WHITE_A(50));
+    int fs = h > 150 ? 44 : 36; float ty = y + (h - text_line_height(fs)) / 2;
+    text_draw(it->name, x + w / 2 + 2, ty + 3, fs, 900, BLACK_A(120), 0, w - 28, ALIGN_CENTER); text_draw(it->name, x + w / 2, ty, fs, 900, WHITE_A(255), 0, w - 28, ALIGN_CENTER); return 1; }
   if (!cp) { card_prep(&own, it, wide, NULL); cp = &own; } /* a card without its own: resolved here, as before */
   card_art(cp->art, x, y, w, h, CARD_R, wide, loadArt, &shown);
   gfx_clip_push(x, y, w, h);

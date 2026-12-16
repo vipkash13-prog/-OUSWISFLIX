@@ -447,6 +447,17 @@ static void cs_fill(void) { qsort(CS.it, (size_t)CS.n, sizeof *CS.it, cs_cmp); f
   Board *b = &boards[0]; for (int i = 0; i < b->n; i++) if (b->rows[i].soon && !b->rows[i].items.n) cs_put(&b->rows[i]); }
 static void soon_date(double at, char *out, size_t cap) { static const char *const MO[12] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
   time_t t = (time_t)at; struct tm tm; localtime_r(&t, &tm); snprintf(out, cap, "%d %s", tm.tm_mday, T(MO[tm.tm_mon])); }
+/* OUSWISFLIX: Home's genres, and the poster behind each one's tile: one of that genre's most popular films (asked once) */
+static const char *const GN[] = { "Drama", "Action", "Comedy", "Romance", "Thriller", "Horror", "Animation", "Crime", "Sci-Fi", "Documentary", "Family", "Mystery" };
+static char gArt[12][512]; static int gAsked[12];
+static void gart_put(void) { Board *b = &boards[0]; for (int i = 0; i < b->n; i++) { Row *r = &b->rows[i]; if (!r->gtile) continue;
+  for (int c = 0; c < r->items.n; c++) for (int q = 0; q < 12; q++) if (!strcmp(r->items.items[c].id + 6, GN[q]) && gArt[q][0]) snprintf(r->items.items[c].poster, sizeof r->items.items[c].poster, "%s", gArt[q]); } }
+static void on_gart(ItemList *l, int cached, void *ud) { (void)cached; int q = (int)(uintptr_t)ud; if (q < 0 || q >= 12) { itemlist_free(l); return; }
+  int pick = -1; for (int i = 0; i < l->n && pick < 0; i++) { if (!l->items[i].poster[0]) continue; int used = 0; for (int o = 0; o < 12 && !used; o++) used = o != q && !strcmp(gArt[o], l->items[i].poster); if (!used) pick = i; } /* (a poster no other genre's tile shows) */
+  if (pick >= 0) { snprintf(gArt[q], sizeof gArt[q], "%s", l->items[pick].poster); gart_put(); fprintf(stderr, "[home] genre art: %s\n", GN[q]); } else gAsked[q] = 0;
+  itemlist_free(l); }
+static void gart_ask(int q, char *poster, size_t cap) { if (gArt[q][0]) { snprintf(poster, cap, "%s", gArt[q]); return; } if (gAsked[q]) return; gAsked[q] = 1;
+  CatalogDef d; sb_genre_def(&d, GN[q]); sb_catalog(&d, on_gart, (void *)(uintptr_t)q); if (gArt[q][0]) snprintf(poster, cap, "%s", gArt[q]); } /* (a kept answer comes at once) */
 static void load_catalog_rows(Board *b, int disc, int keep) {
   int oldRow = b->rowIdx; KeptRow *kp = NULL; int nk = 0, focK = -1;
   if (keep && b->n && (kp = calloc((size_t)b->n, sizeof *kp))) { nk = b->n; focK = b->rowIdx < b->n ? b->rowIdx : -1;
@@ -463,6 +474,7 @@ static void load_catalog_rows(Board *b, int disc, int keep) {
   int all = editAll; /* (every row, the hidden ones too) */
   int ncat = 0; /* (OUSWISFLIX: catalog rows made so far: the genres come after the second) */
   for (int si = 0; si < ns; si++) { if (slots[si].hidden && !all) continue;
+    if (!disc && b->kind == 0 && homeGenre[0] && !homeType[0] && slots[si].kind != 3) continue; /* OUSWISFLIX: a genre's page: that genre's rows only (no Continue watching, For you or Live TV) */
     if (slots[si].kind == 4) { int n0 = b->n; ItemList fy; memset(&fy, 0, sizeof fy); /* For you (core/taste.h): the picks for the moment, as a row */
       if (taste_row(&fy, 20) > 0) { Row *r = row_add(b, "For you", 0, 0); if (r) { r->items = fy; r->hidden = 0; } else itemlist_clear(&fy); } else { itemlist_clear(&fy); if (all) { Row *e = row_add(b, "For you", 0, 0); if (e) e->hidden = 0; } }
       if (b->n > n0) { Row *e = &b->rows[b->n - 1]; snprintf(e->key, sizeof e->key, "%s", slots[si].key); e->dim = slots[si].hidden != 0; } continue; }
@@ -475,9 +487,8 @@ static void load_catalog_rows(Board *b, int disc, int keep) {
     if (k >= 0) { r->col = kp[k].col; if (kp[k].items.n) { r->answered = 1; r->items = kp[k].items; memset(&kp[k].items, 0, sizeof kp[k].items); row_lcat(r); r->skipAt = kp[k].skipAt; r->more = kp[k].more; r->hidden = 0; continue; } } /* (what it had, kept: not asked again) */
     sb_catalog(&defs[d], on_catalog, tok(b, ri));
     if (!disc && b->kind == 0 && !homeType[0] && !homeGenre[0] && !all && ++ncat == 2) { /* OUSWISFLIX: the genres, as a streaming service's Home: tiles with their names; OK opens that genre's page */
-      static const char *const GN[] = { "Drama", "Action", "Comedy", "Romance", "Thriller", "Horror", "Animation", "Crime", "Sci-Fi", "Documentary", "Family", "Mystery" };
       Row *g = row_add(b, "Genres", 1, 0); if (g) { g->gtile = 1; g->hidden = 0; snprintf(g->key, sizeof g->key, "ox_genres"); g->answered = 1;
-        for (int q = 0; q < 12; q++) { Item gi; memset(&gi, 0, sizeof gi); snprintf(gi.type, sizeof gi.type, "ox_genre"); snprintf(gi.id, sizeof gi.id, "genre:%s", GN[q]); snprintf(gi.name, sizeof gi.name, "%s", T(GN[q])); Item *nv = realloc(g->items.items, sizeof *nv * (size_t)(g->items.n + 1)); if (!nv) break; g->items.items = nv; g->items.items[g->items.n++] = gi; } g->items.total = g->items.n; }
+        for (int q = 0; q < 12; q++) { Item gi; memset(&gi, 0, sizeof gi); snprintf(gi.type, sizeof gi.type, "ox_genre"); snprintf(gi.id, sizeof gi.id, "genre:%s", GN[q]); snprintf(gi.name, sizeof gi.name, "%s", T(GN[q])); gart_ask(q, gi.poster, sizeof gi.poster); Item *nv = realloc(g->items.items, sizeof *nv * (size_t)(g->items.n + 1)); if (!nv) break; g->items.items = nv; g->items.items[g->items.n++] = gi; } g->items.total = g->items.n; }
       cs_ask(); Row *cr = row_add(b, "Coming Soon", 0, 0); if (cr) { cr->soon = 1; cr->hidden = 1; snprintf(cr->key, sizeof cr->key, "ox_soon"); cs_put(cr); } } }
   if (keep) for (int i = 0; i < b->n; i++) { Row *r = &b->rows[i]; if (r->hasDef || r->closing || r->filt || r->grid) continue; int found = 0;
     for (int j = 0; j < nk && !found; j++) if (same_row(&kp[j], r->title, &r->def, 0)) found = 1;
@@ -1919,6 +1930,8 @@ static void hb_draw(Board *b, float A) {
   float k = HB.k.v; if (k <= 0.003f || A <= 0.003f) return; const Item *it = hb_item(b); if (!it) return;
   int rtl = app_rtl(), al = rtl ? ALIGN_RIGHT : ALIGN_LEFT, foc = HB.on && !topNav.active; float x = HB_X, w = SB_W - 2 * HB_X, y = HB_Y - (1 - k) * (HB_H + HB_Y), h = HB_H;
   gfx_opacity_push(A * k);
+  if (homeGenre[0] && !homeType[0]) { const char *gt = T(homeGenre); float gh = 60, ty = y + 4, mx = rtl ? x + w - 8 : x; /* OUSWISFLIX: a genre's page: its name over the banner, a red mark beside it, the banner under them */
+    gfx_rrect(mx, ty + 6, 8, 40, 3, RGB(229, 9, 20)); text_draw(gt, rtl ? mx - 18 : mx + 26, ty + (52 - text_line_height(40)) / 2, 40, 800, WHITE_A(255), 0, 0, al); y += gh; h -= gh; }
   gfx_rrect(x, y, w, h, HB_R, RGB(32, 32, 32));
   { float asp = 0; GLuint t = img_get(it->background, (int)w, (int)h, &asp); if (t && asp > 0) { float u0, v0, u1, v1; img_cover_uv(asp, w / h, 0, &u0, &v0, &u1, &v1); gfx_image(t, x, y, w, h, HB_R, WHITE_A(255), u0, v0, u1, v1); } }
   if (rtl) gfx_rrect_h(x + w * 0.35f, y, w * 0.65f, h, HB_R, BLACK_A(0), BLACK_A(215)); else gfx_rrect_h(x, y, w * 0.65f, h, HB_R, BLACK_A(215), BLACK_A(0)); /* the words' side shaded */
