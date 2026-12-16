@@ -57,9 +57,9 @@ swalk() { # tag
   sleep 40
   key DPAD_DOWN 1.5; shot "$t-40-series-controls"
   key DPAD_UP 1.5; shot "$t-41-series-bar"
-  key "$fw" 1; key "$fw" 1.5; shot "$t-42-series-seek"
+  key DPAD_RIGHT 1; key DPAD_RIGHT 1.5; shot "$t-42-series-seek"
   key DPAD_CENTER 2; key DPAD_DOWN 1.5; key DPAD_DOWN 1.5; shot "$t-43-series-words"
-  sleep 7; key "$fw" 1.5; shot "$t-44-series-hidden-seek"   # the controls gone: Left / Right seek at once
+  key BACK 1; sleep 8; key DPAD_RIGHT 1.5; shot "$t-44-series-hidden-seek"   # the controls gone: Left / Right seek at once
   if alive; then echo "$t: the app is running after the series"; else echo "error: $t: the app is not running after the series"; fail=1; fi
   adb logcat -d > "$OUT/$t-series-logcat.txt" 2>/dev/null; grep -E "\[player\]" "$OUT/$t-series-logcat.txt" | tail -12 | cut -c1-200
 }
@@ -77,7 +77,7 @@ pwalk() { # tag
   key "$fw" 1.2; shot "$t-23-player-audio-card"
   key "$fw" 1.2; key DPAD_DOWN 1.2; shot "$t-24-player-look-card"
   key BACK 2; key DPAD_UP 1.2; shot "$t-25-player-bar"
-  key "$fw" 1.5; shot "$t-26-player-seek"
+  key DPAD_RIGHT 1.5; shot "$t-26-player-seek"   # the bar: Right forward in every language
   key DPAD_DOWN 1.5; key DPAD_DOWN 1.5; shot "$t-27-player-words"
   if alive; then echo "$t: the app is running after the player"; else echo "error: $t: the app is not running after the player"; fail=1; fi
   adb logcat -d > "$OUT/$t-player-logcat.txt" 2>/dev/null; grep -E "\[player\]" "$OUT/$t-player-logcat.txt" | tail -15 | cut -c1-200

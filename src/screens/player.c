@@ -2114,15 +2114,15 @@ void player_key(int k, int down) {
     if (k == K_LEFT || k == K_RIGHT) { show_osd(0); return; } }
   if (P.mode == 0) {
     if (k == K_OK) { if (P.seekT >= 0) commit_ok(); else if (P.prompt.k) prompt_go(P.prompt.idx); else { toggle(); show_osd(0); } return; }
-    if ((k == K_LEFT || k == K_RIGHT) && P.seekT < 0 && !live_title()) { show_osd(0); P.row = 1; seek_by(app_mirror_key(k) == K_RIGHT ? 1 : -1); return; } /* OUSWISFLIX: the controls hidden: Left / Right seek at once, the bar focused (OK, Up or Down: the controls on play / pause) */
-    { int mk = app_mirror_key(k); if (mk == K_LEFT) { seek_by(-1); return; } if (mk == K_RIGHT) { seek_by(1); return; } } /* (OUSWISFLIX: in Arabic the bar fills from the right) */
+    if ((k == K_LEFT || k == K_RIGHT) && P.seekT < 0 && !live_title()) { show_osd(0); P.row = 1; seek_by(k == K_RIGHT ? 1 : -1); return; } /* OUSWISFLIX: the controls hidden: Left / Right seek at once, the bar focused (OK, Up or Down: the controls on play / pause) */
+    if (k == K_LEFT) { seek_by(-1); return; } if (k == K_RIGHT) { seek_by(1); return; }
     if ((k == K_UP || k == K_DOWN) && P.seekT >= 0 && chapters_on()) { chap_jump(k == K_UP ? 1 : -1); return; } /* seeking: from chapter to chapter */
     if (k == K_UP || k == K_DOWN) { if (P.seekT >= 0) commit_seek(); show_osd(0); return; } /* (OUSWISFLIX: Up or Down: the controls, on play / pause) */ /* (Down: the first of the settings, on the far side; play / pause is OK's) */
     return; }
   arm_hide();
   if (P.row == 1) {
     if ((k == K_UP || k == K_DOWN) && P.seekT >= 0 && chapters_on()) { chap_jump(k == K_UP ? 1 : -1); return; } /* seeking: from chapter to chapter */
-    if (app_mirror_key(k) == K_LEFT) seek_by(-1); else if (app_mirror_key(k) == K_RIGHT) seek_by(1); else if (k == K_OK) { if (P.seekT >= 0) commit_ok(); else toggle(); }
+    if (k == K_LEFT) seek_by(-1); else if (k == K_RIGHT) seek_by(1); else if (k == K_OK) { if (P.seekT >= 0) commit_ok(); else toggle(); }
     else if (k == K_DOWN) { if (P.seekT >= 0) commit_seek(); P.row = 0; if (btn_pill(P.bIdx)) P.bIdx = P.lastIcon; } /* (back to the icons' row) */
     else if (k == K_UP) { if (P.prompt.k) { P.mode = 3; } else nudge_start(&P.nudge, k); }
     return; }
@@ -3216,7 +3216,7 @@ static void bar_draw(const BarV *b) {
     char c1[16], c2[18]; fmt_time(t, c1, sizeof c1); char r[16]; fmt_time(d - t, r, sizeof r); snprintf(c2, sizeof c2, "%s", r); /* OUSWISFLIX: the time left, no minus */ int f = b->f, sk = b->sk; float th = f || sk ? 10 : 6;
     float tx = bx, tw = W - 2 * bx, ty = trkC - th / 2; float tmY = trkC + 22; /* OUSWISFLIX: the line across, the times under its ends */
     int lv = b->lv; if (lv) p = 1; /* live: the bar full, the LIVE badge where the time left was */
-    int rb = app_rtl(); /* OUSWISFLIX: in Arabic the bar fills from the right, as the remote's Left moves forward */
+    int rb = 0; /* OUSWISFLIX: the bar fills from the left in every language, as a streaming service's (the time gone at its left, Right forward) */
     #define MX(x, w) (rb ? 2 * tx + tw - (x) - (w) : (x))
     if (rb) text_draw(c1, W - bx, tmY, 25, 700, WHITE_A(255), 0, 0, ALIGN_RIGHT); else text_draw(c1, bx, tmY, 25, 700, WHITE_A(255), 0, 0, ALIGN_LEFT);
     if (lv) { const char *lt = T("LIVE"); float lw = text_width(lt, 22, 800, 1) + 44, lh = 10 + text_line_height(22), lx = W - bx - lw, ly = barTop + (L25 - lh) / 2;
@@ -3910,7 +3910,7 @@ void player_init(void) { prev_available(); /* (the previews' decoder loading in 
    button: that one acts) ---- */
 static int in_box(float x, float y, float bx, float by, float bw, float bh) { return x >= bx && x <= bx + bw && y >= by && y <= by + bh; }
 static void ptr_hv(int on, float x) {
-  double d = dur(); on = on && d > 0; if (on) { float tx = 72, tw = SB_W - 2 * 72, p = (x - tx) / tw; if (app_rtl()) p = 1 - p; /* (OUSWISFLIX: the bar fills from the right in Arabic) */ P.hvP = p < 0 ? 0 : p > 1 ? 1 : p; }
+  double d = dur(); on = on && d > 0; if (on) { float tx = 72, tw = SB_W - 2 * 72, p = (x - tx) / tw; P.hvP = p < 0 ? 0 : p > 1 ? 1 : p; }
   P.hvOn = on;
 }
 static void ptr_tray(float x, float y, int down) {
