@@ -3316,9 +3316,9 @@ static void draw_osd(void) {
     if (hasSe) { seTop = y - 36; y = seTop - 18; }
     float lw, lh; GLuint t = logo_fit(560, 170, &lw, &lh); int nm = name_shown(t), nl = 0; static TMemo nmW; const char *pnm = P.name; { const TmdbLoc *Ln = P.isTrailer ? NULL : tmdb_loc(P.type, P.id, 1); if (Ln && Ln->name && Ln->name[0]) pnm = Ln->name; } /* OUSWISFLIX: the name in the app's language */ if (nm) { nl = tm_wrap(&nmW, pnm, 1100, 3, 60, 800, -1); lh = nl * 60 * 1.05f; }
     float lgTop = y - lh;
-    if (P.pzA.v > 0.001f) { static UMemo pzU; const char *pz = um_upper(&pzU, T("Paused")); text_draw(pz, rtl ? W - bx - 1100 : bx, lgTop - 40, 24, 700, WHITE_A((int)(199 * P.pzA.v)), rtl ? 0 : 6, 1100, AL); } /* OUSWISFLIX: inside the screen, its letters joined in Arabic */
+    if (P.pzA.v > 0.001f) { static UMemo pzU; const char *pz = um_upper(&pzU, T("Paused")); text_draw(pz, TX, lgTop - 40, 24, 700, WHITE_A((int)(199 * P.pzA.v)), rtl ? 0 : 6, 1100, AL); } /* OUSWISFLIX: inside the screen, its letters joined in Arabic */
 
-    if (t) { char sk[80]; snprintf(sk, sizeof sk, "logo:%s", P.id); sx_image(sk, t, rtl ? W - bx - lw : bx, lgTop, lw, lh, 0, WHITE_A(255), 0, 0, 1, 1); } else if (nm) text_draw_wrapped(pnm, rtl ? W - bx - 1100 : bx, lgTop, 1100, 3, 60, 800, WHITE_A((int)(255 * kf(P.nameAt, .45f, C_LGIN, 0))), rtl ? 0 : -1, AL, 60 * 1.05f); /* OUSWISFLIX: whole, inside the screen */
+    if (t) { char sk[80]; snprintf(sk, sizeof sk, "logo:%s", P.id); sx_image(sk, t, rtl ? W - bx - lw : bx, lgTop, lw, lh, 0, WHITE_A(255), 0, 0, 1, 1); } else if (nm) text_draw_wrapped(pnm, TX, lgTop, 1100, 3, 60, 800, WHITE_A((int)(255 * kf(P.nameAt, .45f, C_LGIN, 0))), rtl ? 0 : -1, AL, 60 * 1.05f); /* OUSWISFLIX: whole, inside the screen */
     if (hasSe) { float ty = seTop + (36 - L30) / 2;
       if (P.isTrailer) { static UMemo tgU; const char *tg = um_upper(&tgU, trailer_name()); text_draw(tg, bx, seTop + (36 - text_line_height(22)) / 2, 22, 700, ACC2, 6, 0, ALIGN_LEFT); }
       else { char a[8], b2[8], se[300]; snprintf(a, sizeof a, "%d", P.season); snprintf(b2, sizeof b2, "%d", P.episode); /* OUSWISFLIX: "Season 1 Episode 1: its name" */
