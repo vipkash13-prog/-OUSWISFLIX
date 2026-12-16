@@ -119,7 +119,7 @@ typedef struct { int k; /* 0 none 1 intro 2 recap 3 outro */ int big, nbtn, idx,
 static struct {
   int open, closing, live, failed, started; double openedAt;
   char type[16], id[SB_ID], vid[SB_VID], name[256], logo[512], bg[512], poster[512], sname[600], saddon[96], url[SB_URL_MAX], alt[SB_URL_MAX], relay[SB_URL_MAX]; int altTried, p2pRetried, relayOff; char hdrNow[24], hdrTrail[120]; int hdrN; double hdrAt; /* (the HDR mode the TV reported through the film: its changes, for the reports) */ double lastPos; int quiet, adopt, isTrailer, isHls, liveStream, hlsVod; /* liveStream: its HLS playlist has no end (a live broadcast); hlsVod: it has an end (a replay) */
-  cJSON *meta; const cJSON *videos; int season, episode; char epTitle[256], year[8], genre[64]; int infoOn; /* (OUSWISFLIX: More info open) */
+  cJSON *meta; const cJSON *videos; int season, episode; char epTitle[256], year[8], genre[64]; int infoOn, lastIcon; /* (OUSWISFLIX: More info open; the icon the focus left for the words under the bar) */
   struct { int has; char vid[SB_VID], se[32], title[256], thumb[512], ov[600]; } next; int sim; double startAt;
   struct { int has, tried; double at; char id[16], name[160], poster[400], bg[400], part[64]; } coll; /* a film in a collection: the next one */
   int mode; /* 0 video 1 osd 2 tray 3 prompt */ int row; /* 0 btns 1 bar */ int bIdx;
@@ -1334,13 +1334,14 @@ static void build_btns(void) {
   if (app_rtl()) for (int k = 0; k < i; k++) P.btns[k].x0 = SB_W - P.btns[k].x0 - P.btns[k].w; /* OUSWISFLIX: the row mirrored for Arabic */
   for (int k = 0; k < i; k++) { P.btns[k].x = P.btns[k].x0 + P.btns[k].dx.v; }
 }
+static int btn_pill(int k) { return k >= 0 && k < P.nbtn && (!strcmp(P.btns[k].id, "eps") || !strcmp(P.btns[k].id, "inf")); } /* OUSWISFLIX: the words under the bar */
 static int btn_index(const char *id) { for (int i = 0; i < P.nbtn; i++) if (!strcmp(P.btns[i].id, id)) return i; return -1; }
 
 /* ---- OSD ---- */
 static void arm_hide(void) { P.hideAt = now_() + 5; }
 static void chips_in(void);
 static void show_osd(int keepFocus) {
-  if (P.mode == 0) { P.mode = 1; if (!keepFocus) { P.row = 0; P.bIdx = 0; } }
+  if (P.mode == 0) { P.mode = 1; if (!keepFocus) { P.row = 0; P.bIdx = 0; P.lastIcon = 0; } }
   { const char *e = getenv("SB_PLAY_BTN"); if (e && !keepFocus) { int b = btn_index(e); if (b >= 0) { P.row = 0; P.bIdx = b; } } } /* (development: SB_PLAY_BTN=spd: the controls come up on that button) */
   int was = P.osd; P.skm = 0; P.osd = 1; arm_hide();
   if (!was && P.prompt.autoN && (P.prompt.k == 1 || P.prompt.k == 2)) { P.prompt.autoN = 0; paint_prompt(); } /* a key brought the controls up: the intro / recap skip stops counting (the button stays, OK skips) */
@@ -1575,6 +1576,7 @@ static int focusable(const TItem *it) { return it && it->k != 0 && it->k != 1; }
 static int first_on(const TItem *l, int n) { for (int i = 0; i < n; i++) if (l[i].on && focusable(&l[i])) return i; for (int i = 0; i < n; i++) if (focusable(&l[i])) return i; return -1; }
 static int season_of(const char *vid) { const char *c = strrchr(vid, ':'); if (!c) return 1; const char *p = c - 1; while (p > vid && *p != ':') p--; return *p == ':' ? atoi(p + 1) : 1; }
 static TItem *add_item(TItem *list, int *n, int max, int k) { if (*n >= max) return NULL; TItem *it = &list[(*n)++]; memset(it, 0, sizeof *it); it->k = k; return it; }
+static int nfx_cards(void); /* OUSWISFLIX: the audio and subtitles as three cards */
 static TItem *col_add(TCol *c, int k) { c->items = realloc(c->items, (c->n + 1) * sizeof *c->items); TItem *it = &c->items[c->n++]; memset(it, 0, sizeof *it); it->k = k; return it; }
 static void cols_clear(void) { for (int i = 0; i < 4; i++) { free(P.tray.cols[i].items); P.tray.cols[i].items = NULL; P.tray.cols[i].n = 0; } P.tray.ncols = 0; }
 /* ---- the sources tray: tabs (All, then each addon serving the video, in the user's order, with how many it has),
@@ -1806,7 +1808,12 @@ static void tray_data(void) {
       if (!c2->n && nk) { x = col_add(c2, 0); snprintf(x->lb, 200, "%s", T("None found")); }
       else if (!c2->n && P.adxLoading) { col_add(c2, 1); col_add(c2, 1); }
     }
-    if (!P.isTrailer) P.tray.ncols = studioTab ? 1 : (!addonsTab && !styleTab && !P.dts.conv) ? 4 : 2; /* (OUSWISFLIX: the subtitles' tab: four, the audio and the look beside) */ /* (the lists alone, or the style and the delay; the studio's tab one column) */
+    if (!P.isTrailer) P.tray.ncols = studioTab ? 1 : (!addonsTab && !styleTab && !P.dts.conv) ? 4 : 2; /* (OUSWISFLIX: the subtitles' tab: four, the audio and the look beside) */
+    if (!P.isTrailer && P.tray.ncols == 4) { /* OUSWISFLIX: three cards, as a streaming service's: the subtitles (the file's, then OpenSubtitles'), the audio language, the subtitles' look */
+      int any = 0; for (int i = 0; i < c2->n; i++) if (focusable(&c2->items[i]) || c2->items[i].k == 1) any = 1;
+      if (any) for (int i = 0; i < c2->n; i++) { if (c2->items[i].k == 0) continue; TItem *y = col_add(c1, c2->items[i].k); TItem keep = c2->items[i]; *y = keep; if (y->k == 4 && !y->sub[0]) snprintf(y->sub, 120, "%s", "OpenSubtitles"); }
+      free(c2->items); *c2 = *c3; *c3 = *c4; c4->items = NULL; c4->n = 0; c4->title[0] = c4->vl[0] = 0; c3->vl[0] = 0;
+      snprintf(c1->title, 64, "%s", T("Subtitles")); P.tray.ncols = 3; } /* (the lists alone, or the style and the delay; the studio's tab one column) */
     if (styleTab || P.isTrailer) {
     { int ek = -1; if (!strncmp(P.curSub, "emb:", 4)) { int en = atoi(P.curSub + 4); for (int i = 0; i < P.nEmb && i < 16; i++) if (P.emb[i].idx == en) ek = i; }
       if ((ek >= 0 && embKind[ek] == 2) || (!strncmp(P.curSub, "ext:", 4) && extAss)) { /* a SubStation track on: Styled or Plain, switched here (the Player studio's switch, at hand) */
@@ -1982,7 +1989,7 @@ static int tray_key(int k) {
     else if (k == K_BACK) tray_back(); else if (k != K_OK) nudge_start(&P.nudge, k);
     return 1; }
   if (P.tray.zone == 2) { TCol *col = &P.tray.cols[P.tray.c];
-    if (k == K_UP || k == K_DOWN) { int n = step_in(col->items, col->n, P.tray.r[P.tray.c], k == K_DOWN ? 1 : -1); if (n >= 0) P.tray.r[P.tray.c] = n; else if (k == K_DOWN) P.tray.onBtn = 1; else if (P.tray.ntabs) P.tray.zone = 1; else nudge_start(&P.nudge, k);
+    if (k == K_UP || k == K_DOWN) { int n = step_in(col->items, col->n, P.tray.r[P.tray.c], k == K_DOWN ? 1 : -1); if (n >= 0) P.tray.r[P.tray.c] = n; else if (k == K_DOWN && nfx_cards()) nudge_start(&P.nudge, k); /* OUSWISFLIX: the cards: Down at the list's end stays */ else if (k == K_DOWN) P.tray.onBtn = 1; else if (P.tray.ntabs) P.tray.zone = 1; else nudge_start(&P.nudge, k);
       if (n >= 0 && P.tray.kind == 4 && !strncmp(col->items[n].u, "lang:", 5)) { snprintf(P.subLang, sizeof P.subLang, "%s", col->items[n].u + 5); render_tray(0); } } /* the language under the focus: its subtitles beside it */
     else if (k == K_LEFT || k == K_RIGHT) { int c0 = P.tray.c; for (int c = P.tray.c + (k == K_RIGHT ? 1 : -1); c >= 0 && c < P.tray.ncols; c += k == K_RIGHT ? 1 : -1) if (P.tray.r[c] >= 0) { P.tray.c = c; break; } if (P.tray.c == c0) nudge_start(&P.nudge, k); }
     else if (k == K_OK) choose(tray_cur()); else if (k == K_BACK) tray_back();
@@ -2103,20 +2110,26 @@ void player_key(int k, int down) {
     if (k == K_LEFT || k == K_RIGHT) { show_osd(0); return; } }
   if (P.mode == 0) {
     if (k == K_OK) { if (P.seekT >= 0) commit_ok(); else if (P.prompt.k) prompt_go(P.prompt.idx); else { toggle(); show_osd(0); } return; }
+    if ((k == K_LEFT || k == K_RIGHT) && P.seekT < 0 && !live_title()) { show_osd(0); return; } /* OUSWISFLIX: Left / Right bring the controls, on play / pause; seeking is on the bar */
     if (k == K_LEFT) { seek_by(-1); return; } if (k == K_RIGHT) { seek_by(1); return; }
     if ((k == K_UP || k == K_DOWN) && P.seekT >= 0 && chapters_on()) { chap_jump(k == K_UP ? 1 : -1); return; } /* seeking: from chapter to chapter */
-    if (k == K_UP || k == K_DOWN) { if (P.seekT >= 0) commit_seek(); int was = P.mode; show_osd(0); if (k == K_DOWN && was == 0 && P.nL < P.nbtn && !getenv("SB_PLAY_BTN")) P.bIdx = P.nL; return; } /* (Down: the first of the settings, on the far side; play / pause is OK's) */
+    if (k == K_UP || k == K_DOWN) { if (P.seekT >= 0) commit_seek(); show_osd(0); return; } /* (OUSWISFLIX: Up or Down: the controls, on play / pause) */ /* (Down: the first of the settings, on the far side; play / pause is OK's) */
     return; }
   arm_hide();
   if (P.row == 1) {
     if ((k == K_UP || k == K_DOWN) && P.seekT >= 0 && chapters_on()) { chap_jump(k == K_UP ? 1 : -1); return; } /* seeking: from chapter to chapter */
     if (k == K_LEFT) seek_by(-1); else if (k == K_RIGHT) seek_by(1); else if (k == K_OK) { if (P.seekT >= 0) commit_ok(); else toggle(); }
-    else if (k == K_DOWN) { if (P.seekT >= 0) commit_seek(); P.row = 0; }
+    else if (k == K_DOWN) { if (P.seekT >= 0) commit_seek(); P.row = 0; if (btn_pill(P.bIdx)) P.bIdx = P.lastIcon; } /* (back to the icons' row) */
     else if (k == K_UP) { if (P.prompt.k) { P.mode = 3; } else nudge_start(&P.nudge, k); }
     return; }
-  if ((k == K_LEFT && P.bIdx == 0) || (k == K_RIGHT && P.bIdx == P.nbtn - 1)) nudge_start(&P.nudge, k); /* the row's end */
-  else if (k == K_LEFT) P.bIdx--; else if (k == K_RIGHT) P.bIdx++;
-  else if (k == K_UP) { if (live_title()) nudge_start(&P.nudge, k); else P.row = 1; } else if (k == K_DOWN) hide_osd(); /* (a channel: no bar to seek on) */ else if (k == K_OK) act(P.btns[P.bIdx].id);
+  /* OUSWISFLIX: two rows of buttons: the icons over the bar's foot (Left / Right along them, never onto the bar; Up: the
+     bar), Episodes and More info under them (Down) */
+  int pl = btn_pill(P.bIdx);
+  if (k == K_LEFT || k == K_RIGHT) { int d = k == K_RIGHT ? 1 : -1, j = P.bIdx + d; while (j >= 0 && j < P.nbtn && btn_pill(j) != pl) j += d;
+    if (j >= 0 && j < P.nbtn) { P.bIdx = j; if (!pl) P.lastIcon = j; } else nudge_start(&P.nudge, k); }
+  else if (k == K_UP) { if (pl) P.bIdx = P.lastIcon < P.nbtn && !btn_pill(P.lastIcon) ? P.lastIcon : 0; else if (live_title()) nudge_start(&P.nudge, k); else P.row = 1; }
+  else if (k == K_DOWN) { if (pl) nudge_start(&P.nudge, k); else { int j = -1; for (int q = 0; q < P.nbtn; q++) if (btn_pill(q)) { j = q; break; } if (j >= 0) { P.lastIcon = P.bIdx; P.bIdx = j; } else hide_osd(); } }
+  else if (k == K_OK) act(P.btns[P.bIdx].id);
 }
 
 /* ---- open / start / close ---- */
@@ -3199,20 +3212,23 @@ static void bar_draw(const BarV *b) {
     char c1[16], c2[18]; fmt_time(t, c1, sizeof c1); char r[16]; fmt_time(d - t, r, sizeof r); snprintf(c2, sizeof c2, "%s", r); /* OUSWISFLIX: the time left, no minus */ int f = b->f, sk = b->sk; float th = f || sk ? 10 : 6;
     float tx = bx, tw = W - 2 * bx, ty = trkC - th / 2; float tmY = trkC + 22; /* OUSWISFLIX: the line across, the times under its ends */
     int lv = b->lv; if (lv) p = 1; /* live: the bar full, the LIVE badge where the time left was */
-    text_draw(c1, bx, tmY, 25, 700, WHITE_A(255), 0, 0, ALIGN_LEFT);
+    int rb = app_rtl(); /* OUSWISFLIX: in Arabic the bar fills from the right, as the remote's Left moves forward */
+    #define MX(x, w) (rb ? 2 * tx + tw - (x) - (w) : (x))
+    if (rb) text_draw(c1, W - bx, tmY, 25, 700, WHITE_A(255), 0, 0, ALIGN_RIGHT); else text_draw(c1, bx, tmY, 25, 700, WHITE_A(255), 0, 0, ALIGN_LEFT);
     if (lv) { const char *lt = T("LIVE"); float lw = text_width(lt, 22, 800, 1) + 44, lh = 10 + text_line_height(22), lx = W - bx - lw, ly = barTop + (L25 - lh) / 2;
       gfx_rrect(lx, ly, lw, lh, lh / 2, RGB(0xe0, 0x2b, 0x2b)); gfx_circle(lx + 16, ly + lh / 2, 4.5f, WHITE_A(255)); text_draw(lt, lx + 28, ly + 5, 22, 800, WHITE_A(255), 1, 0, ALIGN_LEFT); }
-    else text_draw(c2, W - bx, tmY, 25, 700, WHITE_A(255), 0, 0, ALIGN_RIGHT);
+    else if (rb) text_draw(c2, bx, tmY, 25, 700, WHITE_A(255), 0, 0, ALIGN_LEFT); else text_draw(c2, W - bx, tmY, 25, 700, WHITE_A(255), 0, 0, ALIGN_RIGHT);
     int chs = b->chs && !lv, nseg = chs ? b->nchap : 1, kc = chs ? b->kc : 0;
     for (int sg = 0; sg < nseg; sg++) { /* chapters: the line in pieces, a small gap at each start; the piece being seeked through a little brighter */
       float s0 = sg && chs ? tx + tw * (float)(b->chap[sg].s / d) + 2 : tx - 1, s1 = chs && sg + 1 < nseg ? tx + tw * (float)(b->chap[sg + 1].s / d) - 2 : tx + tw + 1; if (s1 - s0 < 1) continue;
-      if (chs) gfx_clip_push(s0, ty - 4, s1 - s0, th + 8);
-      gfx_rrect(tx, ty, tw, th, 3, WHITE_A(51)); float be = d > 0 ? (float)(b->be / d) : 0; if (be > p) gfx_rrect(tx, ty, tw * (be > 1 ? 1 : be), th, 3, WHITE_A(66));
+      if (chs) gfx_clip_push(MX(s0, s1 - s0), ty - 4, s1 - s0, th + 8);
+      gfx_rrect(tx, ty, tw, th, 3, WHITE_A(51)); float be = d > 0 ? (float)(b->be / d) : 0; if (be > p) gfx_rrect(MX(tx, tw * (be > 1 ? 1 : be)), ty, tw * (be > 1 ? 1 : be), th, 3, WHITE_A(66));
       if (chs && sg == kc && (f || sk)) gfx_rrect(tx, ty, tw, th, 3, WHITE_A(34));
-      if (b->skipsOk && d > 0) { const PSeg *segs = b->seg; for (int i = 0; i < 3; i++) if (segs[i].has) { float a = (float)(segs[i].s / d), w = (float)((segs[i].e - segs[i].s) / d); if (w < 0.004f) w = 0.004f; gfx_rrect(tx + tw * a, ty, tw * w, th, 3, WHITE_A(128)); } }
-      gfx_rrect(tx, ty, tw * p, th, 3, RGB(0xe5, 0x09, 0x14)); /* (OUSWISFLIX: plain red) */
+      if (b->skipsOk && d > 0) { const PSeg *segs = b->seg; for (int i = 0; i < 3; i++) if (segs[i].has) { float a = (float)(segs[i].s / d), w = (float)((segs[i].e - segs[i].s) / d); if (w < 0.004f) w = 0.004f; gfx_rrect(MX(tx + tw * a, tw * w), ty, tw * w, th, 3, WHITE_A(128)); } }
+      gfx_rrect(MX(tx, tw * p), ty, tw * p, th, 3, RGB(0xe5, 0x09, 0x14)); /* (OUSWISFLIX: plain red) */
       if (chs) gfx_clip_pop(); }
-    float kx = tx + roundf(tw * p);
+    float kx = rb ? tx + tw - roundf(tw * p) : tx + roundf(tw * p);
+    #undef MX
     if (b->knA > 0.001f && !lv) { gfx_opacity_push(b->knA); if (f || sk) gfx_circle(kx, trkC, 18, WHITE_A(255)); else gfx_circle(kx, trkC, 14, WHITE_A(255)); /* (OUSWISFLIX: the big white knob) */ gfx_opacity_pop(); }
     if (b->hvA > 0.001f && d > 0) { char ht[16]; fmt_time(b->hvP * d, ht, sizeof ht); float bw = text_width(ht, 24, 700, 0) + 28, bh = 14 + text_line_height(24), bx2 = tx + roundf(tw * b->hvP) - bw / 2, by2 = ty + th - 26 - bh;
       gfx_opacity_push(b->hvA); gfx_rrect(bx2, by2, bw, bh, 12, RGBA(14, 12, 22, 219)); gfx_ring(bx2, by2, bw, bh, 12, 1, WHITE_A(36)); text_draw(ht, bx2 + 14, by2 + 7, 24, 700, WHITE_A(255), 0, 0, ALIGN_LEFT); gfx_opacity_pop();
@@ -3294,11 +3310,11 @@ static void draw_osd(void) {
     if (hasMt) { mtTop = y - L25; y = mtTop - 14; }
     if (0 && P.nchip) { infTop = y - 46; y = infTop - 18; }
     if (hasSe) { seTop = y - 36; y = seTop - 18; }
-    float lw, lh; GLuint t = logo_fit(560, 170, &lw, &lh); int nm = name_shown(t), nl = 0; static TMemo nmW; if (nm) { nl = tm_wrap(&nmW, P.name, 1100, 3, 60, 800, -1); lh = nl * 60 * 1.05f; }
+    float lw, lh; GLuint t = logo_fit(560, 170, &lw, &lh); int nm = name_shown(t), nl = 0; static TMemo nmW; const char *pnm = P.name; { const TmdbLoc *Ln = P.isTrailer ? NULL : tmdb_loc(P.type, P.id, 1); if (Ln && Ln->name && Ln->name[0]) pnm = Ln->name; } /* OUSWISFLIX: the name in the app's language */ if (nm) { nl = tm_wrap(&nmW, pnm, 1100, 3, 60, 800, -1); lh = nl * 60 * 1.05f; }
     float lgTop = y - lh;
-    if (P.pzA.v > 0.001f) { static UMemo pzU; const char *pz = um_upper(&pzU, T("Paused")); text_draw(pz, TX, lgTop - 40, 24, 700, WHITE_A((int)(199 * P.pzA.v)), 6, 0, ALIGN_LEFT); }
+    if (P.pzA.v > 0.001f) { static UMemo pzU; const char *pz = um_upper(&pzU, T("Paused")); text_draw(pz, rtl ? W - bx - 1100 : bx, lgTop - 40, 24, 700, WHITE_A((int)(199 * P.pzA.v)), rtl ? 0 : 6, 1100, AL); } /* OUSWISFLIX: inside the screen, its letters joined in Arabic */
 
-    if (t) { char sk[80]; snprintf(sk, sizeof sk, "logo:%s", P.id); sx_image(sk, t, rtl ? W - bx - lw : bx, lgTop, lw, lh, 0, WHITE_A(255), 0, 0, 1, 1); } else if (nm) text_draw_wrapped(P.name, TX, lgTop, 1100, 3, 60, 800, WHITE_A((int)(255 * kf(P.nameAt, .45f, C_LGIN, 0))), -1, ALIGN_LEFT, 60 * 1.05f);
+    if (t) { char sk[80]; snprintf(sk, sizeof sk, "logo:%s", P.id); sx_image(sk, t, rtl ? W - bx - lw : bx, lgTop, lw, lh, 0, WHITE_A(255), 0, 0, 1, 1); } else if (nm) text_draw_wrapped(pnm, rtl ? W - bx - 1100 : bx, lgTop, 1100, 3, 60, 800, WHITE_A((int)(255 * kf(P.nameAt, .45f, C_LGIN, 0))), rtl ? 0 : -1, AL, 60 * 1.05f); /* OUSWISFLIX: whole, inside the screen */
     if (hasSe) { float ty = seTop + (36 - L30) / 2;
       if (P.isTrailer) { static UMemo tgU; const char *tg = um_upper(&tgU, trailer_name()); text_draw(tg, bx, seTop + (36 - text_line_height(22)) / 2, 22, 700, ACC2, 6, 0, ALIGN_LEFT); }
       else { char a[8], b2[8], se[300]; snprintf(a, sizeof a, "%d", P.season); snprintf(b2, sizeof b2, "%d", P.episode); /* OUSWISFLIX: "Season 1 Episode 1: its name" */
@@ -3549,8 +3565,57 @@ static void studio_tab_prev(float x, float y, float w) {
 static float col_item_h(TItem *it) { if (it->tool && it->sub[0]) { if (it->hh <= 0) it->hh = 24 + 23 * 1.25f + 2 + 26 * text_wrap_count(it->sub, 6 + CPW - 18 - 24, 3, 21, 600, 0); return it->hh; }
   if (it->k == 0) { if (it->hh <= 0) it->hh = 24 + 28 * text_wrap_count(it->lb, CPW - 8, 4, 23, 400, 0); return it->hh; }
   return it->k == 1 ? 58 : it->tool ? 30 + 23 * 1.25f : it->sub[0] ? 24 + 24 * 1.25f + 2 + text_line_height(21) : 30 + 24 * 1.25f; }
+/* OUSWISFLIX: the audio and subtitles as a streaming service's on a television: three cards along the bottom from the
+   reading start (the subtitles, the audio language, the subtitles' look), each its name over what is chosen; the card
+   with the focus opens upward into its list, the focused row white */
+static int nfx_cards(void) { int ak = P.tray.kind < 0 ? -P.tray.kind : P.tray.kind; return ak == 4 && !P.isTrailer && P.tray.ncols == 3 && P.tray.tab == 0; }
+static void nfx_draw_cards(void) {
+  float a = P.tray.openA.v; int rtl = app_rtl(), AL = rtl ? ALIGN_RIGHT : ALIGN_LEFT, AR = rtl ? ALIGN_LEFT : ALIGN_RIGHT;
+  for (int c = 0; c < 4; c++) PG.nit[c] = 0;
+  gfx_opacity_push(a);
+  gfx_rect(0, 0, SB_W, SB_H, BLACK_A(90)); gfx_rrect_v(0, SB_H * 0.35f, SB_W, SB_H * 0.65f, 0, BLACK_A(0), BLACK_A(240));
+  /* the other tabs (the addons' subtitles, the style and delay, the studio): small pills at the top, Up from a list */
+  if (P.tray.ntabs > 1) { float tx = rtl ? SB_W - 72 : 72, ty = 64, th = 48;
+    for (int i = 0; i < P.tray.ntabs; i++) { float tw = text_width(P.tray.tabs[i], 22, 700, 0) + 40, bx = rtl ? tx - tw : tx; int on = i == P.tray.tab, f = on && P.tray.zone == 1;
+      gfx_rrect(bx, ty, tw, th, th / 2, f ? WHITE_A(255) : on ? WHITE_A(46) : WHITE_A(16)); if (!f) gfx_ring(bx, ty, tw, th, th / 2, 1.5f, WHITE_A(on ? 140 : 50));
+      text_draw(P.tray.tabs[i], bx + tw / 2, ty + (th - text_line_height(22)) / 2, 22, 700, f ? RGB(17, 17, 17) : WHITE_A(230), 0, 0, ALIGN_CENTER);
+      tx += rtl ? -(tw + 12) : tw + 12; } }
+  const float CW = 420, G = 26, yb = SB_H - 64, RH = 66, L22 = text_line_height(22), HD = 20 + L22 + 14;
+  for (int c = 0; c < 3; c++) { TCol *col = &P.tray.cols[c]; int cur = P.tray.zone == 2 && c == P.tray.c && !P.tray.onBtn;
+    float x = rtl ? SB_W - 72 - (c + 1) * CW - c * G : 72 + c * (CW + G), TX = rtl ? x + CW - 24 : x + 24, EX = rtl ? x + 24 : x + CW - 24;
+    /* what is chosen: the ticked row's name, else the first setting's value */
+    char val[200] = ""; for (int i = 0; i < col->n; i++) if (col->items[i].k == 4 && item_on(&col->items[i])) { snprintf(val, sizeof val, "%s", col->items[i].lb); break; }
+    if (!val[0]) for (int i = 0; i < col->n; i++) if (col->items[i].k == 4 && col->items[i].vl[0]) { snprintf(val, sizeof val, "%s: %s", col->items[i].lb, col->items[i].vl); break; }
+    if (!cur) { float h = HD + 58 + 18, y = yb - h;
+      gfx_rrect(x, y, CW, h, 18, RGBA(24, 24, 24, 235)); gfx_ring(x, y, CW, h, 18, 2, WHITE_A(110));
+      text_draw(col->title, TX, y + 20, 22, 700, WHITE_A(255), 0, CW - 48, AL);
+      gfx_rrect(x + 12, y + HD, CW - 24, 58, 12, RGBA(196, 196, 196, 235));
+      text_draw(val, x + CW / 2, y + HD + (58 - text_line_height(23)) / 2, 23, 700, RGB(24, 24, 24), 0, CW - 60, ALIGN_CENTER);
+      continue; }
+    /* the open card: its list, seven rows at most, scrolled to the focus */
+    int idx[300], n = 0; for (int i = 0; i < col->n && n < 300; i++) if (col->items[i].k != 0 || !col->n) idx[n++] = i;
+    int note = -1; if (!n) for (int i = 0; i < col->n; i++) if (col->items[i].k == 0) { note = i; break; }
+    int vis = n < 7 ? n : 7, fi = -1; for (int j = 0; j < n; j++) if (idx[j] == P.tray.r[c]) fi = j;
+    int first = fi - vis / 2; if (first > n - vis) first = n - vis; if (first < 0) first = 0;
+    float h = HD + (n ? vis * RH : 70) + 16, y = yb - h;
+    gfx_rrect(x, y, CW, h, 18, RGBA(24, 24, 24, 245)); gfx_ring(x, y, CW, h, 18, 3, WHITE_A(255));
+    text_draw(col->title, TX, y + 20, 22, 700, WHITE_A(255), 0, CW - 48, AL); gfx_rect(x + 16, y + HD - 8, CW - 32, 1.5f, WHITE_A(90));
+    if (note >= 0) text_draw_wrapped(col->items[note].lb, TX, y + HD + 8, CW - 48, 2, 21, 500, WHITE_A(190), 0, AL, 26);
+    for (int j = first; j < first + vis && j < n; j++) { TItem *it = &col->items[idx[j]]; float ry = y + HD + (j - first) * RH; int f = j == fi;
+      if (it->k == 1) { gfx_rrect(x + 12, ry + 8, CW - 24, RH - 16, 10, WHITE_A(20)); continue; }
+      if (f) gfx_rrect(x + 10, ry + 3, CW - 20, RH - 6, 12, WHITE_A(255));
+      uint32_t fg = f ? RGB(17, 17, 17) : WHITE_A(235), fg2 = f ? RGBA(17, 17, 17, 170) : WHITE_A(150);
+      float right = 0; if (item_on(it)) { icon_draw("check", rtl ? x + 24 : x + CW - 24 - 24, ry + RH / 2 - 12, 24, fg); right = 34; }
+      if (it->vl[0]) { text_draw(it->vl, rtl ? EX + right : EX - right, ry + (RH - text_line_height(21)) / 2, 21, 700, fg2, 0, 0, AR); right += text_width(it->vl, 21, 700, 0) + 14; }
+      float mw = CW - 48 - right;
+      if (it->sub[0]) { text_draw(it->lb, TX, ry + 9, 22, 700, fg, 0, mw, AL); text_draw(it->sub, TX, ry + 9 + text_line_height(22) + 1, 17, 500, fg2, 0, mw, AL); }
+      else text_draw(it->lb, TX, ry + (RH - L22) / 2, 22, 700, fg, 0, mw, AL); }
+    }
+  PG.tray = 1; PG.x = 72; PG.y = SB_H - 600; PG.w = SB_W - 144; PG.h = 600;
+  gfx_opacity_pop(); }
 static void draw_tray(void) {
   int ak = P.tray.kind < 0 ? -P.tray.kind : P.tray.kind; PG.tray = 0; PG.ntab = 0; PG.nrow = 0; PG.src = 0; if (!ak || P.tray.openA.v <= 0.001f) return;
+  if (nfx_cards()) { nfx_draw_cards(); return; }
   float L24 = text_line_height(24), L30 = text_line_height(30), L18 = text_line_height(21); /* (the columns' headings) */
   /* the header: tabs (an episode's sources: its name above them), a title, or nothing */
   float hdH = 0, hdW = 0, tabW[40], tabsW = 0;
@@ -3841,7 +3906,7 @@ void player_init(void) { prev_available(); /* (the previews' decoder loading in 
    button: that one acts) ---- */
 static int in_box(float x, float y, float bx, float by, float bw, float bh) { return x >= bx && x <= bx + bw && y >= by && y <= by + bh; }
 static void ptr_hv(int on, float x) {
-  double d = dur(); on = on && d > 0; if (on) { float tx = 72, tw = SB_W - 2 * 72, p = (x - tx) / tw; P.hvP = p < 0 ? 0 : p > 1 ? 1 : p; }
+  double d = dur(); on = on && d > 0; if (on) { float tx = 72, tw = SB_W - 2 * 72, p = (x - tx) / tw; if (app_rtl()) p = 1 - p; /* (OUSWISFLIX: the bar fills from the right in Arabic) */ P.hvP = p < 0 ? 0 : p > 1 ? 1 : p; }
   P.hvOn = on;
 }
 static void ptr_tray(float x, float y, int down) {

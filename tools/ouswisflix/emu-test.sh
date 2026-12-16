@@ -43,18 +43,38 @@ walk() { # tag
   if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT/$t-logcat.txt" | grep -v "SB_JAVA" | head -5; then echo "error: $t: a crash in the log"; fail=1; fi
 }
 
+# the player, on a sample film: the controls come up on play / pause, Left / Right along the icons (never onto the bar),
+# forward to Audio & Subtitles, its three cards, Up to the bar, Down to the words under it
+pwalk() { # tag
+  local t="$1" fw=DPAD_RIGHT; [ "$t" = ar ] && fw=DPAD_LEFT
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_PLAY=https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4;SB_PLAY_TITLE=Sample'"
+  sleep 40
+  key "$fw" 1.5; shot "$t-20-player-controls"
+  key "$fw" 0.8; key "$fw" 0.8; key "$fw" 1.2; shot "$t-21-player-on-subs"
+  key DPAD_CENTER 2.5; shot "$t-22-player-cards"
+  key "$fw" 1.2; shot "$t-23-player-audio-card"
+  key "$fw" 1.2; key DPAD_DOWN 1.2; shot "$t-24-player-look-card"
+  key BACK 2; key DPAD_UP 1.2; shot "$t-25-player-bar"
+  key "$fw" 1.5; shot "$t-26-player-seek"
+  key DPAD_DOWN 1.5; key DPAD_DOWN 1.5; shot "$t-27-player-words"
+  if alive; then echo "$t: the app is running after the player"; else echo "error: $t: the app is not running after the player"; fail=1; fi
+  adb logcat -d > "$OUT/$t-player-logcat.txt" 2>/dev/null; grep -E "\[player\]" "$OUT/$t-player-logcat.txt" | tail -15 | cut -c1-200
+  if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT/$t-player-logcat.txt" | grep -v "SB_JAVA" | head -5; then echo "error: $t: a crash in the player"; fail=1; fi
+}
+
 adb wait-for-device
 adb shell getprop ro.product.cpu.abilist
 adb install -r -g "$APK" || { echo "error: install failed"; exit 1; }
 adb shell dumpsys package "$PKG" | grep -E "versionName|versionCode|primaryCpuAbi" | head -3
 
 for i in $(seq 1 30); do adb shell ping -c1 -W2 v3-cinemeta.strem.io >/dev/null 2>&1 && break; sleep 2; done; echo "network: $(adb shell ping -c1 -W2 v3-cinemeta.strem.io >/dev/null 2>&1 && echo up || echo down)"
-start; walk en
+start; walk en; pwalk en
 
 # Arabic, right to left: the emulator's own language changed (as the TV's would be)
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar
+start; walk ar; pwalk ar
 
 exit $fail
