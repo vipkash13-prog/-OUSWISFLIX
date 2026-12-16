@@ -138,6 +138,7 @@ static int LY(const Row *r) { return r->home ? style_shown() : 0; } /* (the layo
 #define UF_SW 240.0f   /* the unit (a poster's picture is made at 240x360: the card's and the unit's the same one) */
 #define UF_SH 360.0f
 #define UF_UW 640.0f /* OUSWISFLIX: the opened card is its 16:9 picture alone (its words under it), as a streaming service's TV rows */
+#define UF_G 1.6f /* OUSWISFLIX: the focused row grown bigger, as the streaming service's new TV rows (its cards about half the screen's height; their pictures made at the same size as before, so the TV's memory is the same) */
 #define UF_WORDS 150.0f /* OUSWISFLIX: the room under the opened card for its facts and words */
 #define UF_AW 640.0f
 #define UF_NW 480.0f   /* a 16:9 row grown: its cards 480x360, their landscape picture cover-cropped (one whole card and the next one's start beside the unit, the unit at its first or second place) */
@@ -156,8 +157,8 @@ static float uf_u(const Row *r) { return clampf(r->uk.v, 0, 1); }
 #define UF_TROOM 175.0f
 static int uf_top10(const Row *r) { return r->shape == SH_TOP && !WIDE(r) && !r->round; }
 static float uf_room(const Row *r) { return uf_top10(r) ? UF_TROOM * RK(r) : 0; }
-static float uf_h(const Row *r) { float c = r->round ? UF_RD : WIDE(r) ? UF_WH : uf_top10(r) ? UF_PH * UF_TK : UF_PH; return c + (UF_SH - c) * uf_u(r); }
-static float uf_w(const Row *r) { float c = r->round ? UF_RD : WIDE(r) ? UF_WW : uf_top10(r) ? UF_PW * UF_TK : UF_PW; return c + ((WIDE(r) ? UF_NW : UF_SW) - c) * uf_u(r); }
+static float uf_h(const Row *r) { float c = r->round ? UF_RD : WIDE(r) ? UF_WH : uf_top10(r) ? UF_PH * UF_TK : UF_PH; return c + (UF_SH * UF_G - c) * uf_u(r); }
+static float uf_w(const Row *r) { float c = r->round ? UF_RD : WIDE(r) ? UF_WW : uf_top10(r) ? UF_PW * UF_TK : UF_PW; return c + ((WIDE(r) ? UF_NW : UF_SW) * UF_G - c) * uf_u(r); }
 static float uf_step(const Row *r) { return (uf_w(r) + 16 + 4 * uf_u(r)) * RK(r) + uf_room(r); } /* from one card to the next, as drawn (compact 16 apart, grown 20) */
 #define UF_TILE(u) sstep(0.42f, 0.58f, u) /* a live or 16:9 row growing: its compact cards hand over to the grown ones half way, quickly (two logos or two names of one card never seen side by side for long) */
 #define UF_HAND(r) ((r)->round ? 0.12f : 0.35f) /* how far a unit opens before it has taken over from its card (a live tile's unit starts as its tile exactly: it takes over at once) */
@@ -235,14 +236,14 @@ static Row *row_add(Board *b, const char *title, int wide, int label) {
 }
 /* Unfold: the last place across a row (counted in cards from its first one in view) the unit can open at and stay whole
    inside the screen's margins (posters: 0..2; 16:9 cards: only the first) */
-static int uf_slots(const Row *r) { float k = RK(r); int s = (int)((SB_W - 96 - UF_UW * k) / (((WIDE(r) ? UF_NW : UF_SW) + 20) * k) + 0.01f); return s < 0 ? 0 : s; } /* (counted in the focused row's own cards: the unit whole inside the margins) */
+static int uf_slots(const Row *r) { float k = RK(r); int s = (int)((SB_W - 96 - UF_UW * UF_G * k) / (((WIDE(r) ? UF_NW : UF_SW) * UF_G + 20) * k) + 0.01f); return s < 0 ? 0 : s; } /* (counted in the focused row's own cards: the unit whole inside the margins) */
 static void slide_row(Row *r) {
   if (r->grid) { tween_to(&r->off, 0, 0.18f, EASE_ROW); if (r->popCol != r->col) { r->popCol = r->col; focus_pop(&r->pop); } return; } /* (a grid line fits the screen: it never slides) */
   float w = step_of(r); int vis = (int)((SB_W - 96) / w), ly = LY(r);
   int k = r->col - (vis - 2); if (k < 0) k = 0; float off = k * w; if (r->col <= 0) off = 0;
   if (ly == LY_CINEMA) off = (r->col > 1 ? r->col - 1 : 0) * w; /* (Cinema: the row slides under a ring that keeps its column) */
   else if (ly == LY_UNFOLD) { int sm = uf_slots(r), lo = sm > 0, k0 = (int)(r->off.to / w + 0.5f); /* (Unfold: the focus moves, the row only when the unit nears an edge: a card kept in view before it and one after) */
-    if (r->col - k0 > sm) k0 = r->col - sm; if (r->col - k0 < lo) k0 = r->col - lo; if (k0 < 0) k0 = 0; off = k0 * w; }
+    (void)sm; (void)lo; k0 = r->col; if (k0 < 0) k0 = 0; off = k0 * w; } /* OUSWISFLIX: as the streaming service's new TV rows: the focused card always at the row's first place, the row moving under it with every press */
   tween_to(&r->off, off, ly == LY_UNFOLD ? UF_T_COL : ly ? 0.3f : 0.18f, ly == LY_UNFOLD ? UF_EASE(r->off.on || r->fc.on) : EASE_ROW);
   if (r->popCol != r->col) { r->popCol = r->col; focus_pop(&r->pop); } /* the floating copy pops on every move */
 }
@@ -1791,7 +1792,7 @@ static float lay_row_top(Board *b, int i) { int ly = style_shown();
    else in the row moves), and its leading edge counted from the screen's (the cards after the unit pushed along by what
    it has grown) */
 static float uf_e(const Row *r, int i) { float d = fabsf(i - r->fc.v); return d >= 1 ? 0 : (1 - d) * clampf(r->uk.v, 0, 1); }
-static float uf_x(const Row *r, int i) { float k = RK(r); return 48 + uf_room(r) + (i - r->off.v / step_of(r)) * uf_step(r) + (UF_UW - uf_w(r)) * k * uf_u(r) * clampf(i - r->fc.v, 0, 1); }
+static float uf_x(const Row *r, int i) { float k = RK(r); return 48 + uf_room(r) + (i - r->off.v / step_of(r)) * uf_step(r) + (UF_UW * UF_G - uf_w(r)) * k * uf_u(r) * clampf(i - r->fc.v, 0, 1); }
 /* a card gone past the leading margin (the row scrolled): it fades out as it goes under, none left by a whole step: never
    a sliver of a card in the margin */
 static float uf_edge(const Row *r, int i) { float x = uf_x(r, i); return x >= 48 ? 1 : 1 - sstep(0.05f, 0.85f, (48 - x) / uf_step(r)); }
@@ -1799,7 +1800,7 @@ static float uf_edge(const Row *r, int i) { float x = uf_x(r, i); return x >= 48
    top corner, as tall as the band (the band grows to 360 with it: a unit never reaches past its row's foot onto the next
    row's title while the row opens or folds) */
 static float uf_unit_rect(const Row *r, int i, float *x, float *w, float *h) { float k = RK(r), cw = uf_w(r) * k, ch = uf_h(r) * k, u = uf_e(r, i), lx = uf_x(r, i);
-  *w = cw + (UF_UW * k - cw) * u; *h = ch; *x = app_rtl() ? SB_W - lx - *w : lx; return u; }
+  *w = cw + (UF_UW * UF_G * k - cw) * u; *h = ch; *x = app_rtl() ? SB_W - lx - *w : lx; return u; }
 /* the focused unit's art, once it has settled where it is */
 static int uf_art_rect(Board *b, float *x, float *y, float *w, float *h) {
   int i = LS.ufRow; if (b->kind != 0 || style_shown() != LY_UNFOLD || !row_on(b, i) || i != b->rowIdx) return 0; Row *r = &b->rows[i]; if (r->uk.v < 0.98f || r->uk.to < 1 || fabsf(r->fc.v - r->col) > 0.02f || r->col >= r->items.n) return 0;
@@ -2117,7 +2118,7 @@ static void uf_melt(float ax, float aw, float cy, float uh, float fw, float gap,
 static void uf_unit(Board *b, Row *r, int ri, int ci, float cy, int active) {
   const Item *it = &r->items.items[ci]; float ux, uw, uh, u = uf_unit_rect(r, ci, &ux, &uw, &uh);
   float pa = sstep(0, UF_HAND(r), u) * uf_edge(r, ci); if (pa <= 0.003f) return; /* (there early: a unit takes its room from its first frame, and is seen to) */ int rtl = app_rtl(), al = rtl ? ALIGN_RIGHT : ALIGN_LEFT, all = !strcmp(it->id, LIVE_ALL_ID), chan = live_type(it->type) || all;
-  float s = uh / UF_SH, R = uf_card_r(r) + (24 * s - uf_card_r(r)) * u, aw = UF_AW * s; if (aw > uw) aw = uw; float ax = rtl ? ux + uw - aw : ux; /* (narrower than its art: the art the unit's width, standing in it; right-to-left too, never shifted out past its leading edge) */
+  float s = uh / UF_SH, R = uf_card_r(r) + (24 * RK(r) - uf_card_r(r)) * u, aw = UF_AW * s; if (aw > uw) aw = uw; float ax = rtl ? ux + uw - aw : ux; /* (narrower than its art: the art the unit's width, standing in it; right-to-left too, never shifted out past its leading edge) */
   float gap = uw - aw, gr = gap < R ? (gap > 0 ? gap : 0) : R, ex = rtl ? ax - gr : ax, ew = aw + gr, fw = 240 * s * sstep(0, 1, gap / (540 * s)); if (fw > aw * 0.5f) fw = aw * 0.5f; /* (the art drawn a corner wider on the words' side, cut there: no rounded corner at the seam; while the unit is still about as narrow as its art, its far corners are the unit's own, never square ones past the outline. fw: where it melts into the panel, as wide as the panel has room for: no fade across the middle of a poster while a unit opens or folds) */
   gfx_opacity_push(pa); hit_add(ux, cy, uw, uh, card_focus, NULL, ri, ci);
   uint32_t pc = uf_panel(b); gfx_rrect(ux, cy, uw, uh, R, pc); int melt = 1; /* (melt: the plain panel's own gradient over the art's edge) */
@@ -2153,7 +2154,7 @@ static void uf_unit(Board *b, Row *r, int ri, int ci, float cy, int active) {
     float tk = btr_card_any() > 0.001f && !strcmp(btr_card_title(), it->id) ? btr_card_any() : 0;
     if (tk > 0) { gfx_clip_push(ax, cy, aw, uh); gfx_hole(ex, cy, ew, uh, R, tk); gfx_clip_pop(); } /* a trailer in the poster: in the art, exactly */
     /* the words' side: the frost of the picture shown, the one it is leaving under it while the new one comes */
-    ufPwF = UF_UW * RK(r) - aw; { float fa = 0, fo = 0, kx = drew ? artx_k(A, UF_ART_T) : 1; GLuint tn = drew ? uf_frost(A->url, 1280, 720, &fa) : WIDE(r) ? uf_frost(pu, 342, 513, &fa) : uf_frost(pu, (int)UF_SW, (int)UF_SH, &fa), to = drew && kx < 1 && A->old[0] ? uf_frost(A->old, 1280, 720, &fo) : 0;
+    ufPwF = UF_UW * UF_G * RK(r) - aw; { float fa = 0, fo = 0, kx = drew ? artx_k(A, UF_ART_T) : 1; GLuint tn = drew ? uf_frost(A->url, 1280, 720, &fa) : WIDE(r) ? uf_frost(pu, 342, 513, &fa) : uf_frost(pu, (int)UF_SW, (int)UF_SH, &fa), to = drew && kx < 1 && A->old[0] ? uf_frost(A->old, 1280, 720, &fo) : 0;
       if (to && fo >= 1) { uf_frost_draw(to, ax, aw, ux, uw, cy, uh, R, fw, 1, rtl); uf_frost_draw(tn, ax, aw, ux, uw, cy, uh, R, fw, kx * fa, rtl); melt = 0; }
       else { float fp = 0; GLuint tp = drew && fa * kx < 1 ? uf_frost_peek(pu, &fp) : 0; /* its backdrop's glass on its way: the poster's glass it had stays under it, never the plain panel between */
         if ((tn && fa * kx >= 1) || (tp && fp >= 1)) melt = 0; else uf_melt(ax, aw, cy, uh, fw, gap, R, pc, rtl);
