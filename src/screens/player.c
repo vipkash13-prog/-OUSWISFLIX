@@ -1327,6 +1327,7 @@ static void build_btns(void) {
   /* where they sit before any slides aside (76 / 92 plus a 1 px edge): the left group from the left, the right group from the right */
   float x = 72; for (int k = 0; k < P.nL; k++) { if (P.btns[k].nx) x += 8; P.btns[k].x0 = x; P.btns[k].y = SB_H - 54 - 94 + (94 - P.btns[k].w) / 2; x += P.btns[k].w + (P.btns[k].big ? 20 : 0); }
   x = SB_W - 72; for (int k = i - 1; k >= P.nL; k--) { x -= P.btns[k].w; P.btns[k].x0 = x; P.btns[k].y = SB_H - 54 - 94 + 8; x -= 18; }
+  if (app_rtl()) for (int k = 0; k < i; k++) P.btns[k].x0 = SB_W - P.btns[k].x0 - P.btns[k].w; /* OUSWISFLIX: the row mirrored for Arabic */
   for (int k = 0; k < i; k++) { P.btns[k].x = P.btns[k].x0 + P.btns[k].dx.v; }
 }
 static int btn_index(const char *id) { for (int i = 0; i < P.nbtn; i++) if (!strcmp(P.btns[i].id, id)) return i; return -1; }
@@ -3180,13 +3181,13 @@ static void prev_pic(double t, float cx, float bottom, float a);
 static void bar_draw(const BarV *b) {
   float W = SB_W, H = SB_H, bx = 72, rowTop = H - 54 - 94, L25 = text_line_height(25), barTop = rowTop - 30 - L25, trkC = barTop + L25 / 2;
   { gfx_opacity_push(b->a); gfx_offset_push(0, b->dy); double d = b->d; double t = b->t; float p = d > 0 ? (float)(t / d) : 0; if (p < 0) p = 0; if (p > 1) p = 1;
-    char c1[16], c2[18]; fmt_time(t, c1, sizeof c1); char r[16]; fmt_time(d - t, r, sizeof r); snprintf(c2, sizeof c2, "-%s", r); int f = b->f, sk = b->sk; float th = f || sk ? 10 : 6;
-    float tx = bx + 132 + 20, tw = W - 2 * bx - 2 * (132 + 20), ty = trkC - th / 2;
+    char c1[16], c2[18]; fmt_time(t, c1, sizeof c1); char r[16]; fmt_time(d - t, r, sizeof r); snprintf(c2, sizeof c2, "%s", r); /* OUSWISFLIX: the time left, no minus */ int f = b->f, sk = b->sk; float th = f || sk ? 10 : 6;
+    float tx = bx, tw = W - 2 * bx, ty = trkC - th / 2; float tmY = trkC + 22; /* OUSWISFLIX: the line across, the times under its ends */
     int lv = b->lv; if (lv) p = 1; /* live: the bar full, the LIVE badge where the time left was */
-    text_draw(c1, bx, barTop, 25, 600, WHITE_A(255), 0, 0, ALIGN_LEFT);
+    text_draw(c1, bx, tmY, 25, 700, WHITE_A(255), 0, 0, ALIGN_LEFT);
     if (lv) { const char *lt = T("LIVE"); float lw = text_width(lt, 22, 800, 1) + 44, lh = 10 + text_line_height(22), lx = W - bx - lw, ly = barTop + (L25 - lh) / 2;
       gfx_rrect(lx, ly, lw, lh, lh / 2, RGB(0xe0, 0x2b, 0x2b)); gfx_circle(lx + 16, ly + lh / 2, 4.5f, WHITE_A(255)); text_draw(lt, lx + 28, ly + 5, 22, 800, WHITE_A(255), 1, 0, ALIGN_LEFT); }
-    else text_draw(c2, W - bx, barTop, 25, 600, WHITE_A(184), 0, 0, ALIGN_RIGHT);
+    else text_draw(c2, W - bx, tmY, 25, 700, WHITE_A(255), 0, 0, ALIGN_RIGHT);
     int chs = b->chs && !lv, nseg = chs ? b->nchap : 1, kc = chs ? b->kc : 0;
     for (int sg = 0; sg < nseg; sg++) { /* chapters: the line in pieces, a small gap at each start; the piece being seeked through a little brighter */
       float s0 = sg && chs ? tx + tw * (float)(b->chap[sg].s / d) + 2 : tx - 1, s1 = chs && sg + 1 < nseg ? tx + tw * (float)(b->chap[sg + 1].s / d) - 2 : tx + tw + 1; if (s1 - s0 < 1) continue;
@@ -3194,10 +3195,10 @@ static void bar_draw(const BarV *b) {
       gfx_rrect(tx, ty, tw, th, 3, WHITE_A(51)); float be = d > 0 ? (float)(b->be / d) : 0; if (be > p) gfx_rrect(tx, ty, tw * (be > 1 ? 1 : be), th, 3, WHITE_A(66));
       if (chs && sg == kc && (f || sk)) gfx_rrect(tx, ty, tw, th, 3, WHITE_A(34));
       if (b->skipsOk && d > 0) { const PSeg *segs = b->seg; for (int i = 0; i < 3; i++) if (segs[i].has) { float a = (float)(segs[i].s / d), w = (float)((segs[i].e - segs[i].s) / d); if (w < 0.004f) w = 0.004f; gfx_rrect(tx + tw * a, ty, tw * w, th, 3, WHITE_A(128)); } }
-      gfx_rrect_h(tx, ty, tw * p, th, 3, ACC, ACC2);
+      gfx_rrect(tx, ty, tw * p, th, 3, RGB(0xe5, 0x09, 0x14)); /* (OUSWISFLIX: plain red) */
       if (chs) gfx_clip_pop(); }
     float kx = tx + roundf(tw * p);
-    if (b->knA > 0.001f && !lv) { gfx_opacity_push(b->knA); if (f || sk) gfx_circle(kx, trkC, 15, WHITE_A(255)); else gfx_circle(kx, trkC, 9, WHITE_A(255)); gfx_opacity_pop(); }
+    if (b->knA > 0.001f && !lv) { gfx_opacity_push(b->knA); if (f || sk) gfx_circle(kx, trkC, 18, WHITE_A(255)); else gfx_circle(kx, trkC, 14, WHITE_A(255)); /* (OUSWISFLIX: the big white knob) */ gfx_opacity_pop(); }
     if (b->hvA > 0.001f && d > 0) { char ht[16]; fmt_time(b->hvP * d, ht, sizeof ht); float bw = text_width(ht, 24, 700, 0) + 28, bh = 14 + text_line_height(24), bx2 = tx + roundf(tw * b->hvP) - bw / 2, by2 = ty + th - 26 - bh;
       gfx_opacity_push(b->hvA); gfx_rrect(bx2, by2, bw, bh, 12, RGBA(14, 12, 22, 219)); gfx_ring(bx2, by2, bw, bh, 12, 1, WHITE_A(36)); text_draw(ht, bx2 + 14, by2 + 7, 24, 700, WHITE_A(255), 0, 0, ALIGN_LEFT); gfx_opacity_pop();
       if (b->hvPic) prev_pic(b->hvP * d, bx2 + bw / 2, by2, b->hvA); } /* (its picture over it) */
@@ -3261,7 +3262,7 @@ static void draw_osd(void) {
     else gfx_circle(72 + 2 + 16 + 5, 52 + 23, 5, col_mix(ACC | 0xff000000u, 0xffffffffu, 0.35f));
     text_draw(P.src, 72 + 2 + 16 + 10 + 12 + (P.srcDl ? 12 : 0), 52 + (46 - text_line_height(24)) / 2, 24, 600, WHITE_A(255), 0, 0, ALIGN_LEFT); gfx_opacity_pop(); }
   /* top right: the clock, the pages' own (a new minute: only its changed digits crossfade), and when it ends */
-  if (P.topR.v > 0.001f) { gfx_opacity_push(P.topR.v); gfx_offset_push(0, P.topY.v);
+  if (0 && P.topR.v > 0.001f) { gfx_opacity_push(P.topR.v); gfx_offset_push(0, P.topY.v); /* (OUSWISFLIX: no clock over the film) */
     app_clock_face_next(); app_clock_draw(W - 64, 46, 1); /* (with profiles: the face of the one watching in its pill, as on the pages) */
     double d = dur(); if (d > 0 && !live_bcast()) { time_t t = time(NULL) + (time_t)(d - video_time()); /* (live: nothing ends) */
       static char s[64]; static long sMin = -1; static unsigned sLg; /* made again when its minute or the language changes */
@@ -3273,21 +3274,23 @@ static void draw_osd(void) {
     static char viaSrc[96], mt2[96]; static unsigned viaLg; /* "via addon": made when the addon or the language changes */
     if (viaLg != i18n_gen() || strcmp(viaSrc, P.saddon)) { viaLg = i18n_gen(); snprintf(viaSrc, sizeof viaSrc, "%s", P.saddon); char via[120]; snprintf(via, sizeof via, "%s", P.saddon); char *v = via; while (*v && !isalnum((unsigned char)*v)) v++; snprintf(mt2, sizeof mt2, "%s", *v ? T1("via {a}", "a", v) : ""); }
     const char *mt[3] = { P.isTrailer ? "" : P.year, P.isTrailer || !P.genre[0] ? "" : T(P.genre), P.isTrailer || !mt2[0] ? "" : mt2 };
-    int hasMt = mt[0][0] || mt[1][0] || mt[2][0], hasSe = P.isTrailer || P.episode > 0; /* (an anime episode: "E5", no season) */ float L30 = text_line_height(30);
+    int hasMt = 0 && (mt[0][0] || mt[1][0] || mt[2][0]), hasSe = P.isTrailer || P.episode > 0; int rtl = app_rtl(); float TX = rtl ? W - bx : bx; int AL = rtl ? ALIGN_RIGHT : ALIGN_LEFT; /* OUSWISFLIX: the logo and the episode alone, on the reading side */ /* (an anime episode: "E5", no season) */ float L30 = text_line_height(30);
     float y = ttlBot, mtTop = 0, infTop = 0, seTop = 0;
     if (hasMt) { mtTop = y - L25; y = mtTop - 14; }
-    if (P.nchip) { infTop = y - 46; y = infTop - 18; }
+    if (0 && P.nchip) { infTop = y - 46; y = infTop - 18; }
     if (hasSe) { seTop = y - 36; y = seTop - 18; }
     float lw, lh; GLuint t = logo_fit(560, 170, &lw, &lh); int nm = name_shown(t), nl = 0; static TMemo nmW; if (nm) { nl = tm_wrap(&nmW, P.name, 1100, 3, 60, 800, -1); lh = nl * 60 * 1.05f; }
     float lgTop = y - lh;
-    if (P.pzA.v > 0.001f) { static UMemo pzU; const char *pz = um_upper(&pzU, T("Paused")); text_draw(pz, bx, lgTop - 40, 24, 700, WHITE_A((int)(199 * P.pzA.v)), 6, 0, ALIGN_LEFT); }
+    if (P.pzA.v > 0.001f) { static UMemo pzU; const char *pz = um_upper(&pzU, T("Paused")); text_draw(pz, TX, lgTop - 40, 24, 700, WHITE_A((int)(199 * P.pzA.v)), 6, 0, ALIGN_LEFT); }
 
-    if (t) { char sk[80]; snprintf(sk, sizeof sk, "logo:%s", P.id); sx_image(sk, t, bx, lgTop, lw, lh, 0, WHITE_A(255), 0, 0, 1, 1); } else if (nm) text_draw_wrapped(P.name, bx, lgTop, 1100, 3, 60, 800, WHITE_A((int)(255 * kf(P.nameAt, .45f, C_LGIN, 0))), -1, ALIGN_LEFT, 60 * 1.05f);
+    if (t) { char sk[80]; snprintf(sk, sizeof sk, "logo:%s", P.id); sx_image(sk, t, rtl ? W - bx - lw : bx, lgTop, lw, lh, 0, WHITE_A(255), 0, 0, 1, 1); } else if (nm) text_draw_wrapped(P.name, TX, lgTop, 1100, 3, 60, 800, WHITE_A((int)(255 * kf(P.nameAt, .45f, C_LGIN, 0))), -1, ALIGN_LEFT, 60 * 1.05f);
     if (hasSe) { float ty = seTop + (36 - L30) / 2;
       if (P.isTrailer) { static UMemo tgU; const char *tg = um_upper(&tgU, trailer_name()); text_draw(tg, bx, seTop + (36 - text_line_height(22)) / 2, 22, 700, ACC2, 6, 0, ALIGN_LEFT); }
-      else { char se[16]; if (P.season >= 0) snprintf(se, sizeof se, "S%d:E%d", P.season, P.episode); else snprintf(se, sizeof se, "E%d", P.episode); float w = txt_sh(se, bx, ty, 30, 800, WHITE_A(255), 0.5f, 0, ALIGN_LEFT, 153);
-        if (P.epTitle[0]) { gfx_circle(bx + w + 16 + 3.5f, seTop + 18, 3.5f, ACC2); txt_sh(P.epTitle, bx + w + 16 + 7 + 16, ty, 30, 700, WHITE_A(255), 0, 1000, ALIGN_LEFT, 153); } } }
-    if (P.nchip) { float cx = bx, L24 = text_line_height(24);
+      else { char a[8], b2[8], se[300]; snprintf(a, sizeof a, "%d", P.season); snprintf(b2, sizeof b2, "%d", P.episode); /* OUSWISFLIX: "Season 1 Episode 1: its name" */
+        if (P.season >= 0) snprintf(se, sizeof se, "%s", T2(P.epTitle[0] ? "Season {s} Episode {e}: " : "Season {s} Episode {e}", "s", a, "e", b2)); else snprintf(se, sizeof se, "%s", T1(P.epTitle[0] ? "Episode {e}: " : "Episode {e}", "e", b2));
+        if (P.epTitle[0]) { size_t l = strlen(se); snprintf(se + l, sizeof se - l, "%s", P.epTitle); }
+        txt_sh(se, TX, ty, 30, 700, WHITE_A(255), 0, 1100, AL, 153); } }
+    if (0 && P.nchip) { float cx = bx, L24 = text_line_height(24);
       for (int i = 0; i < P.nchip; i++) { float k = kf(P.chip[i].at, .42f, C_OUT, P.chip[i].delay); if (P.chip[i].at && now_() - P.chip[i].at < P.chip[i].delay) k = 0; /* the entrance keeps its first frame through the delay */
         if (P.chip[i].sep) { cx += 4; gfx_rect(cx, infTop + 6 + 8 * (1 - k), 2, 34, WHITE_A((int)(115 * k))); cx += 2 + 16; continue; }
         static TMemo chW[8]; int b = P.chip[i].bold; float tw = tm_width(&chW[i], P.chip[i].t, 24, b ? 800 : 600, b ? 0.5f : 0), cy = infTop + 8 * (1 - k);
@@ -3317,9 +3320,9 @@ static void draw_osd(void) {
     int fi = P.mode == 1 && P.row == 0 ? P.bIdx : -1; if (P.mode == 2 && P.tray.kind) { int ak = P.tray.kind < 0 ? -P.tray.kind : P.tray.kind; fi = btn_index(ak == 1 || ak == 5 ? "eps" : ak == 6 ? "chn" : ak == 2 ? "src" : ak == 3 ? "aud" : "subs"); }
     float fa = P.focA.v * fminf(1, kf(P.focFadeAt, .24f, C_EASE, 0));
     { static float sv, lx; lglass_stretch(&sv, &lx, P.focX.v, app_dt()); /* the lit button: accent glass that stretches as it glides and settles round */
-      if (fa > 0.001f) { float w0 = P.focW.v, h0 = P.focH.v, sw = w0 * (1 + 0.16f * sv), sh = h0 * (1 - 0.08f * sv), px = P.focX.v + w0 / 2 - sw / 2, py = P.focY.v + h0 / 2 - sh / 2; lglass_accent(px, py, sw, sh, sh / 2, fa);
+      if (0 && fa > 0.001f) { float w0 = P.focW.v, h0 = P.focH.v, /* (OUSWISFLIX: no glass pill) */ sw = w0 * (1 + 0.16f * sv), sh = h0 * (1 - 0.08f * sv), px = P.focX.v + w0 / 2 - sw / 2, py = P.focY.v + h0 / 2 - sh / 2; lglass_accent(px, py, sw, sh, sh / 2, fa);
       } }
-    if (P.tipA.v > 0.001f && P.tip[0]) { float ta = P.tipA.v * (P.tipAt && now_() - P.tipAt < .08 ? 0 : fminf(1, kf(P.tipAt, .3f, C_EASE, .08f)));
+    if (0 && P.tipA.v > 0.001f && P.tip[0]) { /* (OUSWISFLIX: the name over the button instead) */ float ta = P.tipA.v * (P.tipAt && now_() - P.tipAt < .08 ? 0 : fminf(1, kf(P.tipAt, .3f, C_EASE, .08f)));
       int spd = fi >= 0 && !strcmp(P.btns[fi].id, "spd"), cyc = fi >= 0 && (!strcmp(P.btns[fi].id, "asp") || spd) && !strcmp(P.tip, P.btns[fi].lb); /* a button that cycles: one dot per choice under its name, the lit one gliding on each press */
       if (cyc) { /* the name and its dots centred together in the pill's open part, whatever the name's length */
         float cx = P.focX.v + 70 + (P.focW.v - 70 - 24) / 2; int ai = spd ? speed_idx() : !strcmp(P.aspect, "fill") ? 1 : !strcmp(P.aspect, "zoom") ? 2 : 0;
@@ -3327,9 +3330,11 @@ static void draw_osd(void) {
         cycle_dots(spd ? 5 : 0, spd ? 6 : 3, ai, cx, P.focY.v + 38 + text_line_height(24) / 2.0f + 2, 11, 2.5f, col_alpha(ACC_FG, .3f * ta), col_alpha(ACC_FG, ta), 0); }
       else { float ks = P.focH.v / 76.f; text_draw(P.tip, P.focX.v + 70 * ks, P.focY.v + 38 * ks - text_line_height(24) / 2.0f, 24, 700, col_alpha(ACC_FG, ta), 0, 0, ALIGN_LEFT); } } /* (the big button's name: past its bigger icon) */
     for (int i = 0; i < P.nbtn; i++) { float sz = P.btns[i].w, x = P.btns[i].x, y = P.btns[i].y; int f = i == fi;
-      if (!f) lglass_shell(x, y, sz, sz, sz / 2, RGBA(16, 16, 24, 90), 0.85f); /* glass at rest */
-      float isz = P.btns[i].big ? 48 : 34, ix = x + sz / 2 - isz / 2, iy = y + sz / 2 - isz / 2; uint32_t ic = f ? ACC_FG : WHITE_A(255);
-      if (!strcmp(P.btns[i].id, "cc")) { cc_icon(ix, iy, isz, ic, f ? ACC : RGBA(30, 30, 34, 235)); continue; }
+      /* OUSWISFLIX: as a streaming service's: plain icons; the focused one in a white disc, dark, its name over it */
+      if (f) { gfx_circle(x + sz / 2, y + sz / 2, sz / 2 - 4, WHITE_A((int)(255 * fa))); const char *nm = P.btns[i].lb[0] ? P.btns[i].lb : T(paused() ? "Play" : "Pause");
+        text_draw(nm, x + sz / 2, y - 12 - text_line_height(26), 26, 700, WHITE_A((int)(255 * fa)), 0, 0, ALIGN_CENTER); }
+      float isz = P.btns[i].big ? 44 : 34, ix = x + sz / 2 - isz / 2, iy = y + sz / 2 - isz / 2; uint32_t ic = f ? RGB(20, 20, 20) : WHITE_A(255);
+      if (!strcmp(P.btns[i].id, "cc")) { cc_icon(ix, iy, isz, ic, f ? WHITE_A(255) : RGBA(30, 30, 34, 235)); continue; }
       if (!strcmp(P.btns[i].id, "spd")) { char sv[16]; speed_face(sv, sizeof sv); int px = (int)strlen(sv) > 4 ? 22 : 26; text_draw(sv, x + sz / 2, y + sz / 2 - text_line_height(px) / 2.0f, px, 800, ic, -0.3f, sz - 8, ALIGN_CENTER); continue; } /* (the number itself, as the phone's pill) */
       icon_draw(!strcmp(P.btns[i].id, "pp") ? (paused() ? "p_play" : "p_pause") : P.btns[i].icon, ix, iy, isz, ic); }
     gfx_offset_pop(); gfx_opacity_pop(); }
@@ -3814,7 +3819,7 @@ void player_init(void) { prev_available(); /* (the previews' decoder loading in 
    button: that one acts) ---- */
 static int in_box(float x, float y, float bx, float by, float bw, float bh) { return x >= bx && x <= bx + bw && y >= by && y <= by + bh; }
 static void ptr_hv(int on, float x) {
-  double d = dur(); on = on && d > 0; if (on) { float tx = 72 + 132 + 20, tw = SB_W - 2 * 72 - 2 * (132 + 20), p = (x - tx) / tw; P.hvP = p < 0 ? 0 : p > 1 ? 1 : p; }
+  double d = dur(); on = on && d > 0; if (on) { float tx = 72, tw = SB_W - 2 * 72, p = (x - tx) / tw; P.hvP = p < 0 ? 0 : p > 1 ? 1 : p; }
   P.hvOn = on;
 }
 static void ptr_tray(float x, float y, int down) {

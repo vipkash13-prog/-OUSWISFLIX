@@ -310,7 +310,7 @@ static void facts_build(void) {
   const cJSON *cj = cJSON_GetObjectItem(D.meta, "country"); char co[200] = "";
   if (cJSON_IsString(cj)) { char buf[400]; snprintf(buf, sizeof buf, "%s", cj->valuestring); char *sv; int k = 0; for (char *t = strtok_r(buf, ",", &sv); t && k < 2; t = strtok_r(NULL, ",", &sv)) { while (*t == ' ') t++; char *e = t + strlen(t); while (e > t && e[-1] == ' ') *--e = 0; if (!*t) continue; size_t l = strlen(co); snprintf(co + l, sizeof co - l, "%s%s", k ? T(", ") : "", T(t)); k++; } } /* (OUSWISFLIX: the country's name in the app's language) */
   else if (cJSON_IsArray(cj)) { const cJSON *e; int k = 0; cJSON_ArrayForEach(e, cj) { if (k >= 2 || !cJSON_IsString(e)) break; size_t l = strlen(co); snprintf(co + l, sizeof co - l, "%s%s", k ? T(", ") : "", T(e->valuestring)); k++; } }
-  snprintf(D.facts[1], sizeof D.facts[1], "%s", co); D.nfacts = (D.facts[0][0] || D.facts[1][0] || D.facts[2][0]) ? 1 : 0;
+  snprintf(D.facts[1], sizeof D.facts[1], "%s", ""); (void)co; /* OUSWISFLIX: no country line */ D.nfacts = (D.facts[0][0] || D.facts[1][0] || D.facts[2][0]) ? 1 : 0;
 }
 static const char *desc_text(void) { return js_str(D.meta, "description", D.p.it.description); }
 static float desc_h_now(void) { const char *d = desc_text(); if (!*d) return 0; float h = text_wrap_count(d, (SB_W - 96) * 0.46f, 3, 28, 400, 0) * DESC_LH; /* (OUSWISFLIX: the narrower column) */ return h > 122 ? 122 : h; }

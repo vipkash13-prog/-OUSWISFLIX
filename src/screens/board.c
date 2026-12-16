@@ -1876,12 +1876,13 @@ static void hb_draw(Board *b, float A) {
   gfx_ring(x, y, w, h, HB_R, 1, WHITE_A(foc ? 60 : 24));
   float pad = 56, tx = rtl ? x + w - pad : x + pad, TW = w * 0.46f, by = y + h - pad - 64; /* the buttons' top */
   /* the words, from the buttons up: two lines of description, the facts, the logo (or the name) */
-  float dy = by - 30 - 3 * 40; { int n = text_wrap_count(it->description, TW, 3, 30, 400, 0); if (n > 3) n = 3; if (n > 0) text_draw_wrapped(it->description, tx, by - 30 - n * 40, TW, n, 30, 400, WHITE_A(235), 0, al, 40); dy = by - 30 - (n > 0 ? n : 0) * 40; }
+  float dy = by - 30 - 3 * 40; { const TmdbLoc *L = tmdb_loc(it->type, it->id, 1); const char *ds = L && L->overview && L->overview[0] ? L->overview : it->description; /* OUSWISFLIX: the words in the app's language when the film database has them */
+    int n = text_wrap_count(ds, TW, 3, 30, 400, 0); if (n > 3) n = 3; if (n > 0) text_draw_wrapped(ds, tx, by - 30 - n * 40, TW, n, 30, 400, WHITE_A(235), 0, al, 40); dy = by - 30 - (n > 0 ? n : 0) * 40; }
   float fy = dy - 14 - text_line_height(28); { char fl[256]; facts_line(it, fl, sizeof fl, 1); if (fl[0]) text_draw(fl, tx, fy, 28, 700, WHITE_A(235), 0, TW, al); else fy = dy; } /* OUSWISFLIX: kind • genre • year • length • age */
   banner_badges(it, rtl ? x + 40 : x + w - 40, y + h - 40 - 50); /* (the far bottom corner: "Newly added", the Top 10) */
   { char lu[512]; logo_src(it, lu, sizeof lu); float lw, lh; GLuint lt; float ly;
     if (lu[0] && !img_failed(lu) && logo_fit(lu, 560, 170, &lw, &lh, &lt)) { ly = fy - 20 - lh; gfx_image(lt, rtl ? tx - lw : tx, ly, lw, lh, 0, WHITE_A(255), 0, 0, 1, 1); }
-    else { ly = fy - 20 - 2 * 70; text_draw_wrapped(it->name, tx, ly, TW, 2, 64, 800, WHITE_A(255), -1.2f, al, 70); } }
+    else { ly = fy - 20 - 2 * 70; const TmdbLoc *Ln = tmdb_loc(it->type, it->id, 1); text_draw_wrapped(Ln && Ln->name && Ln->name[0] ? Ln->name : it->name, tx, ly, TW, 2, 64, 800, WHITE_A(255), -1.2f, al, 70); } }
   /* the buttons: Play and More info, pills; the focused one white with dark words */
   char gl[96]; snprintf(gl, sizeof gl, "%s", homeGenre[0] ? T(homeGenre) : T("Genres")); /* (OUSWISFLIX: the genre shown, or Genres) */
   const char *lb[3] = { T("Watch"), T("More info"), gl }, *ic[3] = { "play", "info", "lib_all" }; float bx = tx; int nbt = homeType[0] ? 3 : 2;
