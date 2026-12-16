@@ -58,7 +58,7 @@
 #define META_PX 25
 /* cp: each card's resolved picture and words beside its item (cpSt 0 not yet, 1 final, 2 its translation may still
    come); pf: the ranges last fetched ahead (per call site), fetched again only when they move or a picture changes */
-typedef struct { char title[96]; ItemList items; int col, wide, lcat, label, hidden, closing, filt, round, grid; double moveAt; float moveOff; short oldIdx[48]; /* moveAt: its cards gliding from where they were (oldIdx: each one's place before, -1 new; moveOff: the row's scroll then) */ /* grid: one line of Discover's listing (no title) */ /* round: Home's live row (badges) */ /* filt: Discover's filter strip */ float hk, k; double closeAt; /* k: Home's size (homeScale), 1 elsewhere */ char key[80]; int shelved; /* key: its place in Home's layout; shelved: hidden by the person (shown only while editing) */ Tween off, a; FocusPop pop; int popCol; Nudge nudge; double locAt;
+typedef struct { char title[96]; ItemList items; int col, wide, lcat, label, hidden, closing, filt, round, grid, gtile, soon; /* (OUSWISFLIX gtile: Home's genres row; soon: Coming soon) */ double moveAt; float moveOff; short oldIdx[48]; /* moveAt: its cards gliding from where they were (oldIdx: each one's place before, -1 new; moveOff: the row's scroll then) */ /* grid: one line of Discover's listing (no title) */ /* round: Home's live row (badges) */ /* filt: Discover's filter strip */ float hk, k; double closeAt; /* k: Home's size (homeScale), 1 elsewhere */ char key[80]; int shelved; /* key: its place in Home's layout; shelved: hidden by the person (shown only while editing) */ Tween off, a; FocusPop pop; int popCol; Nudge nudge; double locAt;
   Item *gone; short goneIdx[8]; int ngone, opening; double goneAt, openAt; float goneOff; /* cards just taken out: fading and shrinking where they stood (the row's scroll then) as the rest glide into their places; opening: a row just come, growing in */
   CardPrep *cp; unsigned char *cpSt; int ncp; unsigned cpGen, cpLg; int pf[3][2]; unsigned char pfWait[3];
   /* a catalog that pages: where its next page starts (the items its addon sent so far), one page asked at a time */
@@ -228,6 +228,7 @@ static int band_on(void) { live_refresh(0); return live_catalogs() > 0; } /* (th
 /* every row Home can have, in the person's order: Continue Watching, Upcoming, Live TV, then each catalog; one not in
    the saved order (an addon installed since) goes just after the row it follows by default */
 int board_home_slots(HomeSlot *out, int max) { static CatalogDef defs[MAXROWS]; int nd = sb_home_defs(defs, MAXROWS - 1); return home_slots(out, max, defs, nd, band_on()); } /* (the rule: core/homeslots.c, the same on every face) */
+static char homeType[16], homeGenre[48]; /* (OUSWISFLIX: declared ahead: the rows made know the page) */
 static Row *row_add(Board *b, const char *title, int wide, int label) {
   if (b->n >= MAXROWS) return NULL; Row *r = &b->rows[b->n++]; row_clear(r); memset(r, 0, sizeof *r); prep_free(r);
   snprintf(r->title, sizeof r->title, "%s", title); r->k = b->kind == 0 ? home_cardk(home_ka()) : 1; r->wide = wide; r->label = label; r->hidden = 1; r->closing = 0; r->hk = 1; r->popCol = -1; r->home = b->kind == 0; tween_set(&r->off, 0); tween_set(&r->a, 1); return r;
@@ -414,6 +415,36 @@ static int disc_catalog(void) { /* the strip's choice into the listing's members
     else if (req && m) sb_disc_with_genre(&d, gg[0]); /* (one that needs a genre: its first, as the official app) */
     DS.m[DS.nm++] = d; }
   return DS.nm > 0; }
+/* OUSWISFLIX: Coming soon, from TMDB (the app's key): the films coming out in the next weeks, each asked once for its
+   IMDb id (the title page's), its name, poster and backdrop in the app's language; the row fills as they come */
+static struct { int asked, pend, n; Item it[16]; double at; } CS;
+static void cs_fill(void);
+static void cs_item(int st, const unsigned char *body, size_t len, void *ud) {
+  (void)ud; CS.pend--; cJSON *d = st == 200 && body ? cJSON_ParseWithLength((const char *)body, len) : NULL;
+  const char *im = d ? cJSON_GetStringValue(cJSON_GetObjectItem(d, "imdb_id")) : NULL, *rd = d ? cJSON_GetStringValue(cJSON_GetObjectItem(d, "release_date")) : NULL; int y, mo, da;
+  if (im && !strncmp(im, "tt", 2) && rd && sscanf(rd, "%d-%d-%d", &y, &mo, &da) == 3 && CS.n < 16) { Item *it = &CS.it[CS.n]; memset(it, 0, sizeof *it);
+    struct tm tm; memset(&tm, 0, sizeof tm); tm.tm_year = y - 1900; tm.tm_mon = mo - 1; tm.tm_mday = da; tm.tm_hour = 12; it->soonAt = (double)mktime(&tm);
+    snprintf(it->type, sizeof it->type, "movie"); snprintf(it->id, sizeof it->id, "%s", im);
+    const char *nm = cJSON_GetStringValue(cJSON_GetObjectItem(d, "title")), *pp = cJSON_GetStringValue(cJSON_GetObjectItem(d, "poster_path")), *bp = cJSON_GetStringValue(cJSON_GetObjectItem(d, "backdrop_path")), *ov = cJSON_GetStringValue(cJSON_GetObjectItem(d, "overview"));
+    snprintf(it->name, sizeof it->name, "%s", nm ? nm : ""); if (pp) snprintf(it->poster, sizeof it->poster, "https://image.tmdb.org/t/p/w342%s", pp); if (bp) snprintf(it->background, sizeof it->background, "https://image.tmdb.org/t/p/w1280%s", bp);
+    if (ov) snprintf(it->description, sizeof it->description, "%s", ov);
+    const cJSON *g = cJSON_GetArrayItem(cJSON_GetObjectItem(d, "genres"), 0); const char *gn = g ? cJSON_GetStringValue(cJSON_GetObjectItem(g, "name")) : NULL; if (gn) snprintf(it->genre, sizeof it->genre, "%s", gn);
+    if (it->poster[0]) CS.n++; }
+  cJSON_Delete(d); if (CS.pend <= 0) cs_fill(); }
+static void cs_list(int st, const unsigned char *body, size_t len, void *ud) {
+  (void)ud; cJSON *d = st == 200 && body ? cJSON_ParseWithLength((const char *)body, len) : NULL; const cJSON *r; time_t now = time(NULL); int k = 0;
+  char today[16]; { struct tm tm; localtime_r(&now, &tm); strftime(today, sizeof today, "%Y-%m-%d", &tm); }
+  cJSON_ArrayForEach(r, cJSON_GetObjectItem(d, "results")) { const char *rd = cJSON_GetStringValue(cJSON_GetObjectItem(r, "release_date")); int id = (int)cJSON_GetNumberValue(cJSON_GetObjectItem(r, "id"));
+    if (!rd || strcmp(rd, today) <= 0 || id <= 0 || k >= 16) continue; char p[96]; snprintf(p, sizeof p, "/movie/%d?language=%s", id, app_rtl() ? "ar" : "en-US");
+    if (tmdb_request(p, cs_item, NULL)) { CS.pend++; k++; } }
+  cJSON_Delete(d); fprintf(stderr, "[soon] %d coming films asked\n", k); if (!k) CS.asked = 0; }
+static void cs_ask(void) { if (CS.asked || !tmdb_has_key()) return; CS.asked = 1; CS.at = app_now(); char p[96]; snprintf(p, sizeof p, "/movie/upcoming?language=%s&region=%s&page=1", app_rtl() ? "ar" : "en-US", app_rtl() ? "SA" : "US"); if (!tmdb_request(p, cs_list, NULL)) CS.asked = 0; }
+static int cs_cmp(const void *a, const void *b) { double x = ((const Item *)a)->soonAt, y = ((const Item *)b)->soonAt; return x < y ? -1 : x > y; }
+static void cs_put(Row *r) { if (!CS.n) return; Item *nv = malloc(sizeof *nv * (size_t)CS.n); if (!nv) return; memcpy(nv, CS.it, sizeof *nv * (size_t)CS.n); itemlist_clear(&r->items); r->items.items = nv; r->items.n = r->items.total = CS.n; r->hidden = 0; r->answered = 1; }
+static void cs_fill(void) { qsort(CS.it, (size_t)CS.n, sizeof *CS.it, cs_cmp); fprintf(stderr, "[soon] %d coming films\n", CS.n);
+  Board *b = &boards[0]; for (int i = 0; i < b->n; i++) if (b->rows[i].soon && !b->rows[i].items.n) cs_put(&b->rows[i]); }
+static void soon_date(double at, char *out, size_t cap) { static const char *const MO[12] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+  time_t t = (time_t)at; struct tm tm; localtime_r(&t, &tm); snprintf(out, cap, "%d %s", tm.tm_mday, T(MO[tm.tm_mon])); }
 static void load_catalog_rows(Board *b, int disc, int keep) {
   int oldRow = b->rowIdx; KeptRow *kp = NULL; int nk = 0, focK = -1;
   if (keep && b->n && (kp = calloc((size_t)b->n, sizeof *kp))) { nk = b->n; focK = b->rowIdx < b->n ? b->rowIdx : -1;
@@ -428,6 +459,7 @@ static void load_catalog_rows(Board *b, int disc, int keep) {
   /* Home: its rows in the person's order (core of Edit Home), a hidden one never made */
   static HomeSlot slots[MAXROWS + 3]; int ns = disc ? 0 : board_home_slots(slots, MAXROWS + 3); sb_home_typed = 0; /* (OUSWISFLIX: the Series / Movies page's rows, both asked alike) */
   int all = editAll; /* (every row, the hidden ones too) */
+  int ncat = 0; /* (OUSWISFLIX: catalog rows made so far: the genres come after the second) */
   for (int si = 0; si < ns; si++) { if (slots[si].hidden && !all) continue;
     if (slots[si].kind == 4) { int n0 = b->n; ItemList fy; memset(&fy, 0, sizeof fy); /* For you (core/taste.h): the picks for the moment, as a row */
       if (taste_row(&fy, 20) > 0) { Row *r = row_add(b, "For you", 0, 0); if (r) { r->items = fy; r->hidden = 0; } else itemlist_clear(&fy); } else { itemlist_clear(&fy); if (all) { Row *e = row_add(b, "For you", 0, 0); if (e) e->hidden = 0; } }
@@ -439,7 +471,12 @@ static void load_catalog_rows(Board *b, int disc, int keep) {
     Row *r = row_add(b, defs[d].title, 0, 0); if (!r) break; int ri = (int)(r - b->rows); r->def = defs[d]; r->hasDef = 1; snprintf(r->key, sizeof r->key, "%s", slots[si].key); r->dim = slots[si].hidden != 0;
     int k = -1; for (int j = 0; j < nk && k < 0; j++) if (same_row(&kp[j], r->title, &r->def, 1)) k = j;
     if (k >= 0) { r->col = kp[k].col; if (kp[k].items.n) { r->answered = 1; r->items = kp[k].items; memset(&kp[k].items, 0, sizeof kp[k].items); row_lcat(r); r->skipAt = kp[k].skipAt; r->more = kp[k].more; r->hidden = 0; continue; } } /* (what it had, kept: not asked again) */
-    sb_catalog(&defs[d], on_catalog, tok(b, ri)); }
+    sb_catalog(&defs[d], on_catalog, tok(b, ri));
+    if (!disc && b->kind == 0 && !homeType[0] && !homeGenre[0] && !all && ++ncat == 2) { /* OUSWISFLIX: the genres, as a streaming service's Home: tiles with their names; OK opens that genre's page */
+      static const char *const GN[] = { "Drama", "Action", "Comedy", "Romance", "Thriller", "Horror", "Animation", "Crime", "Sci-Fi", "Documentary", "Family", "Mystery" };
+      Row *g = row_add(b, "Genres", 1, 0); if (g) { g->gtile = 1; g->hidden = 0; snprintf(g->key, sizeof g->key, "ox_genres"); g->answered = 1;
+        for (int q = 0; q < 12; q++) { Item gi; memset(&gi, 0, sizeof gi); snprintf(gi.type, sizeof gi.type, "ox_genre"); snprintf(gi.id, sizeof gi.id, "genre:%s", GN[q]); snprintf(gi.name, sizeof gi.name, "%s", T(GN[q])); Item *nv = realloc(g->items.items, sizeof *nv * (size_t)(g->items.n + 1)); if (!nv) break; g->items.items = nv; g->items.items[g->items.n++] = gi; } g->items.total = g->items.n; }
+      cs_ask(); Row *cr = row_add(b, "Coming Soon", 0, 0); if (cr) { cr->soon = 1; cr->hidden = 1; snprintf(cr->key, sizeof cr->key, "ox_soon"); cs_put(cr); } } }
   if (keep) for (int i = 0; i < b->n; i++) { Row *r = &b->rows[i]; if (r->hasDef || r->closing || r->filt || r->grid) continue; int found = 0;
     for (int j = 0; j < nk && !found; j++) if (same_row(&kp[j], r->title, &r->def, 0)) found = 1;
     if (!found && nk && r->title[0]) { r->opening = 1; r->openAt = app_now(); r->hk = 0; tween_set(&r->a, 0); for (int c = 0; c < r->items.n && c < 48; c++) r->oldIdx[c] = -1; r->moveAt = app_now(); r->moveOff = 0; continue; } /* a row just come (Upcoming after a mark): it opens, its cards fading in */
@@ -761,7 +798,7 @@ static void on_meta(cJSON *m, void *ud) {
       if (strcmp(dl, it->metaLine)) snprintf(it->metaLine, sizeof it->metaLine, "%s", dl); } }
   if (b->heroSet && !strcmp(b->hero.id, it->id)) { snprintf(b->hero.description, sizeof b->hero.description, "%s", it->description); snprintf(b->hero.metaLine, sizeof b->hero.metaLine, "%s", it->metaLine); b->heroVer++; }
 }
-static void meta_ask(Board *b, int row, int col) { Item *it = item_at(b, row, col); if (!it || !it->id[0]) return; /* (the details also when the catalog gave words: their facts are the title page's) */
+static void meta_ask(Board *b, int row, int col) { Item *it = item_at(b, row, col); if (!it || !it->id[0] || !strcmp(it->type, "ox_genre")) return; /* (the details also when the catalog gave words: their facts are the title page's) */
   sb_meta(it->type, it->id, on_meta, (void *)(uintptr_t)(((uintptr_t)(b - boards) << 31) | ((uintptr_t)row << 20) | ((uintptr_t)(col & 0xfff) << 8) | (uintptr_t)(b->gen & 0xff))); }
 static void logo_src(const Item *it, char *out, size_t cap) { const TmdbLoc *L = tmdb_loc(it->type, it->id, 1); if (L && L->logo && L->logo[0]) snprintf(out, cap, "%s", L->logo); else sb_logo_of(it, out, cap); }
 /* the text art of the titles the hero may show next, asked for well before (at the exact size it is drawn: one
@@ -1289,10 +1326,10 @@ static int board_key(Board *b, int k) {
   else if (k == K_LEFT) move_h(b, -1);
   else if (k == K_DOWN) { int n = first_visible_row(b, b->rowIdx + 1, 1); if (n >= 0) { grid_carry(b, b->rowIdx, n); uf_carry(b, b->rowIdx, n); b->rowIdx = n; hero_soon(b, hs_ms(b)); disc_more(b); } else nudge_start(&r->nudge, K_DOWN); }
   else if (k == K_UP) { int n = first_visible_row(b, b->rowIdx - 1, -1); if (n >= 0) { grid_carry(b, b->rowIdx, n); uf_carry(b, b->rowIdx, n); b->rowIdx = n; hero_soon(b, hs_ms(b)); } else if (b->kind == 1) { b->featOn = 1; hero_soon(b, hs_ms(b)); feat_arm(b); } else if (hb_layout() && hb_item(b)) { HB.on = 1; HB.btn = 0; sound_focus(); } else topnav_focus(); } /* (OUSWISFLIX: up from the first row, the banner) */
-  else if (k == K_OK) { const Item *it = focused_of(b); if (it) app_open_item(it); }
+  else if (k == K_OK) { const Item *it = focused_of(b); if (it && !strcmp(it->type, "ox_genre")) { sound_play(SND_TAB); board_home_set_genre(it->id + 6); } else if (it) app_open_item(it); } /* OUSWISFLIX: a genre's tile: its page */
   else if (k == K_BACK && b->kind == 1 && r->grid) { int f = 0; while (f < b->n && !b->rows[f].filt) f++; if (f >= b->n) return 0; /* Discover's grid: Back goes to its top, the first pill (Back there: the bar) */
     b->rowIdx = f; b->rows[f].col = 0; hero_soon(b, hs_ms(b)); }
-  else if (k == K_BACK && b->kind == 0) { int n = first_visible_row(b, 0, 1); if (n < 0 || n >= b->rowIdx) return 0; /* Home scrolled down: Back goes to its top row first (Back there: the bar), as Discover's grid does */
+  else if (k == K_BACK && b->kind == 0) { int n = first_visible_row(b, 0, 1); if ((n < 0 || n >= b->rowIdx) && !homeType[0] && homeGenre[0]) { board_home_set_genre(""); return 1; } /* OUSWISFLIX: a genre's page: Back to Home */ if (n < 0 || n >= b->rowIdx) return 0; /* Home scrolled down: Back goes to its top row first (Back there: the bar), as Discover's grid does */
     grid_carry(b, b->rowIdx, n); uf_carry(b, b->rowIdx, n); b->rowIdx = n; hero_soon(b, hs_ms(b)); }
   else if (k == K_BACK) return 0;
   return 1;
@@ -1346,10 +1383,18 @@ static void board_tick(float dt) {
 }
 /* the art a card shows: the translated poster when there is one (a card near the cursor holds its English poster
    back for up to 0.7 s while the translation is on its way) */
+/* OUSWISFLIX: a textless poster's logo in the app's language, over its foot (card_art chose that poster) */
+static void card_logo(const Item *it, float x, float y, float cw, float ch) {
+  if (!tmdb_wanted(it->id)) return; const TmdbLoc *L = tmdb_loc(it->type, it->id, 1);
+  if (!L || (L->poster && L->poster[0]) || !L->textless || !L->textless[0] || !L->logo || !L->logo[0]) return;
+  float lw, lh; GLuint t; if (!logo_fit(L->logo, cw * 0.84f, ch * 0.24f, &lw, &lh, &t)) return;
+  gfx_rrect_v(x, y + ch * 0.5f, cw, ch * 0.5f, CARD_R, BLACK_A(0), BLACK_A(150));
+  gfx_image(t, x + (cw - lw) / 2, y + ch - lh - ch * 0.07f, lw, lh, 0, WHITE_A(255), 0, 0, 1, 1); }
 static const char *card_art(Row *r, const Item *it, int near, char *buf, size_t cap, int *hold, int *final) {
   *hold = 0; *final = 1; if (land(r) || !tmdb_wanted(it->id)) return NULL;
   const TmdbLoc *L = tmdb_loc(it->type, it->id, 1);
   if (L && L->poster && L->poster[0]) { snprintf(buf, cap, "%s", L->poster); char *p = strstr(buf, "/t/p/w500/"); if (p) memcpy(p, "/t/p/w342/", 10); return buf; }
+  if (L && L->textless && L->textless[0] && L->logo && L->logo[0] && !WIDE(r)) { snprintf(buf, cap, "%s", L->textless); char *p = strstr(buf, "/t/p/w500/"); if (p) memcpy(p, "/t/p/w342/", 10); return buf; } /* OUSWISFLIX: a textless poster, its logo in the language drawn over it (card_logo) */
   if (!L) *final = 0; /* nothing known yet (or nothing at all): asked again each frame, as before */
   if (near && !L && app_now() - r->locAt < TMDB_WAIT_CARD && tmdb_state(it->type, it->id, 1) == TMDB_PENDING) *hold = 1;
   return NULL;
@@ -1627,6 +1672,8 @@ static void card_at(const Row *r, const Item *it, const CardPrep *cp, float x, f
     if (ufNameK <= 0.003f) {} else if (nl > 1) text_draw_wrapped(it->name, x + cw / 2, y + ch + 10, nw, 2, px, wt, nc, 0, ALIGN_CENTER, px * 1.18f); else text_draw(it->name, x + cw / 2, y + ch + 10, px, wt, nc, 0, 0, ALIGN_CENTER); }
   else if (r->round) { card_draw_round(it, x, y, cw); text_draw(it->name, x + cw / 2, y + ch + 14, 22, bold ? 700 : 600, bold ? WHITE_A(255) : WHITE_A(200), 0, cw + 8, ALIGN_CENTER); }
   else { int sh = gone ? card_draw_wh(it, x, y, cw, ch, land(r), r->label, 0) : card_draw_prep(it, cp, x, y, cw, ch, land(r), r->label, load);
+    if (sh >= 0 && !WIDE(r) && !land(r)) card_logo(it, x, y, cw, ch);
+    if (r->soon && it->soonAt > 0 && !gone) { char sd[48]; soon_date(it->soonAt, sd, sizeof sd); text_draw(sd, x + cw / 2, y + ch + 8, 22, 700, WHITE_A(225), 0, cw, ALIGN_CENTER); } /* OUSWISFLIX: the day it comes out */
     if (ly == LY_CINEMA && !WIDE(r) && sh >= 0 && strcmp(it->id, LIVE_ALL_ID)) { int in = r->items.n && (uintptr_t)it >= (uintptr_t)r->items.items && (uintptr_t)it < (uintptr_t)(r->items.items + r->items.n); cine_words(r, in ? (int)(it - r->items.items) : -1, it, x, y, cw, ch); } } /* (a stand-in already says its name) */
   if (k != 1) gfx_scale_pop();
   if (!gone && LY(r)) card_badges(r, it, x, y, cw, ch); }
@@ -1772,7 +1819,7 @@ static void lay_tick(Board *b, float dt) {
       LS.ciRow = base; snprintf(LS.ciKey, sizeof LS.ciKey, "%s", key); } }
   else if (ly == LY_UNFOLD) { /* the focused row's card opens on the stage (170), the one it leaves folds; the page moves with them */
     int stage = ov || (b->kind == 0 && HB.on && hb_layout()) ? -1 : base, run = LS.ufA.on && !LS.snap; /* (OUSWISFLIX: the banner focused: every row compact) */ /* (run: a row change while the last one still glides) */
-    for (int i = 0; i < b->n; i++) { Row *r = &b->rows[i]; float t = i == stage && !uf_top10(r) ? 1 : 0; /* (OUSWISFLIX: the Top 10 never opens: its posters stay posters) */
+    for (int i = 0; i < b->n; i++) { Row *r = &b->rows[i]; float t = i == stage && !uf_top10(r) && !r->gtile ? 1 : 0; /* (OUSWISFLIX: the Top 10 never opens: its posters stay posters) */
       if (!r->ukSet || LS.snap || (t > 0 && r->uk.v < 0.02f)) tween_set(&r->fc, (float)r->col); /* (a row opening: its card opens where it is) */
       else if (t > 0 && r->fc.to != (float)r->col) tween_to(&r->fc, (float)r->col, UF_T_COL, r->off.on && r->off.t <= dt * 1.5f ? r->off.ease : UF_EASE(r->fc.on || r->off.on)); /* (along the row: the unit goes to the next card, on the curve its row's scroll just took) */
       if (!r->ukSet || LS.snap) { tween_set(&r->uk, t); r->ukSet = 1; } else if (r->uk.to != t) tween_to(&r->uk, t, UF_T_ROW, UF_EASE(run)); }
@@ -2129,7 +2176,12 @@ static void uf_unit(Board *b, Row *r, int ri, int ci, float cy, int active) {
       else { char fl[256]; facts_line(it, fl, sizeof fl, 1); text_draw(fl, bx, ty, 26, 700, WHITE_A(235), 0, uw * 1.6f, al); (void)hl; } /* OUSWISFLIX: kind • genre • year • length • age */
       if (!chan && v->desc[0]) { int dn; const char *dd = desc_fit(v->desc, uw * 1.6f, 2, 26, &dn); text_draw_wrapped(dd, bx, ty + 42, uw * 1.6f, dn, 26, 400, WHITE_A(215), 0, al, 36); }
       { int rk = chan ? 0 : t10_rank(it->id); if (rk) { char n[8], ln[96]; snprintf(n, sizeof n, "%d", rk); snprintf(ln, sizeof ln, "%s", T1("#{n} in Top 10 Today", "n", n)); float ms = 30 * s, nx = rtl ? ux + 22 * s : ux + uw - 22 * s, ny = cy + uh - 18 * s - ms; /* (OUSWISFLIX: in the card's far foot, its place in the Top 10) */
-          float tw = text_width(ln, (int)(22 * s), 700, 0); float mx = rtl ? nx + tw + 10 * s : nx - tw - 10 * s - ms * 0.8f; t10_mark(mx, ny, ms); text_draw(ln, rtl ? nx : nx - tw, ny + (ms - text_line_height((int)(22 * s))) / 2, (int)(22 * s), 700, WHITE_A(255), 0, 0, ALIGN_LEFT); } }
+          float tw = text_width(ln, (int)(22 * s), 700, 0); float mx = rtl ? nx + tw + 10 * s : nx - tw - 10 * s - ms * 0.8f; t10_mark(mx, ny, ms); text_draw(ln, rtl ? nx : nx - tw, ny + (ms - text_line_height((int)(22 * s))) / 2, (int)(22 * s), 700, WHITE_A(255), 0, 0, ALIGN_LEFT); }  else if (!chan) { const TmdbLoc *L = tmdb_wanted(it->id) ? tmdb_loc(it->type, it->id, 1) : NULL; /* OUSWISFLIX: what is new about it, when that is known */
+          char sdt[96] = ""; if (it->soonAt > 0) { char sd[48]; soon_date(it->soonAt, sd, sizeof sd); snprintf(sdt, sizeof sdt, "%s", T1("Coming {d}", "d", sd)); }
+          const char *st = sdt[0] ? sdt : it->newEp > 0 || (L && L->newEp) ? T("New episode") : L && L->newSeason ? T("New season coming soon") : NULL;
+          if (st) { int fs = (int)(22 * s); float tw = text_width(st, fs, 700, 0), ph = 14 * s + text_line_height(fs), pw = tw + 44 * s, px = rtl ? ux + 22 * s : ux + uw - 22 * s - pw, py = cy + uh - 18 * s - ph;
+            gfx_rrect(px, py, pw, ph, ph / 2, RGBA(0, 0, 0, 170)); gfx_circle(rtl ? px + pw - 18 * s : px + 18 * s, py + ph / 2, 5 * s, RGB(0xe5, 0x09, 0x14));
+            text_draw(st, rtl ? px + 12 * s : px + 32 * s, py + (ph - text_line_height(fs)) / 2, fs, 700, WHITE_A(255), 0, 0, ALIGN_LEFT); } } }
       gfx_opacity_pop(); } }
   if (active) { if (ED.rest.v > 0.003f) st_rest_ring(ux, cy, uw, uh, R, 1); else gfx_ring_out(ux - 4, cy - 4, uw + 8, uh + 8, R + 4, 5, WHITE_A(255)); float hp = app_hold_progress(); if (hp > 0) hold_trace_draw(ux, cy, uw, uh, R, ease_apply(EASE_IN_OUT, hp)); }
   else if (b->kind == 0 && ED.on && ri == b->rowIdx && ci == r->col) st_rest_ring(ux, cy, uw, uh, R, 1); /* (the studio open: resting) */

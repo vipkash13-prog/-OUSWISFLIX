@@ -24,11 +24,11 @@
 #define IMG "https://image.tmdb.org/t/p/w500"
 
 /* ---- a lookup's result --------------------------------------------------------------------------- */
-typedef struct { TmdbLoc pub; char *name, *overview, *logo, *poster, *genres[8]; TmdbEp *eps; cJSON *names; } Loc; /* (OUSWISFLIX: names: the people's names in the app's language, {"Bob Odenkirk": "..."}) */
+typedef struct { TmdbLoc pub; char *name, *overview, *logo, *poster, *tpo, *genres[8]; TmdbEp *eps; cJSON *names; } Loc; /* (OUSWISFLIX: names: the people's names in the app's language, {"Bob Odenkirk": "..."}) */
 static char *dupe(const char *s) { return strdup(s ? s : ""); }
 static void loc_free(Loc *l) {
   if (!l) return;
-  free(l->name); free(l->overview); free(l->logo); free(l->poster); for (int i = 0; i < l->pub.ngenres; i++) free(l->genres[i]);
+  free(l->name); free(l->overview); free(l->logo); free(l->poster); free(l->tpo); for (int i = 0; i < l->pub.ngenres; i++) free(l->genres[i]);
   for (int i = 0; i < l->pub.neps; i++) { free((char *)l->eps[i].name); free((char *)l->eps[i].overview); }
   free(l->eps); cJSON_Delete(l->names); free(l);
 }
@@ -43,6 +43,7 @@ static int ep_cmp(const void *a, const void *b) { const TmdbEp *x = a, *y = b; r
 /* the helper's JSON ({name, overview, genres, logo, poster, eps: {"s:e": [name, overview]}, lt}) -> a result */
 static Loc *loc_from_json(const cJSON *v) {
   Loc *l = calloc(1, sizeof *l);
+  l->tpo = dupe(js_str(v, "tpo", "")); l->pub.textless = l->tpo; l->pub.newEp = js_num(v, "nep", 0) != 0; l->pub.newSeason = js_num(v, "nss", 0) != 0;
   l->name = dupe(js_str(v, "name", "")); l->overview = dupe(js_str(v, "overview", "")); l->logo = dupe(js_str(v, "logo", "")); l->poster = dupe(js_str(v, "poster", ""));
   const cJSON *g; cJSON_ArrayForEach(g, js_arr(v, "genres")) if (cJSON_IsString(g) && l->pub.ngenres < 8) l->genres[l->pub.ngenres++] = dupe(g->valuestring);
   const cJSON *eps = js_obj(v, "eps"), *e; int n = cJSON_GetArraySize(eps), k = 0;
@@ -143,7 +144,7 @@ static cJSON *fetch(const Job *j, int *err, int *none) {
   if (!*kind) { cJSON_Delete(f); *none = 1; return NULL; }
   int tid = (int)js_num(!strcmp(kind, "tv") ? tv : mv, "id", 0); cJSON_Delete(f);
   char il[3]; snprintf(il, sizeof il, "%s", j->lang); const char *rg = j->lang[2] == '-' ? j->lang + 3 : ""; /* pt-BR: the words of "pt" in "BR", the pictures of "pt" */
-  snprintf(p, sizeof p, "/%s/%d?language=%s&append_to_response=images,translations%s&include_image_language=%s", kind, tid, j->lang, j->light ? "" : ",credits", il);
+  snprintf(p, sizeof p, "/%s/%d?language=%s&append_to_response=images,translations%s&include_image_language=%s", kind, tid, j->lang, j->light ? "" : ",credits", il); { size_t pl = strlen(p); snprintf(p + pl, sizeof p - pl, ",null"); } /* OUSWISFLIX: the textless posters too (the logo in the app's language over one) */
   cJSON *d = tmdb_get(p, j->key, &st);
   if (!d || !js_num(d, "id", 0)) { cJSON_Delete(d); *err = E_NET; return NULL; }
   const char *name = "", *ov = ""; const cJSON *t;
@@ -158,7 +159,12 @@ static cJSON *fetch(const Job *j, int *err, int *none) {
   cJSON_AddItemToObject(v, "genres", gs);
   const cJSON *im = js_obj(d, "images"); const char *lg = best_image(js_arr(im, "logos"), il), *po = best_image(js_arr(im, "posters"), il); char u[600];
   snprintf(u, sizeof u, "%s%s", *lg ? IMG : "", lg); cJSON_AddStringToObject(v, "logo", u);
-  snprintf(u, sizeof u, "%s%s", *po ? IMG : "", po); cJSON_AddStringToObject(v, "poster", u); cJSON_AddNumberToObject(v, "pv", 2); /* OUSWISFLIX: the poster chosen by the rule with votes */
+  snprintf(u, sizeof u, "%s%s", *po ? IMG : "", po); cJSON_AddStringToObject(v, "poster", u); cJSON_AddNumberToObject(v, "pv", 3);
+  if (!*po && *lg) { const char *tp = best_image(js_arr(im, "posters"), ""); if (*tp) { snprintf(u, sizeof u, "%s%s", IMG, tp); cJSON_AddStringToObject(v, "tpo", u); } } /* OUSWISFLIX: no poster in the language: a textless one, its logo drawn over it */
+  if (!strcmp(kind, "tv")) { /* OUSWISFLIX: a new episode out this week, or a new season on its way */
+    time_t now = time(NULL); const cJSON *le = js_obj(d, "last_episode_to_air"), *ne = js_obj(d, "next_episode_to_air"); int y, mo, da; struct tm tm;
+    if (le && sscanf(js_str(le, "air_date", ""), "%d-%d-%d", &y, &mo, &da) == 3) { memset(&tm, 0, sizeof tm); tm.tm_year = y - 1900; tm.tm_mon = mo - 1; tm.tm_mday = da; tm.tm_hour = 12; double ago = difftime(now, mktime(&tm)); if (ago >= 0 && ago < 8 * 86400.0) cJSON_AddNumberToObject(v, "nep", 1); }
+    if (ne && (int)js_num(ne, "episode_number", 0) == 1 && (int)js_num(ne, "season_number", 0) > 1) cJSON_AddNumberToObject(v, "nss", 1); } /* OUSWISFLIX: the poster chosen by the rule with votes */
   if (!j->light) { /* OUSWISFLIX: the cast and the director in the app's language: each one's other names, the first in its script */
     cJSON *nm = cJSON_CreateObject(); const cJSON *cr = js_obj(d, "credits"), *c; int nc = 0;
     #define PERSON(c) do { int pid = (int)js_num(c, "id", 0); const char *en = js_str(c, "name", ""); if (pid && *en && !cJSON_GetObjectItemCaseSensitive(nm, en)) { char pp[96]; int st2 = 0; snprintf(pp, sizeof pp, "/person/%d", pid); cJSON *pr = tmdb_get(pp, j->key, &st2); const cJSON *a; \
@@ -198,7 +204,7 @@ static void run(Job *j) {
   char path[1400]; snprintf(path, sizeof path, "%s/%s_%s.json", locDir, j->lang, j->id);
   char *t = read_file(path, NULL); cJSON *c = t ? cJSON_Parse(t) : NULL; free(t);
   const cJSON *cv0 = js_obj(c, "v");
-  if (cv0 && now_ms() - js_num(c, "at", 0) < FRESH_MS && (js_num(cv0, "pv", 0) >= 2 || js_num(cv0, "none", 0)) && (j->light || (!js_num(cv0, "lt", 0) && (js_num(cv0, "none", 0) || cJSON_GetObjectItemCaseSensitive(cv0, "names"))))) { /* (OUSWISFLIX: a page's copy from before the people's names: asked again) */ /* on disk and fresh */
+  if (cv0 && now_ms() - js_num(c, "at", 0) < FRESH_MS && (js_num(cv0, "pv", 0) >= 3 || js_num(cv0, "none", 0)) && (j->light || (!js_num(cv0, "lt", 0) && (js_num(cv0, "none", 0) || cJSON_GetObjectItemCaseSensitive(cv0, "names"))))) { /* (OUSWISFLIX: a page's copy from before the people's names: asked again) */ /* on disk and fresh */
     if (js_num(cv0, "none", 0)) j->none = 1; else j->v = loc_from_json(cv0);
     cJSON_Delete(c); return; }
   cJSON_Delete(c);

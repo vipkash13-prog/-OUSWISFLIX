@@ -43,6 +43,12 @@ walk() { # tag
   if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT/$t-logcat.txt" | grep -v "SB_JAVA" | head -5; then echo "error: $t: a crash in the log"; fail=1; fi
 }
 
+# Home's rows one after another (the genres' tiles and Coming soon among them)
+hwalk() { # tag
+  local t="$1"; start
+  for i in 1 2 3 4 5 6 7; do key DPAD_DOWN 2.5; shot "$t-3$i-home-row$i"; done
+}
+
 # the player, on a sample film: the controls come up on play / pause, Left / Right along the icons (never onto the bar),
 # forward to Audio & Subtitles, its three cards, Up to the bar, Down to the words under it
 pwalk() { # tag
@@ -75,6 +81,6 @@ start; walk en; pwalk en
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar
+start; walk ar; pwalk ar; hwalk ar
 
 exit $fail

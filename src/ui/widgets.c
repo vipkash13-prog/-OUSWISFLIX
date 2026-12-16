@@ -306,6 +306,9 @@ static void allch_tile(float x, float y, float w, float h) { livewall_card(x, y,
 static int card_body(const Item *it, const CardPrep *cp, float x, float y, float w, float h, int wide, int label, int loadArt) {
   int shown; CardPrep own;
   if (!strcmp(it->id, LIVE_ALL_ID)) { allch_tile(x, y, w, h); return 1; }
+  if (!strcmp(it->type, "ox_genre")) { /* OUSWISFLIX: a genre's tile on Home: dark glass, a soft light from above, its name in the middle */
+    gfx_rrect_v(x, y, w, h, CARD_R, RGB(58, 58, 64), RGB(30, 30, 34)); gfx_ring(x, y, w, h, CARD_R, 1.5f, WHITE_A(40));
+    int fs = h > 150 ? 40 : 32; text_draw(it->name, x + w / 2, y + (h - text_line_height(fs)) / 2, fs, 800, WHITE_A(240), 0, w - 24, ALIGN_CENTER); return 1; }
   if (!cp) { card_prep(&own, it, wide, NULL); cp = &own; } /* a card without its own: resolved here, as before */
   card_art(cp->art, x, y, w, h, CARD_R, wide, loadArt, &shown);
   gfx_clip_push(x, y, w, h);

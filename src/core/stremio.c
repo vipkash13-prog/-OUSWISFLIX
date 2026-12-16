@@ -229,7 +229,13 @@ int sb_home_defs(CatalogDef *out, int max) {
       int m = board_defs(out + n, max - n, 0); /* the installed catalogs of that type after its own rows */
       for (int i = 0; i < m; i++) { if (strcmp(out[n + i].type, ty)) continue; int dup = 0; for (int j = 0; j < k && !dup; j++) dup = !strcmp(out[j].path, out[n + i].path) && !strcmp(out[j].extra, out[n + i].extra);
         if (!dup) { if (n + i != k) out[k] = out[n + i]; k++; } }
-      return k; } }
+      return k; }
+    if (sb_home_typed && *board_home_genre()) { /* OUSWISFLIX: a genre's page from Home's tiles: its films and its series */
+      char ex[96], top[160], rat[160]; int n = 0; snprintf(ex, sizeof ex, "genre=%s", board_home_genre());
+      static const char *const TY[2] = { "movie", "series" }, *const TP[2] = { "Popular movies", "Popular series" }, *const TR[2] = { "Top rated movies", "Top rated series" };
+      for (int i = 0; i < 2 && n < max; i++) { snprintf(top, sizeof top, CINEMETA "/catalog/%s/top", TY[i]); def_set(&out[n++], TP[i], TY[i], top, ex, 1, i ? "oxg_ps" : "oxg_pm"); }
+      for (int i = 0; i < 2 && n < max; i++) { snprintf(rat, sizeof rat, CINEMETA "/catalog/%s/imdbRating", TY[i]); def_set(&out[n++], TR[i], TY[i], rat, ex, 1, i ? "oxg_rs" : "oxg_rm"); }
+      return n; } }
   int n = ox_home_defs(out, max), k = n;
   { int m = board_defs(out + n, max - n, 0); /* the installed catalogs, those the rows above already ask left out */
     for (int i = 0; i < m; i++) { int dup = 0; for (int j = 0; j < k && !dup; j++) dup = !strcmp(out[j].path, out[n + i].path) && !strcmp(out[j].extra, out[n + i].extra);
