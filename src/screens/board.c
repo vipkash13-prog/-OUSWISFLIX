@@ -1598,6 +1598,8 @@ static float ufNameK = 1; /* (Unfold: how much of a badge's name shows; a row op
 static char t10[10][SB_ID]; static int t10n;
 static void t10_take(const Row *r) { int n = r->items.n < 10 ? r->items.n : 10; for (int i = 0; i < n; i++) snprintf(t10[i], sizeof t10[i], "%s", r->items.items[i].id); t10n = n; }
 static int t10_rank(const char *id) { for (int i = 0; i < t10n; i++) if (!strcmp(t10[i], id)) return i + 1; return 0; }
+int board_t10_rank(const char *id) { return t10_rank(id); }
+static void t10_mark(float x, float y, float s); void board_t10_mark(float x, float y, float s) { t10_mark(x, y, s); }
 static int item_new(const Item *it) { static int yr; if (!yr) { time_t t = time(NULL); struct tm tm; localtime_r(&t, &tm); yr = tm.tm_year + 1900; } int y = item_year(it); return y >= yr; } /* (a film or a show first out this year; an older show still running is no new one) */
 /* the small red Top 10 mark (s: its height) */
 static void t10_mark(float x, float y, float s) { float w = s * 0.8f; gfx_rrect(x, y, w, s, 3, RGB(0xe5, 0x09, 0x14)); text_draw(T("TOP"), x + w / 2, y + s * 0.08f, (int)(s * 0.3f), 800, WHITE_A(255), 0, w, ALIGN_CENTER); text_draw("10", x + w / 2, y + s * 0.38f, (int)(s * 0.48f), 900, WHITE_A(255), -1, 0, ALIGN_CENTER); }
