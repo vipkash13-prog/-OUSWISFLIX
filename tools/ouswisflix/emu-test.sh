@@ -55,10 +55,11 @@ swalk() { # tag
   adb shell am force-stop "$PKG"; adb logcat -c
   adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_PLAY=https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4;SB_PLAY_TITLE=Sample;SB_PLAY_TYPE=series;SB_PLAY_ID=tt0903747;SB_PLAY_VID=tt0903747:1:2'"
   sleep 40
-  key "$fw" 1.5; shot "$t-40-series-controls"
+  key DPAD_DOWN 1.5; shot "$t-40-series-controls"
   key DPAD_UP 1.5; shot "$t-41-series-bar"
   key "$fw" 1; key "$fw" 1.5; shot "$t-42-series-seek"
   key DPAD_CENTER 2; key DPAD_DOWN 1.5; key DPAD_DOWN 1.5; shot "$t-43-series-words"
+  sleep 7; key "$fw" 1.5; shot "$t-44-series-hidden-seek"   # the controls gone: Left / Right seek at once
   if alive; then echo "$t: the app is running after the series"; else echo "error: $t: the app is not running after the series"; fail=1; fi
   adb logcat -d > "$OUT/$t-series-logcat.txt" 2>/dev/null; grep -E "\[player\]" "$OUT/$t-series-logcat.txt" | tail -12 | cut -c1-200
 }
@@ -70,7 +71,7 @@ pwalk() { # tag
   adb shell am force-stop "$PKG"; adb logcat -c
   adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_PLAY=https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4;SB_PLAY_TITLE=Sample'"
   sleep 40
-  key "$fw" 1.5; shot "$t-20-player-controls"
+  key DPAD_DOWN 1.5; shot "$t-20-player-controls"
   key "$fw" 0.8; key "$fw" 0.8; key "$fw" 1.2; shot "$t-21-player-on-subs"
   key DPAD_CENTER 2.5; shot "$t-22-player-cards"
   key "$fw" 1.2; shot "$t-23-player-audio-card"
