@@ -110,7 +110,7 @@ static const char *best_image(const cJSON *list, const char *lang) { /* the most
   const cJSON *x, *b = NULL;
   cJSON_ArrayForEach(x, list) { const char *fp = js_str(x, "file_path", ""); size_t n = strlen(fp);
     if (strcmp(js_str(x, "iso_639_1", ""), lang) || (n >= 4 && !strcasecmp(fp + n - 4, ".svg"))) continue;
-    if (js_num(x, "aspect_ratio", 0) > 0 && js_num(x, "aspect_ratio", 0) < 1 && js_num(x, "width", 2000) < 1000) continue; /* OUSWISFLIX: a small poster (a blurry upload, upscaled) never stands in for the sharp one */
+    if (js_num(x, "aspect_ratio", 0) > 0 && js_num(x, "aspect_ratio", 0) < 1 && (js_num(x, "width", 2000) < 1000 || js_num(x, "vote_count", 0) < 1)) continue; /* (nor an unvoted upload: #1 of Top 10 had a 2000-wide Arabic poster, blurred, with no votes) */ /* OUSWISFLIX: a small poster (a blurry upload, upscaled) never stands in for the sharp one */
     double va = js_num(x, "vote_average", 0), vb = b ? js_num(b, "vote_average", 0) : 0;
     if (!b || va > vb || (va == vb && js_num(x, "vote_count", 0) > js_num(b, "vote_count", 0))) b = x; }
   return b ? js_str(b, "file_path", "") : "";
@@ -158,7 +158,7 @@ static cJSON *fetch(const Job *j, int *err, int *none) {
   cJSON_AddItemToObject(v, "genres", gs);
   const cJSON *im = js_obj(d, "images"); const char *lg = best_image(js_arr(im, "logos"), il), *po = best_image(js_arr(im, "posters"), il); char u[600];
   snprintf(u, sizeof u, "%s%s", *lg ? IMG : "", lg); cJSON_AddStringToObject(v, "logo", u);
-  snprintf(u, sizeof u, "%s%s", *po ? IMG : "", po); cJSON_AddStringToObject(v, "poster", u);
+  snprintf(u, sizeof u, "%s%s", *po ? IMG : "", po); cJSON_AddStringToObject(v, "poster", u); cJSON_AddNumberToObject(v, "pv", 2); /* OUSWISFLIX: the poster chosen by the rule with votes */
   if (!j->light) { /* OUSWISFLIX: the cast and the director in the app's language: each one's other names, the first in its script */
     cJSON *nm = cJSON_CreateObject(); const cJSON *cr = js_obj(d, "credits"), *c; int nc = 0;
     #define PERSON(c) do { int pid = (int)js_num(c, "id", 0); const char *en = js_str(c, "name", ""); if (pid && *en && !cJSON_GetObjectItemCaseSensitive(nm, en)) { char pp[96]; int st2 = 0; snprintf(pp, sizeof pp, "/person/%d", pid); cJSON *pr = tmdb_get(pp, j->key, &st2); const cJSON *a; \
@@ -198,7 +198,7 @@ static void run(Job *j) {
   char path[1400]; snprintf(path, sizeof path, "%s/%s_%s.json", locDir, j->lang, j->id);
   char *t = read_file(path, NULL); cJSON *c = t ? cJSON_Parse(t) : NULL; free(t);
   const cJSON *cv0 = js_obj(c, "v");
-  if (cv0 && now_ms() - js_num(c, "at", 0) < FRESH_MS && (j->light || (!js_num(cv0, "lt", 0) && (js_num(cv0, "none", 0) || cJSON_GetObjectItemCaseSensitive(cv0, "names"))))) { /* (OUSWISFLIX: a page's copy from before the people's names: asked again) */ /* on disk and fresh */
+  if (cv0 && now_ms() - js_num(c, "at", 0) < FRESH_MS && (js_num(cv0, "pv", 0) >= 2 || js_num(cv0, "none", 0)) && (j->light || (!js_num(cv0, "lt", 0) && (js_num(cv0, "none", 0) || cJSON_GetObjectItemCaseSensitive(cv0, "names"))))) { /* (OUSWISFLIX: a page's copy from before the people's names: asked again) */ /* on disk and fresh */
     if (js_num(cv0, "none", 0)) j->none = 1; else j->v = loc_from_json(cv0);
     cJSON_Delete(c); return; }
   cJSON_Delete(c);
