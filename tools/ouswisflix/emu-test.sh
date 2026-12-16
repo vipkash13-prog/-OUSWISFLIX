@@ -49,6 +49,20 @@ hwalk() { # tag
   for i in 1 2 3 4 5 6 7; do key DPAD_DOWN 2.5; shot "$t-3$i-home-row$i"; done
 }
 
+# the player on a series' episode: Up from the buttons to the bar, then seeking along it
+swalk() { # tag
+  local t="$1" fw=DPAD_RIGHT; [ "$t" = ar ] && fw=DPAD_LEFT
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_PLAY=https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4;SB_PLAY_TITLE=Sample;SB_PLAY_TYPE=series;SB_PLAY_ID=tt0903747;SB_PLAY_VID=tt0903747:1:2'"
+  sleep 40
+  key "$fw" 1.5; shot "$t-40-series-controls"
+  key DPAD_UP 1.5; shot "$t-41-series-bar"
+  key "$fw" 1; key "$fw" 1.5; shot "$t-42-series-seek"
+  key DPAD_CENTER 2; key DPAD_DOWN 1.5; key DPAD_DOWN 1.5; shot "$t-43-series-words"
+  if alive; then echo "$t: the app is running after the series"; else echo "error: $t: the app is not running after the series"; fail=1; fi
+  adb logcat -d > "$OUT/$t-series-logcat.txt" 2>/dev/null; grep -E "\[player\]" "$OUT/$t-series-logcat.txt" | tail -12 | cut -c1-200
+}
+
 # the player, on a sample film: the controls come up on play / pause, Left / Right along the icons (never onto the bar),
 # forward to Audio & Subtitles, its three cards, Up to the bar, Down to the words under it
 pwalk() { # tag
@@ -81,6 +95,6 @@ start; walk en; pwalk en
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar; hwalk ar
+start; walk ar; pwalk ar; swalk ar; hwalk ar
 
 exit $fail

@@ -1813,6 +1813,9 @@ static void tray_data(void) {
       int any = 0; for (int i = 0; i < c2->n; i++) if (focusable(&c2->items[i]) || c2->items[i].k == 1) any = 1;
       if (any) for (int i = 0; i < c2->n; i++) { if (c2->items[i].k == 0) continue; TItem *y = col_add(c1, c2->items[i].k); TItem keep = c2->items[i]; *y = keep; if (y->k == 4 && !y->sub[0]) snprintf(y->sub, 120, "%s", "OpenSubtitles"); }
       free(c2->items); *c2 = *c3; *c3 = *c4; c4->items = NULL; c4->n = 0; c4->title[0] = c4->vl[0] = 0; c3->vl[0] = 0;
+      { int onAdx = sub_row(2, P.adx, P.nAdx); /* the addons' subtitles too, in the same card (their tab is not shown with the cards) */
+        for (int i = 0; i < P.nAdx; i++) { const SubEntry *e = &P.adx[i]; TItem *y = col_add(c1, 4); sub_tag_url(e->url, y->tag, sizeof y->tag); if (e->label[0]) snprintf(y->lb, 200, "%s", e->label); else snprintf(y->lb, 200, "%s", T(e->name));
+          tag_forced(y->lb, 200, e->forced); snprintf(y->sub, 120, "%s", e->addon); y->on = i == onAdx; y->spin = y->on && SL.wait; y->ls = 2; y->i = i; snprintf(y->u, 1024, "%s", e->url); } }
       snprintf(c1->title, 64, "%s", T("Subtitles")); P.tray.ncols = 3; } /* (the lists alone, or the style and the delay; the studio's tab one column) */
     if (styleTab || P.isTrailer) {
     { int ek = -1; if (!strncmp(P.curSub, "emb:", 4)) { int en = atoi(P.curSub + 4); for (int i = 0; i < P.nEmb && i < 16; i++) if (P.emb[i].idx == en) ek = i; }
@@ -1990,7 +1993,7 @@ static int tray_key(int k) {
     else if (k == K_BACK) tray_back(); else if (k != K_OK) nudge_start(&P.nudge, k);
     return 1; }
   if (P.tray.zone == 2) { TCol *col = &P.tray.cols[P.tray.c];
-    if (k == K_UP || k == K_DOWN) { int n = step_in(col->items, col->n, P.tray.r[P.tray.c], k == K_DOWN ? 1 : -1); if (n >= 0) P.tray.r[P.tray.c] = n; else if (k == K_DOWN && nfx_cards()) nudge_start(&P.nudge, k); /* OUSWISFLIX: the cards: Down at the list's end stays */ else if (k == K_DOWN) P.tray.onBtn = 1; else if (P.tray.ntabs) P.tray.zone = 1; else nudge_start(&P.nudge, k);
+    if (k == K_UP || k == K_DOWN) { int n = step_in(col->items, col->n, P.tray.r[P.tray.c], k == K_DOWN ? 1 : -1); if (n >= 0) P.tray.r[P.tray.c] = n; else if (nfx_cards()) nudge_start(&P.nudge, k); /* OUSWISFLIX: the cards: past the list's ends it stays (no tabs over them) */ else if (k == K_DOWN) P.tray.onBtn = 1; else if (P.tray.ntabs) P.tray.zone = 1; else nudge_start(&P.nudge, k);
       if (n >= 0 && P.tray.kind == 4 && !strncmp(col->items[n].u, "lang:", 5)) { snprintf(P.subLang, sizeof P.subLang, "%s", col->items[n].u + 5); render_tray(0); } } /* the language under the focus: its subtitles beside it */
     else if (k == K_LEFT || k == K_RIGHT) { int c0 = P.tray.c; for (int c = P.tray.c + (k == K_RIGHT ? 1 : -1); c >= 0 && c < P.tray.ncols; c += k == K_RIGHT ? 1 : -1) if (P.tray.r[c] >= 0) { P.tray.c = c; break; } if (P.tray.c == c0) nudge_start(&P.nudge, k); }
     else if (k == K_OK) choose(tray_cur()); else if (k == K_BACK) tray_back();
@@ -3576,7 +3579,7 @@ static void nfx_draw_cards(void) {
   gfx_opacity_push(a);
   gfx_rect(0, 0, SB_W, SB_H, BLACK_A(90)); gfx_rrect_v(0, SB_H * 0.35f, SB_W, SB_H * 0.65f, 0, BLACK_A(0), BLACK_A(240));
   /* the other tabs (the addons' subtitles, the style and delay, the studio): small pills at the top, Up from a list */
-  if (P.tray.ntabs > 1) { float tx = rtl ? SB_W - 72 : 72, ty = 64, th = 48;
+  if (0 && P.tray.ntabs > 1) { float tx = rtl ? SB_W - 72 : 72, ty = 64, th = 48; /* (OUSWISFLIX: hidden, as asked: the style through the look's card) */
     for (int i = 0; i < P.tray.ntabs; i++) { float tw = text_width(P.tray.tabs[i], 22, 700, 0) + 40, bx = rtl ? tx - tw : tx; int on = i == P.tray.tab, f = on && P.tray.zone == 1;
       gfx_rrect(bx, ty, tw, th, th / 2, f ? WHITE_A(255) : on ? WHITE_A(46) : WHITE_A(16)); if (!f) gfx_ring(bx, ty, tw, th, th / 2, 1.5f, WHITE_A(on ? 140 : 50));
       text_draw(P.tray.tabs[i], bx + tw / 2, ty + (th - text_line_height(22)) / 2, 22, 700, f ? RGB(17, 17, 17) : WHITE_A(230), 0, 0, ALIGN_CENTER);
