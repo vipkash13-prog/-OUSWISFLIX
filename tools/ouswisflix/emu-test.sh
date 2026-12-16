@@ -88,7 +88,7 @@ pwalk() { # tag
 owalk() { # tag
   local t="$1" sj="$OUT/$1-state.json"
   adb shell am force-stop "$PKG"; sleep 2
-  adb exec-out run-as "$PKG" cat files/state.json > "$sj" 2>/dev/null
+  adb exec-out run-as "$PKG" cat files/data/state.json > "$sj" 2>/dev/null
   python3 -I - "$sj" <<'PY' || { echo "error: $t: could not set the old layout in the saved settings"; fail=1; }
 import json, sys
 p = sys.argv[1]
@@ -98,12 +98,12 @@ d['homeStyle'] = '0'; d.pop('ouswisUf1', None)
 json.dump(d, open(p, 'w', encoding='utf-8'))
 PY
   adb push "$sj" /data/local/tmp/ouswis-state.json >/dev/null && adb shell chmod 644 /data/local/tmp/ouswis-state.json
-  adb shell "run-as $PKG sh -c 'cat /data/local/tmp/ouswis-state.json > files/state.json'"
-  echo "$t: saved layout before: $(adb exec-out run-as "$PKG" cat files/state.json | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("homeStyle"))')"
+  adb shell "run-as $PKG sh -c 'cat /data/local/tmp/ouswis-state.json > files/data/state.json'"
+  echo "$t: saved layout before: $(adb exec-out run-as "$PKG" cat files/data/state.json | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("homeStyle"))')"
   start; shot "$t-50-old-layout-home"
   key DPAD_DOWN 2.5; shot "$t-51-old-layout-row1"
   key DPAD_DOWN 2.5; shot "$t-52-old-layout-row2"
-  sleep 5; local now; now=$(adb exec-out run-as "$PKG" cat files/state.json | python3 -I -c 'import json,sys; d=json.load(sys.stdin); print(d.get("homeStyle"), d.get("ouswisUf1"))')
+  sleep 5; local now; now=$(adb exec-out run-as "$PKG" cat files/data/state.json | python3 -I -c 'import json,sys; d=json.load(sys.stdin); print(d.get("homeStyle"), d.get("ouswisUf1"))')
   echo "$t: saved layout after: $now"
   [ "$now" = "3 1" ] || { echo "error: $t: the old layout was not moved to the new rows"; fail=1; }
   if alive; then echo "$t: the app is running after the old layout"; else echo "error: $t: the app is not running after the old layout"; fail=1; fi
