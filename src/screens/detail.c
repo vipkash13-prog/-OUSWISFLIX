@@ -313,7 +313,7 @@ static void facts_build(void) {
   snprintf(D.facts[1], sizeof D.facts[1], "%s", co); D.nfacts = (D.facts[0][0] || D.facts[1][0] || D.facts[2][0]) ? 1 : 0;
 }
 static const char *desc_text(void) { return js_str(D.meta, "description", D.p.it.description); }
-static float desc_h_now(void) { const char *d = desc_text(); if (!*d) return 0; float h = text_wrap_count(d, (SB_W - 96) * 0.68f, 3, 28, 400, 0) * DESC_LH; return h > 122 ? 122 : h; }
+static float desc_h_now(void) { const char *d = desc_text(); if (!*d) return 0; float h = text_wrap_count(d, (SB_W - 96) * 0.46f, 3, 28, 400, 0) * DESC_LH; /* (OUSWISFLIX: the narrower column) */ return h > 122 ? 122 : h; }
 static float names_h_now(void) { int two = 0, role = 0; for (int i = 0; i < D.nppl; i++) { if (text_wrap_count(D.ppl[i].name, 140, 2, 24, 600, 0) > 1) two = 1; if (D.ppl[i].role[0]) role = 1; } return D.nppl ? (two ? 58 : 29) + (role ? 4 + 26 : 0) : 0; } /* (a name on two lines, the part under it) */
 
 /* ---- what the page draws, made once: again when the details, the library, the language or the minute move ---- */
@@ -830,6 +830,7 @@ static void draw(void) {
   /* the cover: nothing in its place while it loads, then it fades in (one already in memory is simply there) */
   dc_check();
   if (rtl) gfx_rrect_h(0, 0, SB_W, SB_H, 0, BLACK_A(0), BLACK_A(225)); else gfx_rrect_h(0, 0, SB_W, SB_H, 0, BLACK_A(225), BLACK_A(0)); /* OUSWISFLIX: the picture over the whole page, dark on the words' side */
+  static Tween scr; { float over = D.zone == 0 ? D.btnsY0 + D.btnsY.v + (D.btnIdx + 1) * VROW + 40 - SB_H : 0; if (over < 0) over = 0; tween_to(&scr, over, 0.25f, EASE_OUT); tween_tick(&scr, app_dt()); } gfx_offset_push(0, -scr.v); /* (the list running past the foot: the page rises with the focus) */
   if (0 && D.posterA.v > 0.001f) { const char *src = DC.cover; /* (OUSWISFLIX: no poster) */
     GLuint t = src && *src ? img_get_shaped(src, 330, 495, 16, 0) : 0; if (ph_hold()) t = 0;
     if (t && !D.posterSeen) { D.posterSeen = 1; D.posterLate = 1; timer_start(&D.posterIn, 0.35f); } /* the cover always fades in (it is not the card's poster, so it does not move across) */
@@ -940,6 +941,7 @@ static void draw(void) {
     gfx_offset_pop(); gfx_opacity_pop(); gfx_clip_pop();
   }
   gfx_offset_pop();
+  gfx_offset_pop(); /* (the page's rise with the list) */
   film_hint();
   if (PK > 0.001f) { gfx_offset_pop(); gfx_opacity_pop(); /* the buttons glide up to the top, over a darker page for the reviews */
     gfx_rect(0, 0, SB_W, SB_H, BLACK_A((int)(150 * PK)));
