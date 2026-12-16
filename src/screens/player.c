@@ -2128,16 +2128,20 @@ void player_key(int k, int down) {
   if (P.row == 1) {
     /* (OUSWISFLIX: Up / Down never seek, not even from chapter to chapter: seeking is Left / Right only, Up / Down move the focus) */
     if (k == K_LEFT) seek_by(-1); else if (k == K_RIGHT) seek_by(1); else if (k == K_OK) { if (P.seekT >= 0) commit_ok(); else toggle(); }
-    else if (k == K_DOWN) { if (P.seekT >= 0) commit_seek(); P.row = 0; if (btn_pill(P.bIdx)) P.bIdx = P.lastIcon; } /* (back to the icons' row) */
-    else if (k == K_UP) { if (P.prompt.k) { P.mode = 3; } else nudge_start(&P.nudge, k); }
+    else if (k == K_UP) { if (P.seekT >= 0) commit_seek(); P.row = 0; P.bIdx = P.lastIcon < P.nbtn && !btn_pill(P.lastIcon) ? P.lastIcon : 0; fprintf(stderr, "[player] focus: icons\n"); } /* OUSWISFLIX: the icons are drawn over the bar: Up goes to them */
+    else if (k == K_DOWN) { if (P.seekT >= 0) commit_seek(); int j = -1; for (int q = 0; q < P.nbtn; q++) if (btn_pill(q)) { j = q; break; } /* and the words under it (More info, Episodes): Down */
+      if (j >= 0) { P.row = 0; P.bIdx = j; fprintf(stderr, "[player] focus: words\n"); } else nudge_start(&P.nudge, k); }
     return; }
-  /* OUSWISFLIX: two rows of buttons: the icons over the bar's foot (Left / Right along them, never onto the bar; Up: the
-     bar), Episodes and More info under them (Down) */
+  /* OUSWISFLIX: two rows of buttons: the icons over the bar (Left / Right along them, never onto the bar; Down: the
+     bar), Episodes and More info under the bar */
   int pl = btn_pill(P.bIdx), hk = app_mirror_key(k); /* (the keys as the screen shows the row: mirrored in Arabic) */
   if (hk == K_LEFT || hk == K_RIGHT) { int d = hk == K_RIGHT ? 1 : -1, j = P.bIdx + d; while (j >= 0 && j < P.nbtn && btn_pill(j) != pl) j += d;
     if (j >= 0 && j < P.nbtn) { P.bIdx = j; if (!pl) P.lastIcon = j; } else nudge_start(&P.nudge, k); }
-  else if (k == K_UP) { if (pl) P.bIdx = P.lastIcon < P.nbtn && !btn_pill(P.lastIcon) ? P.lastIcon : 0; else if (live_title()) nudge_start(&P.nudge, k); else P.row = 1; }
-  else if (k == K_DOWN) { if (pl) nudge_start(&P.nudge, k); else { int j = -1; for (int q = 0; q < P.nbtn; q++) if (btn_pill(q)) { j = q; break; } if (j >= 0) { P.lastIcon = P.bIdx; P.bIdx = j; } else hide_osd(); } }
+  /* OUSWISFLIX: Up and Down follow the screen from top to bottom: the icons, the bar, the words (a channel has no bar: the icons, then the words) */
+  else if (k == K_UP) { if (pl) { if (live_title()) P.bIdx = P.lastIcon < P.nbtn && !btn_pill(P.lastIcon) ? P.lastIcon : 0; else { P.row = 1; fprintf(stderr, "[player] focus: bar\n"); } }
+    else if (P.prompt.k) P.mode = 3; else nudge_start(&P.nudge, k); }
+  else if (k == K_DOWN) { if (pl) nudge_start(&P.nudge, k); else if (!live_title()) { P.lastIcon = P.bIdx; P.row = 1; fprintf(stderr, "[player] focus: bar\n"); }
+    else { int j = -1; for (int q = 0; q < P.nbtn; q++) if (btn_pill(q)) { j = q; break; } if (j >= 0) { P.lastIcon = P.bIdx; P.bIdx = j; } else hide_osd(); } }
   else if (k == K_OK) act(P.btns[P.bIdx].id);
 }
 

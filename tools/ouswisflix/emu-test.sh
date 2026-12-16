@@ -49,23 +49,24 @@ hwalk() { # tag
   for i in 1 2 3 4 5 6 7; do key DPAD_DOWN 2.5; shot "$t-3$i-home-row$i"; done
 }
 
-# the player on a series' episode: Up from the buttons to the bar, then seeking along it
+# the player on a series' episode: Down from the icons to the bar under them, then seeking along it
 swalk() { # tag
   local t="$1" fw=DPAD_RIGHT; [ "$t" = ar ] && fw=DPAD_LEFT
   adb shell am force-stop "$PKG"; adb logcat -c
   adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_PLAY=https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4;SB_PLAY_TITLE=Sample;SB_PLAY_TYPE=series;SB_PLAY_ID=tt0903747;SB_PLAY_VID=tt0903747:1:2'"
   sleep 40
   key DPAD_DOWN 1.5; shot "$t-40-series-controls"
-  key DPAD_UP 1.5; shot "$t-41-series-bar"
+  key DPAD_DOWN 1.5; shot "$t-41-series-bar"
   key DPAD_RIGHT 1; key DPAD_RIGHT 1.5; shot "$t-42-series-seek"
-  key DPAD_CENTER 2; key DPAD_DOWN 1.5; key DPAD_DOWN 1.5; shot "$t-43-series-words"
+  key DPAD_CENTER 2; key DPAD_DOWN 1.5; shot "$t-43-series-words"
   key BACK 1; sleep 8; key DPAD_RIGHT 1.5; shot "$t-44-series-hidden-seek"   # the controls gone: Left / Right seek at once
   if alive; then echo "$t: the app is running after the series"; else echo "error: $t: the app is not running after the series"; fail=1; fi
   adb logcat -d > "$OUT/$t-series-logcat.txt" 2>/dev/null; grep -E "\[player\]" "$OUT/$t-series-logcat.txt" | tail -12 | cut -c1-200
 }
 
 # the player, on a sample film: the controls come up on play / pause, Left / Right along the icons (never onto the bar),
-# forward to Audio & Subtitles, its three cards, Up to the bar, Down to the words under it
+# forward to Audio & Subtitles, its three cards; then Up and Down as the screen shows them from top to bottom:
+# the icons, the bar under them, the words under the bar (Down, Down; then Up, Up back to the icons)
 pwalk() { # tag
   local t="$1" fw=DPAD_RIGHT; [ "$t" = ar ] && fw=DPAD_LEFT
   adb shell am force-stop "$PKG"; adb logcat -c
@@ -76,9 +77,13 @@ pwalk() { # tag
   key DPAD_CENTER 2.5; shot "$t-22-player-cards"
   key "$fw" 1.2; shot "$t-23-player-audio-card"
   key "$fw" 1.2; key DPAD_DOWN 1.2; shot "$t-24-player-look-card"
-  key BACK 2; key DPAD_UP 1.2; shot "$t-25-player-bar"
+  key BACK 2; adb logcat -c; key DPAD_DOWN 1.2; shot "$t-25-player-bar"
   key DPAD_RIGHT 1.5; shot "$t-26-player-seek"   # the bar: Right forward in every language
-  key DPAD_DOWN 1.5; key DPAD_DOWN 1.5; shot "$t-27-player-words"
+  key DPAD_DOWN 1.5; shot "$t-27-player-words"
+  key DPAD_UP 1.2; shot "$t-28-player-bar-again"; key DPAD_UP 1.2; shot "$t-29-player-icons"
+  local fs; fs=$(adb logcat -d | grep -o '\[player\] focus: [a-z]*' | awk '{printf "%s ", $3}')
+  echo "$t: player Up / Down moves: $fs"
+  [ "$fs" = "bar words bar icons " ] || { echo "error: $t: in the player Up / Down should go icons > bar > words and back (got: $fs)"; fail=1; }
   if alive; then echo "$t: the app is running after the player"; else echo "error: $t: the app is not running after the player"; fail=1; fi
   adb logcat -d > "$OUT/$t-player-logcat.txt" 2>/dev/null; grep -E "\[player\]" "$OUT/$t-player-logcat.txt" | tail -15 | cut -c1-200
   if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT/$t-player-logcat.txt" | grep -v "SB_JAVA" | head -5; then echo "error: $t: a crash in the player"; fail=1; fi
