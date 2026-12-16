@@ -1779,7 +1779,7 @@ static void tray_data(void) {
       if (!c2->n) { if (P.extLoading && !P.isTrailer) { col_add(c2, 1); col_add(c2, 1); col_add(c2, 1); } else { x = col_add(c2, 0); snprintf(x->lb, 200, "%s", T("None found")); } }
       if (!P.isTrailer && !P.dts.conv) { /* OUSWISFLIX: as a streaming service's window: the audio language and the subtitles' look beside the subtitles */
         snprintf(c3->title, 64, "%s", T("Audio language")); VidTrack ts[16]; int an = aud_list(ts, 16), sel = P.curAud >= 0 ? P.curAud : video_audio_current();
-        for (int i = 0; i < an; i++) { x = col_add(c3, 4); const char *ln = lang_name(ts[i].lang); if (*ln) snprintf(x->lb, 200, "%s", ln); else if (ts[i].lang[0]) snprintf(x->lb, 200, "%s", ts[i].lang); else { char k[8]; snprintf(k, sizeof k, "%d", i + 1); snprintf(x->lb, 200, "%s %s", T("Audio"), k); }
+        for (int i = 0; i < an; i++) { x = col_add(c3, 4); const char *ln = lang_name(ts[i].lang); if (*ln) snprintf(x->lb, 200, "%s", ln); else if (ts[i].lang[0] && strcmp(ts[i].lang, "und")) snprintf(x->lb, 200, "%s", ts[i].lang); else { char k[8]; snprintf(k, sizeof k, "%d", i + 1); snprintf(x->lb, 200, "%s %s", T("Audio"), k); }
           if (ts[i].name[0] && strcmp(ts[i].name, x->lb)) snprintf(x->sub, 120, "%s", ts[i].name); x->i = ts[i].idx; x->on = ts[i].idx == sel; snprintf(x->u, 1024, "aud:%d", ts[i].idx); }
         if (!an) { x = col_add(c3, 0); snprintf(x->lb, 200, "%s", T("None")); }
         snprintf(c4->title, 64, "%s", T("Subtitle appearance")); x = col_add(c4, 4); x->tool = 1; snprintf(x->lb, 200, "%s", T("Size")); snprintf(x->vl, 48, "%d%%", SUB_SIZES[size_idx()]); snprintf(x->u, 1024, "styletab");
@@ -1847,7 +1847,7 @@ static void tray_data(void) {
   } else if (t.kind == 3) { snprintf(P.tray.title, 300, "%s", T("Audio")); VidTrack ts[16]; int n = aud_list(ts, 16); int sel = P.curAud >= 0 ? P.curAud : video_audio_current();
     /* the language is the name; the format (AC3 5.1, EAC3 Atmos...) the line under it */
     for (int i = 0; i < n; i++) { TItem *x = add_item(P.tray.row, &P.tray.n, MAXROW, 4); const char *ln = lang_name(ts[i].lang);
-      if (*ln) snprintf(x->lb, 200, "%s", ln); else if (ts[i].lang[0]) snprintf(x->lb, 200, "%s", ts[i].lang); else { char k[8]; snprintf(k, sizeof k, "%d", i + 1); snprintf(x->lb, 200, "%s %s", T("Audio"), k); }
+      if (*ln) snprintf(x->lb, 200, "%s", ln); else if (ts[i].lang[0] && strcmp(ts[i].lang, "und")) snprintf(x->lb, 200, "%s", ts[i].lang); else { char k[8]; snprintf(k, sizeof k, "%d", i + 1); snprintf(x->lb, 200, "%s %s", T("Audio"), k); }
       if (ts[i].name[0] && strcmp(ts[i].name, x->lb)) snprintf(x->sub, 120, "%s", ts[i].name); x->i = ts[i].idx; x->on = ts[i].idx == sel; }
     if (!n) { TItem *x = add_item(P.tray.row, &P.tray.n, MAXROW, 0); snprintf(x->lb, 200, "%s", T("None")); }
   } else if (t.kind == 6) { snprintf(P.tray.title, 300, "%s", T("Channels")); /* the line-up: a card each, the one playing marked */
@@ -1902,7 +1902,7 @@ static void open_tray(int kind) {
   if (kind != 2 && kind != 5) srcs_free(); else { mo_set(&SR.y, 0); mo_set(&SR.plA, 0); P.tray.tab = 0; SR.moved = 0; }
   P.mode = 2; memset(&P.tray.row, 0, sizeof P.tray.row); P.tray.kind = kind; P.tray.idx = -1; P.tray.zone = 0; P.tray.onBtn = 0; P.tray.n = 0; P.tray.ntabs = 0;
   if (kind == 1) P.tray.season = season_of(P.vid);
-  if (kind == 4) { load_emb_tracks(); pics_preload(1); P.tray.tab = subTab; P.tray.zone = 1; } /* the subtitles open on their tabs (kept when there are any) */
+  if (kind == 4) { load_emb_tracks(); pics_preload(1); P.tray.tab = subTab; P.tray.zone = 1; if (!P.isTrailer) { P.tray.tab = 0; P.tray.zone = 2; } } /* (OUSWISFLIX: on the subtitles' card, as a streaming service's) */ /* the subtitles open on their tabs (kept when there are any) */
   tm_reset(); TM.quiet = 1; render_tray(1); TM.quiet = 0;
   tray_origin();
   /* it starts small at its button and grows (the closing motion is set by the classes, see css()) */
@@ -1969,6 +1969,7 @@ static void tray_swap_step(void) {
   mo_to(&TM.swA, 1, .18f, C_OUT, 0);
 }
 static int tray_key(int k) {
+  if (nfx_cards() && (P.tray.zone == 1 || P.tray.zone == 2)) k = app_mirror_key(k); /* OUSWISFLIX: the cards and tabs laid out from the reading start */
   if (P.tray.onBtn) { if (k == K_OK) close_tray(); else if (k == K_UP) P.tray.onBtn = 0; else if (k == K_LEFT || k == K_RIGHT) { close_tray(); P.bIdx = k == K_RIGHT ? (P.bIdx + 1 < P.nbtn ? P.bIdx + 1 : P.bIdx) : (P.bIdx > 0 ? P.bIdx - 1 : 0); } else if (k == K_BACK) close_tray(); return 1; }
   if (src_tray()) { /* the sources: Left / Right go from tab to tab wherever the focus is; Up from the first stream reaches the tabs */
     if (k == K_LEFT || k == K_RIGHT) { int to = P.tray.tab + (k == K_RIGHT ? 1 : -1); if (to >= 0 && to < P.tray.ntabs) { tray_tab(to); SR.moved = 0; } else nudge_start(&P.nudge, k); return 1; }
@@ -2111,21 +2112,21 @@ void player_key(int k, int down) {
   if (P.mode == 0) {
     if (k == K_OK) { if (P.seekT >= 0) commit_ok(); else if (P.prompt.k) prompt_go(P.prompt.idx); else { toggle(); show_osd(0); } return; }
     if ((k == K_LEFT || k == K_RIGHT) && P.seekT < 0 && !live_title()) { show_osd(0); return; } /* OUSWISFLIX: Left / Right bring the controls, on play / pause; seeking is on the bar */
-    if (k == K_LEFT) { seek_by(-1); return; } if (k == K_RIGHT) { seek_by(1); return; }
+    { int mk = app_mirror_key(k); if (mk == K_LEFT) { seek_by(-1); return; } if (mk == K_RIGHT) { seek_by(1); return; } } /* (OUSWISFLIX: in Arabic the bar fills from the right) */
     if ((k == K_UP || k == K_DOWN) && P.seekT >= 0 && chapters_on()) { chap_jump(k == K_UP ? 1 : -1); return; } /* seeking: from chapter to chapter */
     if (k == K_UP || k == K_DOWN) { if (P.seekT >= 0) commit_seek(); show_osd(0); return; } /* (OUSWISFLIX: Up or Down: the controls, on play / pause) */ /* (Down: the first of the settings, on the far side; play / pause is OK's) */
     return; }
   arm_hide();
   if (P.row == 1) {
     if ((k == K_UP || k == K_DOWN) && P.seekT >= 0 && chapters_on()) { chap_jump(k == K_UP ? 1 : -1); return; } /* seeking: from chapter to chapter */
-    if (k == K_LEFT) seek_by(-1); else if (k == K_RIGHT) seek_by(1); else if (k == K_OK) { if (P.seekT >= 0) commit_ok(); else toggle(); }
+    if (app_mirror_key(k) == K_LEFT) seek_by(-1); else if (app_mirror_key(k) == K_RIGHT) seek_by(1); else if (k == K_OK) { if (P.seekT >= 0) commit_ok(); else toggle(); }
     else if (k == K_DOWN) { if (P.seekT >= 0) commit_seek(); P.row = 0; if (btn_pill(P.bIdx)) P.bIdx = P.lastIcon; } /* (back to the icons' row) */
     else if (k == K_UP) { if (P.prompt.k) { P.mode = 3; } else nudge_start(&P.nudge, k); }
     return; }
   /* OUSWISFLIX: two rows of buttons: the icons over the bar's foot (Left / Right along them, never onto the bar; Up: the
      bar), Episodes and More info under them (Down) */
-  int pl = btn_pill(P.bIdx);
-  if (k == K_LEFT || k == K_RIGHT) { int d = k == K_RIGHT ? 1 : -1, j = P.bIdx + d; while (j >= 0 && j < P.nbtn && btn_pill(j) != pl) j += d;
+  int pl = btn_pill(P.bIdx), hk = app_mirror_key(k); /* (the keys as the screen shows the row: mirrored in Arabic) */
+  if (hk == K_LEFT || hk == K_RIGHT) { int d = hk == K_RIGHT ? 1 : -1, j = P.bIdx + d; while (j >= 0 && j < P.nbtn && btn_pill(j) != pl) j += d;
     if (j >= 0 && j < P.nbtn) { P.bIdx = j; if (!pl) P.lastIcon = j; } else nudge_start(&P.nudge, k); }
   else if (k == K_UP) { if (pl) P.bIdx = P.lastIcon < P.nbtn && !btn_pill(P.lastIcon) ? P.lastIcon : 0; else if (live_title()) nudge_start(&P.nudge, k); else P.row = 1; }
   else if (k == K_DOWN) { if (pl) nudge_start(&P.nudge, k); else { int j = -1; for (int q = 0; q < P.nbtn; q++) if (btn_pill(q)) { j = q; break; } if (j >= 0) { P.lastIcon = P.bIdx; P.bIdx = j; } else hide_osd(); } }
@@ -2712,7 +2713,7 @@ static void foc_update(void) {
   if (fi >= P.nbtn) fi = P.nbtn - 1; if (fi < 0) return;
   /* the focused button opens into a pill with its name: the others slide aside, the pill and the name follow (0.32 s) */
   int show = P.live && ((P.mode == 1 && P.row == 0) || P.mode == 2); float lw = show && P.btns[fi].lb[0] ? P.btns[fi].lw : 0;
-  for (int k = 0; k < P.nbtn; k++) { float dx = 0; if (fi < P.nL && k < P.nL && k > fi) dx = lw; if (fi >= P.nL && k >= P.nL && k <= fi) dx = -lw; mo_to(&P.btns[k].dx, dx, .32f, C_OUT, 0); }
+  for (int k = 0; k < P.nbtn; k++) mo_to(&P.btns[k].dx, 0, .32f, C_OUT, 0); (void)lw; /* OUSWISFLIX: the buttons stay put (the name over the focused one) */
   float x = P.btns[fi].x0 + (fi >= P.nL ? -lw : 0), y = P.btns[fi].y, sz = P.btns[fi].w / 76;
   float fd = P.focSeen && fabsf(x - P.focX.to) > 260 ? .42f : .32f; /* across the gap between the two groups: the same glide, a little longer (never a jump) */
   if (!P.focSeen) { mo_set(&P.focX, x); mo_set(&P.focY, y); mo_set(&P.focW, (76 + lw) * sz); mo_set(&P.focH, 76 * sz); }
