@@ -175,7 +175,7 @@ enum { B_PLAY, B_TRAILER, B_SIMILAR, B_LIB, B_EYE, B_REVIEWS, B_COLL, B_MARK, B_
 static void btn_label_now(int kind, char *out, size_t cap, const char **icon) {
   switch (kind) {
     case B_PLAY: { cJSON *lb = lib_get(ID()); int rs = js_num(js_obj(lb, "state"), "timeOffset", 0) > 60000; *icon = "play"; snprintf(out, cap, "%s", T(rs ? "Resume" : "Watch"));
-      if (is_series()) { char vid[SB_VID]; if (play_target(vid, sizeof vid)) { const char *c = strchr(vid, ':'); int se = 0, ep = 0; if (c && sscanf(c + 1, "%d:%d", &se, &ep) == 2) { char a[8], b[8]; snprintf(a, sizeof a, "%d", se); snprintf(b, sizeof b, "%d", ep); snprintf(out, cap, "%s", T2(rs ? "Resume S{s}: E{e}" : "Watch S{s}: E{e}", "s", a, "e", b)); } } } /* OUSWISFLIX: a series says which episode */
+      if (is_series()) { char vid[SB_VID]; if (play_target(vid, sizeof vid)) { const char *l = strrchr(vid, ':'), *c = l; if (c) { c--; while (c > vid && *c != ':') c--; } int se = 0, ep = 0, nc = 0; for (const char *q = vid; *q; q++) nc += *q == ':'; if (l && c && *c == ':' && nc >= (strncmp(vid, "tt", 2) ? 3 : 2) && sscanf(c + 1, "%d:%d", &se, &ep) == 2) { /* (the last two numbers: "tmdb:336153:1:1" is season 1) */ char a[8], b[8]; snprintf(a, sizeof a, "%d", se); snprintf(b, sizeof b, "%d", ep); snprintf(out, cap, "%s", T2(rs ? "Resume S{s}: E{e}" : "Watch S{s}: E{e}", "s", a, "e", b)); } } } /* OUSWISFLIX: a series says which episode */
       break; }
     case B_EPISODES: *icon = "p_eps"; snprintf(out, cap, "%s", T("Episodes & More")); break;
     case B_AUDIO: *icon = "p_subs"; snprintf(out, cap, "%s", T("Audio & Subtitles")); break;
@@ -439,9 +439,19 @@ static void render0(void) {
   } else { int oe = D.p.openStreams; D.p.openStreams = 0; paint(); if (oe) detail_open_streams(D.p.it.videoId[0] ? D.p.it.videoId : ID()); } /* (Play is the way in, the best stream on or off; a channel's menu asks for its streams at once) */
 }
 /* the details as they come: held back while their translation is on its way (1.5 s at most) */
+/* OUSWISFLIX: the card that opened the page may carry the title's own words in the app's language (an Arabic catalog's
+   name and synopsis, its logo) where the page's source has only English: those win, field by field */
+static int has_ar(const char *s) { for (; s && *s; s++) if ((unsigned char)*s >= 0xd8 && (unsigned char)*s <= 0xdb) return 1; return 0; }
+static void prefer_card(void) {
+  if (!D.meta || strcmp(i18n_lang(), "ar")) return; const Item *it = &D.p.it; cJSON *n;
+  if (has_ar(it->name) && !has_ar(mname())) { cJSON_DeleteItemFromObjectCaseSensitive(D.meta, "locName"); cJSON_AddStringToObject(D.meta, "locName", it->name);
+    if (it->logo[0]) { cJSON_DeleteItemFromObjectCaseSensitive(D.meta, "logo"); cJSON_AddStringToObject(D.meta, "logo", it->logo); } }
+  if (has_ar(it->description) && !has_ar(js_str(D.meta, "description", ""))) { n = cJSON_CreateString(it->description); if (n) { cJSON_DeleteItemFromObjectCaseSensitive(D.meta, "description"); cJSON_AddItemToObject(D.meta, "description", n); } }
+}
 static void adopt(void) {
   if (D.meta) cJSON_Delete(D.meta); D.meta = D.pend; D.pend = NULL; D.locDone = 0;
   const TmdbLoc *L = tmdb_loc(D.p.it.type, ID(), 0); if (L) { tmdb_apply_meta(D.meta, L); D.locDone = 1; }
+  prefer_card();
   render();
 }
 static void on_meta(cJSON *m, void *ud) {
@@ -666,7 +676,7 @@ static void tick(float dt) {
   if (D.pend && tmdb_wait(&D.tw, D.p.it.type, ID(), 0, TMDB_WAIT_PAGE)) adopt();
   /* a translation that came late: applied in place (the details, the logo, the episodes' names) */
   if (D.meta && !D.locDone) { int st = tmdb_state(D.p.it.type, ID(), 0); const TmdbLoc *L = st == TMDB_READY ? tmdb_loc(D.p.it.type, ID(), 0) : NULL;
-    if (L) { tmdb_apply_meta(D.meta, L); D.locDone = 1; D.ver++; logo_pick(); make_btns(); D.col = -1; paint(); } else if (st == TMDB_NONE || st == TMDB_OFF) D.locDone = 1; }
+    if (L) { tmdb_apply_meta(D.meta, L); prefer_card(); D.locDone = 1; D.ver++; logo_pick(); make_btns(); D.col = -1; paint(); } else if (st == TMDB_NONE || st == TMDB_OFF) D.locDone = 1; }
   if (tmdb_generation() != D.tgen) { D.tgen = tmdb_generation(); cJSON *mm = sb_meta_cached(D.p.it.type, ID()); if (mm && D.meta) { D.src = mm; if (D.pend) cJSON_Delete(D.pend); D.pend = cJSON_Duplicate(mm, 1); adopt(); } } /* a key added or removed: the details again */
   if (D.sPending && app_now() >= D.sT) { D.sPending = 0; build_eps(); paint(); }
   if (D.bgPending && app_now() >= D.bgT) bg_apply();

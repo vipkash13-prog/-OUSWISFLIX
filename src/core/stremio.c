@@ -155,6 +155,17 @@ static void def_set(CatalogDef *d, const char *title, const char *type, const ch
 /* every installed catalog a board can show, in addon order (as the official board): one asked with nothing chosen,
    or with the first option of each required property (Cinemeta's "year" with this year); never one that needs a
    search or a list of ids. from: how many to pass over first */
+/* OUSWISFLIX: an addon's catalog name as the app says it: no "Netflix" in it; in Arabic, "Shahid - Top 10 Saudi Arabia" is
+   "أفضل ١٠ في السعودية على شاهد" */
+static void ox_cat_title(const char *nm, char *out, size_t cap) {
+  char pv[96] = "", rest[160]; const char *d = strstr(nm, " - "); if (d) { snprintf(pv, sizeof pv, "%.*s", (int)(d - nm), nm); snprintf(rest, sizeof rest, "%s", d + 3); } else snprintf(rest, sizeof rest, "%s", nm);
+  for (char *q; (q = strstr(rest, "Netflix")); ) { memmove(q, q + 7, strlen(q + 7) + 1); } /* the word out wherever it is */
+  { char *a = rest; while (*a == ' ' || *a == '-' || *a == ':') a++; memmove(rest, a, strlen(a) + 1); size_t l = strlen(rest); while (l && (rest[l - 1] == ' ' || rest[l - 1] == '-' || rest[l - 1] == ':')) rest[--l] = 0; }
+  if (!strcasecmp(pv, "Netflix")) pv[0] = 0;
+  if (!rest[0]) { snprintf(rest, sizeof rest, "%s", pv); pv[0] = 0; }
+  if (strcmp(i18n_lang(), "ar")) { if (pv[0]) snprintf(out, cap, "%s - %s", pv, rest); else snprintf(out, cap, "%s", rest); return; }
+  char r2[200]; if (!strncasecmp(rest, "Top 10 ", 7)) snprintf(r2, sizeof r2, "%s", T1("Top 10 in {c}", "c", T(rest + 7))); else if (!strcasecmp(rest, "Top 10")) snprintf(r2, sizeof r2, "%s", T("Top 10 badge")); else snprintf(r2, sizeof r2, "%s", T(rest));
+  if (pv[0]) snprintf(out, cap, "%s", T2("{r} on {p}", "r", r2, "p", T(pv))); else snprintf(out, cap, "%s", r2); }
 static int board_defs(CatalogDef *out, int max, int from) {
   int n = 0, seen = 0; cJSON *a = sb_addons(); const cJSON *ad; if (!a) return 0; int ai = 0;
   cJSON_ArrayForEach(ad, a) { if (!sb_addon_on(ad)) { ai++; continue; } const cJSON *cats = js_arr(js_obj(ad, "manifest"), "catalogs"), *cat; char base[SB_ADDON_BASE], aq[SB_ADDON_Q]; addon_base(ad, base, sizeof base); addon_query(ad, aq, sizeof aq); int ci = 0;
@@ -162,7 +173,7 @@ static int board_defs(CatalogDef *out, int max, int from) {
       const char *ctype = js_str(cat, "type", NULL), *cid = js_str(cat, "id", NULL); char ex[200];
       if (ctype && cid && *ctype && *cid && addon_cat_default_extra(cat, ex, sizeof ex) == 0 && seen++ >= from && n < max) {
         CatalogDef *d = &out[n++]; const char *nm = js_str(cat, "name", ""); char title[96], key[48], path[SB_ADDON_REQ], te[96], ie[300];
-        snprintf(title, sizeof title, "%s%s%s", nm, *nm ? " · " : "", type_label(ctype)); { const char *aid = js_str(js_obj(ad, "manifest"), "id", NULL); unsigned long long h = 1469598103934665603ull; const char *parts[3] = { aid ? aid : base, ctype, cid }; /* (stable: an addon installed or removed elsewhere in the list changes no other catalog's key) */
+        char onm[200]; ox_cat_title(nm, onm, sizeof onm); snprintf(title, sizeof title, "%s%s%s", onm, *onm ? " · " : "", type_label(ctype)); { const char *aid = js_str(js_obj(ad, "manifest"), "id", NULL); unsigned long long h = 1469598103934665603ull; const char *parts[3] = { aid ? aid : base, ctype, cid }; /* (stable: an addon installed or removed elsewhere in the list changes no other catalog's key) */
           for (int q = 0; q < 3; q++) { for (const char *c = parts[q]; *c; c++) h = (h ^ (unsigned char)*c) * 1099511628211ull; h = (h ^ 0x1f) * 1099511628211ull; }
           snprintf(key, sizeof key, "h%016llx", h); }
         addon_urlenc(ctype, te, sizeof te); addon_urlenc(cid, ie, sizeof ie); snprintf(path, sizeof path, "%s/catalog/%s/%s", base, te, ie);

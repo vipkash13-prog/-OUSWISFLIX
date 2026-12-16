@@ -40,7 +40,7 @@ static void meta_parse(const char *ml, const char *genres, const char *name, Met
   for (const char *q = ml; *q; q++) { if (isdigit((unsigned char)q[0]) && isdigit((unsigned char)q[1]) && isdigit((unsigned char)q[2]) && isdigit((unsigned char)q[3]) && !isdigit((unsigned char)q[4]) && (q == ml || !isdigit((unsigned char)q[-1]))) {
       int i = 0; for (int k = 0; k < 4; k++) p->year[i++] = q[k]; const char *r = q + 4; while (*r == ' ') r++;
       if (*r == '-' || (unsigned char)r[0] == 0xe2) { const char *d = r; if ((unsigned char)*d == 0xe2) d += 3; else d++; while (*d == ' ') d++;
-        p->year[i++] = '-'; if (isdigit((unsigned char)d[0]) && isdigit((unsigned char)d[1]) && isdigit((unsigned char)d[2]) && isdigit((unsigned char)d[3])) for (int k = 0; k < 4; k++) p->year[i++] = d[k]; }
+        if (isdigit((unsigned char)d[0]) && isdigit((unsigned char)d[1]) && isdigit((unsigned char)d[2]) && isdigit((unsigned char)d[3])) { p->year[i++] = '-'; for (int k = 0; k < 4; k++) p->year[i++] = d[k]; } } /* (OUSWISFLIX: a show still running: its first year alone, no dash) */
       p->year[i] = 0; break; } }
   int rt = sb_runtime_min(noImdb); if (rt) sb_fmt_runtime(rt, p->rt, sizeof p->rt);
   if (!p->imdb[0] && !p->year[0] && !p->rt[0] && *ml) snprintf(p->rest, sizeof p->rest, "%s", ml);
