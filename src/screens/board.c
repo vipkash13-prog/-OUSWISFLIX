@@ -438,7 +438,8 @@ static void cs_list(int st, const unsigned char *body, size_t len, void *ud) {
     if (!rd || strcmp(rd, today) <= 0 || id <= 0 || k >= 16) continue; char p[96]; snprintf(p, sizeof p, "/movie/%d?language=%s", id, app_rtl() ? "ar" : "en-US");
     if (tmdb_request(p, cs_item, NULL)) { CS.pend++; k++; } }
   cJSON_Delete(d); fprintf(stderr, "[soon] %d coming films asked\n", k); if (!k) CS.asked = 0; }
-static void cs_ask(void) { if (CS.asked || !tmdb_has_key()) return; CS.asked = 1; CS.at = app_now(); char p[96]; snprintf(p, sizeof p, "/movie/upcoming?language=%s&page=1", app_rtl() ? "ar" : "en-US"); /* (every country: Saudi Arabia alone lists two or three) */ if (!tmdb_request(p, cs_list, NULL)) CS.asked = 0; }
+static void cs_ask(void) { if (CS.asked || !tmdb_has_key()) return; CS.asked = 1; CS.at = app_now(); char p[256], d0[16], d1[16]; { time_t t = time(NULL), t2 = t + 75 * 86400; struct tm a, b; localtime_r(&t, &a); localtime_r(&t2, &b); strftime(d0, sizeof d0, "%Y-%m-%d", &a); strftime(d1, sizeof d1, "%Y-%m-%d", &b); }
+  snprintf(p, sizeof p, "/discover/movie?language=%s&sort_by=popularity.desc&include_adult=false&primary_release_date.gte=%s&primary_release_date.lte=%s&page=1", app_rtl() ? "ar" : "en-US", d0, d1); /* (the most awaited films of the next weeks, every country's) */ if (!tmdb_request(p, cs_list, NULL)) CS.asked = 0; }
 static int cs_cmp(const void *a, const void *b) { double x = ((const Item *)a)->soonAt, y = ((const Item *)b)->soonAt; return x < y ? -1 : x > y; }
 static void cs_put(Row *r) { if (!CS.n) return; Item *nv = malloc(sizeof *nv * (size_t)CS.n); if (!nv) return; memcpy(nv, CS.it, sizeof *nv * (size_t)CS.n); itemlist_clear(&r->items); r->items.items = nv; r->items.n = r->items.total = CS.n; r->hidden = 0; r->answered = 1; }
 static void cs_fill(void) { qsort(CS.it, (size_t)CS.n, sizeof *CS.it, cs_cmp); fprintf(stderr, "[soon] %d coming films\n", CS.n);
