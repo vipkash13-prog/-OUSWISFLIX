@@ -44,6 +44,11 @@ jobs:
           key: ob-v1-${{ hashFiles('tools/androidtv/build-deps.sh', 'tools/build-engine.sh', 'tools/engine/**', 'tools/build-ffmpeg.sh', 'tools/dts/**', 'tools/androidtv/build-prev.sh') }}
           restore-keys: ob-v1-
 
+      - name: فحص قاعدة بيانات الأفلام بالعربي
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: bash tools/ouswisflix/tmdb-check.sh
+
       - name: البناء
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
