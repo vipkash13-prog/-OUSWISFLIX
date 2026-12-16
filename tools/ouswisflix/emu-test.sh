@@ -143,9 +143,13 @@ gwalk() { # tag
   key "$fw" 1.5; shot "$t-71-genres-second"
   key DPAD_CENTER 10; shot "$t-72-genre-page"
   key DPAD_DOWN 3; shot "$t-73-genre-page-row"
-  key BACK 2; key BACK 4; shot "$t-74-genres-back-home"
+  key BACK 4; shot "$t-74-genres-back-home"
   local lg ga; lg=$(adb logcat -d); ga=$(echo "$lg" | grep -c "\[home\] genre art:"); echo "$t: genre tiles with a poster: $ga"
   [ "$ga" -ge 1 ] || echo "warning: $t: no genre tile got its poster (the film list may not have answered)"
+  local gp; gp=$(echo "$lg" | grep -o "genre page: [A-Za-z()-]*" | cut -d' ' -f3 | tr '\n' ' '); echo "$t: genre pages: $gp"
+  # (OK on the second tile opens Action's own page, Back on it comes home: not the title page of a genre)
+  [ "$gp" = "Action (none) " ] || { echo "error: $t: OK on a genre's tile should open that genre's page and Back close it (got: $gp)"; fail=1; }
+  if echo "$lg" | grep -q "describes ox_genre"; then echo "error: $t: OK on a genre's tile opened a title's page"; fail=1; fi
   echo "$lg" > "$OUT/$t-genres-logcat.txt"
   if echo "$lg" | grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash with the genres"; fail=1; fi
   if alive; then echo "$t: the app is running after the genres"; else echo "error: $t: the app is not running after the genres"; fail=1; fi

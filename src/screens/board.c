@@ -1265,7 +1265,7 @@ const char *board_home_type(void) { return homeType; }
 const char *board_home_genre(void) { return homeGenre; }
 void board_home_set_type(const char *t) { if (!t) t = ""; if (strcmp(homeType, t)) homeGenre[0] = 0; snprintf(homeType, sizeof homeType, "%s", t); }
 static void board_enter_k(Board *b);
-void board_home_set_genre(const char *g) { snprintf(homeGenre, sizeof homeGenre, "%s", g ? g : ""); if (cur() == &boards[0]) board_enter_k(&boards[0]); }
+void board_home_set_genre(const char *g) { snprintf(homeGenre, sizeof homeGenre, "%s", g ? g : ""); fprintf(stderr, "[home] genre page: %s\n", homeGenre[0] ? homeGenre : "(none)"); if (cur() == &boards[0]) board_enter_k(&boards[0]); }
 static void board_enter_k(Board *b) {
   if (b->kind == 0) { char sig[80]; snprintf(sig, sizeof sig, "%s|%s", homeType, homeGenre); if (strcmp(sig, homeSig)) { int was = homeSig[0] != 0; snprintf(homeSig, sizeof homeSig, "%s", sig); if (was || b->built) { b->built = 0; b->rowIdx = 0; for (int i = 0; i < b->n; i++) row_clear(&b->rows[i]); b->n = 0; HB.id[0] = 0; } } } /* (another page of Home's board: its rows made afresh, nothing kept from the last) */
   int adCh = b->built && b->adSig != sb_addons_sig(); if (adCh && b->kind == 1) b->nfeat = 0; /* (made with other addons on: another profile's, or one switched since: its rows asked again, nothing kept) */
@@ -1350,7 +1350,7 @@ static int board_key(Board *b, int k) {
 static int edit_key(Board *b, int k);
 static int key_home(int k) { if (ED.on) return edit_key(&boards[0], k); return board_key(&boards[0], k); } /* (the studio open: every key is its own) */
 static int key_disc(int k) { return board_key(&boards[1], k); }
-static const Item *focused_cur(void) { Board *b = cur(); if (b && b->kind == 1 && FY.focus) return NULL; if (b && b->kind == 0 && HB.on && hb_layout()) return NULL; /* (OUSWISFLIX: the banner's buttons take OK) */ /* (For you's moment pill: OK is its own) */ return b && !(b->kind == 0 && ED.on) ? focused_of(b) : NULL; } /* (the studio: no card menu) */
+static const Item *focused_cur(void) { Board *b = cur(); if (b && b->kind == 1 && FY.focus) return NULL; if (b && b->kind == 0 && HB.on && hb_layout()) return NULL; /* (OUSWISFLIX: the banner's buttons take OK) */ /* (For you's moment pill: OK is its own) */ if (!b || (b->kind == 0 && ED.on)) return NULL; /* (the studio: no card menu) */ const Item *f = focused_of(b); return f && !strcmp(f->type, "ox_genre") ? NULL : f; } /* (OUSWISFLIX: a genre's tile: OK is the board's own, its page, not a title's page or menu) */
 /* the pointer on a card: the highlight moves there, the row follows as for the arrows */
 static void card_focus(int r, int c) { Board *b = cur(); if (!b || r >= b->n || (b->kind == 0 && ED.on)) return; Row *row = &b->rows[r]; if (c >= row->items.n) return; int was = topNav.active; if (!was && !spotOn(b) && r == b->rowIdx && c == row->col) return;
   if (!b->ptrHold) { b->ptrHold = 1; b->holdRow = spotOn(b) ? -1 : b->rowIdx; } /* pointed at: highlighted where it is, nothing slides or scrolls under the hand */
