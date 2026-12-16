@@ -1892,6 +1892,7 @@ static int hb_key(Board *b, int k) { /* 1: the banner took the key */
   if (k == K_LEFT || k == K_RIGHT) { int n = HB.btn + (k == K_RIGHT ? 1 : -1); if (n >= 0 && n < nb) { HB.btn = n; sound_focus(); fprintf(stderr, "[home] banner button: %s\n", n == 0 ? "play" : n == 1 ? "info" : "genres"); } else nudge_start(&b->nudge, k); return 1; }
   if (k == K_OK) { if (HB.btn == 2) { extern void genremenu_open(const char *type); genremenu_open(homeType); return 1; } if (it) { if (HB.btn == 0) hb_play(it); else hb_info(it); } return 1; }
   if (k == K_DOWN) { int n = first_visible_row(b, 0, 1); if (n >= 0) { HB.on = 0; b->rowIdx = n; hero_soon(b, hs_ms(b)); sound_focus(); } return 1; }
+  if (k == K_BACK && topNav.active) return 0; /* (Back with the bar already focused: the exit question, as from the rows) */
   if (k == K_UP || k == K_BACK) { topnav_focus(); return 1; }
   return 1; }
 /* OUSWISFLIX: a title's facts as a streaming service's banner says them: its kind • genre • year • length • age */
