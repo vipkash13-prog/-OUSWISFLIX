@@ -2114,7 +2114,7 @@ void player_key(int k, int down) {
     if (k == K_LEFT || k == K_RIGHT) { show_osd(0); return; } }
   if (P.mode == 0) {
     if (k == K_OK) { if (P.seekT >= 0) commit_ok(); else if (P.prompt.k) prompt_go(P.prompt.idx); else { toggle(); show_osd(0); } return; }
-    if ((k == K_LEFT || k == K_RIGHT) && P.seekT < 0 && !live_title()) { show_osd(0); return; } /* OUSWISFLIX: Left / Right bring the controls, on play / pause; seeking is on the bar */
+    if ((k == K_LEFT || k == K_RIGHT) && P.seekT < 0 && !live_title()) { show_osd(0); P.row = 1; seek_by(app_mirror_key(k) == K_RIGHT ? 1 : -1); return; } /* OUSWISFLIX: the controls hidden: Left / Right seek at once, the bar focused (OK, Up or Down: the controls on play / pause) */
     { int mk = app_mirror_key(k); if (mk == K_LEFT) { seek_by(-1); return; } if (mk == K_RIGHT) { seek_by(1); return; } } /* (OUSWISFLIX: in Arabic the bar fills from the right) */
     if ((k == K_UP || k == K_DOWN) && P.seekT >= 0 && chapters_on()) { chap_jump(k == K_UP ? 1 : -1); return; } /* seeking: from chapter to chapter */
     if (k == K_UP || k == K_DOWN) { if (P.seekT >= 0) commit_seek(); show_osd(0); return; } /* (OUSWISFLIX: Up or Down: the controls, on play / pause) */ /* (Down: the first of the settings, on the far side; play / pause is OK's) */
