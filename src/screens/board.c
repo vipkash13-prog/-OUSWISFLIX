@@ -139,7 +139,7 @@ static int LY(const Row *r) { return r->home ? style_shown() : 0; } /* (the layo
 #define UF_SH 360.0f
 #define UF_UW 640.0f /* OUSWISFLIX: the opened card is its 16:9 picture alone (its words under it), as a streaming service's TV rows */
 #define UF_G 1.6f /* OUSWISFLIX: the focused row grown bigger, as the streaming service's new TV rows (its cards about half the screen's height; their pictures made at the same size as before, so the TV's memory is the same) */
-#define UF_WORDS 150.0f /* OUSWISFLIX: the room under the opened card for its facts and words */
+#define UF_WORDS 170.0f /* OUSWISFLIX: the room under the opened card for its facts and words */
 #define UF_AW 640.0f
 #define UF_NW 480.0f   /* a 16:9 row grown: its cards 480x360, their landscape picture cover-cropped (one whole card and the next one's start beside the unit, the unit at its first or second place) */
 #define UF_T_ROW 0.41f /* Unfold's motion (its note: uf_row_draw; times before the app's speed, 0.83: 0.34 s seen): a row up or down, the row arrived at growing and opening its card, the one left shrinking, the page gliding: one clock; */
@@ -2175,8 +2175,8 @@ static void uf_unit(Board *b, Row *r, int ri, int ci, float cy, int active) {
     if (ha > 0.003f) { gfx_opacity_push(ha); float pad = 22 * s, lx = rtl ? ux + uw - pad : ux + pad, bx = rtl ? ux + uw : ux, ty = cy + uh + 20;
       if (!chan) { gfx_clip_push(ux, cy, uw, uh); gfx_rrect_v(ux, cy + uh * 0.5f, uw, uh * 0.5f, R, BLACK_A(0), BLACK_A(175)); head_draw(b, lx, cy + uh - pad, uw * 0.6f, 110 * s, (int)(44 * s), 2, 1); gfx_clip_pop(); }
       if (chan) text_draw(v->name, bx, ty, 30, 800, WHITE_A(255), -0.6f, uw, al);
-      else { char fl[256]; facts_line(it, fl, sizeof fl, 1); text_draw(fl, bx, ty, 26, 700, WHITE_A(235), 0, uw * 1.6f, al); (void)hl; } /* OUSWISFLIX: kind • genre • year • length • age */
-      if (!chan && v->desc[0]) { int dn; const char *dd = desc_fit(v->desc, uw * 1.6f, 2, 26, &dn); text_draw_wrapped(dd, bx, ty + 42, uw * 1.6f, dn, 26, 400, WHITE_A(215), 0, al, 36); }
+      else { char fl[256]; facts_line(it, fl, sizeof fl, 1); text_draw(fl, bx, ty, 26, 700, WHITE_A(235), 0, uw, al); (void)hl; } /* OUSWISFLIX: kind • genre • year • length • age */
+      if (!chan && v->desc[0]) { int dn; const char *dd = desc_fit(v->desc, uw, 3, 26, &dn); text_draw_wrapped(dd, bx, ty + 42, uw, dn, 26, 400, WHITE_A(215), 0, al, 36); } /* (OUSWISFLIX: as wide as the card, three lines, as the reference: never under the posters beside it) */
       { int rk = chan ? 0 : t10_rank(it->id); if (rk) { char n[8], ln[96]; snprintf(n, sizeof n, "%d", rk); snprintf(ln, sizeof ln, "%s", T1("#{n} in Top 10 Today", "n", n)); float ms = 30 * s, nx = rtl ? ux + 22 * s : ux + uw - 22 * s, ny = cy + uh - 18 * s - ms; /* (OUSWISFLIX: in the card's far foot, its place in the Top 10) */
           float tw = text_width(ln, (int)(22 * s), 700, 0); float mx = rtl ? nx + tw + 10 * s : nx - tw - 10 * s - ms * 0.8f; t10_mark(mx, ny, ms); text_draw(ln, rtl ? nx : nx - tw, ny + (ms - text_line_height((int)(22 * s))) / 2, (int)(22 * s), 700, WHITE_A(255), 0, 0, ALIGN_LEFT); }  else if (!chan) { const TmdbLoc *L = tmdb_wanted(it->id) ? tmdb_loc(it->type, it->id, 1) : NULL; /* OUSWISFLIX: what is new about it, when that is known */
           char sdt[96] = ""; if (it->soonAt > 0) { char sd[48]; soon_date(it->soonAt, sd, sizeof sd); snprintf(sdt, sizeof sdt, "%s", T1("Coming {d}", "d", sd)); }
