@@ -36,3 +36,21 @@ check movie "Proxies" 2025
 check movie "In a Holidaze" 2025
 check movie "Nobody" 2021
 check tv "Castlevania" 2017
+# البوستر العربي للعمل رقم ١ (الباهت): مقاسات البوسترات العربية وتصويتها، لمعرفة سبب البهتان
+posters() { # $1 اسم البحث
+  local q; q=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$1")
+  local r; r=$(get "/search/multi?query=$q" | python3 -c 'import sys,json
+try: r=[x for x in (json.load(sys.stdin).get("results") or []) if x.get("media_type") in ("tv","movie")]
+except Exception: r=[]
+print("%s %s" % (r[0]["media_type"], r[0]["id"]) if r else "")')
+  if [ -z "$r" ]; then echo "• بوسترات $1: غير موجود"; return; fi
+  set -- "$1" $r
+  get "/$2/$3/images?include_image_language=ar,null,en" | python3 -c '
+import sys,json
+d=json.load(sys.stdin); ps=d.get("posters",[])
+for lang in ("ar","en",None):
+  l=[p for p in ps if p.get("iso_639_1")==lang]
+  print("• بوسترات %s (%s %s) لغة %s: %d — %s" % (sys.argv[1], sys.argv[2], sys.argv[3], lang or "بلا نص", len(l), "، ".join("عرض %s تصويت %s/%s" % (p.get("width"), p.get("vote_average"), p.get("vote_count")) for p in l[:6])))
+' "$1" "$2" "$3"
+}
+posters "You Can See Everything"

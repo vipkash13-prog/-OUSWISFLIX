@@ -327,6 +327,7 @@ static void draw(void) {
   /* a background trailer playing: the page melts back as Home's does (its shade gone, the rail and the posters to .19, the
      head to .6, the focused poster kept clear at .85) */
   float melt = btr_melt();
+  if (!L.nall) gfx_rect(0, 0, SB_W, SB_H, RGB(0, 0, 0)); /* OUSWISFLIX: nothing saved yet: plain black, not Home's last picture */
   /* the shade that keeps the grid readable over the backdrop */
   if (melt > 0) gfx_opacity_push(1 - melt);
   gfx_rrect_v(0, 0, SB_W, 380, 0, RGBA(20, 20, 20, 0), RGBA(20, 20, 20, 89)); gfx_rrect_v(0, 380, SB_W, 220, 0, RGBA(20, 20, 20, 89), RGBA(20, 20, 20, 235)); gfx_rect(0, 600, SB_W, SB_H - 600, RGBA(20, 20, 20, 235));

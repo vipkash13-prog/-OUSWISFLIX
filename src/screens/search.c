@@ -27,7 +27,12 @@
 #include <ctype.h>
 
 #define SKEYS "abcdefghijklmnopqrstuvwxyz1234567890"
-#define NK 36
+/* OUSWISFLIX: in Arabic the keyboard is Arabic: its 28 letters and a few more, then the digits */
+static const char *const KAR[42] = { "\u0627","\u0628","\u062a","\u062b","\u062c","\u062d","\u062e","\u062f","\u0630","\u0631","\u0632","\u0633","\u0634","\u0635","\u0636","\u0637","\u0638","\u0639","\u063a","\u0641","\u0642","\u0643","\u0644","\u0645","\u0646","\u0647","\u0648","\u064a","\u0629","\u0649","\u0621","\u0623","1","2","3","4","5","6","7","8","9","0" };
+int app_rtl(void);
+static int nk_(void) { return app_rtl() ? 42 : 36; }
+#define NK nk_()
+static const char *key_lbl(int i, char *b) { if (app_rtl()) return KAR[i]; b[0] = (char)(SKEYS[i] >= 'a' ? SKEYS[i] - 32 : SKEYS[i]); b[1] = 0; return b; }
 #define SCOLS 6
 #define SMAX 24
 #define NCAT 16
@@ -86,7 +91,7 @@ static void play_link(void) {
 static void set_q(const char *q) { S.link[0] = 0; snprintf(S.q, sizeof S.q, "%.40s", q); S.liveAt = app_now() + 0.26; S.livePending = 1; }
 static void type_key(int ki) {
   char q[64]; snprintf(q, sizeof q, "%s", S.q); size_t n = strlen(q);
-  if (ki < NK) { if (n < 40) { q[n] = SKEYS[ki]; q[n + 1] = 0; } }
+  if (ki < NK) { if (n < 40) { if (app_rtl()) snprintf(q + n, sizeof q - n, "%s", KAR[ki]); else { q[n] = SKEYS[ki]; q[n + 1] = 0; } } }
   else if (ki == NK) { if (n && q[n - 1] != ' ') { q[n] = ' '; q[n + 1] = 0; } }  /* space */
   else if (ki == NK + 1) { if (n) { n--; while (n && ((unsigned char)q[n] & 0xc0) == 0x80) n--; q[n] = 0; } } /* backspace */
   else if (ki == NK + 2) q[0] = 0;                                                  /* clear */
@@ -299,8 +304,8 @@ static void draw(void) {
   gfx_rrect(qx, qy, QW, 76, 20, WHITE_A(S.typing ? 26 : 18)); gfx_ring(qx, qy, QW, 76, 20, S.typing ? 2 : 1, S.typing ? col_alpha(ACC2 | 0xff000000u, 0.85f) : WHITE_A(26)); /* (typed into: its edge lit) */
   icon_draw("search_box", rtl ? qx + QW - 24 - 32 : qx + 24, qy + 22, 32, WHITE_A(153));
   { float bx = rtl ? SB_W - LEFT_X - 552 : LEFT_X + QW + 12; int bf = act && S.zone == 0 && S.kr < 0 && !S.typing;
-    if (bf) gfx_rrect(bx, qy, 76, 76, 20, ACC); else { gfx_rrect(bx, qy, 76, 76, 20, WHITE_A(S.typing ? 30 : 18)); gfx_ring(bx, qy, 76, 76, 20, 1, WHITE_A(26)); }
-    icon_draw("kbd", bx + 76 / 2 - 18, qy + 76 / 2 - 18, 36, bf ? ACC_FG : WHITE_A(S.typing ? 255 : 200)); hit_add(bx, qy, 76, 76, kbd_tap, NULL, 0, 0); }
+    if (bf) gfx_rrect(bx, qy, 76, 76, 6, WHITE_A(255)); else { gfx_rrect(bx, qy, 76, 76, 20, WHITE_A(S.typing ? 30 : 18)); gfx_ring(bx, qy, 76, 76, 20, 1, WHITE_A(26)); }
+    icon_draw("kbd", bx + 76 / 2 - 18, qy + 76 / 2 - 18, 36, bf ? RGB(17, 17, 17) : WHITE_A(S.typing ? 255 : 200)); hit_add(bx, qy, 76, 76, kbd_tap, NULL, 0, 0); }
   float tx = rtl ? qx + QW - 24 - 32 - 16 : qx + 24 + 32 + 16, th = text_line_height(32);
   /* the text cursor: rounded, gliding to where the next letter goes, solid while typing, else a soft slow breath */
   float cw = 0;
@@ -310,12 +315,12 @@ static void draw(void) {
     double since = app_now() - S.caretAt; float ca = S.typing || since < 0.6 ? 1 : 0.35f + 0.65f * (0.5f + 0.5f * cosf((float)((since - 0.6) * 6.2832 / 1.1)));
     float cx = rtl ? tx - S.caretX.v - 3 : tx + S.caretX.v; gfx_rrect(cx, qy + 20, 3, 36, 1.5f, col_alpha(ACC2 | 0xff000000u, ca)); }
   /* the keyboard: the accent block slides under the focused key */
-  for (int i = 0; i < NK + 3; i++) { float x, y, w; key_rect(i, &x, &y, &w); hit_add(x, y, w, 66, key_focus, NULL, i, 0); gfx_rrect(x, y, w, 66, 14, WHITE_A(15)); } /* every key's plate, under the accent too: no hole where it glides to */
-  if (act && S.zone == 0 && S.kr >= 0 && !S.typing) { gfx_offset_push(nudge_x(&S.nudge), nudge_y(&S.nudge)); gfx_rrect(S.kfx.v, S.kfy.v, S.kfw.v, 66, 14, ACC); gfx_offset_pop(); } /* (not while the bar's button or the system keyboard has it) */
+  for (int i = 0; i < NK + 3; i++) { float x, y, w; key_rect(i, &x, &y, &w); hit_add(x, y, w, 66, key_focus, NULL, i, 0); } /* OUSWISFLIX: bare letters on black, no plates */ /* every key's plate, under the accent too: no hole where it glides to */
+  if (act && S.zone == 0 && S.kr >= 0 && !S.typing) { gfx_offset_push(nudge_x(&S.nudge), nudge_y(&S.nudge)); gfx_rrect(S.kfx.v, S.kfy.v, S.kfw.v, 66, 6, WHITE_A(255)); gfx_offset_pop(); } /* OUSWISFLIX: the focused key a white square */ /* (not while the bar's button or the system keyboard has it) */
   for (int i = 0; i < NK + 3; i++) { float x, y, w; key_rect(i, &x, &y, &w); int f = act && S.zone == 0 && key_at(S.kr, S.kc) == i;
     float nx = f ? nudge_x(&S.nudge) : 0, ny = f ? nudge_y(&S.nudge) : 0;
-    uint32_t fg = f ? ACC_FG : WHITE_A(219);
-    if (i < NK) { char s[2] = { (char)(SKEYS[i] >= 'a' ? SKEYS[i] - 32 : SKEYS[i]), 0 }; text_draw(s, x + w / 2 + nx, y + (66 - text_line_height(28)) / 2 + ny, 28, 700, fg, 0, 0, ALIGN_CENTER); }
+    uint32_t fg = f ? RGB(17, 17, 17) : WHITE_A(200);
+    if (i < NK) { char kb[4]; const char *s = key_lbl(i, kb); text_draw(s, x + w / 2 + nx, y + (66 - text_line_height(28)) / 2 + ny, 28, 700, fg, 0, 0, ALIGN_CENTER); }
     else if (i == NK + 2) text_draw(T("Clear"), x + w / 2 + nx, y + (66 - text_line_height(24)) / 2 + ny, 24, 700, fg, 0.4f, w - 16, ALIGN_CENTER);
     else if (i == NK) text_draw(T("Space"), x + w / 2 + nx, y + (66 - text_line_height(24)) / 2 + ny, 24, 700, fg, 0.4f, w - 16, ALIGN_CENTER);
     else icon_draw("backspace", x + w / 2 - 15 + nx, y + 18 + ny, 30, fg); }
