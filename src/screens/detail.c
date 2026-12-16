@@ -907,7 +907,8 @@ static void draw(void) {
       if (f) gfx_offset_pop(); }
     gfx_offset_pop(); gfx_opacity_pop(); }
   (void)draw_btns; (void)tab_n; (void)tab_kind; (void)tab_name;
-  if (is_series() && D.nseasons) {
+  static Tween epsShow; tween_to(&epsShow, D.zone == 1 || D.zone == 2 ? 1 : 0, 0.2f, EASE_CSS_EASE); tween_tick(&epsShow, app_dt()); /* OUSWISFLIX: the seasons and episodes only inside Episodes & more */
+  if (is_series() && D.nseasons && epsShow.v > 0.003f) { gfx_opacity_push(epsShow.v);
     float sy = D.nbtn * VROW + 30, sh = 60; float cx = 0, xs[MAXSEASON], ws[MAXSEASON], tot = 0;
     for (int i = 0; i < D.nseasons; i++) { int f = D.zone == 1 && i == D.seasonIdx; ws[i] = DC.sW[i][f] + 60; xs[i] = cx; cx += ws[i] + 12; } tot = cx - 12;
     float vw = W < 1060 ? W : 1060, want = 0; if (tot > vw) { float c = xs[D.seasonIdx] + ws[D.seasonIdx] / 2 - vw / 2; want = c < 0 ? 0 : c > tot - vw ? tot - vw : c; }
@@ -949,7 +950,7 @@ static void draw(void) {
       { float hk = pass && hp > 0 ? ease_apply(EASE_IN_OUT, hp) : 0, sc = (1 + 0.1f * lk_) * (1 - 0.04f * hk); draw_ep(i, x, ey + 12 + 331 * (sc - 1) / 2, 2); } /* the words at their own size, just under the still as it grows */
       hit_add(x, ey + 12, 589, 331 + 18 + text_line_height(31), ep_focus, NULL, i, 0); }
     gfx_offset_pop(); gfx_opacity_pop(); gfx_clip_pop();
-  }
+  gfx_opacity_pop(); }
   gfx_offset_pop();
   gfx_offset_pop(); /* (the page's rise with the list) */
   film_hint();

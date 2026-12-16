@@ -119,7 +119,7 @@ typedef struct { int k; /* 0 none 1 intro 2 recap 3 outro */ int big, nbtn, idx,
 static struct {
   int open, closing, live, failed, started; double openedAt;
   char type[16], id[SB_ID], vid[SB_VID], name[256], logo[512], bg[512], poster[512], sname[600], saddon[96], url[SB_URL_MAX], alt[SB_URL_MAX], relay[SB_URL_MAX]; int altTried, p2pRetried, relayOff; char hdrNow[24], hdrTrail[120]; int hdrN; double hdrAt; /* (the HDR mode the TV reported through the film: its changes, for the reports) */ double lastPos; int quiet, adopt, isTrailer, isHls, liveStream, hlsVod; /* liveStream: its HLS playlist has no end (a live broadcast); hlsVod: it has an end (a replay) */
-  cJSON *meta; const cJSON *videos; int season, episode; char epTitle[256], year[8], genre[64];
+  cJSON *meta; const cJSON *videos; int season, episode; char epTitle[256], year[8], genre[64]; int infoOn; /* (OUSWISFLIX: More info open) */
   struct { int has; char vid[SB_VID], se[32], title[256], thumb[512], ov[600]; } next; int sim; double startAt;
   struct { int has, tried; double at; char id[16], name[160], poster[400], bg[400], part[64]; } coll; /* a film in a collection: the next one */
   int mode; /* 0 video 1 osd 2 tray 3 prompt */ int row; /* 0 btns 1 bar */ int bIdx;
@@ -1321,12 +1321,16 @@ static void build_btns(void) {
   if (!P.isTrailer) B("aud", "p_aud", T("Audio"), 0);
   if (!P.isTrailer && !live_title()) B("spd", "", T("Speed"), 0); /* (its face: the speed, as a number) */
   const char *am = !strcmp(P.aspect, "fill") ? "Fill the screen" : !strcmp(P.aspect, "zoom") ? "Zoom" : "Original"; B("asp", "p_asp", T(am), 0);
+  if (!live_title()) B("inf", "info", T("More Info"), 0); /* OUSWISFLIX: under the bar, with Episodes */
   #undef B
   P.nbtn = i; if (P.bIdx >= i) P.bIdx = 0; if (fid) for (int k = 0; k < i; k++) if (!strcmp(P.btns[k].id, fid)) P.bIdx = k;
   for (int k = 0; k < i; k++) { P.btns[k].lw = P.btns[k].lb[0] ? text_width(P.btns[k].lb, 24, 700, 0) + 22 : 0; P.btns[k].w = P.btns[k].big ? 94 : 78; }
   /* where they sit before any slides aside (76 / 92 plus a 1 px edge): the left group from the left, the right group from the right */
-  float x = 72; for (int k = 0; k < P.nL; k++) { if (P.btns[k].nx) x += 8; P.btns[k].x0 = x; P.btns[k].y = SB_H - 54 - 94 + (94 - P.btns[k].w) / 2; x += P.btns[k].w + (P.btns[k].big ? 20 : 0); }
-  x = SB_W - 72; for (int k = i - 1; k >= P.nL; k--) { x -= P.btns[k].w; P.btns[k].x0 = x; P.btns[k].y = SB_H - 54 - 94 + 8; x -= 18; }
+  /* OUSWISFLIX: as a streaming service's on a television: the icons in one row over the bar, from the reading start; under the bar, More info and Episodes as words */
+  { float L25 = text_line_height(25), barTop = SB_H - 54 - 94 - 30 - L25, iy = barTop - 26 - 78, x = 72, px = 72;
+    for (int k = 0; k < i; k++) { int pill = !strcmp(P.btns[k].id, "eps") || !strcmp(P.btns[k].id, "inf");
+      if (pill) { P.btns[k].w = text_width(P.btns[k].lb, 26, 700, 0) + 52; P.btns[k].x0 = px; P.btns[k].y = SB_H - 54 - 58; px += P.btns[k].w + 12; }
+      else { P.btns[k].w = 78; P.btns[k].x0 = x; P.btns[k].y = iy; x += 78 + 14; } } }
   if (app_rtl()) for (int k = 0; k < i; k++) P.btns[k].x0 = SB_W - P.btns[k].x0 - P.btns[k].w; /* OUSWISFLIX: the row mirrored for Arabic */
   for (int k = 0; k < i; k++) { P.btns[k].x = P.btns[k].x0 + P.btns[k].dx.v; }
 }
@@ -2030,6 +2034,7 @@ static void hub_from_player(void) { close_tray(); P.osd = 0; P.mode = 6; hub_ope
 static void act(const char *id) {
   if (!strcmp(id, "pp")) toggle(); else if (!strcmp(id, "beg")) from_start(); else if (!strcmp(id, "asp")) next_aspect(); else if (!strcmp(id, "spd")) next_speed(); else if (!strcmp(id, "nxt")) next_auto(); else if (!strcmp(id, "cc")) cc_toggle();
   else if (!strcmp(id, "chn")) { hub_from_player(); return; }
+  else if (!strcmp(id, "inf")) { P.infoOn = !P.infoOn; arm_hide(); return; } /* OUSWISFLIX: the title's words over the film */
   else open_tray(!strcmp(id, "eps") ? 1 : !strcmp(id, "src") ? 2 : !strcmp(id, "aud") ? 3 : 4);
   arm_hide();
 }
@@ -3219,7 +3224,7 @@ static void bar_draw(const BarV *b) {
     gfx_offset_pop(); gfx_opacity_pop(); } }
 static void draw_osd(void) {
   { float t = (float)now_(); lglass_light(0.018f * sinf(t * 0.157f) + 0.012f * sinf(t * 0.263f + 1.3f) + 0.008f * sinf(t * 0.411f + 4.1f)); } /* the glass's light wandering, slowly and a little */
-  float W = SB_W, H = SB_H, bx = 72, rowTop = H - 54 - 94, L25 = text_line_height(25), barTop = rowTop - 30 - L25, ttlBot = barTop - 32;
+  float W = SB_W, H = SB_H, bx = 72, rowTop = H - 54 - 94, L25 = text_line_height(25), barTop = rowTop - 30 - L25, ttlBot = barTop - 26 - 78 - 40; /* (OUSWISFLIX: over the icons' row) */
   bake();
   /* the shades: the bottom for the controls, the top for the clock, the vignette when paused */
   if (P.dim.v > 0.001f) { gfx_opacity_push(P.dim.v); gfx_rrect_v(0, H * 0.44f, W, H * 0.56f * 0.54f, 0, BLACK_A(0), BLACK_A(140)); gfx_rrect_v(0, H * 0.44f + H * 0.56f * 0.54f, W, H * 0.56f * 0.46f, 0, BLACK_A(140), BLACK_A(224)); gfx_opacity_pop(); }
@@ -3331,6 +3336,8 @@ static void draw_osd(void) {
       else { float ks = P.focH.v / 76.f; text_draw(P.tip, P.focX.v + 70 * ks, P.focY.v + 38 * ks - text_line_height(24) / 2.0f, 24, 700, col_alpha(ACC_FG, ta), 0, 0, ALIGN_LEFT); } } /* (the big button's name: past its bigger icon) */
     for (int i = 0; i < P.nbtn; i++) { float sz = P.btns[i].w, x = P.btns[i].x, y = P.btns[i].y; int f = i == fi;
       /* OUSWISFLIX: as a streaming service's: plain icons; the focused one in a white disc, dark, its name over it */
+      if (!strcmp(P.btns[i].id, "eps") || !strcmp(P.btns[i].id, "inf")) { float ph = 52; if (f) gfx_rrect(x, y, sz, ph, 8, RGBA(110, 110, 110, (int)(230 * fa))); /* (words: the focused one on a grey pill) */
+        text_draw(P.btns[i].lb, x + sz / 2, y + (ph - text_line_height(26)) / 2, 26, 700, WHITE_A(255), 0, 0, ALIGN_CENTER); continue; }
       if (f) { gfx_circle(x + sz / 2, y + sz / 2, sz / 2 - 4, WHITE_A((int)(255 * fa))); const char *nm = P.btns[i].lb[0] ? P.btns[i].lb : T(paused() ? "Play" : "Pause");
         text_draw(nm, x + sz / 2, y - 12 - text_line_height(26), 26, 700, WHITE_A((int)(255 * fa)), 0, 0, ALIGN_CENTER); }
       float isz = P.btns[i].big ? 44 : 34, ix = x + sz / 2 - isz / 2, iy = y + sz / 2 - isz / 2; uint32_t ic = f ? RGB(20, 20, 20) : WHITE_A(255);
@@ -3338,6 +3345,11 @@ static void draw_osd(void) {
       if (!strcmp(P.btns[i].id, "spd")) { char sv[16]; speed_face(sv, sizeof sv); int px = (int)strlen(sv) > 4 ? 22 : 26; text_draw(sv, x + sz / 2, y + sz / 2 - text_line_height(px) / 2.0f, px, 800, ic, -0.3f, sz - 8, ALIGN_CENTER); continue; } /* (the number itself, as the phone's pill) */
       icon_draw(!strcmp(P.btns[i].id, "pp") ? (paused() ? "p_play" : "p_pause") : P.btns[i].icon, ix, iy, isz, ic); }
     gfx_offset_pop(); gfx_opacity_pop(); }
+  if (P.infoOn && P.btnA.v > 0.001f) { const char *ds = ""; const cJSON *v; /* OUSWISFLIX: More info: the episode's (or the film's) words over the film */
+    cJSON_ArrayForEach(v, P.videos) { if ((int)js_numstr(v, "season", -1) == P.season && (int)js_numstr(v, "episode", -1) == P.episode) { ds = js_str(v, "overview", js_str(v, "description", "")); break; } }
+    if (!*ds) ds = js_str(P.meta, "description", "");
+    if (*ds) { int rtl = app_rtl(); float pw = 900, n = (float)text_wrap_count(ds, pw - 60, 6, 28, 400, 0), ph = n * 40 + 60, px = rtl ? W - 72 - pw : 72, py = 120;
+      gfx_opacity_push(P.btnA.v); gfx_rrect(px, py, pw, ph, 14, RGBA(0, 0, 0, 200)); text_draw_wrapped(ds, rtl ? px + pw - 30 : px + 30, py + 30, pw - 60, (int)n, 28, 400, WHITE_A(235), 0, rtl ? ALIGN_RIGHT : ALIGN_LEFT, 40); gfx_opacity_pop(); } }
   /* the prompts: the skip pill, the credits buttons (and the marks, on a film's or a season's end), the next-up card */
   PG.prompt = 0; const PPrompt *pr = P.prompt.k ? &P.prompt : &P.shown;
   if (P.prA.v > 0.001f && pr->k) { float a = P.prA.v; gfx_opacity_push(a); gfx_offset_push(nudge_x(&P.nudge) * (P.mode == 3), P.prY.v); float pb = P.prB.v, rm = 72 + 40 * fminf(1, fmaxf(0, (440 - pb) / 336)); /* off the edges: further in alone, in line with the buttons when they show */ PG.prompt = a > 0.5f && P.prompt.k; PG.card = 0; PG.npr = 0; PG.nmk = 0;

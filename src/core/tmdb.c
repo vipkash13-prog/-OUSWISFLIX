@@ -24,13 +24,13 @@
 #define IMG "https://image.tmdb.org/t/p/w500"
 
 /* ---- a lookup's result --------------------------------------------------------------------------- */
-typedef struct { TmdbLoc pub; char *name, *overview, *logo, *poster, *genres[8]; TmdbEp *eps; } Loc;
+typedef struct { TmdbLoc pub; char *name, *overview, *logo, *poster, *genres[8]; TmdbEp *eps; cJSON *names; } Loc; /* (OUSWISFLIX: names: the people's names in the app's language, {"Bob Odenkirk": "..."}) */
 static char *dupe(const char *s) { return strdup(s ? s : ""); }
 static void loc_free(Loc *l) {
   if (!l) return;
   free(l->name); free(l->overview); free(l->logo); free(l->poster); for (int i = 0; i < l->pub.ngenres; i++) free(l->genres[i]);
   for (int i = 0; i < l->pub.neps; i++) { free((char *)l->eps[i].name); free((char *)l->eps[i].overview); }
-  free(l->eps); free(l);
+  free(l->eps); cJSON_Delete(l->names); free(l);
 }
 /* TMDB's stand-in name for an episode it has no title for */
 static int generic_ep(const char *s) {
@@ -56,6 +56,7 @@ static Loc *loc_from_json(const cJSON *v) {
   l->pub.name = l->name; l->pub.overview = l->overview; l->pub.logo = l->logo; l->pub.poster = l->poster;
   for (int i = 0; i < l->pub.ngenres; i++) l->pub.genres[i] = l->genres[i];
   l->pub.eps = l->eps; l->pub.neps = k; l->pub.light = js_num(v, "lt", 0) != 0;
+  { const cJSON *nm = js_obj(v, "names"); if (nm) l->names = cJSON_Duplicate(nm, 1); }
   return l;
 }
 
@@ -109,6 +110,7 @@ static const char *best_image(const cJSON *list, const char *lang) { /* the most
   const cJSON *x, *b = NULL;
   cJSON_ArrayForEach(x, list) { const char *fp = js_str(x, "file_path", ""); size_t n = strlen(fp);
     if (strcmp(js_str(x, "iso_639_1", ""), lang) || (n >= 4 && !strcasecmp(fp + n - 4, ".svg"))) continue;
+    if (js_num(x, "aspect_ratio", 0) > 0 && js_num(x, "aspect_ratio", 0) < 1 && js_num(x, "width", 2000) < 1000) continue; /* OUSWISFLIX: a small poster (a blurry upload, upscaled) never stands in for the sharp one */
     double va = js_num(x, "vote_average", 0), vb = b ? js_num(b, "vote_average", 0) : 0;
     if (!b || va > vb || (va == vb && js_num(x, "vote_count", 0) > js_num(b, "vote_count", 0))) b = x; }
   return b ? js_str(b, "file_path", "") : "";
@@ -141,7 +143,7 @@ static cJSON *fetch(const Job *j, int *err, int *none) {
   if (!*kind) { cJSON_Delete(f); *none = 1; return NULL; }
   int tid = (int)js_num(!strcmp(kind, "tv") ? tv : mv, "id", 0); cJSON_Delete(f);
   char il[3]; snprintf(il, sizeof il, "%s", j->lang); const char *rg = j->lang[2] == '-' ? j->lang + 3 : ""; /* pt-BR: the words of "pt" in "BR", the pictures of "pt" */
-  snprintf(p, sizeof p, "/%s/%d?language=%s&append_to_response=images,translations&include_image_language=%s", kind, tid, j->lang, il);
+  snprintf(p, sizeof p, "/%s/%d?language=%s&append_to_response=images,translations%s&include_image_language=%s", kind, tid, j->lang, j->light ? "" : ",credits", il);
   cJSON *d = tmdb_get(p, j->key, &st);
   if (!d || !js_num(d, "id", 0)) { cJSON_Delete(d); *err = E_NET; return NULL; }
   const char *name = "", *ov = ""; const cJSON *t;
@@ -157,6 +159,15 @@ static cJSON *fetch(const Job *j, int *err, int *none) {
   const cJSON *im = js_obj(d, "images"); const char *lg = best_image(js_arr(im, "logos"), il), *po = best_image(js_arr(im, "posters"), il); char u[600];
   snprintf(u, sizeof u, "%s%s", *lg ? IMG : "", lg); cJSON_AddStringToObject(v, "logo", u);
   snprintf(u, sizeof u, "%s%s", *po ? IMG : "", po); cJSON_AddStringToObject(v, "poster", u);
+  if (!j->light) { /* OUSWISFLIX: the cast and the director in the app's language: each one's other names, the first in its script */
+    cJSON *nm = cJSON_CreateObject(); const cJSON *cr = js_obj(d, "credits"), *c; int nc = 0;
+    #define PERSON(c) do { int pid = (int)js_num(c, "id", 0); const char *en = js_str(c, "name", ""); if (pid && *en && !cJSON_GetObjectItemCaseSensitive(nm, en)) { char pp[96]; int st2 = 0; snprintf(pp, sizeof pp, "/person/%d", pid); cJSON *pr = tmdb_get(pp, j->key, &st2); const cJSON *a; \
+        cJSON_ArrayForEach(a, js_arr(pr, "also_known_as")) { const char *s2 = cJSON_IsString(a) ? a->valuestring : ""; int ar = 0; for (const char *q = s2; *q; q++) if ((unsigned char)*q >= 0xd8 && (unsigned char)*q <= 0xdb) { ar = 1; break; } \
+          if (ar && !strcmp(il, "ar")) { cJSON_AddStringToObject(nm, en, s2); break; } } cJSON_Delete(pr); } } while (0)
+    cJSON_ArrayForEach(c, js_arr(cr, "cast")) { if (nc++ >= 6) break; PERSON(c); }
+    nc = 0; cJSON_ArrayForEach(c, js_arr(cr, "crew")) { const char *jb = js_str(c, "job", ""); if (strcmp(jb, "Director") && strcmp(jb, "Writer") && strcmp(jb, "Screenplay")) continue; if (nc++ >= 3) break; PERSON(c); }
+    #undef PERSON
+    cJSON_AddItemToObject(v, "names", nm); }
   cJSON *eps = cJSON_CreateObject(); cJSON_AddItemToObject(v, "eps", eps);
   if (strcmp(kind, "tv")) { cJSON_Delete(d); return v; }
   if (j->light) { cJSON_AddNumberToObject(v, "lt", 1); cJSON_Delete(d); return v; }
@@ -187,7 +198,7 @@ static void run(Job *j) {
   char path[1400]; snprintf(path, sizeof path, "%s/%s_%s.json", locDir, j->lang, j->id);
   char *t = read_file(path, NULL); cJSON *c = t ? cJSON_Parse(t) : NULL; free(t);
   const cJSON *cv0 = js_obj(c, "v");
-  if (cv0 && now_ms() - js_num(c, "at", 0) < FRESH_MS && (j->light || !js_num(cv0, "lt", 0))) { /* on disk and fresh */
+  if (cv0 && now_ms() - js_num(c, "at", 0) < FRESH_MS && (j->light || (!js_num(cv0, "lt", 0) && (js_num(cv0, "none", 0) || cJSON_GetObjectItemCaseSensitive(cv0, "names"))))) { /* (OUSWISFLIX: a page's copy from before the people's names: asked again) */ /* on disk and fresh */
     if (js_num(cv0, "none", 0)) j->none = 1; else j->v = loc_from_json(cv0);
     cJSON_Delete(c); return; }
   cJSON_Delete(c);
@@ -337,6 +348,9 @@ void tmdb_apply_meta(cJSON *m, const TmdbLoc *L) {
     cJSON_AddItemToObject(m, "genres", g); }
   if (*L->logo) set_str(m, "locLogo", L->logo);
   if (*L->poster) set_str(m, "locPoster", L->poster);
+  { const Loc *lo = (const Loc *)L; const cJSON *nm = lo->names; if (nm && cJSON_GetArraySize(nm)) { const char *ks[3] = { "cast", "director", "writer" }; cJSON *a, *e; /* OUSWISFLIX: the people in the app's language where TMDB knows them */
+      for (int k = 0; k < 3; k++) cJSON_ArrayForEach(e, cJSON_GetObjectItemCaseSensitive(m, ks[k])) { if (!cJSON_IsString(e)) continue; const cJSON *t = cJSON_GetObjectItemCaseSensitive(nm, e->valuestring); if (cJSON_IsString(t)) cJSON_SetValuestring(e, t->valuestring); }
+      cJSON_ArrayForEach(a, cJSON_GetObjectItemCaseSensitive(m, "links")) { cJSON *n2 = cJSON_GetObjectItemCaseSensitive(a, "name"); if (!cJSON_IsString(n2)) continue; const cJSON *t = cJSON_GetObjectItemCaseSensitive(nm, n2->valuestring); if (cJSON_IsString(t)) cJSON_SetValuestring(n2, t->valuestring); } } }
   cJSON *v; cJSON_ArrayForEach(v, cJSON_GetObjectItemCaseSensitive(m, "videos")) {
     const char *nm, *ov; if (!tmdb_episode(L, (int)js_numstr(v, "season", -1), (int)js_numstr(v, "episode", -1), &nm, &ov)) continue;
     int hasTitle = cJSON_GetObjectItemCaseSensitive(v, "title") != NULL, hasDesc = cJSON_GetObjectItemCaseSensitive(v, "description") != NULL;
