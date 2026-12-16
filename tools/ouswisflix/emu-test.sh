@@ -54,7 +54,7 @@ hwalk() { # tag
 pwalk() { # tag
   local t="$1" fw=DPAD_RIGHT; [ "$t" = ar ] && fw=DPAD_LEFT
   adb shell am force-stop "$PKG"; adb logcat -c
-  adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_PLAY=https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4;SB_PLAY_TITLE=Sample'"
+  adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_PLAY=https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4;SB_PLAY_TITLE=Sample'"
   sleep 40
   key "$fw" 1.5; shot "$t-20-player-controls"
   key "$fw" 0.8; key "$fw" 0.8; key "$fw" 1.2; shot "$t-21-player-on-subs"
