@@ -206,6 +206,19 @@ vwalk() { # tag
   if alive; then echo "$t: the app is running after the reviews"; else echo "error: $t: the app is not running after the reviews"; fail=1; fi
 }
 
+# the banner on its own: a new title from its row after the wait (five minutes in the app; 20 seconds here)
+bwalk() { # tag
+  local t="$1" n
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "run-as $PKG sh -c 'echo \"SB_SKIP_LOGIN=1;SB_HB_EVERY=20\" > files/test.env'" || echo "warning: could not write the test settings"
+  adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_HB_EVERY=20'"
+  sleep 30; shot "$t-60-banner-first"; sleep 30; shot "$t-61-banner-next"
+  n=$(adb logcat -d | grep -c "\[home\] banner: the next title")
+  echo "$t: banner changed on its own: $n"
+  [ "$n" -ge 1 ] || { echo "error: $t: the banner did not move to the next title"; fail=1; }
+  if alive; then echo "$t: the app is running after the banner wait"; else echo "error: $t: the app is not running after the banner wait"; fail=1; fi
+}
+
 adb wait-for-device
 adb shell getprop ro.product.cpu.abilist
 adb install -r -g "$APK" || { echo "error: install failed"; exit 1; }
@@ -218,6 +231,6 @@ start; walk en; pwalk en
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar
+start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar
 
 exit $fail

@@ -1888,9 +1888,13 @@ static void ci_draw(Board *b, float A) {
 #define HB_R 18.0f
 #define HB_PUSH (HB_Y + HB_H + 48 - 150) /* the rows lower this far while it shows: only the next row's title in view under it */
 static int hb_layout(void) { return style_shown() == LY_UNFOLD && home_edit_available() && !home_rows_only(); }
-static const Item *hb_item(Board *b) { /* the featured title: the first of Home's catalog rows that came with a picture */
+static const Item *hb_item(Board *b) { /* the featured title: from the first of Home's catalog rows that came with pictures; every five minutes the row's next one (OUSWISFLIX) */
+  static int pick; static double at; double every = getenv("SB_HB_EVERY") ? atof(getenv("SB_HB_EVERY")) : 0; if (every <= 0) every = 300; /* (SB_HB_EVERY: a test build's shorter wait) */
   for (int i = 0; i < b->n; i++) { const Row *r = &b->rows[i]; if (!r->hasDef || !r->items.n || r->round) continue;
-    for (int c = 0; c < r->items.n && c < 3; c++) { const Item *it = &r->items.items[c]; if (it->background[0] && !live_type(it->type)) { if (strcmp(HB.id, it->id)) { snprintf(HB.id, sizeof HB.id, "%s", it->id); HB.it = *it; } return &HB.it; } } }
+    int cand[10], nc = 0; for (int c = 0; c < r->items.n && nc < 10; c++) { const Item *it = &r->items.items[c]; if (it->background[0] && !live_type(it->type)) cand[nc++] = c; }
+    if (!nc) continue;
+    double now = app_now(); if (at <= 0) at = now; if (nc > 1 && now - at >= every) { pick++; at = now; fprintf(stderr, "[home] banner: the next title (%d of %d)\n", pick % nc + 1, nc); }
+    const Item *it = &r->items.items[cand[pick % nc]]; if (strcmp(HB.id, it->id)) { snprintf(HB.id, sizeof HB.id, "%s", it->id); HB.it = *it; } return &HB.it; }
   return HB.id[0] ? &HB.it : NULL; }
 static void hb_play(const Item *it) { /* Play: as Play from Home (a film its best stream; a series the episode it is at, else its page plays it) */
   if (strcmp(it->type, "series")) { player_choose_best(it->type, it->id, it->id); return; }
