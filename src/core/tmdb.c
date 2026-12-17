@@ -135,14 +135,17 @@ static void *season_worker(void *arg) {
 /* one title from TMDB: v in the helper's form, or NULL with the reason in *err (*none: TMDB does not know it) */
 static cJSON *fetch(const Job *j, int *err, int *none) {
   char p[256]; int st = 0; *err = E_OK; *none = 0;
+  const char *kind; int tid;
+  if (!strncmp(j->id, "tmdb:", 5)) { kind = !strcmp(j->type, "series") ? "tv" : "movie"; tid = atoi(j->id + 5); } /* OUSWISFLIX: the addon gave TMDB's own id: no find */
+  else {
   snprintf(p, sizeof p, "/find/%s?external_source=imdb_id", j->id);
   cJSON *f = tmdb_get(p, j->key, &st);
   if (st == 401) { cJSON_Delete(f); *err = E_BADKEY; return NULL; }
   if (!f) { *err = E_NET; return NULL; }
   const cJSON *mv = cJSON_GetArrayItem(js_arr(f, "movie_results"), 0), *tv = cJSON_GetArrayItem(js_arr(f, "tv_results"), 0);
-  const char *kind = !strcmp(j->type, "series") ? (tv ? "tv" : mv ? "movie" : "") : (mv ? "movie" : tv ? "tv" : "");
+  kind = !strcmp(j->type, "series") ? (tv ? "tv" : mv ? "movie" : "") : (mv ? "movie" : tv ? "tv" : "");
   if (!*kind) { cJSON_Delete(f); *none = 1; return NULL; }
-  int tid = (int)js_num(!strcmp(kind, "tv") ? tv : mv, "id", 0); cJSON_Delete(f);
+  tid = (int)js_num(!strcmp(kind, "tv") ? tv : mv, "id", 0); cJSON_Delete(f); }
   char il[3]; snprintf(il, sizeof il, "%s", j->lang); const char *rg = j->lang[2] == '-' ? j->lang + 3 : ""; /* pt-BR: the words of "pt" in "BR", the pictures of "pt" */
   snprintf(p, sizeof p, "/%s/%d?language=%s&append_to_response=images,translations%s&include_image_language=%s", kind, tid, j->lang, j->light ? "" : ",credits", il); { size_t pl = strlen(p); snprintf(p + pl, sizeof p - pl, ",null"); } /* OUSWISFLIX: the textless posters too (the logo in the app's language over one) */
   cJSON *d = tmdb_get(p, j->key, &st);
@@ -290,6 +293,7 @@ static void to_front(const char *id) { /* still waiting in the queue: ahead of t
   pthread_mutex_unlock(&mu);
 }
 static int is_imdb(const char *id) { if (!id || strncmp(id, "tt", 2)) return 0; size_t n = 0; for (const char *p = id + 2; *p; p++, n++) if (*p < '0' || *p > '9') return 0; return n >= 5 && n <= 10; }
+static int is_tmdbid(const char *id) { if (!id || strncmp(id, "tmdb:", 5)) return 0; size_t n = 0; for (const char *p = id + 5; *p; p++, n++) if (*p < '0' || *p > '9') return 0; return n >= 1 && n <= 9; } /* OUSWISFLIX: an addon's own TMDB id ("tmdb:12345"), as Arabic catalogs give */
 
 void tmdb_init(void) {
   if (inited) return; inited = 1;
@@ -311,7 +315,14 @@ void tmdb_key_clear(void) { remove(keyPath); snprintf(key, sizeof key, "%s", bui
 int tmdb_builtin(void) { if (!inited) tmdb_init(); return builtin[0] != 0; }
 int tmdb_own_key(void) { drain(); return key[0] && strcmp(key, builtin) != 0; } /* a key the user added from the phone is the one in use */
 unsigned tmdb_generation(void) { drain(); return gen; }
-int tmdb_wanted(const char *id) { drain(); return key[0] && strcmp(i18n_lang(), "en") && is_imdb(id); }
+int tmdb_wanted(const char *id) { drain(); return key[0] && strcmp(i18n_lang(), "en") && (is_imdb(id) || is_tmdbid(id)); }
+/* OUSWISFLIX: the words to show: TMDB's in the app's language, else the addon's; in Arabic, never English words (none rather than English) */
+const char *tmdb_words(const TmdbLoc *L, const char *fallback) {
+  if (L && L->overview && L->overview[0]) return L->overview;
+  if (!fallback) return "";
+  if (!strncmp(i18n_lang(), "ar", 2)) { int ar = 0, lat = 0; for (const unsigned char *q = (const unsigned char *)fallback; *q; q++) { if (*q >= 0xd8 && *q <= 0xdb && (q[1] & 0xc0) == 0x80) { ar = 1; break; } if ((*q | 32) >= 'a' && (*q | 32) <= 'z') lat = 1; } if (!ar && lat) return ""; }
+  return fallback;
+}
 static Ent *ask(const char *type, const char *id, int light) {
   if (!tmdb_wanted(id)) return NULL;
   Ent *e = find(id, 1); if (!e) return NULL;

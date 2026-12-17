@@ -316,7 +316,7 @@ static void facts_build(void) {
   else if (cJSON_IsArray(cj)) { const cJSON *e; int k = 0; cJSON_ArrayForEach(e, cj) { if (k >= 2 || !cJSON_IsString(e)) break; size_t l = strlen(co); snprintf(co + l, sizeof co - l, "%s%s", k ? T(", ") : "", T(e->valuestring)); k++; } }
   snprintf(D.facts[1], sizeof D.facts[1], "%s", ""); (void)co; /* OUSWISFLIX: no country line */ D.nfacts = (D.facts[0][0] || D.facts[1][0] || D.facts[2][0]) ? 1 : 0;
 }
-static const char *desc_text(void) { return js_str(D.meta, "description", D.p.it.description); }
+static const char *desc_text(void) { return tmdb_words(NULL, js_str(D.meta, "description", D.p.it.description)); } /* OUSWISFLIX: in Arabic, never English words */
 static float desc_h_now(void) { const char *d = desc_text(); if (!*d) return 0; float h = text_wrap_count(d, (SB_W - 96) * 0.46f, 3, 28, 400, 0) * DESC_LH; /* (OUSWISFLIX: the narrower column) */ return h > 122 ? 122 : h; }
 static float names_h_now(void) { int two = 0, role = 0; for (int i = 0; i < D.nppl; i++) { if (text_wrap_count(D.ppl[i].name, 140, 2, 24, 600, 0) > 1) two = 1; if (D.ppl[i].role[0]) role = 1; } return D.nppl ? (two ? 58 : 29) + (role ? 4 + 26 : 0) : 0; } /* (a name on two lines, the part under it) */
 

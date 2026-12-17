@@ -38,6 +38,7 @@ void tmdb_key_clear(void);            /* "Remove the TMDB key" */
    applied */
 unsigned tmdb_generation(void);
 int  tmdb_wanted(const char *id);     /* the UI is not English, there is a key, and it is an IMDb id */
+const char *tmdb_words(const TmdbLoc *L, const char *fallback); /* the overview in the app's language, else fallback (in Arabic: "" when fallback is English) */
 
 /* the title in the app's language: NULL while unknown (then it is asked for), when TMDB has nothing for it
    or when lookups are off. light = 1 for rows (no episodes); 0 for a title page (a series' episodes too). */

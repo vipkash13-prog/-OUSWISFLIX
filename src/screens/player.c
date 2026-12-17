@@ -3342,9 +3342,9 @@ static void info_card(float a, float bottom) {
   if (!P.isTrailer) { const TmdbLoc *Lf = tmdb_loc(P.type, P.id, P.episode > 0 ? 0 : 1);
     if (Lf && P.episode > 0) { const char *en = NULL, *eo = NULL; if (tmdb_episode(Lf, P.season, P.episode, &en, &eo) && eo && *eo) ds = eo; }
     if (!*ds && Lf && P.episode <= 0 && Lf->overview && *Lf->overview) ds = Lf->overview; }
-  if (!*ds && ev) ds = js_str(ev, "overview", js_str(ev, "description", ""));
+  if (!*ds && ev) ds = tmdb_words(NULL, js_str(ev, "overview", js_str(ev, "description", ""))); /* (in Arabic: never English words) */
   if (!*ds) { const TmdbLoc *Ls = P.isTrailer ? NULL : tmdb_loc(P.type, P.id, 1); if (Ls && Ls->overview && *Ls->overview) ds = Ls->overview; }
-  if (!*ds) ds = js_str(P.meta, "description", "");
+  if (!*ds) ds = tmdb_words(NULL, js_str(P.meta, "description", ""));
   if (*ds) { int nl = (int)((cy + ch - pad - wy) / 36); if (nl < 1) nl = 1; if (nl > 5) nl = 5; text_draw_wrapped(ds, WX, wy, ww, nl, 25, 400, WHITE_A(225), 0, AL, 36); }
   #undef IX
   gfx_opacity_pop();
