@@ -318,7 +318,7 @@ static int card_body(const Item *it, const CardPrep *cp, float x, float y, float
         gfx_clip_push(x + CARD_R * 0.6f, y + 2, w - CARD_R * 1.2f, h - 4); gfx_image_rot(t, px, py, pw, ph, rtl ? -12.0f : 12.0f, WHITE_A(105), 0, 0, 1, 1); gfx_clip_pop(); } }
     gfx_rrect_v(x, y + h * 0.4f, w, h * 0.6f, CARD_R, BLACK_A(0), BLACK_A(90)); /* a soft shade at the foot */
     gfx_ring(x, y, w, h, CARD_R, 1.5f, WHITE_A(50));
-    int fs = h > 150 ? 44 : 36; while (fs > 22 && text_width(it->name, fs, 900, 0) > w - 40) fs -= 2; /* (a long name, as «رسوم متحركة»: smaller, whole) */ float ty = y + (h - text_line_height(fs)) / 2;
+    int fs = h > 150 ? 44 : 36; float ty = y + (h - text_line_height(fs)) / 2;
     text_draw(it->name, x + w / 2 + 2, ty + 3, fs, 900, BLACK_A(120), 0, w - 28, ALIGN_CENTER); text_draw(it->name, x + w / 2, ty, fs, 900, WHITE_A(255), 0, w - 28, ALIGN_CENTER); return 1; }
   if (!cp) { card_prep(&own, it, wide, NULL); cp = &own; } /* a card without its own: resolved here, as before */
   card_art(cp->art, x, y, w, h, CARD_R, wide, loadArt, &shown);
