@@ -27,8 +27,10 @@ walk() { # tag
   key DPAD_DOWN; shot "$t-06-detail-down"
   key BACK 3; shot "$t-07-back-home"
   local bt; bt=$(adb logcat -d | grep -o '\[home\] back from a title: [a-z]*' | tail -1 | sed 's/.*title: //')
-  echo "$t: back from a title: $bt"
-  [ "$bt" = rows ] || { echo "error: $t: Back from a title's page should come back to the same row, not the top (got: $bt)"; fail=1; }
+  if adb logcat -d | grep -q '\[detail\] open'; then # (a title's page opened; on some layouts this row is the genres, whose page is Home's own)
+    echo "$t: back from a title: $bt"
+    [ "$bt" = rows ] || { echo "error: $t: Back from a title's page should come back to the same row, not the top (got: $bt)"; fail=1; }
+  else echo "$t: back from a title: (a genre page opened here, not a title's)"; fi
   for i in 1 2 3 4 5 6; do key DPAD_UP 0.6; done; shot "$t-08-topbar"
   key DPAD_LEFT; shot "$t-09-topbar-left"
   key DPAD_LEFT; key DPAD_CENTER 4; shot "$t-10-search-or-settings"
