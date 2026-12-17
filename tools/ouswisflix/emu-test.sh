@@ -86,8 +86,12 @@ pwalk() { # tag
   key DPAD_DOWN 1.5; shot "$t-20-player-controls"
   key "$fw" 0.8; key "$fw" 0.8; key "$fw" 1.2; shot "$t-21-player-on-subs"
   key DPAD_CENTER 2.5; shot "$t-22-player-cards"
+  if adb logcat -d | grep -q '\[player\] subtitles list:'; then # a long list: All languages (N) on top
+    for i in 1 2 3 4 5 6; do key DPAD_UP 0.6; done; key DPAD_CENTER 1.5; shot "$t-22b-player-all-languages"; key BACK 1.2; fi
+  echo "$t: subtitles all languages: $(adb logcat -d | grep -o '\[player\] subtitles: [a-z ]*' | sed 's/.*subtitles: //' | tr '\n' '/')"
   key "$fw" 1.2; shot "$t-23-player-audio-card"
   key "$fw" 1.2; key DPAD_DOWN 1.2; shot "$t-24-player-look-card"
+  key "$fw" 1.2; shot "$t-24c-player-source-card" # the fourth card: the source and its quality
   key BACK 2; adb logcat -c; key DPAD_DOWN 1.2; shot "$t-25-player-bar"
   key DPAD_RIGHT 1.5; shot "$t-26-player-seek"   # the bar: Right forward in every language
   key DPAD_DOWN 1.5; shot "$t-27-player-words"
