@@ -140,7 +140,7 @@ static void draw(void) {
   login_glows_draw();
   int rtl = app_rtl();
   { static char wu[1100]; if (!wu[0]) snprintf(wu, sizeof wu, "file://%s/wordmark.png", plat_asset_dir()); /* OUSWISFLIX: the wordmark at the page's top corner */
-    float asp = 0; GLuint wt = img_get(wu, 82, 80, &asp); float wh = 80, ww = asp > 0 ? wh * asp : 82; /* (the OX emblem) */ if (wt) gfx_image(wt, rtl ? SB_W - 64 - ww : 64, 44, ww, wh, 0, WHITE_A(255), 0, 0, 1, 1); }
+    float asp = 0; GLuint wt = img_get(wu, 400, 54, &asp); float wh = 54, ww = asp > 0 ? wh * asp : 400; if (wt) gfx_image(wt, rtl ? SB_W - 64 - ww : 64, 44, ww, wh, 0, WHITE_A(255), 0, 0, 1, 1); }
   /* the box: QR half | divider | form half, centred */
   float h2 = text_line_height(40), qrH = h2 + 10 + text_line_height(24) + 26 + 300 + 20 + text_line_height(46) + (L.stat[0] ? 14 + text_line_height(24) : 0);
   float lin = 18 * 2 + text_line_height(28), fH = h2 + 22 + lin + 16 + lin + 16 + 10 + (16 * 2 + text_line_height(29)) + 16 + 28;
