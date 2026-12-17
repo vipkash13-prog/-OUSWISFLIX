@@ -78,7 +78,11 @@ public class MainActivity extends SDLActivity {
            opens it (the update source and the log address among them) */
         boolean hooks = (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 || getResources().getBoolean(R.bool.dev_hooks);
         String env = hooks && getIntent() != null ? getIntent().getStringExtra("env") : null;
-        if (env != null) for (String kv : env.split(";")) { int i = kv.indexOf('='); if (i > 0) try { android.system.Os.setenv(kv.substring(0, i).trim(), kv.substring(i + 1), true); } catch (Throwable e) { } }
+        if (hooks && env == null) try { File tf = new File(getFilesDir(), "test.env"); if (tf.exists()) { byte[] tb = new byte[(int) tf.length()]; FileInputStream ti = new FileInputStream(tf); int tn = ti.read(tb); ti.close(); env = new String(tb, 0, Math.max(tn, 0), "UTF-8").trim(); } } catch (Throwable e) { } /* OUSWISFLIX: the test's settings from a file too (tools/ouswisflix/emu-test.sh; a debug build only) */
+        if (env != null) startLog("[java] test settings: " + env);
+        if (env != null) for (String kv : env.split(";")) { int i = kv.indexOf('='); if (i > 0) try { android.system.Os.setenv(kv.substring(0, i).trim(), kv.substring(i + 1), true); } catch (Throwable e) { startLog("[java] test setting not set: " + e); } }
+        { File td = new File(new File(getFilesDir(), "data"), "test.env"); /* OUSWISFLIX: the same settings for the native part as a file (a test build only; removed otherwise) */
+          try { if (env != null) { td.getParentFile().mkdirs(); FileOutputStream to = new FileOutputStream(td); to.write(env.getBytes("UTF-8")); to.close(); } else td.delete(); } catch (Throwable e) { } }
         /* test builds only (the same gate): a Java crash, or Android's own thread held 14 s, 20 s after the start, for the
            crash reports' Java path (SB_JAVA_CRASH_TEST / SB_JAVA_FREEZE_TEST; the message carries what the scrub takes out) */
         if (hooks) { android.os.Handler th = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -176,7 +180,7 @@ public class MainActivity extends SDLActivity {
         updCancel = false;
         if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
             askUrl = url; askSha = sha;
-            updateQ.add("{\"returnValue\":false,\"permission\":true,\"errorText\":" + q("Allow Stremio Origin in the list that opened, then come back: the update goes on by itself") + "}");
+            updateQ.add("{\"returnValue\":false,\"permission\":true,\"errorText\":" + q("Allow OUSWISFLIX in the list that opened, then come back: the update goes on by itself") + "}");
             log("[update] the leave to install apps is not given: its list opened");
             a.runOnUiThread(() -> openInstallList(a));
             return;
@@ -231,7 +235,7 @@ public class MainActivity extends SDLActivity {
          opens the app from the "my package was replaced" broadcast (kept to updates this app started: update.reopen);
        - Android 10 and up otherwise (an app in the back may not open a screen; the installer's answer is refused too,
          measured on Android 12): the system's install screen, which ends on Open. */
-    static final String INSTALL_STATUS = "app.stremioorigin.tv.INSTALL_STATUS";
+    static final String INSTALL_STATUS = "io.ouswis.flix.INSTALL_STATUS";
     private static void install(final MainActivity a, File apk) throws IOException {
         if (Build.VERSION.SDK_INT >= 29 && !android.provider.Settings.canDrawOverlays(a)) {
             android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_INSTALL_PACKAGE)

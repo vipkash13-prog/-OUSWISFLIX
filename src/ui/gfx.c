@@ -864,3 +864,16 @@ GLuint gfx_radial_tex(void) {
   t = gfx_tex_create(px, N, N, 1, 1); free(px); return t;
 }
 unsigned gfx_frame(void) { return frameCounter; }
+/* OUSWISFLIX: a picture turned about its centre (square corners: a clip trims it), as the tilted poster behind a genre's tile */
+void gfx_image_rot(GLuint tex, float x, float y, float w, float h, float deg, uint32_t tint, float u0, float v0, float u1, float v1) {
+  if (!tex || invisible(tint)) return;
+  { float f = gfx_tex_fade(tex); if (f < 1) tint = col_alpha(tint, f); }
+  if (P_PLAINIMG != curProg || tex != curTex || nvtx + 6 > MAX_VTX) { gfx_flush(); curProg = P_PLAINIMG; curTex = tex; batchOpaque = 1; }
+  batchOpaque = 0;
+  float x0 = x, y0 = y, x1 = x + w, y1 = y + h; xform(&x0, &y0); xform(&x1, &y1); if (mirN) { mir(&x0, &x1); deg = -deg; }
+  float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f, hw = (x1 - x0) * 0.5f, hh = (y1 - y0) * 0.5f, cs = cosf(deg * 3.14159265f / 180), sn = sinf(deg * 3.14159265f / 180);
+  uint32_t k = to_abgr(tint); Vtx *q = &vtx[nvtx]; nvtx += 6;
+  float px[4] = { -hw, hw, -hw, hw }, py[4] = { -hh, -hh, hh, hh }, uu[4] = { u0, u1, u0, u1 }, vv[4] = { v0, v0, v1, v1 }; Vtx v4[4];
+  for (int i = 0; i < 4; i++) { Vtx t = { cx + px[i] * cs - py[i] * sn, cy + px[i] * sn + py[i] * cs, uu[i], vv[i], k, cx, cy, hw, hh, 0, 0, 0, 0 }; v4[i] = t; }
+  q[0] = v4[0]; q[1] = v4[1]; q[2] = v4[2]; q[3] = v4[1]; q[4] = v4[3]; q[5] = v4[2];
+}

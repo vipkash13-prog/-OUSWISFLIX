@@ -275,6 +275,14 @@ int main(int argc, char **argv) {
   gl_config(getenv("SB_GLCFG") ? atoi(getenv("SB_GLCFG")) : 0); /* 0 RGBA8, 1 RGB8 (no alpha), 2 RGB565: which surface the compositor takes without a copy */
   store_init(plat_data_dir()); /* before the window: the drawing size is a setting */
 #ifdef SB_ANDROIDTV
+  { /* OUSWISFLIX: a test build's settings handed over by its Java side in a file as well (data/test.env: written only by a
+       debug or test build, removed otherwise), set here in case Android's setenv did not reach this part */
+    char tp[1100]; snprintf(tp, sizeof tp, "%s/test.env", plat_data_dir()); FILE *tf = fopen(tp, "rb");
+    if (tf) { char b[2048]; size_t n = fread(b, 1, sizeof b - 1, tf); fclose(tf); b[n] = 0; int k = 0;
+      for (char *sv = NULL, *kv = strtok_r(b, ";\n\r", &sv); kv; kv = strtok_r(NULL, ";\n\r", &sv)) { char *eq = strchr(kv, '='); if (!eq || eq == kv) continue; *eq = 0; setenv(kv, eq + 1, 1); k++; }
+      fprintf(stderr, "[dev] test settings from the file: %d (skip sign-in: %s)\n", k, getenv("SB_SKIP_LOGIN") ? "yes" : "no"); } }
+#endif
+#ifdef SB_ANDROIDTV
   { /* a start that dies in its first seconds (a TV whose driver refuses something new) leaves this mark behind: the next
        start then skips what the start added lately (the GPU's measures, Android's own picture decoder) and says so */
     snprintf(atvStartMark, sizeof atvStartMark, "%s/starting", plat_data_dir()); snprintf(atvStartMarkJ, sizeof atvStartMarkJ, "%s/starting.java", plat_data_dir()); FILE *f = fopen(atvStartMark, "r"); atvSafeStart = f != NULL; if (f) fclose(f);
@@ -300,14 +308,14 @@ int main(int argc, char **argv) {
 #endif
     fprintf(stderr, "[start] %d MB of RAM, drawing size %s%s\n", memMb, light ? "720p light" : "full", ""); }
   crashrep_stage("window"); /* (where a start that never comes up stopped: the next start reports it) */
-  SDL_Window *win = SDL_CreateWindow("Stremio Origin", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h, flags);
+  SDL_Window *win = SDL_CreateWindow("OUSWISFLIX", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h, flags);
   SDL_GLContext ctx = win ? SDL_GL_CreateContext(win) : NULL;
   /* a TV that refuses the surface asked for gets plainer ones (8-bit colour with alpha, then 16-bit), as apps known to
      start on the oldest sets do; a TV that takes the first never comes here */
   for (int i = 0; !ctx && i < 2; i++) {
     fprintf(stderr, "[start] surface refused (%s): trying %s\n", SDL_GetError(), i ? "RGB565" : "RGBA8888, nothing else");
     if (win) SDL_DestroyWindow(win);
-    gl_config(i ? 2 : 0); win = SDL_CreateWindow("Stremio Origin", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h, flags); ctx = win ? SDL_GL_CreateContext(win) : NULL;
+    gl_config(i ? 2 : 0); win = SDL_CreateWindow("OUSWISFLIX", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, h, flags); ctx = win ? SDL_GL_CreateContext(win) : NULL;
   }
 #ifdef SB_MAC
   if (win && getenv("SB_SHOW")) { SDL_ShowWindow(win); SDL_RaiseWindow(win); } /* (started from a terminal it could stay behind, a Dock icon with no window in view) */

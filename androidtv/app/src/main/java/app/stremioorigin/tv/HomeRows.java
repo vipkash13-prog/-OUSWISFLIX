@@ -37,7 +37,7 @@ import java.util.concurrent.TimeUnit;
 /* What the user is watching, on the TV's own home screen (the list: src/platform/androidtv/homerows_atv.c, Home's
    Continue Watching, sent when it changes; {"items":[{id,type,vid,name,poster,bg,s,e,pos,dur,next,t}]}).
      Android 8 and up: the system's Play Next / Watch Next row (a part-watched title: continue, with its place; a
-       show's new episode: next), the first 10; and the app's own row, "Stremio Origin", every title (up to 20). The
+       show's new episode: next), the first 10; and the app's own row, "OUSWISFLIX", every title (up to 20). The
        row is made at install (INITIALIZE_PROGRAMS, HomeRowsReceiver) so the launcher shows it without asking; where it
        is still hidden once it has titles and has never been shown, the system's "Add this row?" question is asked
        once; a row the user hid in the TV's settings is never asked for again.

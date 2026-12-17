@@ -42,7 +42,7 @@ void taste_set_mark(const char *id, const char *type, int m) {
   while (cJSON_GetArraySize(n) > 2000) { cJSON *old = NULL, *e; cJSON_ArrayForEach(e, n) if (!old || js_num(e, "t", 0) < js_num(old, "t", 0)) old = e; cJSON_Delete(cJSON_DetachItemViaPointer(n, old)); }
   store_set_node("tasteMarks", n); ver++; rebuildSoon = 1; fprintf(stderr, "[taste] a mark %s (%d kept)\n", m ? "set" : "taken away", cJSON_GetArraySize(n)); }
 int taste_next_mark(int m) { return m == TASTE_NONE ? TASTE_LOVE : m == TASTE_LOVE ? TASTE_LIKE : m == TASTE_LIKE ? TASTE_NO : TASTE_NONE; }
-const char *taste_mark_icon(int m) { return m == TASTE_LOVE ? "tm_love" : m == TASTE_LIKE ? "tm_like" : m == TASTE_NO ? "tm_no" : "tm_none"; }
+const char *taste_mark_icon(int m) { return m == TASTE_LOVE ? "tm_love" : m == TASTE_LIKE ? "tm_like" : m == TASTE_NO ? "tm_no" : "tm_like"; } /* (OUSWISFLIX: not rated yet: the thumb) */
 const char *taste_mark_name(int m) { return T(m == TASTE_LOVE ? "Love" : m == TASTE_LIKE ? "Like" : m == TASTE_NO ? "Not for me" : "Rate"); }
 int taste_hidden(const char *id) { return taste_mark(id) == TASTE_NO; }
 int taste_hide_list(ItemList *l) {

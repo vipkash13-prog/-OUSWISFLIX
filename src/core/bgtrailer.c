@@ -74,7 +74,7 @@ void bgt_tick(const BgtView *v) {
   if (t - lastCheck < 1) return;
   lastCheck = t;
   if (st == S_LOAD && t - loadAt > 12) step_down("not started after 12 s"); /* (a sharp one the link can't bring in time) */
-  int idle = v->idle > (v->wait > 0 ? v->wait : 5) && v->browsing && v->focused && !v->blocked;
+  int idle = v->idle > (v->wait > 0 ? v->wait : 2) /* OUSWISFLIX: after two seconds */ && v->browsing && v->focused && !v->blocked;
   if (idle && !idleOn) { idleOn = 1; try_start(v); }
   else if (!idle && idleOn) { if (st == S_LOAD || st == S_SHOW) fprintf(stderr, "[btr] stop: idle %.1f s, board %d, focused %d, blocked %d\n", v->idle, v->browsing, v->focused != NULL, v->blocked); idleOn = 0; stop_soft(); }
 }

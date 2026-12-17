@@ -265,9 +265,9 @@ static void draw_row(float a, int hide) { /* hide: the tile whose face is moving
     uint32_t nc = col_mix(WHITE_A(150), WHITE_A(255), k);
     gfx_opacity_push(e);
     if (is_add(i)) { uint32_t c = col_mix(WHITE_A(110), WHITE_A(235), k); dashed_disc(cx, cy, d / 2 - 4, c); gfx_rect(cx - 26, cy - 3, 52, 6, c); gfx_rect(cx - 3, cy - 26, 6, 52, c);
-      text_draw(T("Add"), cx, ROWY + FD / 2 * 1.18f + 26, NAMEPX, k > 0.5f ? 700 : 500, nc, 0, FD + FGAP - 8, ALIGN_CENTER); }
+      text_draw(T("Add profile"), cx, ROWY + FD / 2 * 1.18f + 26, NAMEPX, k > 0.5f ? 700 : 500, nc, 0, FD + FGAP - 8, ALIGN_CENTER); }
     else if (i != hide) { const Profile *p = profiles_at(i); FaceLife l = life_of(i, f);
-      if (k > 0.01f) gfx_ring_out(cx - d / 2 - 8, cy - d / 2 - 8, d + 16, d + 16, d / 2 + 8, 3, col_alpha(TH, k)); /* (the ring fades in on its own face) */
+      if (k > 0.01f) gfx_ring_out(cx - d / 2 - 10, cy - d / 2 - 10, d + 20, d + 20, d / 2 + 10, 5, WHITE_A((int)(255 * k))); /* (OUSWISFLIX: a white ring) */ /* (the ring fades in on its own face) */
       gfx_shadow(cx - d / 2, cy - d / 2 + 14, d, d, d / 2, 40, BLACK_A(90));
       face_draw(p->seed, p->pal, cx, cy, d, &l, 1);
       if (f && W.holding) { float hp = app_hold_k(W.okAt); if (hp > 0) hold_trace_draw(cx - d / 2, cy - d / 2, d, d, d / 2, ease_apply(EASE_IN_OUT, hp)); }
@@ -353,7 +353,7 @@ static void draw(void) { if (!W.open) return; int lv = gfx_live_shapes(1); draw_
 static void draw_(void) {
   if (!W.open) return;
   float a = ease_apply(EASE_OUT, W.in.v);
-  gfx_opacity_push(a); gfx_rect(0, 0, SB_W, SB_H, PAGE); orbs_draw_col(&W.co, 0.9f, glow_col(1.0f), glow_col(0.8f)); gfx_opacity_pop();
+  gfx_opacity_push(a); gfx_rect(0, 0, SB_W, SB_H, BLACK_A(255)); gfx_opacity_pop(); /* OUSWISFLIX: plain black, as a streaming service's */
   if (!W.choosing || W.chooseAt == 0) { gfx_opacity_push(a);
     float t = W.modeAt > 0 ? xf_t() : 1; int moving = W.modeAt > 0 && app_now() - W.modeAt < XF; /* (the face still on its way between pages) */
     if (t < 1 && W.prev != W.mode) { gfx_opacity_push(1 - t); /* the page before, going */
@@ -375,7 +375,7 @@ static Screen page = { NULL, NULL, key, tick, draw, NULL, NULL, text_in, origin,
 static struct { int on, landed; double at, landAt; float sx, sy, sd; char id[12]; } X;
 void whos_bar_face(float cx, float cy, float d, float focus) {
   if ((W.choosing && W.chooseAt > 0) || (X.on && !(X.landed && app_now() - X.landAt > 0.48))) return; /* (its own face is on its way there) */
-  const Profile *p = profiles_get(profiles_active()); if (!p) return;
+  const Profile *p = profiles_get(profiles_active()); static Profile plain; if (!p) { plain.seed = 7; plain.pal = 0; p = &plain; } /* OUSWISFLIX: no profiles yet: a plain face */
   /* now and then a look round or a double blink: alive, never moving from its place */
   static double funAt = 14, funGo; static int fun; double now = app_now(); if (now > funAt) { funGo = now; fun ^= 1; funAt = now + 24 + fmod(now * 7.3, 16); }
   float ft = (float)((now - funGo) / 1.3), lx = 0, bl = 0; if (ft >= 0 && ft < 1) { if (fun) lx = sinf(ft * 6.2832f) * 0.9f; else bl = (ft < 0.12f || (ft > 0.3f && ft < 0.42f)) ? 1 : 0; }

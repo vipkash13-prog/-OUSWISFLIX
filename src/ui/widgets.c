@@ -40,7 +40,7 @@ static void meta_parse(const char *ml, const char *genres, const char *name, Met
   for (const char *q = ml; *q; q++) { if (isdigit((unsigned char)q[0]) && isdigit((unsigned char)q[1]) && isdigit((unsigned char)q[2]) && isdigit((unsigned char)q[3]) && !isdigit((unsigned char)q[4]) && (q == ml || !isdigit((unsigned char)q[-1]))) {
       int i = 0; for (int k = 0; k < 4; k++) p->year[i++] = q[k]; const char *r = q + 4; while (*r == ' ') r++;
       if (*r == '-' || (unsigned char)r[0] == 0xe2) { const char *d = r; if ((unsigned char)*d == 0xe2) d += 3; else d++; while (*d == ' ') d++;
-        p->year[i++] = '-'; if (isdigit((unsigned char)d[0]) && isdigit((unsigned char)d[1]) && isdigit((unsigned char)d[2]) && isdigit((unsigned char)d[3])) for (int k = 0; k < 4; k++) p->year[i++] = d[k]; }
+        if (isdigit((unsigned char)d[0]) && isdigit((unsigned char)d[1]) && isdigit((unsigned char)d[2]) && isdigit((unsigned char)d[3])) { p->year[i++] = '-'; for (int k = 0; k < 4; k++) p->year[i++] = d[k]; } } /* (OUSWISFLIX: a show still running: its first year alone, no dash) */
       p->year[i] = 0; break; } }
   int rt = sb_runtime_min(noImdb); if (rt) sb_fmt_runtime(rt, p->rt, sizeof p->rt);
   if (!p->imdb[0] && !p->year[0] && !p->rt[0] && *ml) snprintf(p->rest, sizeof p->rest, "%s", ml);
@@ -270,7 +270,7 @@ void card_draw_round(const Item *it, float x, float y, float d) {
       if (ch == ' ' || ch == '-' || ch == '_' || ch == '.') { w0 = 1; continue; } if (w0 && ch < 128 && isalnum(ch)) in[n++] = (char)toupper(ch); w0 = 0; }
     if (!n) snprintf(in, sizeof in, "TV");
     text_draw(in, cx, cy - text_line_height(46) / 2, 46, 800, WHITE_A(240), 1.0f, d * 0.8f, ALIGN_CENTER); }
-  if (live_pinned(it->id)) { float sx = cx + r * 0.7071f, sy = cy - r * 0.7071f; gfx_circle(sx, sy, 17, RGBA(12, 11, 17, 220)); icon_draw("star", sx - 11, sy - 11, 22, RGB(0xf5, 0xc5, 0x18)); } /* a favourite: its star on the rim */
+  if (live_pinned(it->id)) { float sx = cx + r * 0.7071f, sy = cy - r * 0.7071f; gfx_circle(sx, sy, 17, RGBA(20, 20, 20, 220)); icon_draw("star", sx - 11, sy - 11, 22, RGB(0xf5, 0xc5, 0x18)); } /* a favourite: its star on the rim */
 }
 /* a title whose poster (or wide art) can't be had: never an empty card. Its backdrop filling the card (a poster with
    no backdrop either: a colour of its own name), darkened at the foot, the title over it in the app's type */
@@ -306,6 +306,20 @@ static void allch_tile(float x, float y, float w, float h) { livewall_card(x, y,
 static int card_body(const Item *it, const CardPrep *cp, float x, float y, float w, float h, int wide, int label, int loadArt) {
   int shown; CardPrep own;
   if (!strcmp(it->id, LIVE_ALL_ID)) { allch_tile(x, y, w, h); return 1; }
+  if (!strcmp(it->type, "ox_genre")) { /* OUSWISFLIX: a genre's tile on Home: its own colours in a gradient, one of its posters faint and tilted at the far end, its name bold and white (the focus: the row's white frame) */
+    static const char *const GK[] = { "Drama", "Action", "Comedy", "Romance", "Thriller", "Horror", "Animation", "Crime", "Sci-Fi", "Documentary", "Family", "Mystery" };
+    static const uint32_t GA[] = { 0x7a1f3d, 0xb3261e, 0xd98a00, 0xc2185b, 0x37474f, 0x4a0e0e, 0x1e88e5, 0x263238, 0x283593, 0x2e7d32, 0x00897b, 0x4527a0 },
+                          GB[] = { 0x2b0a1a, 0x3a0b08, 0x5a2a00, 0x4a0626, 0x0d1316, 0x120303, 0x0b2b52, 0x07090b, 0x0a0f33, 0x0b2a0d, 0x002b26, 0x150a33 };
+    int gi = 0; for (int q = 0; q < 12; q++) if (!strcmp(it->id + (strncmp(it->id, "genre:", 6) ? 0 : 6), GK[q])) { gi = q; break; }
+    uint32_t ca = 0xff000000u | GA[gi], cb = 0xff000000u | GB[gi]; int rtl = i18n_rtl();
+    gfx_rrect_h(x, y, w, h, CARD_R, rtl ? cb : ca, rtl ? ca : cb); /* (bright on the name's side, deep at the far end) */
+    if (it->poster[0]) { float asp = 0; GLuint t = img_get(it->poster, 220, 330, &asp); /* the poster: about the card's height, turned a little, faint, clipped inside the corners */
+      if (t && asp > 0) { float ph = h * 1.15f, pw = ph * asp, px = rtl ? x + w * 0.04f : x + w - pw - w * 0.04f, py = y + h * 0.08f;
+        gfx_clip_push(x + CARD_R * 0.6f, y + 2, w - CARD_R * 1.2f, h - 4); gfx_image_rot(t, px, py, pw, ph, rtl ? -12.0f : 12.0f, WHITE_A(105), 0, 0, 1, 1); gfx_clip_pop(); } }
+    gfx_rrect_v(x, y + h * 0.4f, w, h * 0.6f, CARD_R, BLACK_A(0), BLACK_A(90)); /* a soft shade at the foot */
+    gfx_ring(x, y, w, h, CARD_R, 1.5f, WHITE_A(50));
+    int fs = h > 150 ? 44 : 36; float ty = y + (h - text_line_height(fs)) / 2;
+    text_draw(it->name, x + w / 2 + 2, ty + 3, fs, 900, BLACK_A(120), 0, w - 28, ALIGN_CENTER); text_draw(it->name, x + w / 2, ty, fs, 900, WHITE_A(255), 0, w - 28, ALIGN_CENTER); return 1; }
   if (!cp) { card_prep(&own, it, wide, NULL); cp = &own; } /* a card without its own: resolved here, as before */
   card_art(cp->art, x, y, w, h, CARD_R, wide, loadArt, &shown);
   gfx_clip_push(x, y, w, h);
@@ -319,17 +333,17 @@ static int card_body(const Item *it, const CardPrep *cp, float x, float y, float
   if (live_type(it->type)) { /* a channel: LIVE, small, on dark glass in the top corner */
     static float lw; static unsigned lg; if (!lw || lg != i18n_gen()) { lg = i18n_gen(); lw = text_width(T("LIVE"), 20, 800, 1.2f); }
     float cw = 12 + 10 + 8 + lw + 13, ch = 8 + text_line_height(20), cx = rtl ? x + w - 12 - cw : x + 12;
-    gfx_rrect(cx, y + 12, cw, ch, ch / 2, RGBA(12, 11, 17, 199)); gfx_circle(cx + 12 + 5, y + 12 + ch / 2, 5, RGB(0xef, 0x3b, 0x3b)); text_draw(T("LIVE"), cx + 12 + 10 + 8, y + 12 + 4, 20, 800, WHITE_A(255), 1.2f, 0, ALIGN_LEFT); }
+    gfx_rrect(cx, y + 12, cw, ch, ch / 2, RGBA(20, 20, 20, 199)); gfx_circle(cx + 12 + 5, y + 12 + ch / 2, 5, RGB(0xef, 0x3b, 0x3b)); text_draw(T("LIVE"), cx + 12 + 10 + 8, y + 12 + 4, 20, 800, WHITE_A(255), 1.2f, 0, ALIGN_LEFT); }
   if (wide) {
     /* the name over a fade (12 15 26 padding: the inset progress line sits under it), the time left in a chip */
     float lh = text_line_height(26), gh = 12 + lh + 26;
     gfx_rrect_v(x, y + h - gh, w, gh, 0, BLACK_A(0), BLACK_A(224));
     text_draw(cp->lbl, app_rtl() ? x + w - 15 : x + 15, y + h - 26 - lh, 26, 600, WHITE_A(255), 0, w - 30, ALIGN_START);
     if (cp->left[0]) { float tw = cp->leftW, th = 10 + text_line_height(22), bx = app_rtl() ? x + 12 : x + w - 12 - tw;
-      gfx_rrect(bx, y + 12, tw, th, 11, RGBA(12, 11, 17, 199)); text_draw(cp->left, bx + 13, y + 12 + 5, 22, 700,
+      gfx_rrect(bx, y + 12, tw, th, 11, RGBA(20, 20, 20, 199)); text_draw(cp->left, bx + 13, y + 12 + 5, 22, 700,
  WHITE_A(255), 0.2f, 0, ALIGN_LEFT); }
     if (it->progress > 0) { float bw = w - 28, pw = bw * (it->progress > 1 ? 1 : it->progress); /* inset and rounded, never edge to edge; the accent a touch lighter */
-      gfx_rrect(x + 14, y + h - 13 - 6, bw, 6, 3, WHITE_A(61)); if (pw >= 1) gfx_rrect(app_rtl() ? x + 14 + bw - pw : x + 14, y + h - 13 - 6, pw, 6, 3, col_mix(ACC, 0xffffffffu, 0.2f)); }
+      gfx_rrect(x + 14, y + h - 13 - 6, bw, 6, 3, WHITE_A(61)); if (pw >= 1) gfx_rrect(app_rtl() ? x + 14 + bw - pw : x + 14, y + h - 13 - 6, pw, 6, 3, RGB(0xe5, 0x09, 0x14)); }
   }
   gfx_clip_pop();
   return shown;
@@ -384,9 +398,8 @@ void lift_end(unsigned long long key, float x, float y, float w, float h, float 
     float p = (float)((app_now() - e->t0) / GLARE_DUR);
     /* the glare's one pass, then it rests, faint, near the far edge for as long as the focus stays: the focused card is
        plain to see */
-    if (e->on) { float q = ease_apply(EASE_IN_OUT, p < 0 ? 0 : p > 1 ? 1 : p), pos = -0.2f + 1.0f * q, al = 40 * q + 56 * sinf(3.14159f * q); /* soft as it crosses, settling to its faint rest (half what it was: it glared) */
-      gfx_glare(x, y, w, h, r, pos, WHITE_A((int)(al * k))); }
-    if (e->on) { gfx_ring(x, y, w, h, r, 2, col_alpha(col_mix(ACC2 | 0xff000000u, 0xffffffffu, 0.5f), 0.9f * k)); gfx_ring(x + 2, y + 2, w - 4, h - 4, r > 2 ? r - 2 : 0, 1, WHITE_A((int)(34 * k))); } } /* the selection's thin glassy edge, in the accent's light, as every selector */
+    (void)p; /* OUSWISFLIX: no glare; the focused card framed in white, as a streaming service's */
+    gfx_ring(x - 1, y - 1, w + 2, h + 2, r + 1, 4, WHITE_A((int)(250 * k))); } /* the selection's thin glassy edge, in the accent's light, as every selector */
   gfx_scale_pop();
 }
 /* a remote key drawn as on the remote, then what it does: OK, Back and Down round, the colour keys a small rounded block

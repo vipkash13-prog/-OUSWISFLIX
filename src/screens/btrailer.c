@@ -76,7 +76,7 @@ static void unload_now(void) { B.unloadLater = 0; if (B.own && !player_open()) v
 static void h_unload(void *ud) { (void)ud; if (B.under && B.cover.v < 0.999f) { B.unloadLater = 1; return; } unload_now(); }
 void btr_init(void) { static BgtHooks h = { h_load, h_hide, h_unload, NULL }; bgt_init(&h); tween_set(&B.cover, 1); tween_set(&B.zoom, 1); tween_set(&B.melt, 0); }
 void btr_key(int arrow) { castHold = 0; /* (a key: the TV is being used, the hold is over) */ if (arrow && B.under && !B.backing) B.byKey = 1; bgt_key(); } /* only a move to another title holds the frame for the next backdrop */
-void btr_volume_apply(void) { if (B.own && B.under && !B.backing && !player_open()) video_set_volume(atoi(store_get("bgTrailerVol", "70")), 150); } /* (the studio's Volume: heard at once) */
+void btr_volume_apply(void) { if (B.own && B.under && !B.backing && !player_open()) video_set_volume(atoi(store_get("bgTrailerVol", "0")), 150); } /* (the studio's Volume: heard at once) */
 int btr_playing(void) { return B.under && !B.backing && !B.byKey; } /* (a key just pressed counts as leaving: the same frame the focus moves) */
 unsigned btr_hold_gen(void) { return B.under && B.backing ? B.holdGen : 0; }
 /* play pressed with a trailer on: it plays on under the player's art as that fades in, and is let go once covered */
@@ -117,7 +117,7 @@ void btr_tick(float dt) {
     int stu = homeedit_on(); /* (the studio's preview: shown sooner, opened quicker; a choice is being looked at, not a title read) */
     if (!B.live && steadyAt && now - steadyAt > (card_mode() ? (stu ? 0.6 : 1.0) : stu ? 0.25 : 0.5)) { B.live = 1; steadyAt = 0; place(); /* (in the poster: the crop taken by now, the TV ignores one sent too soon; the card opens on a filled picture) */
       if (bgt_state() == BGT_LOAD) { bgt_playing(); B.under = 1; B.backing = 0; fprintf(stderr, "[btr] showing %dx%d\n", video_width(), video_height());
-        B.endFade = 0; B.pauseAt = 0; video_set_volume(atoi(store_get("bgTrailerVol", "70")), 1800); /* the sound comes up softly to the chosen level */
+        B.endFade = 0; B.pauseAt = 0; video_set_volume(atoi(store_get("bgTrailerVol", "0")), 1800); /* the sound comes up softly to the chosen level */
         B.shownCard = card_mode(); B.swPh = 0;
         if (card_mode()) { tween_to(&B.card, 1, 0.5f, EASE_CSS_EASE); B.reAt = now; B.reN = 0; } /* in the poster: the card grows now that the picture is there (never before its first frames) */
         else { float ct = stu ? 0.6f : 1.2f; tween_set(&B.cover, 1); tween_to(&B.cover, 0, ct, EASE_STD); tween_to(&B.zoom, 1.025f, ct, EASE_STD); tween_to(&B.melt, 1, stu ? 0.5f : 0.9f, EASE_CSS_EASE); } } }

@@ -70,7 +70,7 @@ static void *load_bg(void *a) { (void)a; plat_thread_background(10); load(); loa
 int prev_available(void) { /* never loads on the caller's thread: the first ask starts it in the background, "no" until it is in */
   static int asked; if (!asked) { asked = 1; pthread_t t; if (!pthread_create(&t, NULL, load_bg, NULL)) pthread_detach(t); }
   return loadedKnown && loaded != NULL; }
-int prev_enabled(void) { return strcmp(store_get("seekPreviews", "true"), "false") != 0; }
+int prev_enabled(void) { return !strcmp(store_get("seekPreviews", "false"), "true"); } /* OUSWISFLIX: off unless switched on (the pictures over the bar were not the episode's) */
 static int stopping(void) { pthread_mutex_lock(&mu); int s = S.stop; pthread_mutex_unlock(&mu); return s; }
 static double ahead_now(void) { pthread_mutex_lock(&mu); double a = S.ahead; pthread_mutex_unlock(&mu); return a; }
 

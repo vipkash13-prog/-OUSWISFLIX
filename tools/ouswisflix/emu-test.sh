@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+# OUSWISFLIX: the app on an Android emulator, driven by the remote's keys (adb's D-pad events, as the TV remote sends):
+# installs the APK, opens it without an account (the default rows: SB_SKIP_LOGIN, a debug build only), walks Home,
+# a title page, Search and Settings with the D-pad, in English and then in Arabic (right to left), and saves a picture
+# of each screen. Fails when the app is not running at the end of a walk, or when it crashed (logcat).
+# Usage: tools/ouswisflix/emu-test.sh <debug.apk> <out-dir>
+set -uo pipefail
+APK="$1"; OUT="$2"; mkdir -p "$OUT"
+PKG=io.ouswis.flix; ACT=app.stremioorigin.tv.MainActivity
+fail=0
+shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "picture: $1"; }
+key() { adb shell input keyevent "$1"; sleep "${2:-1.2}"; }
+alive() { adb shell pidof "$PKG" >/dev/null 2>&1; }
+start() { # lang
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "run-as $PKG sh -c 'echo SB_SKIP_LOGIN=1 > files/test.env'" || echo "warning: could not write the test settings"
+  adb shell am start -W -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1"
+  sleep 45   # the first start: assets copied, the default catalogs and their posters fetched
+}
+walk() { # tag
+  local t="$1"
+  shot "$t-01-home"
+  key DPAD_DOWN; shot "$t-02-row1"
+  key DPAD_RIGHT; key DPAD_RIGHT; shot "$t-03-row1-card3"
+  key DPAD_DOWN; key DPAD_DOWN; shot "$t-04-row3"
+  key DPAD_CENTER 6; shot "$t-05-detail"
+  key DPAD_DOWN; shot "$t-06-detail-down"
+  key BACK 3; shot "$t-07-back-home"
+  for i in 1 2 3 4 5 6; do key DPAD_UP 0.6; done; shot "$t-08-topbar"
+  key DPAD_LEFT; shot "$t-09-topbar-left"
+  key DPAD_LEFT; key DPAD_CENTER 4; shot "$t-10-search-or-settings"
+  key BACK 2; shot "$t-11-after-back"
+  # the other pages from the top bar (its order: the one watching, Search, Settings, Home, Series, Movies, My Space; Arabic: right to left)
+  local fw=DPAD_RIGHT bk=DPAD_LEFT; [ "$t" = ar ] && { fw=DPAD_LEFT; bk=DPAD_RIGHT; }
+  tobar() { for i in 1 2 3 4 5 6; do key DPAD_UP 0.5; done; for i in 1 2 3 4 5 6 7; do key "$bk" 0.5; done; }
+  tobar; key "$fw"; key DPAD_CENTER 4; shot "$t-12-search"; key BACK 2
+  tobar; key "$fw"; key "$fw"; key DPAD_CENTER 4; shot "$t-13-settings"; key BACK 2
+  tobar; for i in 1 2 3 4 5 6; do key "$fw" 0.6; done; key DPAD_CENTER 4; shot "$t-14-myspace"; key BACK 2
+  tobar; key DPAD_CENTER 4; shot "$t-15-profile"; key BACK 2
+  if alive; then echo "$t: the app is running after the walk"; else echo "error: $t: the app is not running after the walk"; fail=1; fi
+  adb logcat -d > "$OUT/$t-logcat.txt" 2>/dev/null
+  echo "---- $t: the app's log (last lines) ----"; grep -E "StremioOrigin|SDL|io.ouswis.flix|AndroidRuntime|DEBUG  |libc  |ActivityManager: (Start|Kill|Process)|ActivityTaskManager: (START|Displayed)" "$OUT/$t-logcat.txt" | tail -80 | cut -c1-240; echo "----"
+  if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT/$t-logcat.txt" | grep -v "SB_JAVA" | head -5; then echo "error: $t: a crash in the log"; fail=1; fi
+}
+
+# Home's rows one after another (the genres' tiles and Coming soon among them)
+hwalk() { # tag
+  local t="$1"; start
+  for i in 1 2 3 4 5 6 7; do key DPAD_DOWN 2.5; shot "$t-3$i-home-row$i"; done
+}
+
+# the player on a series' episode: Down from the icons to the bar under them, then seeking along it
+swalk() { # tag
+  local t="$1" fw=DPAD_RIGHT; [ "$t" = ar ] && fw=DPAD_LEFT
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_PLAY=https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4;SB_PLAY_TITLE=Sample;SB_PLAY_TYPE=series;SB_PLAY_ID=tt0903747;SB_PLAY_VID=tt0903747:1:2'"
+  sleep 40
+  key DPAD_DOWN 1.5; shot "$t-40-series-controls"
+  key DPAD_DOWN 1.5; shot "$t-41-series-bar"
+  key DPAD_RIGHT 1; key DPAD_RIGHT 1.5; shot "$t-42-series-seek"
+  key DPAD_CENTER 2; key DPAD_DOWN 1.5; shot "$t-43-series-words"
+  key BACK 1; sleep 8; key DPAD_RIGHT 1.5; shot "$t-44-series-hidden-seek"   # the controls gone: Left / Right seek at once
+  if alive; then echo "$t: the app is running after the series"; else echo "error: $t: the app is not running after the series"; fail=1; fi
+  adb logcat -d > "$OUT/$t-series-logcat.txt" 2>/dev/null; grep -E "\[player\]" "$OUT/$t-series-logcat.txt" | tail -12 | cut -c1-200
+}
+
+# the player, on a sample film: the controls come up on play / pause, Left / Right along the icons (never onto the bar),
+# forward to Audio & Subtitles, its three cards; then Up and Down as the screen shows them from top to bottom:
+# the icons, the bar under them, the words under the bar (Down, Down; then Up, Up back to the icons)
+pwalk() { # tag
+  local t="$1" fw=DPAD_RIGHT; [ "$t" = ar ] && fw=DPAD_LEFT
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_PLAY=https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4;SB_PLAY_TITLE=Sample'"
+  sleep 40
+  key DPAD_DOWN 1.5; shot "$t-20-player-controls"
+  key "$fw" 0.8; key "$fw" 0.8; key "$fw" 1.2; shot "$t-21-player-on-subs"
+  key DPAD_CENTER 2.5; shot "$t-22-player-cards"
+  key "$fw" 1.2; shot "$t-23-player-audio-card"
+  key "$fw" 1.2; key DPAD_DOWN 1.2; shot "$t-24-player-look-card"
+  key BACK 2; adb logcat -c; key DPAD_DOWN 1.2; shot "$t-25-player-bar"
+  key DPAD_RIGHT 1.5; shot "$t-26-player-seek"   # the bar: Right forward in every language
+  key DPAD_DOWN 1.5; shot "$t-27-player-words"
+  key DPAD_UP 1.2; shot "$t-28-player-bar-again"; key DPAD_UP 1.2; shot "$t-29-player-icons"
+  local fs; fs=$(adb logcat -d | grep -o '\[player\] focus: [a-z]*' | awk '{printf "%s ", $3}')
+  echo "$t: player Up / Down moves: $fs"
+  [ "$fs" = "bar words bar icons " ] || { echo "error: $t: in the player Up / Down should go icons > bar > words and back (got: $fs)"; fail=1; }
+  if alive; then echo "$t: the app is running after the player"; else echo "error: $t: the app is not running after the player"; fail=1; fi
+  adb logcat -d > "$OUT/$t-player-logcat.txt" 2>/dev/null; grep -E "\[player\]" "$OUT/$t-player-logcat.txt" | tail -15 | cut -c1-200
+  if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT/$t-player-logcat.txt" | grep -v "SB_JAVA" | head -5; then echo "error: $t: a crash in the player"; fail=1; fi
+}
+
+# a TV that kept Classic from an earlier version (homeStyle 0 in its saved settings): Home opens in the new rows once
+owalk() { # tag
+  local t="$1" sj="$OUT/$1-state.json"
+  adb shell am force-stop "$PKG"; sleep 2
+  adb exec-out run-as "$PKG" cat files/data/state.json > "$sj" 2>/dev/null
+  python3 -I - "$sj" <<'PY' || { echo "error: $t: could not set the old layout in the saved settings"; fail=1; }
+import json, sys
+p = sys.argv[1]
+try: d = json.load(open(p, encoding='utf-8'))
+except Exception: d = {}
+d['homeStyle'] = '0'; d.pop('ouswisUf1', None)
+json.dump(d, open(p, 'w', encoding='utf-8'))
+PY
+  adb push "$sj" /data/local/tmp/ouswis-state.json >/dev/null && adb shell chmod 644 /data/local/tmp/ouswis-state.json
+  adb shell "run-as $PKG sh -c 'cat /data/local/tmp/ouswis-state.json > files/data/state.json'"
+  echo "$t: saved layout before: $(adb exec-out run-as "$PKG" cat files/data/state.json | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("homeStyle"))')"
+  start; shot "$t-50-old-layout-home"
+  key DPAD_DOWN 2.5; shot "$t-51-old-layout-row1"
+  key DPAD_DOWN 2.5; shot "$t-52-old-layout-row2"
+  sleep 5; local now; now=$(adb exec-out run-as "$PKG" cat files/data/state.json | python3 -I -c 'import json,sys; d=json.load(sys.stdin); print(d.get("homeStyle"), d.get("ouswisUf1"))')
+  echo "$t: saved layout after: $now"
+  [ "$now" = "3 1" ] || { echo "error: $t: the old layout was not moved to the new rows"; fail=1; }
+  if alive; then echo "$t: the app is running after the old layout"; else echo "error: $t: the app is not running after the old layout"; fail=1; fi
+}
+
+# the remote's arrows as the screen shows the buttons (Arabic: the reading start on the right): Home's banner, Play and
+# More info, then the exit question, Yes and No; each arrow must move toward the side it points to
+rwalk() { # tag
+  local t="$1" toward2=DPAD_RIGHT toward1=DPAD_LEFT; [ "$t" = ar ] && { toward2=DPAD_LEFT; toward1=DPAD_RIGHT; }
+  start; adb logcat -c
+  key "$toward1"; shot "$t-60-banner-play"
+  key "$toward2"; shot "$t-61-banner-more-info"
+  key "$toward1"; shot "$t-62-banner-play-again"
+  key BACK 1.5; key BACK 2; shot "$t-63-exit-question"
+  key "$toward1"; shot "$t-64-exit-yes"
+  key "$toward2"; shot "$t-65-exit-no"
+  key BACK 2
+  local lg; lg=$(adb logcat -d | grep -E "\[home\] banner button|\[exit\] focus"); echo "$lg" | cut -c1-160
+  # (the banner opens on Play: toward Play stays, toward More info moves there, toward Play again comes back; the question opens on No)
+  local hb ex; hb=$(echo "$lg" | grep -o "banner button: [a-z]*" | cut -d' ' -f3 | tr '\n' ' '); ex=$(echo "$lg" | grep -o "exit\] focus: [a-z]*" | cut -d' ' -f3 | tr '\n' ' ')
+  echo "$t: banner moves: $hb / exit question moves: $ex"
+  [ "$hb" = "info play " ] || { echo "error: $t: the banner's arrows do not move toward the side they point to"; fail=1; }
+  [ "$ex" = "yes no " ] || { echo "error: $t: the exit question's arrows do not move toward the side they point to"; fail=1; }
+  if alive; then echo "$t: the app is running after the arrows"; else echo "error: $t: the app is not running after the arrows (the exit question took a wrong key)"; fail=1; fi
+}
+
+# Home's genres: the tiles (colour, poster, name), one opened (its name over its banner, its own rows only), Back home
+gwalk() { # tag
+  local t="$1" fw=DPAD_RIGHT; [ "$t" = ar ] && fw=DPAD_LEFT
+  start
+  for i in 1 2 3 4; do key DPAD_DOWN 2.5; done; sleep 4; shot "$t-70-genres"
+  key "$fw" 1.5; shot "$t-71-genres-second"
+  key DPAD_CENTER 10; shot "$t-72-genre-page"
+  key DPAD_DOWN 3; shot "$t-73-genre-page-row"
+  key BACK 4; shot "$t-74-genres-back-home"
+  local lg ga; lg=$(adb logcat -d); ga=$(echo "$lg" | grep -c "\[home\] genre art:"); echo "$t: genre tiles with a poster: $ga"
+  [ "$ga" -ge 1 ] || echo "warning: $t: no genre tile got its poster (the film list may not have answered)"
+  local gp; gp=$(echo "$lg" | grep -o "genre page: [A-Za-z()-]*" | cut -d' ' -f3 | tr '\n' ' '); echo "$t: genre pages: $gp"
+  # (OK on the second tile opens Action's own page, Back on it comes home: not the title page of a genre)
+  [ "$gp" = "Action (none) " ] || { echo "error: $t: OK on a genre's tile should open that genre's page and Back close it (got: $gp)"; fail=1; }
+  if echo "$lg" | grep -q "describes ox_genre"; then echo "error: $t: OK on a genre's tile opened a title's page"; fail=1; fi
+  echo "$lg" > "$OUT/$t-genres-logcat.txt"
+  if echo "$lg" | grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash with the genres"; fail=1; fi
+  if alive; then echo "$t: the app is running after the genres"; else echo "error: $t: the app is not running after the genres"; fail=1; fi
+}
+
+adb wait-for-device
+adb shell getprop ro.product.cpu.abilist
+adb install -r -g "$APK" || { echo "error: install failed"; exit 1; }
+adb shell dumpsys package "$PKG" | grep -E "versionName|versionCode|primaryCpuAbi" | head -3
+
+for i in $(seq 1 30); do adb shell ping -c1 -W2 v3-cinemeta.strem.io >/dev/null 2>&1 && break; sleep 2; done; echo "network: $(adb shell ping -c1 -W2 v3-cinemeta.strem.io >/dev/null 2>&1 && echo up || echo down)"
+start; walk en; pwalk en
+
+# Arabic, right to left: the emulator's own language changed (as the TV's would be)
+adb root >/dev/null 2>&1; sleep 3
+adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
+until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
+start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar
+
+exit $fail

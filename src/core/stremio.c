@@ -152,9 +152,22 @@ static void def_set(CatalogDef *d, const char *title, const char *type, const ch
   memset(d, 0, sizeof *d); copy_str(d->title, sizeof d->title, title); copy_str(d->type, sizeof d->type, type); copy_str(d->path, sizeof d->path, path);
   copy_str(d->extra, sizeof d->extra, extra ? extra : ""); d->skip = skip; copy_str(d->key, sizeof d->key, key); def_url(d);
 }
+/* OUSWISFLIX: a genre's most popular films (the poster behind its tile on Home) */
+void sb_genre_def(CatalogDef *d, const char *genre) { char ex[96], k[48]; snprintf(ex, sizeof ex, "genre=%s", genre); snprintf(k, sizeof k, "oxg_a_%s", genre); def_set(d, genre, "movie", CINEMETA "/catalog/movie/top", ex, 0, k); }
 /* every installed catalog a board can show, in addon order (as the official board): one asked with nothing chosen,
    or with the first option of each required property (Cinemeta's "year" with this year); never one that needs a
    search or a list of ids. from: how many to pass over first */
+/* OUSWISFLIX: an addon's catalog name as the app says it: no "Netflix" in it; in Arabic, "Shahid - Top 10 Saudi Arabia" is
+   "أفضل ١٠ في السعودية على شاهد" */
+static void ox_cat_title(const char *nm, char *out, size_t cap) {
+  char pv[96] = "", rest[160]; const char *d = strstr(nm, " - "); if (d) { snprintf(pv, sizeof pv, "%.*s", (int)(d - nm), nm); snprintf(rest, sizeof rest, "%s", d + 3); } else snprintf(rest, sizeof rest, "%s", nm);
+  for (char *q; (q = strstr(rest, "Netflix")); ) { memmove(q, q + 7, strlen(q + 7) + 1); } /* the word out wherever it is */
+  { char *a = rest; while (*a == ' ' || *a == '-' || *a == ':') a++; memmove(rest, a, strlen(a) + 1); size_t l = strlen(rest); while (l && (rest[l - 1] == ' ' || rest[l - 1] == '-' || rest[l - 1] == ':')) rest[--l] = 0; }
+  if (!strcasecmp(pv, "Netflix")) pv[0] = 0;
+  if (!rest[0]) { snprintf(rest, sizeof rest, "%s", pv); pv[0] = 0; }
+  if (strcmp(i18n_lang(), "ar")) { if (pv[0]) snprintf(out, cap, "%s - %s", pv, rest); else snprintf(out, cap, "%s", rest); return; }
+  char r2[200]; if (!strncasecmp(rest, "Top 10 ", 7)) snprintf(r2, sizeof r2, "%s", T1("Top 10 in {c}", "c", T(rest + 7))); else if (!strcasecmp(rest, "Top 10")) snprintf(r2, sizeof r2, "%s", T("Top 10 badge")); else snprintf(r2, sizeof r2, "%s", T(rest));
+  if (pv[0]) snprintf(out, cap, "%s", T2("{r} on {p}", "r", r2, "p", T(pv))); else snprintf(out, cap, "%s", r2); }
 static int board_defs(CatalogDef *out, int max, int from) {
   int n = 0, seen = 0; cJSON *a = sb_addons(); const cJSON *ad; if (!a) return 0; int ai = 0;
   cJSON_ArrayForEach(ad, a) { if (!sb_addon_on(ad)) { ai++; continue; } const cJSON *cats = js_arr(js_obj(ad, "manifest"), "catalogs"), *cat; char base[SB_ADDON_BASE], aq[SB_ADDON_Q]; addon_base(ad, base, sizeof base); addon_query(ad, aq, sizeof aq); int ci = 0;
@@ -162,7 +175,7 @@ static int board_defs(CatalogDef *out, int max, int from) {
       const char *ctype = js_str(cat, "type", NULL), *cid = js_str(cat, "id", NULL); char ex[200];
       if (ctype && cid && *ctype && *cid && addon_cat_default_extra(cat, ex, sizeof ex) == 0 && seen++ >= from && n < max) {
         CatalogDef *d = &out[n++]; const char *nm = js_str(cat, "name", ""); char title[96], key[48], path[SB_ADDON_REQ], te[96], ie[300];
-        snprintf(title, sizeof title, "%s%s%s", nm, *nm ? " · " : "", type_label(ctype)); { const char *aid = js_str(js_obj(ad, "manifest"), "id", NULL); unsigned long long h = 1469598103934665603ull; const char *parts[3] = { aid ? aid : base, ctype, cid }; /* (stable: an addon installed or removed elsewhere in the list changes no other catalog's key) */
+        char onm[200]; ox_cat_title(nm, onm, sizeof onm); snprintf(title, sizeof title, "%s%s%s", onm, *onm ? " · " : "", type_label(ctype)); { const char *aid = js_str(js_obj(ad, "manifest"), "id", NULL); unsigned long long h = 1469598103934665603ull; const char *parts[3] = { aid ? aid : base, ctype, cid }; /* (stable: an addon installed or removed elsewhere in the list changes no other catalog's key) */
           for (int q = 0; q < 3; q++) { for (const char *c = parts[q]; *c; c++) h = (h ^ (unsigned char)*c) * 1099511628211ull; h = (h ^ 0x1f) * 1099511628211ull; }
           snprintf(key, sizeof key, "h%016llx", h); }
         addon_urlenc(ctype, te, sizeof te); addon_urlenc(cid, ie, sizeof ie); snprintf(path, sizeof path, "%s/catalog/%s/%s", base, te, ie);
@@ -172,13 +185,64 @@ static int board_defs(CatalogDef *out, int max, int from) {
   return n;
 }
 /* Home: every installed catalog, in the addons' order (it showed the first 8 and dropped the rest) */
+/* OUSWISFLIX: Home's own rows first, as a streaming service's home has them (Cinemeta's public catalogs, no account
+   needed): Top 10 Today, Trending Now, New Releases, then rows by genre; the installed addons' catalogs after them (one
+   that asks the very same catalog is not shown twice) */
+static int ox_home_defs(CatalogDef *out, int max) {
+  int n = 0; char yr[24]; { time_t t = time(NULL); struct tm tm; localtime_r(&t, &tm); snprintf(yr, sizeof yr, "genre=%d", tm.tm_year + 1900); }
+  static const char *const R[][5] = { /* title, type, path, extra, key */
+    { "Top 10 Today", "movie", CINEMETA "/catalog/movie/top", "", "ox_top10" },
+    { "Trending Now", "series", CINEMETA "/catalog/series/top", "", "ox_trend" },
+    { "New Releases", "movie", CINEMETA "/catalog/movie/year", "YEAR", "ox_new" },
+    { "Action", "movie", CINEMETA "/catalog/movie/top", "genre=Action", "ox_g_action" },
+    { "Comedy", "movie", CINEMETA "/catalog/movie/top", "genre=Comedy", "ox_g_comedy" },
+    { "Drama Series", "series", CINEMETA "/catalog/series/top", "genre=Drama", "ox_g_drama_s" },
+    { "Thriller", "movie", CINEMETA "/catalog/movie/top", "genre=Thriller", "ox_g_thriller" },
+    { "Animation", "movie", CINEMETA "/catalog/movie/top", "genre=Animation", "ox_g_anim" },
+    { "Crime", "movie", CINEMETA "/catalog/movie/top", "genre=Crime", "ox_g_crime" },
+    { "Sci-Fi", "movie", CINEMETA "/catalog/movie/top", "genre=Sci-Fi", "ox_g_scifi" },
+    { "Horror", "movie", CINEMETA "/catalog/movie/top", "genre=Horror", "ox_g_horror" } };
+  for (size_t i = 0; i < sizeof R / sizeof R[0] && n < max; i++) { const char *ex = !strcmp(R[i][3], "YEAR") ? yr : R[i][3];
+    def_set(&out[n++], R[i][0], R[i][1], R[i][2], *ex ? ex : NULL, 1, R[i][4]); }
+  return n;
+}
+/* OUSWISFLIX: the Series and Movies pages are Home's own page for one type (its banner, its Top 10, its rows by genre);
+   a genre picked from their Genres menu: that genre's rows alone */
+extern const char *board_home_type(void); extern const char *board_home_genre(void);
+static int ox_type_defs(CatalogDef *out, int max, const char *ty, const char *genre) {
+  int n = 0, sr = !strcmp(ty, "series"); char yr[24], top[160], rat[160], yrp[160], ex[96]; { time_t t = time(NULL); struct tm tm; localtime_r(&t, &tm); snprintf(yr, sizeof yr, "genre=%d", tm.tm_year + 1900); }
+  snprintf(top, sizeof top, CINEMETA "/catalog/%s/top", ty); snprintf(rat, sizeof rat, CINEMETA "/catalog/%s/imdbRating", ty); snprintf(yrp, sizeof yrp, CINEMETA "/catalog/%s/year", ty);
+  if (genre && *genre) { snprintf(ex, sizeof ex, "genre=%s", genre);
+    if (n < max) def_set(&out[n++], "Popular", ty, top, ex, 1, sr ? "oxs_gp" : "oxm_gp");
+    if (n < max) def_set(&out[n++], "Top Rated", ty, rat, ex, 1, sr ? "oxs_gr" : "oxm_gr");
+    return n; }
+  if (n < max) def_set(&out[n++], sr ? "Top 10 Series Today" : "Top 10 Movies Today", ty, top, NULL, 1, sr ? "oxs_top10" : "oxm_top10");
+  if (n < max) def_set(&out[n++], "New Releases", ty, yrp, yr, 1, sr ? "oxs_new" : "oxm_new");
+  if (n < max) def_set(&out[n++], "Top Rated", ty, rat, NULL, 1, sr ? "oxs_rated" : "oxm_rated");
+  static const char *const GM[] = { "Action", "Comedy", "Drama", "Thriller", "Animation", "Crime", "Sci-Fi", "Horror", "Romance", "Family", "Documentary" };
+  static const char *const GS[] = { "Drama", "Comedy", "Crime", "Action", "Animation", "Mystery", "Sci-Fi", "Thriller", "Documentary", "Reality-TV", "Family" };
+  const char *const *G = sr ? GS : GM; for (int i = 0; i < 11 && n < max; i++) { char key[32], k2[32]; snprintf(ex, sizeof ex, "genre=%s", G[i]); snprintf(k2, sizeof k2, "%s", G[i]); for (char *q = k2; *q; q++) if (*q == '-') *q = '_'; snprintf(key, sizeof key, "ox%c_g_%s", sr ? 's' : 'm', k2);
+    def_set(&out[n++], G[i], ty, top, ex, 1, key); }
+  return n;
+}
+int sb_home_typed; /* set by Home's board while it makes its own rows (the launcher's rows and live TV always Home's) */
 int sb_home_defs(CatalogDef *out, int max) {
-  int n = board_defs(out, max, 0);
-  if (!n) {
-    const char *defs[4][4] = { { "Popular · Movies", "movie", CINEMETA "/catalog/movie/top", "cin_m_top" }, { "Popular · Series", "series", CINEMETA "/catalog/series/top", "cin_s_top" },
-      { "Top Rated · Movies", "movie", CINEMETA "/catalog/movie/imdbRating", "cin_m_ir" }, { "Top Rated · Series", "series", CINEMETA "/catalog/series/imdbRating", "cin_s_ir" } };
-    for (int i = 0; i < 4 && n < max; i++) def_set(&out[n++], defs[i][0], defs[i][1], defs[i][2], NULL, 1, defs[i][3]);
-  }
+  { const char *ty = sb_home_typed ? board_home_type() : ""; if (*ty) { int n = ox_type_defs(out, max, ty, board_home_genre()), k = n; if (*board_home_genre()) return n;
+      int m = board_defs(out + n, max - n, 0); /* the installed catalogs of that type after its own rows */
+      for (int i = 0; i < m; i++) { if (strcmp(out[n + i].type, ty)) continue; int dup = 0; for (int j = 0; j < k && !dup; j++) dup = !strcmp(out[j].path, out[n + i].path) && !strcmp(out[j].extra, out[n + i].extra);
+        if (!dup) { if (n + i != k) out[k] = out[n + i]; k++; } }
+      return k; }
+    if (sb_home_typed && *board_home_genre()) { /* OUSWISFLIX: a genre's page from Home's tiles: its films and its series */
+      char ex[96], top[160], rat[160]; int n = 0; snprintf(ex, sizeof ex, "genre=%s", board_home_genre());
+      static const char *const TY[2] = { "movie", "series" }, *const TP[2] = { "Popular movies", "Popular series" }, *const TR[2] = { "Top rated movies", "Top rated series" };
+      for (int i = 0; i < 2 && n < max; i++) { snprintf(top, sizeof top, CINEMETA "/catalog/%s/top", TY[i]); def_set(&out[n++], TP[i], TY[i], top, ex, 1, i ? "oxg_ps" : "oxg_pm"); }
+      for (int i = 0; i < 2 && n < max; i++) { snprintf(rat, sizeof rat, CINEMETA "/catalog/%s/imdbRating", TY[i]); def_set(&out[n++], TR[i], TY[i], rat, ex, 1, i ? "oxg_rs" : "oxg_rm"); }
+      return n; } }
+  int n = ox_home_defs(out, max), k = n;
+  { int m = board_defs(out + n, max - n, 0); /* the installed catalogs, those the rows above already ask left out */
+    for (int i = 0; i < m; i++) { int dup = 0; for (int j = 0; j < k && !dup; j++) dup = !strcmp(out[j].path, out[n + i].path) && !strcmp(out[j].extra, out[n + i].extra);
+      if (!dup) { if (n + i != k) out[k] = out[n + i]; k++; } }
+    n = k; }
   n += traktrows_defs(out + n, max - n); /* Trakt's rows last, as the official Trakt addon's come (none when the account has that addon) */
   return n;
 }
@@ -284,7 +348,8 @@ void sb_fill_item(Item *it, const cJSON *m, const char *type) {
   copy_str(it->id, sizeof it->id, js_str(m, "id", js_str(m, "_id", ""))); copy_str(it->type, sizeof it->type, js_str(m, "type", type ? type : ""));
   copy_str(it->name, sizeof it->name, js_str(m, "name", "")); copy_str(it->poster, sizeof it->poster, js_str(m, "poster", "")); copy_str(it->background, sizeof it->background, js_str(m, "background", ""));
   copy_str(it->logo, sizeof it->logo, js_str(m, "logo", "")); copy_str(it->description, sizeof it->description, js_str(m, "description", ""));
-  const char *ml = js_str(m, "metaLine", NULL); if (ml) copy_str(it->metaLine, sizeof it->metaLine, ml); else sb_meta_line(m, it->metaLine, sizeof it->metaLine); /* the cached slim list keeps it ready-made */
+  { const cJSON *g = cJSON_GetObjectItemCaseSensitive(m, "genres"), *g0 = cJSON_IsArray(g) ? cJSON_GetArrayItem(g, 0) : NULL; copy_str(it->genre, sizeof it->genre, cJSON_IsString(g0) ? g0->valuestring : js_str(m, "genre1", "")); } /* OUSWISFLIX */
+  const char *ml = js_str(m, "metaLine", NULL); if (ml) { copy_str(it->metaLine, sizeof it->metaLine, ml); } else sb_meta_line(m, it->metaLine, sizeof it->metaLine); /* the cached slim list keeps it ready-made */
   { const char *ps = js_str(m, "posterShape", ""); it->shape = !strcmp(ps, "landscape") ? 1 : !strcmp(ps, "square") ? 2 : 0; } /* (#116: the card's shape, as the addon asks) */
 }
 void itemlist_free(ItemList *l) { if (l) { free(l->items); free(l); } }
@@ -340,7 +405,7 @@ static void on_catalog(int st, const unsigned char *b, size_t len, void *ud) {
     /* the slim list is what is cached; a copy under 12 h old stays on screen (the fresh order shows next launch) */
     cJSON *slim = cJSON_CreateArray(); for (int i = 0; i < l->n; i++) { Item *it = &l->items[i]; cJSON *o = cJSON_CreateObject();
       cJSON_AddStringToObject(o, "id", it->id); cJSON_AddStringToObject(o, "type", it->type); cJSON_AddStringToObject(o, "name", it->name); cJSON_AddStringToObject(o, "poster", it->poster);
-      cJSON_AddStringToObject(o, "background", it->background); cJSON_AddStringToObject(o, "logo", it->logo); cJSON_AddStringToObject(o, "description", it->description); if (it->shape) cJSON_AddStringToObject(o, "posterShape", it->shape == 1 ? "landscape" : "square"); /* (#116: only when not a poster: a plain list's copy stays as it was) */ cJSON_AddStringToObject(o, "metaLine", it->metaLine); cJSON_AddItemToArray(slim, o); }
+      cJSON_AddStringToObject(o, "background", it->background); cJSON_AddStringToObject(o, "logo", it->logo); cJSON_AddStringToObject(o, "description", it->description); if (it->genre[0]) cJSON_AddStringToObject(o, "genre1", it->genre); if (it->shape) cJSON_AddStringToObject(o, "posterShape", it->shape == 1 ? "landscape" : "square"); /* (#116: only when not a poster: a plain list's copy stays as it was) */ cJSON_AddStringToObject(o, "metaLine", it->metaLine); cJSON_AddItemToArray(slim, o); }
     char *txt = cJSON_PrintUnformatted(slim); cJSON_Delete(slim);
     int same = r->cachedJson && !strcmp(r->cachedJson, txt);
     int fresh = r->cachedJson && cat_kept_fresh(r->key, j, r->type) && !shape_new(r->cachedJson, txt);
@@ -360,7 +425,7 @@ static void cat_work(CatJob *k) {
     ItemList *l = list_from_metas(metas, r->type, r->n);
     cJSON *slim = cJSON_CreateArray(); for (int i = 0; i < l->n; i++) { Item *it = &l->items[i]; cJSON *o = cJSON_CreateObject();
       cJSON_AddStringToObject(o, "id", it->id); cJSON_AddStringToObject(o, "type", it->type); cJSON_AddStringToObject(o, "name", it->name); cJSON_AddStringToObject(o, "poster", it->poster);
-      cJSON_AddStringToObject(o, "background", it->background); cJSON_AddStringToObject(o, "logo", it->logo); cJSON_AddStringToObject(o, "description", it->description); if (it->shape) cJSON_AddStringToObject(o, "posterShape", it->shape == 1 ? "landscape" : "square"); /* (#116: only when not a poster: a plain list's copy stays as it was) */ cJSON_AddStringToObject(o, "metaLine", it->metaLine); cJSON_AddItemToArray(slim, o); }
+      cJSON_AddStringToObject(o, "background", it->background); cJSON_AddStringToObject(o, "logo", it->logo); cJSON_AddStringToObject(o, "description", it->description); if (it->genre[0]) cJSON_AddStringToObject(o, "genre1", it->genre); if (it->shape) cJSON_AddStringToObject(o, "posterShape", it->shape == 1 ? "landscape" : "square"); /* (#116: only when not a poster: a plain list's copy stays as it was) */ cJSON_AddStringToObject(o, "metaLine", it->metaLine); cJSON_AddItemToArray(slim, o); }
     char *txt = cJSON_PrintUnformatted(slim); cJSON_Delete(slim);
     k->same = r->cachedJson && txt && !strcmp(r->cachedJson, txt);
     k->fresh = r->cachedJson && cat_kept_fresh(r->key, k->j, r->type) && !shape_new(r->cachedJson, txt);

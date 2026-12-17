@@ -15,9 +15,11 @@
 /* a catalog entry / library card */
 typedef struct {
   char id[SB_ID], type[16], name[256], poster[512], background[512], logo[512], description[1024], metaLine[96];
+  char genre[48]; /* OUSWISFLIX: its first genre (the banner's and the row card's facts) */
   char videoId[SB_VID]; float progress, left; int cw;
   int ep; char epName[256];      /* an episode card on a title page: its menu offers the streams */
   int newEp; double airAt;       /* Continue Watching: new episodes out since it was watched; Upcoming: when it airs */
+  double soonAt;                 /* OUSWISFLIX: Coming soon: the day it comes out */
   int shape;                     /* the addon's posterShape: 0 poster (2:3), 1 landscape (16:9), 2 square (#116) */
 } Item;
 typedef struct { Item *items; int n; int total; /* total: the metas in the answer (a page may hold more than kept); -1: the source did not answer */ } ItemList;
@@ -59,6 +61,7 @@ int  sb_disc_defs_f(CatalogDef *out, int max, const char *type, const char *genr
 int  sb_disc_genres(char (*out)[48], int max, const char *type); /* the genres the installed catalogs of that type offer */
 /* cached copy first (cb with cached=1), then the fresh one if it differs; the list is malloc'd for the callback owner */
 void sb_catalog(const CatalogDef *def, void (*cb)(ItemList *list, int cached, void *ud), void *ud);
+void sb_genre_def(CatalogDef *d, const char *genre); /* OUSWISFLIX: a genre's most popular films (Cinemeta), the art behind its tile */
 void sb_catalog_url(const char *url, const char *type, int n, void (*cb)(ItemList *list, int cached, void *ud), void *ud);
 void sb_catalog_recheck(const char *url, const char *type, int n, void (*cb)(ItemList *list, int cached, void *ud), void *ud); /* a big list asked past cacheMaxAge: only a change or gone comes back */
 /* the next page of a catalog that pages: everything from item `skip` on (never cached). list NULL: the request failed

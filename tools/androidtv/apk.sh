@@ -22,7 +22,7 @@ PROPS="$KEYS/tv.properties"
 
 export ANDROID_HOME="$TOOLS/sdk"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
-GRADLE="$TOOLS/gradle-8.11.1/bin/gradle"
+GRADLE="${GRADLE:-$TOOLS/gradle-8.11.1/bin/gradle}"   # (OUSWISFLIX: the build machine may give its own Gradle)
 
 [ -d "$ANDROID_HOME" ] || { echo "error: Android SDK not found at $ANDROID_HOME" >&2; exit 1; }
 [ -x "$GRADLE" ] || { echo "error: Gradle not found at $GRADLE" >&2; exit 1; }
@@ -33,6 +33,7 @@ jdk_major() {
 }
 JDK=""
 for c in \
+  "${JAVA_HOME:-}" \
   "$(brew --prefix openjdk 2>/dev/null || true)/libexec/openjdk.jdk/Contents/Home" \
   "$(brew --prefix openjdk@17 2>/dev/null || true)/libexec/openjdk.jdk/Contents/Home" \
   "$(/usr/libexec/java_home -v 23 2>/dev/null || true)" \
@@ -137,9 +138,9 @@ SRC=""; for f in "$OUTDIR/app-$MODE.apk" "$OUTDIR/app-$MODE-unsigned.apk"; do [ 
 L64=$(unzip -Z1 "$SRC" | sed -n 's#^lib/arm64-v8a/##p' | sort | tr '\n' ' '); L32=$(unzip -Z1 "$SRC" | sed -n 's#^lib/armeabi-v7a/##p' | sort | tr '\n' ' ')
 [ -n "$L64" ] && [ "$L64" = "$L32" ] || { echo "error: the APK's library sets differ: arm64-v8a [$L64] armeabi-v7a [$L32]" >&2; exit 1; }
 [ -z "$(unzip -Z1 "$SRC" | grep '^lib/' | grep -vE '^lib/(arm64-v8a|armeabi-v7a)/')" ] || { echo "error: the APK carries another processor's libraries" >&2; exit 1; }
-mkdir -p "$ROOT/dist"; rm -f "$ROOT/dist/stremio-origin-androidtv-"*"-$MODE.apk"
-DEST="$ROOT/dist/stremio-origin-androidtv-$VERSION-$MODE.apk"; cp "$SRC" "$DEST"
+mkdir -p "$ROOT/dist"; rm -f "$ROOT/dist/ouswisflix-androidtv-"*"-$MODE.apk"
+DEST="$ROOT/dist/ouswisflix-androidtv-$VERSION-$MODE.apk"; cp "$SRC" "$DEST"
 echo "APK: $DEST ($(ls -lh "$DEST" | awk '{print $5}')), both processors: $L64"
 # a release: the files as published, the versioned one (the in-app update reads its name and checksum) and the same file
-# under a name that never changes (releases/latest/download/stremio-origin-androidtv.apk: the Downloader code's address)
-if [ "$MODE" = release ]; then P="$ROOT/dist/universal-$VERSION"; mkdir -p "$P"; cp "$DEST" "$P/stremio-origin-androidtv-$VERSION.apk"; cp "$DEST" "$P/stremio-origin-androidtv.apk"; echo "to publish: $P/stremio-origin-androidtv-$VERSION.apk and $P/stremio-origin-androidtv.apk (the same file)"; fi
+# under a name that never changes (releases/latest/download/ouswisflix-androidtv.apk: the Downloader code's address)
+if [ "$MODE" = release ]; then P="$ROOT/dist/universal-$VERSION"; mkdir -p "$P"; cp "$DEST" "$P/ouswisflix-androidtv-$VERSION.apk"; cp "$DEST" "$P/ouswisflix-androidtv.apk"; echo "to publish: $P/ouswisflix-androidtv-$VERSION.apk and $P/ouswisflix-androidtv.apk (the same file)"; fi

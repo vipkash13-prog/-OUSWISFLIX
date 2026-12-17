@@ -336,8 +336,8 @@ static char *share_snapshot(void) {
     b_add(&b, l); n++; }
   if (!n) b_add(&b, "(none)\n");
   static const char *const K[][2] = { { "subsLang", "eng" }, { "subsMode", "all" }, { "subtitleSize", "2" }, { "subsPosPct", "8" }, { "subsAssStyle", "styled" }, { "defaultAudioTrack", "orig" }, { "dtsMode", "auto" },
-    { "aspectMode", "fit" }, { "autoBest", "false" }, { "bingeWatch", "true" }, { "nextCard", "large" }, { "skipIntro", "auto" }, { "seekStep", "10" }, { "seekPreviews", "true" }, { "showChapters", "true" },
-    { "p2pTcpOnly", "auto" }, { "playFromHome", "false" }, { "homeStyle", "0" }, { "trailerPlace", "bg" }, { "uiLang", "auto" }, { "crashReports", "" } };
+    { "aspectMode", "fit" }, { "autoBest", "false" }, { "bingeWatch", "true" }, { "nextCard", "large" }, { "skipIntro", "auto" }, { "seekStep", "10" }, { "seekPreviews", "false" }, { "showChapters", "true" },
+    { "p2pTcpOnly", "auto" }, { "playFromHome", "false" }, { "homeStyle", "3" }, { "trailerPlace", "bg" }, { "uiLang", "auto" }, { "crashReports", "" } };
   b_add(&b, "\n== settings not at their defaults ==\n"); int d = 0;
   for (size_t i = 0; i < sizeof K / sizeof K[0]; i++) { const char *v = store_get(K[i][0], K[i][1]); if (strcmp(v, K[i][1])) { snprintf(l, sizeof l, "%s = %.60s\n", K[i][0], v); b_add(&b, l); d++; } }
   snprintf(l, sizeof l, "torrent server: %s\n", store_get("torrentServer", "")[0] ? "set" : "none"); b_add(&b, l); /* (set or not: never its address) */
@@ -355,7 +355,7 @@ static char *rescrub(const char *s) { const char *t = s; if (t[0] >= '0' && t[0]
   return !strncmp(t, "[crash] ", 8) ? strdup(s) : logscrub_line(s); }
 char *applog_bundle(void) {
   Buf b = { 0 }; char ts[32], l[512]; iso_now(ts);
-  snprintf(l, sizeof l, "Stremio Origin logs - %s\n", ts); b_add(&b, l);
+  snprintf(l, sizeof l, "OUSWISFLIX logs - %s\n", ts); b_add(&b, l);
 #if defined(__ANDROID__) && defined(SB_GITREV)
   snprintf(l, sizeof l, "app %s %s (build %s)", SB_APP_ID, update_current(), SB_GITREV); b_add(&b, l); /* (the build its crash addresses belong to: dist/dbg/<build>) */
 #else

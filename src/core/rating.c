@@ -102,3 +102,14 @@ int rating_age(const Rating *r) {
   int n = 0; for (const char *p = s; *p; p++) if (*p >= '0' && *p <= '9') { n = atoi(p); break; } /* "-12", "12+", "M/16": its number */
   return n > 0 && n <= 21 ? n : -1;
 }
+/* OUSWISFLIX: the age for an info line ("16+"), asked for once per title; "" while it is on its way or none is known */
+static char pend[64][40]; static int pendN;
+static void peek_cb(const Rating *r, void *ud) { (void)r; (void)ud; }
+const char *rating_label(const char *type, const char *id) {
+  static char out[16]; out[0] = 0; if (!id || strncmp(id, "tt", 2)) return out;
+  char k[40]; snprintf(k, sizeof k, "r%s%s", id, i18n_lang());
+  for (int i = 0; i < keptN; i++) if (!strcmp(kept[i].k, k)) { int a = rating_age(&kept[i].r); if (a == 0) snprintf(out, sizeof out, "%s", T("All ages")); else if (a > 0) snprintf(out, sizeof out, "%d+", a); return out; }
+  for (int i = 0; i < pendN && i < 64; i++) if (!strcmp(pend[i], k)) return out;
+  snprintf(pend[pendN % 64], sizeof pend[0], "%s", k); pendN++;
+  rating_get(type, id, peek_cb, NULL); return out;
+}
