@@ -1777,9 +1777,13 @@ static void tray_data(void) {
       int onExt = sub_row(1, P.ext, P.nExt);
       for (int i = 0; i < P.nExt; i++) { int same = 0; for (int j = 0; j < P.nExt; j++) if (!strcmp(P.ext[j].lang, P.ext[i].lang)) same++; x = col_add(c2, 4); sub_tag_url(P.ext[i].url, x->tag, sizeof x->tag); if (same > 1) snprintf(x->lb, 200, "%s %d", T(P.ext[i].name), P.ext[i].n); /* the page's two spaces show as one */ else snprintf(x->lb, 200, "%s", T(P.ext[i].name)); tag_forced(x->lb, 200, P.ext[i].forced); x->on = i == onExt; x->spin = x->on && SL.wait; x->ls = 1; x->i = i; snprintf(x->u, 1024, "%s", P.ext[i].url); }
       if (!c2->n) { if (P.extLoading && !P.isTrailer) { col_add(c2, 1); col_add(c2, 1); col_add(c2, 1); } else { x = col_add(c2, 0); snprintf(x->lb, 200, "%s", T("None found")); } }
-      if (!P.isTrailer && !P.dts.conv) { /* OUSWISFLIX: as a streaming service's window: the audio language and the subtitles' look beside the subtitles */
-        snprintf(c3->title, 64, "%s", T("Audio language")); VidTrack ts[16]; int an = aud_list(ts, 16), sel = P.curAud >= 0 ? P.curAud : video_audio_current();
-        for (int i = 0; i < an; i++) { x = col_add(c3, 4); const char *ln = lang_name(ts[i].lang); if (*ln) snprintf(x->lb, 200, "%s", ln); else if (ts[i].lang[0] && strcmp(ts[i].lang, "und")) snprintf(x->lb, 200, "%s", ts[i].lang); else { char k[8]; snprintf(k, sizeof k, "%d", i + 1); snprintf(x->lb, 200, "%s %s", T("Audio"), k); }
+      if (!P.isTrailer) { /* OUSWISFLIX: as a streaming service's window: the audio language and the subtitles' look beside the subtitles (the sound converted here too: the file's own tracks, as the audio list has them) */
+        snprintf(c3->title, 64, "%s", T("Audio language")); VidTrack ts[16]; int an = P.dts.conv ? 0 : aud_list(ts, 16), sel = P.curAud >= 0 ? P.curAud : video_audio_current();
+        if (P.dts.conv) { MkvAudio ma[16]; int m = mkv_audio_tracks(mkv, ma, 16), on = P.dts.convOrd; if (on < 0) for (int i = 0; i < m; i++) if (aud_kind(ma[i].codec)) { on = i; break; }
+          for (int i = 0; i < m; i++) { int asIs = P.dts.dv && !mkv_aud_bad(&ma[i]) && aud_copyable(ma[i].codec); if (!asIs && !aud_kind(ma[i].codec)) continue;
+            x = col_add(c3, 4); const char *ln = lang_name(ma[i].lang); if (*ln) snprintf(x->lb, 200, "%s", ln); else if (ma[i].lang[0] && strcmp(ma[i].lang, "und")) snprintf(x->lb, 200, "%s", ma[i].lang); else { char k[8]; snprintf(k, sizeof k, "%d", i + 1); snprintf(x->lb, 200, "%s %s", T("Audio"), k); }
+            x->i = 1000 + i; x->on = i == on; snprintf(x->u, 1024, "conva:%d", i); an++; } }
+        else for (int i = 0; i < an; i++) { x = col_add(c3, 4); const char *ln = lang_name(ts[i].lang); if (*ln) snprintf(x->lb, 200, "%s", ln); else if (ts[i].lang[0] && strcmp(ts[i].lang, "und")) snprintf(x->lb, 200, "%s", ts[i].lang); else { char k[8]; snprintf(k, sizeof k, "%d", i + 1); snprintf(x->lb, 200, "%s %s", T("Audio"), k); }
           if (ts[i].name[0] && strcmp(ts[i].name, x->lb)) snprintf(x->sub, 120, "%s", ts[i].name); x->i = ts[i].idx; x->on = ts[i].idx == sel; snprintf(x->u, 1024, "aud:%d", ts[i].idx); }
         if (!an) { x = col_add(c3, 0); snprintf(x->lb, 200, "%s", T("None")); }
         snprintf(c4->title, 64, "%s", T("Subtitle appearance")); x = col_add(c4, 4); x->tool = 1; snprintf(x->lb, 200, "%s", T("Size")); snprintf(x->vl, 48, "%d%%", SUB_SIZES[size_idx()]); snprintf(x->u, 1024, "styletab");
@@ -1808,7 +1812,7 @@ static void tray_data(void) {
       if (!c2->n && nk) { x = col_add(c2, 0); snprintf(x->lb, 200, "%s", T("None found")); }
       else if (!c2->n && P.adxLoading) { col_add(c2, 1); col_add(c2, 1); }
     }
-    if (!P.isTrailer) P.tray.ncols = studioTab ? 1 : (!addonsTab && !styleTab && !P.dts.conv) ? 4 : 2; /* (OUSWISFLIX: the subtitles' tab: four, the audio and the look beside) */
+    if (!P.isTrailer) P.tray.ncols = studioTab ? 1 : (!addonsTab && !styleTab) ? 4 : 2; /* (the sound converted here too: the same three cards) */ /* (OUSWISFLIX: the subtitles' tab: four, the audio and the look beside) */
     if (!P.isTrailer && P.tray.ncols == 4) { /* OUSWISFLIX: three cards, as a streaming service's: the subtitles (the file's, then OpenSubtitles'), the audio language, the subtitles' look */
       int any = 0; for (int i = 0; i < c2->n; i++) if (focusable(&c2->items[i]) || c2->items[i].k == 1) any = 1;
       if (any) for (int i = 0; i < c2->n; i++) { if (c2->items[i].k == 0) continue; TItem *y = col_add(c1, c2->items[i].k); TItem keep = c2->items[i]; *y = keep; if (y->k == 4 && !y->sub[0]) snprintf(y->sub, 120, "%s", "OpenSubtitles"); }
@@ -1933,6 +1937,12 @@ static void tray_tab(int to);
 static void choose(TItem *it) {
   if (!it || it->grey) return; /* (greyed: these subtitles can't take it; the line under says why) */
   if (it->k == 4 && P.tray.kind == 4) {
+    if (!strncmp(it->u, "conva:", 6)) { int ord = atoi(it->u + 6); P.autoAudDone = 1; /* OUSWISFLIX: the sound converted here: another of the file's tracks, converted from the same moment (as the audio list does) */
+      { MkvAudio ma[16]; int m = mkv_audio_tracks(mkv, ma, 16); if (ord >= 0 && ord < m) show_pref_aud(ma[ord].lang, NULL); }
+      if (P.dts.conv == 2 && ord != P.dts.convOrd && ord >= 0) { P.dts.convOrd = ord; P.dts.conv = 1; P.dts.convAt = video_time(); P.dts.convT0 = now_();
+        int fl = conv_flags(ord); P.dts.copyA = !!(fl & HC_COPYAUDIO);
+        video_unload(); P.live = 0; P.liveT0 = 0; hls_conv_start(P.url, ord, fl); fprintf(stderr, "[dts] audio track %d instead (%s, the subtitles window)\n", ord, P.dts.copyA ? "copied" : "converted"); }
+      render_tray(0); return; }
     if (!strncmp(it->u, "aud:", 4)) { int ai = atoi(it->u + 4); P.autoAudDone = 1; if (ai != (P.curAud >= 0 ? P.curAud : video_audio_current())) set_audio(ai); { VidTrack ts[16]; int n = video_audio_tracks(ts, 16); for (int i = 0; i < n; i++) if (ts[i].idx == ai) show_pref_aud(ts[i].lang, ts[i].name); } render_tray(0); return; } /* OUSWISFLIX: the audio language, from the same window */
     if (it->tool && !strcmp(it->u, "styletab")) { tray_tab(P.tray.ntabs - 1 - STUDIO_TAB); return; } /* (the subtitles' look: its own tab) */
     if (!strncmp(it->u, "lang:", 5)) { snprintf(P.subLang, sizeof P.subLang, "%s", it->u + 5); render_tray(0); if (P.tray.ncols > 1) { int r = first_on(P.tray.cols[1].items, P.tray.cols[1].n); if (r >= 0) { P.tray.c = 1; P.tray.r[1] = r; } } } /* its subtitles: the focus goes over */
