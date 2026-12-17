@@ -1274,9 +1274,10 @@ static void board_enter_k(Board *b) {
   if (b->kind == 1) { feat_fill(b); feat_arm(b); fy_enter(b); /* (the rows are where they stay: nothing lowered or dimmed on arrival) */ } /* arriving on the spotlight: the rows start where they will rest (no slide down after) */
   if (app_splash_done) timer_start(&b->fade, 0.5f); /* every switch to this tab: the rows rise in one after another (row_in) */
   for (int i = 0; i < b->n; i++) { slide_row(&b->rows[i]); tween_set(&b->rows[i].off, b->rows[i].off.to); }
-  tween_set(&b->hostY, 0); b->fastBg = 1; hero_soon(b, 70);
+  if (!app_came_back()) tween_set(&b->hostY, 0); /* (Back from a title: the page stays scrolled where it was) */ b->fastBg = 1; hero_soon(b, 70);
   if (b->kind == 0) LS.snap = 1; /* (the layouts' pages where they stand, never gliding from where they were) */
-  if (b->kind == 0 && hb_layout()) { HB.on = 1; HB.btn = 0; tween_set(&HB.k, 1); } /* OUSWISFLIX: Home opens on its banner */
+  if (b->kind == 0 && hb_layout() && !app_came_back()) { HB.on = 1; HB.btn = 0; tween_set(&HB.k, 1); } /* OUSWISFLIX: Home opens on its banner (Back from a title's page: where it was left, the same row and title) */
+  if (b->kind == 0 && app_came_back()) fprintf(stderr, "[home] back from a title: %s (row %d)\n", HB.on ? "banner" : "rows", b->rowIdx);
 }
 static void board_leave(void) {
   for (int i = 0; i < 2; i++) { Board *b = &boards[i]; if (cur() == b) continue; /* another board: the last title leaves at once (its own will fade in) */
