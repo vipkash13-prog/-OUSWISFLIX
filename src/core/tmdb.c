@@ -316,11 +316,10 @@ int tmdb_builtin(void) { if (!inited) tmdb_init(); return builtin[0] != 0; }
 int tmdb_own_key(void) { drain(); return key[0] && strcmp(key, builtin) != 0; } /* a key the user added from the phone is the one in use */
 unsigned tmdb_generation(void) { drain(); return gen; }
 int tmdb_wanted(const char *id) { drain(); return key[0] && strcmp(i18n_lang(), "en") && (is_imdb(id) || is_tmdbid(id)); }
-/* OUSWISFLIX: the words to show: TMDB's in the app's language, else the addon's; in Arabic, never English words (none rather than English) */
+/* OUSWISFLIX: the words to show: TMDB's in the app's language, else the addon's own (English when that is all there is) */
 const char *tmdb_words(const TmdbLoc *L, const char *fallback) {
   if (L && L->overview && L->overview[0]) return L->overview;
   if (!fallback) return "";
-  if (!strncmp(i18n_lang(), "ar", 2)) { int ar = 0, lat = 0; for (const unsigned char *q = (const unsigned char *)fallback; *q; q++) { if (*q >= 0xd8 && *q <= 0xdb && (q[1] & 0xc0) == 0x80) { ar = 1; break; } if ((*q | 32) >= 'a' && (*q | 32) <= 'z') lat = 1; } if (!ar && lat) return ""; }
   return fallback;
 }
 static Ent *ask(const char *type, const char *id, int light) {
