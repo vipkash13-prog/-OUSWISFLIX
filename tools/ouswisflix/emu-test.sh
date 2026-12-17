@@ -58,14 +58,18 @@ swalk() { # tag
   key DPAD_DOWN 1.5; shot "$t-40-series-controls"
   key DPAD_DOWN 1.5; shot "$t-41-series-bar"
   key DPAD_RIGHT 1; key DPAD_RIGHT 1.5; shot "$t-42-series-seek"
-  key DPAD_CENTER 2; key DPAD_DOWN 1.5; shot "$t-43-series-words"
-  # the episodes row in the player, then the More info card: its round buttons over the words (Up), along them, Down back, Back closes it
-  key DPAD_CENTER 3; shot "$t-45-series-episodes"; key BACK 1.5
-  adb logcat -c; key "$fw" 1.2; key DPAD_CENTER 2; shot "$t-46-series-info-card"
-  key DPAD_UP 1.2; shot "$t-47-series-info-buttons"; key "$fw" 1.2; shot "$t-48-series-info-next"; key DPAD_DOWN 1; key BACK 1.5; shot "$t-49-series-info-closed"
-  local ic; ic=$(adb logcat -d | grep -o '\[player\] info card: [a-z]*' | awk '{printf "%s ", $4}')
-  echo "$t: More info card: $ic"
-  case "$ic" in "open buttons "*closed\ ) ;; *) echo "error: $t: the More info card should open, take Up to its buttons and close on Back (got: $ic)"; fail=1;; esac
+  key DPAD_CENTER 2; key DPAD_DOWN 1.5
+  local w=0; for i in 1 2; do adb logcat -d | grep -q '\[player\] focus: words' && { w=1; break; }; key DPAD_DOWN 1.5; done   # (a key lost while the pause comes in: once more)
+  shot "$t-43-series-words"
+  if [ "$w" = 1 ]; then
+    # the episodes row in the player, then the More info card: its round buttons over the words (Up), along them, Down back, Back closes it
+    key DPAD_CENTER 3; shot "$t-45-series-episodes"; key BACK 1.5
+    key "$fw" 1.2; key DPAD_CENTER 2; shot "$t-46-series-info-card"
+    key DPAD_UP 1.2; shot "$t-47-series-info-buttons"; key "$fw" 1.2; shot "$t-48-series-info-next"; key DPAD_DOWN 1; key BACK 1.5; shot "$t-49-series-info-closed"
+    local ic; ic=$(adb logcat -d | grep -o '\[player\] info card: [a-z]*' | awk '{printf "%s ", $4}')
+    echo "$t: More info card: $ic"
+    case "$ic" in "open buttons "*closed\ ) ;; *) echo "error: $t: the More info card should open, take Up to its buttons and close on Back (got: $ic)"; fail=1;; esac
+  else echo "error: $t: in the series the focus did not reach the words under the bar (Episodes, More info)"; fail=1; fi
   key BACK 1; sleep 8; key DPAD_RIGHT 1.5; shot "$t-44-series-hidden-seek"   # the controls gone: Left / Right seek at once
   if alive; then echo "$t: the app is running after the series"; else echo "error: $t: the app is not running after the series"; fail=1; fi
   adb logcat -d > "$OUT/$t-series-logcat.txt" 2>/dev/null; grep -E "\[player\]" "$OUT/$t-series-logcat.txt" | tail -12 | cut -c1-200
