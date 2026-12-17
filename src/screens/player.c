@@ -1789,8 +1789,12 @@ static void tray_data(void) {
         else for (int i = 0; i < an; i++) { x = col_add(c3, 4); const char *ln = lang_name(ts[i].lang); if (*ln) snprintf(x->lb, 200, "%s", ln); else if (ts[i].lang[0] && strcmp(ts[i].lang, "und")) snprintf(x->lb, 200, "%s", ts[i].lang); else { char k[8]; snprintf(k, sizeof k, "%d", i + 1); snprintf(x->lb, 200, "%s %s", T("Audio"), k); }
           if (ts[i].name[0] && strcmp(ts[i].name, x->lb)) snprintf(x->sub, 120, "%s", ts[i].name); x->i = ts[i].idx; x->on = ts[i].idx == sel; snprintf(x->u, 1024, "aud:%d", ts[i].idx); }
         if (!an) { x = col_add(c3, 0); snprintf(x->lb, 200, "%s", T("None")); }
-        snprintf(c4->title, 64, "%s", T("Subtitle appearance")); x = col_add(c4, 4); x->tool = 1; snprintf(x->lb, 200, "%s", T("Size")); snprintf(x->vl, 48, "%d%%", SUB_SIZES[size_idx()]); snprintf(x->u, 1024, "styletab");
-        x = col_add(c4, 4); x->tool = 1; snprintf(x->lb, 200, "%s", T("Colour and background")); snprintf(x->u, 1024, "styletab"); }
+        snprintf(c4->title, 64, "%s", T("Subtitle appearance")); /* OUSWISFLIX: as a streaming service's: the sizes, then the backgrounds, each picked at once; the rest (colour, font, place) under More options */
+        { static const int SZ[3] = { 1, 2, 4 }; static const char *SZN[3] = { "Small", "Medium", "Large" }; int si = size_idx();
+          for (int q = 0; q < 3; q++) { x = col_add(c4, 4); snprintf(x->lb, 200, "%s", T(SZN[q])); x->on = si == SZ[q]; snprintf(x->u, 1024, "subsz:%d", SZ[q]); } }
+        { static const int BG[3] = { 0, 2, 1 }; static const char *BGN[3] = { "No background", "See-through background", "Dark background" }; int bi = bg_idx();
+          for (int q = 0; q < 3; q++) { x = col_add(c4, 4); snprintf(x->lb, 200, "%s", T(BGN[q])); x->on = bi == BG[q]; snprintf(x->u, 1024, "subbg:%d", BG[q]); } }
+        x = col_add(c4, 4); x->tool = 1; snprintf(x->lb, 200, "%s", T("More options")); snprintf(x->u, 1024, "styletab"); }
     } else {
       /* the addons' tab: their languages (the one you read first, then by name), and the chosen language's subtitles
          from every addon, each with its addon's name */
@@ -1823,6 +1827,7 @@ static void tray_data(void) {
       { int onAdx = sub_row(2, P.adx, P.nAdx); /* the addons' subtitles too, in the same card (their tab is not shown with the cards) */
         for (int i = 0; i < P.nAdx; i++) { const SubEntry *e = &P.adx[i]; TItem *y = col_add(c1, 4); sub_tag_url(e->url, y->tag, sizeof y->tag); if (e->label[0]) snprintf(y->lb, 200, "%s", e->label); else snprintf(y->lb, 200, "%s", T(e->name));
           tag_forced(y->lb, 200, e->forced); snprintf(y->sub, 120, "%s", e->addon); y->on = i == onAdx; y->spin = y->on && SL.wait; y->ls = 2; y->i = i; snprintf(y->u, 1024, "%s", e->url); } }
+      for (int i = 0; i + 1 < c1->n; i++) if (!strcmp(c1->items[i].u, "off")) { TItem off = c1->items[i]; memmove(&c1->items[i], &c1->items[i + 1], (c1->n - 1 - i) * sizeof(TItem)); c1->items[c1->n - 1] = off; break; } /* OUSWISFLIX: Subtitles off at the end of the list, as a streaming service's */
       snprintf(c1->title, 64, "%s", T("Subtitles")); P.tray.ncols = 3; } /* (the lists alone, or the style and the delay; the studio's tab one column) */
     if (styleTab || P.isTrailer) {
     { int ek = -1; if (!strncmp(P.curSub, "emb:", 4)) { int en = atoi(P.curSub + 4); for (int i = 0; i < P.nEmb && i < 16; i++) if (P.emb[i].idx == en) ek = i; }
@@ -1940,6 +1945,9 @@ static void tray_tab(int to);
 static void choose(TItem *it) {
   if (!it || it->grey) return; /* (greyed: these subtitles can't take it; the line under says why) */
   if (it->k == 4 && P.tray.kind == 4) {
+    if (!strncmp(it->u, "subsz:", 6) || !strncmp(it->u, "subbg:", 6)) { int v = atoi(it->u + 6); /* OUSWISFLIX: the subtitles' look, picked from its card */
+      if (it->u[3] == 's') { char b[4]; snprintf(b, sizeof b, "%d", v); store_set("subtitleSize", b); } else if (v >= 0 && v < 3) store_set("subsBgStyle", SUB_BGS[v]);
+      fprintf(stderr, "[player] subtitles look: %s\n", it->u); render_tray(0); return; }
     if (!strncmp(it->u, "conva:", 6)) { int ord = atoi(it->u + 6); P.autoAudDone = 1; /* OUSWISFLIX: the sound converted here: another of the file's tracks, converted from the same moment (as the audio list does) */
       { MkvAudio ma[16]; int m = mkv_audio_tracks(mkv, ma, 16); if (ord >= 0 && ord < m) show_pref_aud(ma[ord].lang, NULL); }
       if (P.dts.conv == 2 && ord != P.dts.convOrd && ord >= 0) { P.dts.convOrd = ord; P.dts.conv = 1; P.dts.convAt = video_time(); P.dts.convT0 = now_();
@@ -3319,7 +3327,8 @@ static void info_card(float a, float bottom) {
   float wx = tx + tw + 32, ww = cx + cw - pad - wx, wy = cy + pad; float WX = rtl ? IX(wx, ww) + ww : wx; int AL = rtl ? ALIGN_RIGHT : ALIGN_LEFT;
   char se[300] = ""; if (P.episode > 0) { char sa[8], sb[8]; snprintf(sa, sizeof sa, "%d", P.season); snprintf(sb, sizeof sb, "%d", P.episode);
     if (P.season >= 0) snprintf(se, sizeof se, "%s", T2(P.epTitle[0] ? "Season {s} Episode {e}: " : "Season {s} Episode {e}", "s", sa, "e", sb)); else snprintf(se, sizeof se, "%s", T1(P.epTitle[0] ? "Episode {e}: " : "Episode {e}", "e", sb));
-    if (P.epTitle[0]) { size_t l = strlen(se); snprintf(se + l, sizeof se - l, "%s", P.epTitle); } }
+    { const char *et = P.epTitle; const TmdbLoc *Le = P.isTrailer ? NULL : tmdb_loc(P.type, P.id, 0); const char *en = NULL, *eo = NULL; if (Le && tmdb_episode(Le, P.season, P.episode, &en, &eo) && en && *en) et = en;
+      if (et[0]) { size_t l = strlen(se); snprintf(se + l, sizeof se - l, "%s", et); } } }
   else snprintf(se, sizeof se, "%s", pnm);
   text_draw_wrapped(se, WX, wy, ww, 1, 30, 700, WHITE_A(255), 0, AL, 38); wy += 46;
   char mt[160] = ""; { const char *rt = js_str(P.meta, "runtime", ""); int h = 0, m = 0; const char *hp = strchr(rt, 'h');
@@ -3329,7 +3338,13 @@ static void info_card(float a, float bottom) {
     const char *pt[3] = { P.year, ln, "" }; char ag[8] = ""; if (P.pg.age > 0) { snprintf(ag, sizeof ag, "%d+", P.pg.age); pt[2] = ag; }
     for (int i = 0; i < 3; i++) { if (!pt[i][0]) continue; size_t l = strlen(mt); snprintf(mt + l, sizeof mt - l, "%s%s", mt[0] ? "  \xc2\xb7  " : "", pt[i]); } }
   if (mt[0]) { text_draw(mt, WX, wy, 24, 600, WHITE_A(170), 0, ww, AL); wy += 40; }
-  const char *ds = ev ? js_str(ev, "overview", js_str(ev, "description", "")) : ""; if (!*ds) ds = js_str(P.meta, "description", "");
+  const char *ds = ""; /* the story in the app's language (TMDB), then the addon's own words */
+  if (!P.isTrailer) { const TmdbLoc *Lf = tmdb_loc(P.type, P.id, P.episode > 0 ? 0 : 1);
+    if (Lf && P.episode > 0) { const char *en = NULL, *eo = NULL; if (tmdb_episode(Lf, P.season, P.episode, &en, &eo) && eo && *eo) ds = eo; }
+    if (!*ds && Lf && P.episode <= 0 && Lf->overview && *Lf->overview) ds = Lf->overview; }
+  if (!*ds && ev) ds = js_str(ev, "overview", js_str(ev, "description", ""));
+  if (!*ds) { const TmdbLoc *Ls = P.isTrailer ? NULL : tmdb_loc(P.type, P.id, 1); if (Ls && Ls->overview && *Ls->overview) ds = Ls->overview; }
+  if (!*ds) ds = js_str(P.meta, "description", "");
   if (*ds) { int nl = (int)((cy + ch - pad - wy) / 36); if (nl < 1) nl = 1; if (nl > 5) nl = 5; text_draw_wrapped(ds, WX, wy, ww, nl, 25, 400, WHITE_A(225), 0, AL, 36); }
   #undef IX
   gfx_opacity_pop();
@@ -3668,7 +3683,7 @@ static void nfx_draw_cards(void) {
   for (int c = 0; c < 3; c++) { TCol *col = &P.tray.cols[c]; int cur = P.tray.zone == 2 && c == P.tray.c && !P.tray.onBtn;
     float x = rtl ? SB_W - 72 - (c + 1) * CW - c * G : 72 + c * (CW + G), TX = rtl ? x + CW - 24 : x + 24, EX = rtl ? x + 24 : x + CW - 24;
     /* what is chosen: the ticked row's name, else the first setting's value */
-    char val[200] = ""; for (int i = 0; i < col->n; i++) if (col->items[i].k == 4 && item_on(&col->items[i])) { snprintf(val, sizeof val, "%s", col->items[i].lb); break; }
+    char val[200] = ""; for (int i = 0; i < col->n; i++) if (col->items[i].k == 4 && item_on(&col->items[i])) { size_t l = strlen(val); snprintf(val + l, sizeof val - l, "%s%s", l ? T(", ") : "", col->items[i].lb); if (c != 2) break; } /* (the look: its size and its background) */
     if (!val[0]) for (int i = 0; i < col->n; i++) if (col->items[i].k == 4 && col->items[i].vl[0]) { snprintf(val, sizeof val, "%s: %s", col->items[i].lb, col->items[i].vl); break; }
     if (!cur) { float h = HD + 58 + 18, y = yb - h;
       gfx_rrect(x, y, CW, h, 18, RGBA(24, 24, 24, 235)); gfx_ring(x, y, CW, h, 18, 2, WHITE_A(110));
@@ -3691,10 +3706,19 @@ static void nfx_draw_cards(void) {
       uint32_t fg = f ? RGB(17, 17, 17) : WHITE_A(235), fg2 = f ? RGBA(17, 17, 17, 170) : WHITE_A(150);
       float right = 0; if (item_on(it)) { icon_draw("check", rtl ? x + 24 : x + CW - 24 - 24, ry + RH / 2 - 12, 24, fg); right = 34; }
       if (it->vl[0]) { text_draw(it->vl, rtl ? EX + right : EX - right, ry + (RH - text_line_height(21)) / 2, 21, 700, fg2, 0, 0, AR); right += text_width(it->vl, 21, 700, 0) + 14; }
+      if (!strncmp(it->u, "subsz:", 6) || !strncmp(it->u, "subbg:", 6)) { /* OUSWISFLIX: a small "Aa" showing the size or the background */
+        int sz = it->u[3] == 's', v = atoi(it->u + 6), apx = sz ? (v == 1 ? 18 : v == 2 ? 23 : 30) : 22; float aw = 50, ah = 38, ax = rtl ? x + 24 + right : x + CW - 24 - right - aw, ay = ry + (RH - ah) / 2;
+        if (!sz && v == 1) gfx_rrect(ax, ay, aw, ah, 6, BLACK_A(255)); else if (!sz && v == 2) gfx_rrect(ax, ay, aw, ah, 6, BLACK_A(150)); else gfx_ring(ax, ay, aw, ah, 6, 1.5f, f ? RGBA(17, 17, 17, 120) : WHITE_A(90));
+        text_draw("Aa", ax + aw / 2, ay + (ah - text_line_height(apx)) / 2, apx, 700, (!sz && v) ? WHITE_A(255) : fg, 0, 0, ALIGN_CENTER); right += aw + 14; }
       float mw = CW - 48 - right;
       if (it->sub[0]) { text_draw(it->lb, TX, ry + 9, 22, 700, fg, 0, mw, AL); text_draw(it->sub, TX, ry + 9 + text_line_height(22) + 1, 17, 500, fg2, 0, mw, AL); }
       else text_draw(it->lb, TX, ry + (RH - L22) / 2, 22, 700, fg, 0, mw, AL); }
     }
+  if (P.tray.zone == 2 && P.tray.c == 2 && !P.tray.onBtn) { /* OUSWISFLIX: the look's card open: a line in that look at the top, as a streaming service's */
+    const SubStyle *st = sub_style(); int px = st->px; const char *t = T("Subtitles will look like this"); float tw = text_width(t, px, subw(), 0), lh = px * 1.35f, y = 96;
+    if (st->bo > 0) gfx_rrect(SB_W / 2 - tw / 2 - 16, y - 2, tw + 32, lh + 4, 8, BLACK_A((int)(st->bo * 255)));
+    text_flags_on(0); for (int d = 0; d < 8; d++) { static const float ox[8] = { -2, 2, 0, 0, -1, 1, -1, 1 }, oy[8] = { 0, 0, -2, 2, -1, 1, 1, -1 }; text_draw(t, SB_W / 2 + ox[d], y + oy[d] + (lh - text_line_height(px)) / 2, px, subw(), st->ol, 0, 0, ALIGN_CENTER); } text_flags_on(1);
+    text_draw(t, SB_W / 2, y + (lh - text_line_height(px)) / 2, px, subw(), st->col, 0, 0, ALIGN_CENTER); }
   PG.tray = 1; PG.x = 72; PG.y = SB_H - 600; PG.w = SB_W - 144; PG.h = 600;
   gfx_opacity_pop(); }
 static void draw_tray(void) {
