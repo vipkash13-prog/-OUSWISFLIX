@@ -166,6 +166,15 @@ vwalk() { # tag
   shot "$t-81-reviews-button"
   key DPAD_CENTER 10; shot "$t-82-reviews"
   key DPAD_DOWN 3; shot "$t-83-reviews-down"
+  # the tabs (All, TMDB, Trakt) and the seasons run from the reading start: in Arabic, Left goes to the next one on the left, Right comes back
+  local mv; key DPAD_LEFT 2; mv=$(adb logcat -d | grep -oE "\[reviews\] (tab|season): [0-9]+" | tail -1)
+  if [ -z "$mv" ]; then key DPAD_DOWN 2; key DPAD_LEFT 2; mv=$(adb logcat -d | grep -oE "\[reviews\] (tab|season): [0-9]+" | tail -1); fi
+  shot "$t-83b-reviews-left"
+  if [ -n "$mv" ]; then key DPAD_RIGHT 2; local back; back=$(adb logcat -d | grep -oE "\[reviews\] (tab|season): [0-9]+" | tail -1); shot "$t-83c-reviews-right"
+    echo "$t: reviews arrows: left -> ${mv#\[reviews\] } / right -> ${back#\[reviews\] }"
+    [ "${mv##* }" = 1 ] || { echo "error: $t: Left on the reviews' first tab did not go to the next one"; fail=1; }
+    [ "${back##* }" = 0 ] || { echo "error: $t: Right did not come back to the first tab"; fail=1; }
+  else echo "$t: reviews arrows: no tabs or seasons to move along (no comments came)"; fi
   key BACK 3; shot "$t-84-reviews-back"
   key BACK 4; shot "$t-85-back-home"
   local lg; lg=$(adb logcat -d)

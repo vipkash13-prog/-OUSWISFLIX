@@ -180,5 +180,12 @@
  "Top rated movies": "أفلام الأعلى تقييماً",
  "Top rated series": "مسلسلات الأعلى تقييماً",
  "Coming Soon": "يُعرض قريباً",
- "Coming {d}": "يُعرض يوم {d}"
+ "Coming {d}": "يُعرض يوم {d}",
+ "TMDB key": "مفتاح TMDB",
+ "Your own TMDB key is in use. OK to change it from your phone": "مفتاحك الخاص من TMDB هو المستخدم. اضغط OK لتغييره من هاتفك",
+ "The app’s own TMDB key is in use. OK to add yours from your phone": "يعمل الآن بمفتاح التطبيق. اضغط OK لإضافة مفتاح TMDB الخاص بك من هاتفك",
+ "Remove your TMDB key": "إزالة مفتاحك من TMDB",
+ "Back to the app’s own key": "يرجع التطبيق لمفتاحه الخاص",
+ "Your TMDB key is in use": "صار مفتاحك من TMDB هو المستخدم",
+ "Back to the app’s own TMDB key": "رجع التطبيق لمفتاح TMDB الخاص به"
 }

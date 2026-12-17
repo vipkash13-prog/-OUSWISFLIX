@@ -1589,7 +1589,7 @@ static void filt_list_draw(Board *b) {
 static int filt_key(Board *b, int k) { /* the strip's own keys; 0: as any row */
   Row *r = &b->rows[b->rowIdx];
   if (FL.open) {
-    if (k == K_RIGHT || k == K_LEFT) { int d = app_mirror_key(k) == K_RIGHT ? 1 : -1, n = filt_chips(); /* along the open line; before its first choice, the pill itself; past either end, the next pill */
+    if (k == K_RIGHT || k == K_LEFT) { int d = k == K_RIGHT ? 1 : -1, n = filt_chips(); /* (keys come mirrored already) along the open line; before its first choice, the pill itself; past either end, the next pill */
       FL.restAt = app_now();
       if (FL.idx + d >= 0 && FL.idx + d < FL.n) FL.idx += d;
       else if (d < 0 && FL.idx == 0) FL.idx = -1;
@@ -1601,7 +1601,7 @@ static int filt_key(Board *b, int k) { /* the strip's own keys; 0: as any row */
     else if (k == K_BACK || k == K_UP || k == K_DOWN) { filt_close(); }
     return 1; }
   int n = filt_chips();
-  if (k == K_RIGHT || k == K_LEFT) { int d = app_mirror_key(k) == K_RIGHT ? 1 : -1; if (r->col + d < 0 || r->col + d >= n) nudge_start(&r->nudge, k); else { r->col += d; sound_focus(); } return 1; }
+  if (k == K_RIGHT || k == K_LEFT) { int d = k == K_RIGHT ? 1 : -1; /* (keys come mirrored already) */ if (r->col + d < 0 || r->col + d >= n) nudge_start(&r->nudge, k); else { r->col += d; sound_focus(); } return 1; }
   if (k == K_OK) { filt_open(r->col); return 1; }
   return 0;
 }
@@ -2651,7 +2651,7 @@ static int arr_key(Board *b, int k) {
     else nudge_start(&b->nudge, k);
     return 1; }
   if (k == K_UP || k == K_DOWN) { int d = k == K_DOWN ? 1 : -1, n = first_visible_row(b, b->rowIdx + d, d); if (n >= 0) { uf_carry(b, b->rowIdx, n); b->rowIdx = n; arr_sync(b); hero_soon(b, hs_ms(b)); sound_play(SND_FOCUS); } else nudge_start(&b->nudge, k); } /* (from row to row, as on Home) */
-  else if (k == (app_rtl() ? K_LEFT : K_RIGHT)) { HomeSlot *sl = &ED.sl[ED.ai]; char key[80]; snprintf(key, sizeof key, "%s", sl->key); sl->hidden = !sl->hidden; int hid = sl->hidden; if (ED.ai < MAXROWS + 3) ED.hidAt[ED.ai] = app_now(); arr_save(); arr_reflow(b, key); app_edit_kick(hid ? -1 : 1, 0.75f); sound_play(SND_TOGGLE); } /* (Right: hidden or shown at once, where it stands) */
+  else if (k == K_RIGHT) { /* (keys come mirrored already: toward the panel, as the hint shows) */ HomeSlot *sl = &ED.sl[ED.ai]; char key[80]; snprintf(key, sizeof key, "%s", sl->key); sl->hidden = !sl->hidden; int hid = sl->hidden; if (ED.ai < MAXROWS + 3) ED.hidAt[ED.ai] = app_now(); arr_save(); arr_reflow(b, key); app_edit_kick(hid ? -1 : 1, 0.75f); sound_play(SND_TOGGLE); } /* (Right: hidden or shown at once, where it stands) */
   else if (k == K_OK) { ed_pick(); sound_play(SND_HOLD); }
   else if (k == K_BACK) { arr_leave(b); sound_play(SND_TAB); }
   return 1; }

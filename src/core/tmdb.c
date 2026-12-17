@@ -309,6 +309,7 @@ int tmdb_call_any(const char *path, char *url, size_t ucap, char *hdr, size_t hc
 int tmdb_call(const char *path, char *url, size_t ucap, char *hdr, size_t hcap) { drain(); if (!key[0] || !apiBase[0]) return 0; call_url(path, key, url, ucap, hdr, hcap); return 1; }
 void tmdb_key_clear(void) { remove(keyPath); snprintf(key, sizeof key, "%s", builtin); resetReq = 1; }
 int tmdb_builtin(void) { if (!inited) tmdb_init(); return builtin[0] != 0; }
+int tmdb_own_key(void) { drain(); return key[0] && strcmp(key, builtin) != 0; } /* a key the user added from the phone is the one in use */
 unsigned tmdb_generation(void) { drain(); return gen; }
 int tmdb_wanted(const char *id) { drain(); return key[0] && strcmp(i18n_lang(), "en") && is_imdb(id); }
 static Ent *ask(const char *type, const char *id, int light) {

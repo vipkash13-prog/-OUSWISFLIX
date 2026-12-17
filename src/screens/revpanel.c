@@ -147,14 +147,14 @@ static int key(int k) {
     if ((k == K_LEFT || k == K_RIGHT) && R.optIdx == b0) nudge_start(&R.nudge, k); else if (k == K_LEFT || k == K_RIGHT) sound_focus();
     return 1; }
   if (R.zone == 2) {
-    if (k == K_LEFT || k == K_RIGHT) { int d = (k == K_RIGHT) != app_rtl() ? 1 : -1, s = R.sel + d; if (s >= 0 && s <= R.ns) select_sel(s); else nudge_start(&R.nudge, k); } /* (each step shows that one's reviews) */
+    if (k == K_LEFT || k == K_RIGHT) { int d = k == K_RIGHT ? 1 : -1, s = R.sel + d; /* (keys come mirrored already: the next one is the way the arrow points) */ if (s >= 0 && s <= R.ns) { select_sel(s); fprintf(stderr, "[reviews] season: %d\n", s); } else nudge_start(&R.nudge, k); } /* (each step shows that one's reviews) */
     else if (k == K_OK) nudge_start(&R.nudge, k);
     else if (R.page && k == K_DOWN) { if (R.rv->nc) { R.zone = 3; sound_focus(); } else if (key_card()) { R.zone = 1; sound_focus(); } else nudge_start(&R.nudge, k); }
     else if (R.page && k == K_UP) { R.zone = 0; sound_focus(); }
     else if (k == K_DOWN) { R.zone = 0; sound_focus(); } else nudge_start(&R.nudge, k);
     return 1; }
   if (R.zone == 3) { /* the tabs */
-    if (k == K_LEFT || k == K_RIGHT) { int rtl = app_rtl(), d = (k == K_RIGHT) != rtl ? 1 : -1, t = R.tab + d; if (t >= 0 && t < R.ntab) tab_go(t); else nudge_start(&R.nudge, k); }
+    if (k == K_LEFT || k == K_RIGHT) { int d = k == K_RIGHT ? 1 : -1, t = R.tab + d; /* (keys come mirrored already: the next tab is the way the arrow points) */ if (t >= 0 && t < R.ntab) { tab_go(t); fprintf(stderr, "[reviews] tab: %d\n", t); } else nudge_start(&R.nudge, k); }
     else if (k == K_UP) { R.zone = R.page && R.stackSeason ? 2 : 0; sound_focus(); } else if (k == K_DOWN || k == K_OK) { if (R.nvis) { R.zone = 1; R.cIdx = 0; sound_focus(); } else nudge_start(&R.nudge, k); } else nudge_start(&R.nudge, k);
     return 1; }
   if (!R.rv->nc) { if (k == K_UP) { R.zone = 0; sound_focus(); } else if (k == K_OK && key_card()) qrcard_show_trakt(NULL, NULL); else nudge_start(&R.nudge, k); return 1; }
