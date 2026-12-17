@@ -183,7 +183,7 @@ static void btn_label_now(int kind, char *out, size_t cap, const char **icon) {
     case B_TRAILER: *icon = "trailer"; snprintf(out, cap, "%s", T("Trailer")); break;
     case B_SIMILAR: *icon = "similar"; snprintf(out, cap, "%s", T("More Titles Like This")); break;
     case B_MARK: { int m = taste_mark(ID()); *icon = taste_mark_icon(m); snprintf(out, cap, "%s", taste_mark_name(m)); break; } /* Love, Like, Not for me, or none yet */
-    case B_REVIEWS: *icon = "reviews"; snprintf(out, cap, "%s", T("Reviews")); break;
+    case B_REVIEWS: *icon = "reviews"; snprintf(out, cap, "%s", T("Ratings and reviews")); break; /* OUSWISFLIX: Trakt's and TMDB's ratings and reviews, their own section in the page */
     case B_COLL: { char nb[16]; snprintf(nb, sizeof nb, "%d", D.collN); *icon = "collection"; snprintf(out, cap, "%s · %s", D.collName[0] ? D.collName : T("Collection"), nb); break; } /* its name and how many films */
     case B_LIB: { int on = lib_has(ID()); *icon = on ? "check" : "plus"; snprintf(out, cap, "%s", T(on ? "In My List" : "Add to My List")); break; }
     default: { int w = watched_now(); *icon = w ? "eyeOff" : "eye"; snprintf(out, cap, "%s", T(w ? "Mark as unwatched" : "Mark as watched")); }
@@ -215,10 +215,11 @@ static void make_btns(void) {
   kinds[n++] = B_PLAY; /* always: the best stream on, it plays it (held: all of them); off, it opens the list */
   /* OUSWISFLIX: as a streaming service's title page on a television: one list, top to bottom */
   if (is_series()) kinds[n++] = B_EPISODES;
+  if (imdb_of(im, sizeof im)[0]) kinds[n++] = B_REVIEWS; /* OUSWISFLIX: the ratings and reviews, every film and series: OK raises them into the page, apart from the rest */
   kinds[n++] = B_SIMILAR; kinds[n++] = B_AUDIO; kinds[n++] = B_LIB; kinds[n++] = B_INFO;
   if (trailer_available(D.meta, ID())) kinds[n++] = B_TRAILER; /* (kept: its trailer) */
   if (D.collKey[0] && D.collN >= 2) kinds[n++] = B_COLL; /* (kept: its collection) */
-  kinds[n++] = B_EYE; /* (kept: Mark as watched) */ (void)im;
+  kinds[n++] = B_EYE; /* (kept: Mark as watched) */
   int same = n == D.nbtn; for (int i = 0; same && i < n; i++) same = D.btn[i].kind == kinds[i];
   if (!same) { /* the buttons change (a trailer or the reviews became known): laid out again in place */
     for (int i = 0; i < n; i++) { Btn *b = &D.btn[i]; int keep = i < D.nbtn ? 1 : 0; float x = keep ? b->x.v : (i ? D.btn[i - 1].x.v + BD + BG : 0); memset(b, 0, sizeof *b); b->kind = kinds[i]; qt_set(&b->x, x); }
@@ -233,7 +234,10 @@ static void toggle_watched_all(void) { /* the whole title: the rules are lib_set
 }
 /* reviews: the panel, grown out of the button (for a series, with a switch between the show and the season in view) */
 static void show_reviews(void) { if (revpanel_page_k() > 0) { revpanel_page_close(); return; } /* (in them already: Reviews again scrolls back up) */ char im[32]; if (!imdb_of(im, sizeof im)[0]) { toast(T("No reviews for this title"), 2600, NULL); return; } Item it = meta_item(); int sl[40], n = 0; for (int i = 0; i < D.nseasons && n < 40; i++) if (D.seasons[i].n > 0) sl[n++] = D.seasons[i].n; revpanel_seasons(sl, n); /* the whole series first, then each season */
-  D.pageZone = 0; revpanel_show_page(&it); } /* (it slides the page down into them, as Down does) */
+  /* OUSWISFLIX: a box of their own over the page, grown out of the focused row (Trakt's score and its spread, the
+     comments, every source's score), apart from the page's other parts; Back folds it back into the row */
+  int rtl = app_rtl(); float LW = (SB_W - 96) * 0.4f, bx = rtl ? SB_W - 48 - LW : 48, by = D.btnsY0 + D.btnsY.v + D.btnIdx * VROW;
+  fprintf(stderr, "[detail] reviews page: %s\n", im); revpanel_from_button(); revpanel_show(&it, n > 0, bx, by, LW, VROW - 10, (VROW - 10) / 2); } /* (it slides the page down into them, as Down does) */
 /* in an episode's reviews the Watched button is that episode's: its words, icon and width */
 static int eye_ep(const char **lbl, const char **icon, float *w) {
   Item ep; if (!revpanel_page_episode(&ep)) return 0; int on = lib_is_marked_watched(&ep);
@@ -590,7 +594,7 @@ static int key_in(int k) {
       else { fpill_press(&D.pill); if (D.btnIdx < D.nbtn) btn_act(D.btn[D.btnIdx].kind); } }
     else if (k == K_LEFT || k == K_RIGHT) { nudge_btn(k); return 1; }
     else if (k == K_BACK) return 0;
-    if ((k == K_UP || k == K_DOWN) && D.btnIdx == b0 && D.zone == 0) nudge_btn(k); else if (D.btnIdx != b0) sound_focus();
+    if ((k == K_UP || k == K_DOWN) && D.btnIdx == b0 && D.zone == 0) nudge_btn(k); else if (D.btnIdx != b0) { sound_focus(); if (D.btnIdx < D.nbtn && D.btn[D.btnIdx].kind == B_REVIEWS) fprintf(stderr, "[detail] button: reviews\n"); }
     paint(); return 1; }
   if (D.zone == 5) { int m0 = D.mkSel; /* the three marks: Not for me, Like, Love (Left / Right, OK sets or takes it away) */
     if (k == K_RIGHT && D.mkSel < 3) D.mkSel++; else if (k == K_LEFT && D.mkSel > 1) D.mkSel--;

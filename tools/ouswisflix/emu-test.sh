@@ -155,6 +155,29 @@ gwalk() { # tag
   if alive; then echo "$t: the app is running after the genres"; else echo "error: $t: the app is not running after the genres"; fail=1; fi
 }
 
+# a title's ratings and reviews: their own button in the page's list, OK raises them into the page (the score, its
+# spread and the comments, as Settings > Keys shows them), Down through them, Back lets them down, Back again home
+vwalk() { # tag
+  local t="$1"
+  start
+  key DPAD_DOWN; key DPAD_RIGHT; key DPAD_RIGHT; key DPAD_DOWN; key DPAD_DOWN
+  key DPAD_CENTER 8; shot "$t-80-detail"
+  local i; for i in 1 2 3; do key DPAD_DOWN 1.5; adb logcat -d | grep -q "\[detail\] button: reviews" && break; done
+  shot "$t-81-reviews-button"
+  key DPAD_CENTER 10; shot "$t-82-reviews"
+  key DPAD_DOWN 3; shot "$t-83-reviews-down"
+  key BACK 3; shot "$t-84-reviews-back"
+  key BACK 4; shot "$t-85-back-home"
+  local lg; lg=$(adb logcat -d)
+  local fb rp; fb=$(echo "$lg" | grep -c "\[detail\] button: reviews"); rp=$(echo "$lg" | grep -o "reviews page: tt[0-9]*" | head -1)
+  echo "$t: reviews button reached: $fb / opened: ${rp:-none}"
+  [ "$fb" -ge 1 ] || { echo "error: $t: the title page has no ratings and reviews button"; fail=1; }
+  [ -n "$rp" ] || { echo "error: $t: OK on the ratings and reviews button did not open them"; fail=1; }
+  echo "$lg" > "$OUT/$t-reviews-logcat.txt"
+  if echo "$lg" | grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash with the reviews"; fail=1; fi
+  if alive; then echo "$t: the app is running after the reviews"; else echo "error: $t: the app is not running after the reviews"; fail=1; fi
+}
+
 adb wait-for-device
 adb shell getprop ro.product.cpu.abilist
 adb install -r -g "$APK" || { echo "error: install failed"; exit 1; }
@@ -167,6 +190,6 @@ start; walk en; pwalk en
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar
+start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar
 
 exit $fail
