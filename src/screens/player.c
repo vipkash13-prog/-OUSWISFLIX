@@ -1857,13 +1857,7 @@ static void tray_data(void) {
             free(c1->items); c1->items = nw; c1->n = nn; nw = NULL; }
           free(ky); free(nw); } }
       snprintf(c1->title, 64, "%s", T("Subtitles")); P.tray.ncols = 3;
-      if (P.st.url[0] || P.st.addon[0]) { /* OUSWISFLIX: the source and its quality: a fourth card (the one playing, and every source) */
-        TCol *c5 = &P.tray.cols[3]; snprintf(c5->title, 64, "%s", T("Source and quality")); char inf[1600]; best_stream_info(&P.st, inf, sizeof inf); const char *rs = best_res_of(inf);
-        BestFacts bf; memset(&bf, 0, sizeof bf); best_facts(&P.st, NULL, -1, 0, &bf); const char *an = P.st.addon[0] ? P.st.addon : P.st.name;
-        x = col_add(c5, 4); if (rs && *rs) snprintf(x->lb, 200, "%s  \xc2\xb7  %.120s", rs, an); else snprintf(x->lb, 200, "%.150s", *an ? an : T("This source"));
-        snprintf(x->sub, 120, "%.118s", bf.facts[0] ? bf.facts : bf.meta); x->on = 1; snprintf(x->u, 1024, "srccur");
-        x = col_add(c5, 4); x->tool = 1; snprintf(x->lb, 200, "%s", T("All sources")); snprintf(x->u, 1024, "srcall");
-        P.tray.ncols = 4; } } /* (the lists alone, or the style and the delay; the studio's tab one column) */
+      } /* (the lists alone, or the style and the delay; the studio's tab one column) */
     if (styleTab || P.isTrailer) {
     { int ek = -1; if (!strncmp(P.curSub, "emb:", 4)) { int en = atoi(P.curSub + 4); for (int i = 0; i < P.nEmb && i < 16; i++) if (P.emb[i].idx == en) ek = i; }
       if ((ek >= 0 && embKind[ek] == 2) || (!strncmp(P.curSub, "ext:", 4) && extAss)) { /* a SubStation track on: Styled or Plain, switched here (the Player studio's switch, at hand) */
@@ -1993,8 +1987,6 @@ static void choose(TItem *it) {
     if (it->tool && (!strcmp(it->u, "suball") || !strcmp(it->u, "suball:back"))) { subAll = !strcmp(it->u, "suball"); render_tray(0); /* OUSWISFLIX: every language, or the short list again */
       TCol *c1 = &P.tray.cols[0]; P.tray.c = 0; P.tray.r[0] = first_on(c1->items, c1->n); if (!subAll) for (int i = 0; i < c1->n; i++) if (!strcmp(c1->items[i].u, "suball")) P.tray.r[0] = i;
       fprintf(stderr, "[player] subtitles: %s\n", subAll ? "all languages" : "short list"); return; }
-    if (!strcmp(it->u, "srccur")) { close_tray(); return; } /* (the source playing: nothing to change) */
-    if (it->tool && !strcmp(it->u, "srcall")) { fprintf(stderr, "[player] subtitles window: all sources\n"); close_tray(); open_tray(2); return; } /* OUSWISFLIX: every source, from the window */
     if (it->tool && !strcmp(it->u, "styletab")) { tray_tab(P.tray.ntabs - 1 - STUDIO_TAB); return; } /* (the subtitles' look: its own tab) */
     if (!strncmp(it->u, "lang:", 5)) { snprintf(P.subLang, sizeof P.subLang, "%s", it->u + 5); render_tray(0); if (P.tray.ncols > 1) { int r = first_on(P.tray.cols[1].items, P.tray.cols[1].n); if (r >= 0) { P.tray.c = 1; P.tray.r[1] = r; } } } /* its subtitles: the focus goes over */
     else if (it->tool && !strcmp(it->u, "assstyle")) { int on = strcmp(store_get("subsAssStyle", "styled"), "plain") != 0; store_set("subsAssStyle", on ? "plain" : "styled"); sound_play(SND_TOGGLE); fprintf(stderr, "[subs] styled %s (the tray)\n", on ? "off" : "on"); refresh_tray(4); } /* (ass_sync takes it on the next frame: styled tried again, the lines kept as read) */
