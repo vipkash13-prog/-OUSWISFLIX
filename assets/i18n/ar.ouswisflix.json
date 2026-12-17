@@ -178,11 +178,11 @@
  "Dark background": "خلفية داكنة",
  "More options": "خيارات أكثر",
  "Subtitles will look like this": "ستظهر الترجمة بهذا الشكل",
-  "All languages ({n})": "جميع اللغات ({n})",
-  "All languages": "جميع اللغات",
-  "Source and quality": "المصدر والجودة",
-  "All sources": "كل المصادر",
-  "This source": "هذا المصدر",
+ "All languages ({n})": "جميع اللغات ({n})",
+ "All languages": "جميع اللغات",
+ "Source and quality": "المصدر والجودة",
+ "All sources": "كل المصادر",
+ "This source": "هذا المصدر",
  "Colour and background": "اللون والخلفية",
  "In the file": "في الملف",
  "Off": "إيقاف التشغيل",
@@ -201,5 +201,10 @@
  "Remove your TMDB key": "إزالة مفتاحك من TMDB",
  "Back to the app’s own key": "يرجع التطبيق لمفتاحه الخاص",
  "Your TMDB key is in use": "صار مفتاحك من TMDB هو المستخدم",
- "Back to the app’s own TMDB key": "رجع التطبيق لمفتاح TMDB الخاص به"
+ "Back to the app’s own TMDB key": "رجع التطبيق لمفتاح TMDB الخاص به",
+ "Hold OK on any title (or use + Library) to add it here.": "اضغط مطولاً على زر الموافقة فوق أي عمل (أو استخدم «+ المكتبة») لإضافته هنا.",
+ "OK shows a code for your phone; later, Settings › Keys": "زر الموافقة يعرض رمزاً لهاتفك، ولاحقاً من الإعدادات › المفاتيح",
+ "People’s comments come with a Trakt id": "تعليقات الناس تحتاج معرّف تراكت",
+ "Spoiler  ·  OK shows it": "حرق للأحداث  ·  زر الموافقة يُظهره",
+ "Trakt": "تراكت"
 }

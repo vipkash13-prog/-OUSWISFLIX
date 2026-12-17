@@ -1398,17 +1398,19 @@ static void board_tick(float dt) {
 /* the art a card shows: the translated poster when there is one (a card near the cursor holds its English poster
    back for up to 0.7 s while the translation is on its way) */
 /* OUSWISFLIX: a textless poster's logo in the app's language, over its foot (card_art chose that poster) */
+static int tl_use(const TmdbLoc *L) { return L->textless && L->textless[0] && (L->nfx || (!(L->poster && L->poster[0]) && L->logo && L->logo[0])); } /* the textless poster: a streaming service's title (its posters carry its name), or no poster in the language but a logo */
 static void card_logo(const Item *it, float x, float y, float cw, float ch) {
   if (!tmdb_wanted(it->id)) return; const TmdbLoc *L = tmdb_loc(it->type, it->id, 1);
-  if (!L || (L->poster && L->poster[0]) || !L->textless || !L->textless[0] || !L->logo || !L->logo[0]) return;
+  if (!L || !tl_use(L) || !L->logo || !L->logo[0]) return;
   float lw, lh; GLuint t; if (!logo_fit(L->logo, cw * 0.84f, ch * 0.24f, &lw, &lh, &t)) return;
   gfx_rrect_v(x, y + ch * 0.5f, cw, ch * 0.5f, CARD_R, BLACK_A(0), BLACK_A(150));
   gfx_image(t, x + (cw - lw) / 2, y + ch - lh - ch * 0.07f, lw, lh, 0, WHITE_A(255), 0, 0, 1, 1); }
 static const char *card_art(Row *r, const Item *it, int near, char *buf, size_t cap, int *hold, int *final) {
   *hold = 0; *final = 1; if (land(r) || !tmdb_wanted(it->id)) return NULL;
   const TmdbLoc *L = tmdb_loc(it->type, it->id, 1);
+  if (L && tl_use(L) && !WIDE(r)) { snprintf(buf, cap, "%s", L->textless); char *p = strstr(buf, "/t/p/w500/"); if (p) memcpy(p, "/t/p/w342/", 10); return buf; }
   if (L && L->poster && L->poster[0]) { snprintf(buf, cap, "%s", L->poster); char *p = strstr(buf, "/t/p/w500/"); if (p) memcpy(p, "/t/p/w342/", 10); return buf; }
-  if (L && L->textless && L->textless[0] && L->logo && L->logo[0] && !WIDE(r)) { snprintf(buf, cap, "%s", L->textless); char *p = strstr(buf, "/t/p/w500/"); if (p) memcpy(p, "/t/p/w342/", 10); return buf; } /* OUSWISFLIX: a textless poster, its logo in the language drawn over it (card_logo) */
+  if (0) { snprintf(buf, cap, "%s", L->textless); char *p = strstr(buf, "/t/p/w500/"); if (p) memcpy(p, "/t/p/w342/", 10); return buf; } /* OUSWISFLIX: a textless poster, its logo in the language drawn over it (card_logo) */
   if (!L) *final = 0; /* nothing known yet (or nothing at all): asked again each frame, as before */
   if (near && !L && app_now() - r->locAt < TMDB_WAIT_CARD && tmdb_state(it->type, it->id, 1) == TMDB_PENDING) *hold = 1;
   return NULL;

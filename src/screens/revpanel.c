@@ -12,6 +12,7 @@
 #include "core/json.h"
 #include "core/hit.h"
 #include "core/trakt.h"
+#include "core/tmdb.h"
 #include "core/trailer.h"
 #include "ui/qrcard.h"
 #include "ui/gfx.h"
@@ -190,13 +191,15 @@ static void layout(void) {
     char gen[120] = ""; const cJSON *gs = js_arr(m, "genres"); if (gs) { int k = 0; const cJSON *g; cJSON_ArrayForEach(g, gs) { if (k >= 3 || !cJSON_IsString(g)) break; size_t l = strlen(gen); snprintf(gen + l, sizeof gen - l, "%s%s", k ? T(", ") : "", T(g->valuestring)); k++; } }
     snprintf(R.info, sizeof R.info, "%s%s%s%s%s", rel, *rel && *rt ? "  \xc2\xb7  " : "", rt, (*rel || *rt) && *gen ? "  \xc2\xb7  " : "", gen);
     snprintf(R.syn, sizeof R.syn, "%s", js_str(m, "description", R.it.description)); R.spost[0] = 0;
+    { const TmdbLoc *L = tmdb_wanted(R.it.id) ? tmdb_loc(R.it.type, R.it.id, 0) : NULL; if (L && L->overview && L->overview[0]) snprintf(R.syn, sizeof R.syn, "%s", L->overview); if (L && L->name && L->name[0]) snprintf(R.title, sizeof R.title, "%s", L->name); } /* OUSWISFLIX: the words and the name in the app's language when TMDB has them */
     if (R.sel > 0) { int sn = R.seasonList[R.sel - 1], ne = 0, yr = 0; const cJSON *v; /* a season: its words, its episodes and year, its poster */
       cJSON_ArrayForEach(v, js_arr(m, "videos")) if ((int)js_num(v, "season", -1) == sn) { ne++; const char *r = js_str(v, "released", js_str(v, "firstAired", "")); int y = atoi(r); if (y > 1900 && (!yr || y < yr)) yr = y; }
       char ns[12], es[12], ys[12]; snprintf(ns, sizeof ns, "%d", sn); snprintf(es, sizeof es, "%d", ne); snprintf(ys, sizeof ys, "%d", yr);
       snprintf(R.info, sizeof R.info, "%s%s%s%s%s", T1("Season {n}", "n", ns), ne ? "  \xc2\xb7  " : "", ne ? T1("{n} episodes", "n", es) : "", yr ? "  \xc2\xb7  " : "", yr ? ys : "");
       if (R.rv->overview[0]) snprintf(R.syn, sizeof R.syn, "%s", R.rv->overview); snprintf(R.spost, sizeof R.spost, "%s", R.rv->poster); }
     Item it = R.it; if (m) { sb_fill_item(&it, m, R.it.type); } char u[512]; sb_bg_mid(&it, u, sizeof u); snprintf(R.still, sizeof R.still, "%s", u); /* (the page's backdrop: its decoded copy is reused) */ }
-  if (!is_ep()) { const char *ll = js_str(m, "locLogo", NULL); Item it = R.it; if (m) sb_fill_item(&it, m, R.it.type); char lu[512]; sb_logo_of(&it, lu, sizeof lu); snprintf(R.logo, sizeof R.logo, "%s", ll && *ll ? ll : lu); } else R.logo[0] = 0; /* the title page's own logo (its cached copy) */
+  if (!is_ep()) { const char *ll = js_str(m, "locLogo", NULL); Item it = R.it; if (m) sb_fill_item(&it, m, R.it.type); char lu[512]; sb_logo_of(&it, lu, sizeof lu); snprintf(R.logo, sizeof R.logo, "%s", ll && *ll ? ll : lu);
+    const TmdbLoc *L = tmdb_wanted(R.it.id) ? tmdb_loc(R.it.type, R.it.id, 0) : NULL; if (L && L->logo && L->logo[0]) snprintf(R.logo, sizeof R.logo, "%s", L->logo); else if (L && L->name && L->name[0] && !(ll && *ll)) R.logo[0] = 0; } else R.logo[0] = 0; /* (OUSWISFLIX: no logo in the language but a name in it: the name, as the title page) */ /* the title page's own logo (its cached copy) */
   R.logoOn = R.layLogo = R.logo[0] && !img_failed(R.logo);
   R.ttlN = R.logoOn ? 0 : text_wrap_count(R.title, LW, 2, 34, 700, 0);
   /* the synopsis: four lines, or all that fits under the still when opened */
@@ -351,7 +354,7 @@ float revpanel_draw_comment(float x, float y, float w, const RevComment *c, int 
   { char f[96] = ""; char n[16]; if (c->likes > 0) { snprintf(n, sizeof n, "%d", c->likes); snprintf(f, sizeof f, "%s", c->likes == 1 ? T("1 like") : T1("{n} likes", "n", n)); }
     if (c->replies > 0) { snprintf(n, sizeof n, "%d", c->replies); size_t l = strlen(f); snprintf(f + l, sizeof f - l, "%s%s", l ? "  \xc2\xb7  " : "", c->replies == 1 ? T("1 reply") : T1("{n} replies", "n", n)); }
     float fy = by + lines * CM_LH + 10, bh = text_line_height(20) - 4, bw = badge_w(bh, c->from); revpanel_badge(tx, fy + 2, bh, c->from, 0.8f, rtl); /* where it was written */
-    text_draw(f[0] ? f : c->from, rtl ? tx - bw - 10 : tx + bw + 10, fy, 20, 500, dim, 0, w - 42 - bw, al); }
+    text_draw(f[0] ? f : T(c->from), rtl ? tx - bw - 10 : tx + bw + 10, fy, 20, 500, dim, 0, w - 42 - bw, al); }
   return h;
 }
 static void draw_left(float x, float top, int rtl) {

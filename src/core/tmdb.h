@@ -14,7 +14,8 @@
 typedef struct { int s, e; const char *name, *overview; } TmdbEp;
 typedef struct {
   const char *name, *overview, *logo, *poster;   /* "" when TMDB has none in the app's language */
-  const char *textless; int newEp, newSeason;    /* OUSWISFLIX: a textless poster (no poster in the language, a logo in it); a new episode this week; a new season on its way */
+  const char *textless; int newEp, newSeason, nfx;  /* (nfx: made by a streaming service whose name its posters carry) */
+    /* OUSWISFLIX: a textless poster (no poster in the language, a logo in it); a new episode this week; a new season on its way */
   const char *genres[8]; int ngenres;             /* TMDB's genre names, in the app's language */
   int light;                                      /* a row's lookup: no episode list (the page asks again) */
   const TmdbEp *eps; int neps;                    /* sorted by season, episode; TMDB's stand-in names left out */
