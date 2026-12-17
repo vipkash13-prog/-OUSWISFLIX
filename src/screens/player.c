@@ -2127,7 +2127,7 @@ static void act(const char *id) {
 }
 static void back(void) {
   if (P.closing) return;
-  if (P.mode == 2) { tray_back(); return; }
+  if (P.mode == 2) { if (nfx_cards() && P.tray.zone == 2 && P.tray.c == 0 && subAll) { tray_key(K_BACK); return; } tray_back(); return; } /* OUSWISFLIX: Back from every language: the short list */
   if (P.mode == 4) { dly_close(); if (!P.isTrailer) { subTab = (P.nSubAddons > 0 || P.nAdx > 0) ? 2 : 1; open_tray(4); P.tray.zone = 2; P.tray.c = 1; TCol *c = &P.tray.cols[1]; for (int i = 0; i < c->n; i++) if (!strcmp(c->items[i].u, "dlyopen")) P.tray.r[1] = i; } return; } /* Back: the tray again, on Adjust */
   if (P.mode == 5) { int k = P.styK; pos_close(); if (!P.isTrailer) style_back(k); return; } /* Back: the tray again, on that style */
   if (P.mode == 6) { if (!hub_back()) { hub_close(); P.mode = 0; } return; }
