@@ -10,6 +10,10 @@ PKG=io.ouswis.flix; ACT=app.stremioorigin.tv.MainActivity
 fail=0
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "picture: $1"; }
 key() { adb shell input keyevent "$1"; sleep "${2:-1.2}"; }
+# the player's controls hide 5 s after the last key while the film plays, and a slow emulator can pass that while it
+# takes a picture: Play (MEDIA_PLAY) brings them back as they were (the same focus) and changes nothing else (it
+# plays on), so each step after a picture starts with the controls up; it moves no focus and logs nothing
+wake() { adb shell input keyevent MEDIA_PLAY; sleep 0.4; }
 alive() { adb shell pidof "$PKG" >/dev/null 2>&1; }
 start() { # lang
   adb shell am force-stop "$PKG"; adb logcat -c
@@ -61,9 +65,9 @@ swalk() { # tag
   adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_PLAY=https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4;SB_PLAY_TITLE=Sample;SB_PLAY_TYPE=series;SB_PLAY_ID=tt0903747;SB_PLAY_VID=tt0903747:1:2'"
   sleep 40
   key DPAD_DOWN 1.5; shot "$t-40-series-controls"
-  key DPAD_DOWN 1.5; shot "$t-41-series-bar"
-  key DPAD_RIGHT 1; key DPAD_RIGHT 1.5; shot "$t-42-series-seek"
-  key DPAD_CENTER 2; key DPAD_DOWN 1.5
+  wake; key DPAD_DOWN 1.5; shot "$t-41-series-bar"
+  wake; key DPAD_RIGHT 1; key DPAD_RIGHT 1.5; shot "$t-42-series-seek"
+  wake; key DPAD_CENTER 2; key DPAD_DOWN 1.5   # (OK here pauses the film: no wake after it, Play would play it again)
   local w=0; for i in 1 2; do adb logcat -d | grep -q '\[player\] focus: words' && { w=1; break; }; key DPAD_DOWN 1.5; done   # (a key lost while the pause comes in: once more)
   shot "$t-43-series-words"
   if [ "$w" = 1 ]; then
@@ -89,17 +93,17 @@ pwalk() { # tag
   adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_PLAY=https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4;SB_PLAY_TITLE=Sample'"
   sleep 40
   key DPAD_DOWN 1.5; shot "$t-20-player-controls"
-  key "$fw" 0.8; key "$fw" 0.8; key "$fw" 1.2; shot "$t-21-player-on-subs"
-  key DPAD_CENTER 2.5; shot "$t-22-player-cards"
+  wake; key "$fw" 0.8; key "$fw" 0.8; key "$fw" 1.2; shot "$t-21-player-on-subs"
+  wake; key DPAD_CENTER 2.5; shot "$t-22-player-cards"
   if adb logcat -d | grep -q '\[player\] subtitles list:'; then # a long list: All languages (N) on top
     for i in 1 2 3 4 5 6; do key DPAD_UP 0.6; done; key DPAD_CENTER 1.5; shot "$t-22b-player-all-languages"; key BACK 1.2; fi
   echo "$t: subtitles all languages: $(adb logcat -d | grep -o '\[player\] subtitles: [a-z ]*' | sed 's/.*subtitles: //' | tr '\n' '/')"
   key "$fw" 1.2; shot "$t-23-player-audio-card"
   key "$fw" 1.2; key DPAD_DOWN 1.2; shot "$t-24-player-look-card"
-  key BACK 2; adb logcat -c; key DPAD_DOWN 1.2; shot "$t-25-player-bar"
-  key DPAD_RIGHT 1.5; shot "$t-26-player-seek"   # the bar: Right forward in every language
-  key DPAD_DOWN 1.5; shot "$t-27-player-words"
-  key DPAD_UP 1.2; shot "$t-28-player-bar-again"; key DPAD_UP 1.2; shot "$t-29-player-icons"
+  key BACK 2; adb logcat -c; wake; key DPAD_DOWN 1.2; shot "$t-25-player-bar"
+  wake; key DPAD_RIGHT 1.5; shot "$t-26-player-seek"   # the bar: Right forward in every language
+  wake; key DPAD_DOWN 1.5; shot "$t-27-player-words"
+  wake; key DPAD_UP 1.2; shot "$t-28-player-bar-again"; wake; key DPAD_UP 1.2; shot "$t-29-player-icons"
   local fs; fs=$(adb logcat -d | grep -o '\[player\] focus: [a-z]*' | awk '{printf "%s ", $3}')
   echo "$t: player Up / Down moves: $fs"
   [ "$fs" = "bar words bar icons " ] || { echo "error: $t: in the player Up / Down should go icons > bar > words and back (got: $fs)"; fail=1; }
