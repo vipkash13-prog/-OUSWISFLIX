@@ -1,6 +1,21 @@
 #!/usr/bin/env bash
 # فحص قاعدة بيانات الأفلام: هل المفتاح موجود، وهل للأعمال اسم ووصف وشعار بالعربي. لا يطبع المفتاح أبداً.
 set -u
+# مفتاح «جيميناي» للترجمة: موجود؟ مقبول؟ وترجمة جملة قصيرة. لا يُطبع المفتاح أبداً.
+if [ -n "${GEMINI_API_KEY:-}" ]; then
+  echo "مفتاح جيميناي: موجود (طوله ${#GEMINI_API_KEY} حرف، لا يُطبع)"
+  st=$(curl -s -m 20 -o /dev/null -w '%{http_code}' -H "x-goog-api-key: $GEMINI_API_KEY" "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1")
+  echo "• جيميناي يقبل المفتاح: $([ "$st" = 200 ] && echo نعم || echo "لا (الرد $st)")"
+  for m in gemini-2.5-flash-lite gemini-2.0-flash gemini-flash-latest gemini-2.5-flash; do
+    st=$(curl -s -m 40 -o /tmp/gm.json -w '%{http_code}' -H "x-goog-api-key: $GEMINI_API_KEY" -H 'Content-Type: application/json' \
+      -d '{"contents":[{"parts":[{"text":"Translate into natural Modern Standard Arabic, reply with the translation only:\n\nA retired detective returns for one last case."}]}],"generationConfig":{"temperature":0.2}}' \
+      "https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent")
+    echo "• ترجمة تجريبية بالنموذج $m: الرد $st — $(python3 -c 'import json
+try: d=json.load(open("/tmp/gm.json")); print(d["candidates"][0]["content"]["parts"][0]["text"].strip()[:120])
+except Exception: print("")')"
+    [ "$st" = 200 ] && break
+  done; rm -f /tmp/gm.json
+else echo "مفتاح جيميناي: غير موجود في هذا البناء"; fi
 # مفتاح «فان آرت»: موجود؟ مقبول؟ وكم شعار عربي لأعمال معروفة. لا يُطبع المفتاح أبداً.
 if [ -n "${FANART_API_KEY:-}" ]; then
   echo "مفتاح فان آرت: موجود (طوله ${#FANART_API_KEY} حرف، لا يُطبع)"

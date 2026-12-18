@@ -38,6 +38,7 @@
 #include "core/hit.h"
 #include "core/tmdb.h"
 #include "core/fanart.h"
+#include "core/mtrans.h"
 #include "core/trakt.h"
 #include "screens/revpanel.h"
 #include "ui/qrcard.h"
@@ -157,7 +158,7 @@ static int addon_opts(void) {
 }
 /* the user's own keys, added from the phone: TMDB (titles and descriptions in the app's language, its reviews) and
    Trakt (ratings, their spread, people's comments); Language points here */
-static int tmdbOn, tmdbOwn, traktOn, fanartOwn; /* (OUSWISFLIX fanartOwn: a Fanart.tv key added from the phone is in use) */
+static int tmdbOn, tmdbOwn, traktOn, fanartOwn, gemOwn; /* (OUSWISFLIX fanartOwn: a Fanart.tv key added from the phone is in use) */
 /* Language's page is the list itself: every language a row in its own words (Auto with the TV's), the one in use
    ticked, OK on one switches to it (the app redrawn in it, in the same place); Titles and descriptions last when the
    build has no TMDB key of its own */
@@ -183,6 +184,10 @@ static int keys_opts(void) {
   fanartOwn = fanart_own_key(); int fb = fanart_builtin();
   set_act(&keyS[n++], "__fanart", "Fanart.tv key", fanartOwn ? "Your own Fanart.tv key is in use. OK to change it from your phone" : fb ? "The app\xe2\x80\x99s own Fanart.tv key is in use. OK to add yours from your phone" : "No key. OK to add a Fanart.tv key from your phone");
   if (fanartOwn) set_act(&keyS[n++], "__fanartOff", "Remove your Fanart.tv key", fb ? "Back to the app\xe2\x80\x99s own key" : "Logos and backdrops from TMDB alone");
+  /* OUSWISFLIX: the translations (Gemini) of the words no source has in Arabic */
+  gemOwn = mtrans_own_key(); int gb = mtrans_builtin();
+  set_act(&keyS[n++], "__gemini", "Translation key", gemOwn ? "Your own Gemini key is in use. OK to change it from your phone" : gb ? "The app\xe2\x80\x99s own Gemini key is in use. OK to add yours from your phone" : "No key: short words only, by MyMemory. OK to add a Gemini key from your phone");
+  if (gemOwn) set_act(&keyS[n++], "__geminiOff", "Remove your Gemini key", gb ? "Back to the app\xe2\x80\x99s own key" : "Short words only, by MyMemory");
   return n;
 }
 /* Trakt: connect this TV with a code, then a switch for what you watch and a way out */
@@ -215,6 +220,7 @@ static void trakt_code_ready(int ok, void *ud) {
 }
 static void relang(void) { for (int i = 0; i < ncat; i++) if (cats[i].opts == langS) { cats[i].n = lang_opts(); if (S.cat == i && S.idx >= cats[i].n) S.idx = cats[i].n - 1; } for (int i = 0; i < ncat; i++) if (cats[i].opts == keyS) { cats[i].n = keys_opts(); if (S.cat == i && S.idx >= cats[i].n) S.idx = cats[i].n - 1; } S.dirty = 1; }
 static void on_tmdb_card(int on, void *ud) { (void)ud; int own = tmdb_own_key(), was = tmdbOwn; if (on == tmdbOn && own == was) return; relang(); if (own && !was && tmdb_builtin()) toast(T("Your TMDB key is in use"), 2000, NULL); else if (on) toast(T("Titles and descriptions in your language"), 2000, NULL); }
+static void on_gemini_card(int on, void *ud) { (void)ud; (void)on; if (mtrans_own_key() == gemOwn) return; relang(); toast(T("Your Gemini key is in use"), 2000, NULL); }
 static void on_fanart_card(int on, void *ud) { (void)ud; (void)on; int own = fanart_own_key(), was = fanartOwn; if (own == was) return; relang(); tmdb_relookup(); toast(T("Your Fanart.tv key is in use"), 2000, NULL); }
 static void on_trakt_card(int on, void *ud) { (void)ud; if (on == traktOn) return; relang(); if (on) toast(T("Ratings and comments now come from Trakt too"), 2000, NULL); }
 /* About: the update rows (as the update stands now) and Share logs */
@@ -607,6 +613,8 @@ static int key(int k) {
     if (op->action && !strncmp(op->k, "__lang:", 7)) { set_val(&langOpt, op->k + 7, 0); return 1; } /* a language: at once */
     if (op->action) { if (!strcmp(op->k, "__tmdb")) { qrcard_show_tmdb(on_tmdb_card, NULL); return 1; }
       if (!strcmp(op->k, "__tmdbOff")) { tmdb_key_clear(); relang(); toast(tmdb_builtin() ? T("Back to the app\xe2\x80\x99s own TMDB key") : T("Titles and descriptions in English"), 2000, NULL); return 1; }
+      if (!strcmp(op->k, "__gemini")) { qrcard_show_gemini(on_gemini_card, NULL); return 1; }
+      if (!strcmp(op->k, "__geminiOff")) { mtrans_key_clear(); relang(); toast(mtrans_builtin() ? T("Back to the app\xe2\x80\x99s own Gemini key") : T("The Gemini key is gone"), 2000, NULL); return 1; }
       if (!strcmp(op->k, "__fanart")) { qrcard_show_fanart(on_fanart_card, NULL); return 1; }
       if (!strcmp(op->k, "__fanartOff")) { fanart_key_clear(); relang(); tmdb_relookup(); toast(fanart_builtin() ? T("Back to the app\xe2\x80\x99s own Fanart.tv key") : T("The Fanart.tv key is gone"), 2000, NULL); return 1; }
       if (!strcmp(op->k, "__trakt")) { qrcard_show_trakt(on_trakt_card, NULL); return 1; }

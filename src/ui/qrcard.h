@@ -27,6 +27,7 @@ void qrcard_close(void);
 void qrcard_show_tmdb(void (*onClose)(int hasKey, void *ud), void *ud);
 /* Settings > Keys > Ratings and reviews: the Trakt client id page */
 void qrcard_show_trakt(void (*onClose)(int hasKey, void *ud), void *ud);
+void qrcard_show_gemini(void (*onClose)(int hasKey, void *ud), void *ud); /* OUSWISFLIX: Gemini's key, from the phone */
 void qrcard_show_fanart(void (*onClose)(int hasKey, void *ud), void *ud); /* OUSWISFLIX: the Fanart.tv key, from the phone */
 /* Settings > Playback > Torrent server: its page (this device only) */
 void qrcard_show_tserver(void (*onClose)(void *ud), void *ud);

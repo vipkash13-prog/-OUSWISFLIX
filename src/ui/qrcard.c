@@ -138,6 +138,18 @@ void qrcard_show_fanart(void (*onClose)(int hasKey, void *ud), void *ud) {
   o.onClose = fanart_closed;
   qrcard_show(&o); fa.cb = onClose; fa.ud = ud; fa.gen = fanart_generation();
 }
+/* OUSWISFLIX: Settings > Keys > Translations: Gemini's key page */
+#include "core/mtrans.h"
+static struct { void (*cb)(int, void *); void *ud; unsigned gen; } gm;
+static int gemini_check(void *ud) { (void)ud; return mtrans_generation() != gm.gen; }
+static void gemini_closed(void *ud) { (void)ud; void (*cb)(int, void *) = gm.cb; gm.cb = NULL; if (cb) cb(mtrans_has_key(), gm.ud); }
+void qrcard_show_gemini(void (*onClose)(int hasKey, void *ud), void *ud) {
+  mtrans_init(); char url[600]; httpd_url("/gemini", url, sizeof url);
+  QrCardOpts o; memset(&o, 0, sizeof o);
+  o.title = T("Translation key"); o.sub = T("Scan with your phone and paste your Gemini key from Google AI Studio"); o.url = url;
+  o.check = gemini_check; o.doneTitle = T("Key saved"); o.doneSub = T("Words with no Arabic anywhere are now translated by Gemini"); o.doneHold = 1.6f;
+  o.onClose = gemini_closed; qrcard_show(&o); gm.cb = onClose; gm.ud = ud; gm.gen = mtrans_generation();
+}
 /* Settings > Playback > Torrent server: its page; the card goes once the address is saved */
 #include "core/p2p.h"
 static unsigned tsGen0; static int ts_check(void *ud) { (void)ud; return p2p_server_gen() != tsGen0; }

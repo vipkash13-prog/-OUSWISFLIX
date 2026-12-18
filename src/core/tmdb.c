@@ -3,6 +3,7 @@
 #include "core/tmdb.h"
 #include "core/httpd.h"
 #include "core/fanart.h"
+#include "core/mtrans.h"
 #include "core/store.h"
 #include "core/i18n.h"
 #include "core/app.h"
@@ -330,7 +331,7 @@ int tmdb_wanted(const char *id) { drain(); return key[0] && strcmp(i18n_lang(), 
 const char *tmdb_words(const TmdbLoc *L, const char *fallback) {
   if (L && L->overview && L->overview[0]) return L->overview;
   if (!fallback) return "";
-  return fallback;
+  return mtrans_ar(fallback); /* OUSWISFLIX: no Arabic anywhere: machine-translated once, kept on the device (the original until then) */
 }
 static Ent *ask(const char *type, const char *id, int light) {
   if (!tmdb_wanted(id)) return NULL;

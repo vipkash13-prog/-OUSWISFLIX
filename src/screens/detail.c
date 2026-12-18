@@ -14,6 +14,7 @@
 #include "core/json.h"
 #include "core/best.h"
 #include "core/tmdb.h"
+#include "core/mtrans.h"
 #include "core/trailer.h"
 #include "ui/shared.h"
 #include "ui/gfx.h"
@@ -322,7 +323,7 @@ static float names_h_now(void) { int two = 0, role = 0; for (int i = 0; i < D.np
 
 /* ---- what the page draws, made once: again when the details, the library, the language or the minute move ---- */
 /* one episode card's words and picture address, as draw_ep shows them */
-typedef struct { int unrel, w, res, epNum; float tagW; const char *ov; char rel[64], src[512], tag[96], title[300], info[160], ovb[300]; } EpRec;
+typedef struct { int unrel, w, res, epNum; float tagW; const char *ov, *nm; char rel[64], src[512], tag[96], title[300], info[160], ovb[300]; } EpRec;
 static struct {
   int ok; unsigned ver, lv, lg, frame, tv; long mn, mnNow;
   char btnLbl[B_KINDS][64]; const char *btnIcon[B_KINDS]; float btnW[B_KINDS]; int wNow; int mark;   /* the buttons by kind */
@@ -369,7 +370,7 @@ static void ep_make(EpRec *r, int i) {
   r->tag[0] = 0; r->tagW = 0;
   if (r->unrel) { if (r->rel[0]) snprintf(r->tag, sizeof r->tag, "%s", T1("Upcoming · {d}", "d", r->rel)); else snprintf(r->tag, sizeof r->tag, "%s", T("Upcoming")); r->tagW = text_width(r->tag, 22, 600, 0.2f) + 50; } /* (sentence case, on dark glass: see draw_ep) */
   r->res = !strcmp(js_str(v, "id", ""), D.resVid);
-  const char *nm = js_str(v, "name", js_str(v, "title", NULL)); if (nm && *nm) snprintf(r->title, sizeof r->title, "%d. %s", r->epNum, nm); else { char n[16]; snprintf(n, sizeof n, "%d", r->epNum); snprintf(r->title, sizeof r->title, "%d. %s", r->epNum, T1("Episode {n}", "n", n)); }
+  const char *nm = js_str(v, "name", js_str(v, "title", NULL)); r->nm = nm && *nm ? nm : NULL; if (nm && *nm) snprintf(r->title, sizeof r->title, "%d. %s", r->epNum, nm); else { char n[16]; snprintf(n, sizeof n, "%d", r->epNum); snprintf(r->title, sizeof r->title, "%d. %s", r->epNum, T1("Episode {n}", "n", n)); }
   { char rt[32] = ""; int mn = sb_runtime_min(js_str(v, "runtime", "")); if (mn) sb_fmt_runtime(mn, rt, sizeof rt); else snprintf(rt, sizeof rt, "%s", js_str(v, "runtime", "")); snprintf(r->info, sizeof r->info, "%s%s%s", r->rel, r->rel[0] && rt[0] ? "  ·  " : "", rt); }
   r->ov = js_str(v, "overview", js_str(v, "description", ""));
   if (!*r->ov && r->unrel) { if (r->rel[0]) snprintf(r->ovb, sizeof r->ovb, "%s", T1("Expected air date: {d}", "d", r->rel)); else snprintf(r->ovb, sizeof r->ovb, "%s", T("Air date to be announced.")); r->ov = r->ovb; }
@@ -799,13 +800,13 @@ static void draw_ep(int i, float x, float y, int parts) { /* parts: 1 the still 
   else if (r->res && D.resPct > 0.01f && D.resPct < 0.97f) { float bw = TW - 28, pw = bw * D.resPct; gfx_rrect(x + 14, y + TH - 13 - 6, bw, 6, 3, WHITE_A(61)); gfx_rrect(app_rtl() ? x + 14 + bw - pw : x + 14, y + TH - 13 - 6, pw, 6, 3, ACC3); } /* inset and rounded */
   if (!(parts & 2)) return;
   } /* (the still) */
-  const char *title = r->title;
+  const char *title = r->title; char trT[360]; if (r->nm) { const char *tn = mtrans_ar(r->nm); if (tn != r->nm) { snprintf(trT, sizeof trT, "%d. %s", r->epNum, tn); title = trT; } } /* OUSWISFLIX: a name with no Arabic anywhere: translated */
   float ty = y + TH + 18; int al = app_rtl() ? ALIGN_RIGHT : ALIGN_LEFT; float tx = app_rtl() ? x + TW : x;
   int sp2 = hid && spoil_mode() == 2; /* Blur pictures and text: a hidden one's title and story out of focus (ui/spoil: the studio's sample draws the same) */
   if (sp2) spoil_text(title, tx, ty, TW, 1, 31, 700, WHITE_A(255), al, 0); else text_draw(title, tx, ty, 31, 700, w ? ACC2 : WHITE_A(255), 0, TW, al); ty += text_line_height(31) + 5;
   const char *info = r->info;
   if (info[0]) { text_draw(info, tx, ty, 24, 600, WHITE_A(184), 0, TW, al); ty += text_line_height(24); }
-  const char *ov = r->ov;
+  const char *ov = r->ov; if (ov != r->ovb) ov = mtrans_ar(ov);
   if (*ov) { if (sp2) spoil_text(ov, tx, ty + 8 + (34 - text_line_height(25)) / 2, TW, 3, 25, 400, WHITE_A(196), al, 34); else text_draw_wrapped(ov, tx, ty + 8 + (34 - text_line_height(25)) / 2, TW, 3, 25, 400, WHITE_A(196), 0, al, 34); }
 }
 /* best stream on, the focus resting 3 s on an episode: a small glass chip on its still says Down lists all its streams;

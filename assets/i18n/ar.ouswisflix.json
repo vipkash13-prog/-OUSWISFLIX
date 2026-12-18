@@ -222,5 +222,20 @@
  "Logos and backdrops from Fanart.tv": "الشعارات والخلفيات من فان آرت",
  "Paste your Fanart.tv API key. Get one at": "الصق مفتاح فان آرت. تحصل عليه من",
  "Fanart.tv didn’t accept this key.": "فان آرت ما قبل هذا المفتاح.",
- "Scan with your phone and paste your TMDB key. Get one at themoviedb.org": "امسح الرمز بجوالك والصق مفتاح تي إم دي بي. تحصل عليه من موقع تي إم دي بي"
+ "Scan with your phone and paste your TMDB key. Get one at themoviedb.org": "امسح الرمز بجوالك والصق مفتاح تي إم دي بي. تحصل عليه من موقع تي إم دي بي",
+ "Translation key": "مفتاح الترجمة",
+ "Your own Gemini key is in use. OK to change it from your phone": "مفتاحك الخاص من جيميناي هو المستخدم. اضغط زر الموافقة لتغييره من جوالك",
+ "The app’s own Gemini key is in use. OK to add yours from your phone": "يعمل الآن بمفتاح التطبيق. اضغط زر الموافقة لإضافة مفتاح جيميناي الخاص بك من جوالك",
+ "No key: short words only, by MyMemory. OK to add a Gemini key from your phone": "لا يوجد مفتاح: تُترجم الكلمات القصيرة فقط عبر ماي ميموري. اضغط زر الموافقة لإضافة مفتاح جيميناي من جوالك",
+ "Remove your Gemini key": "إزالة مفتاحك من جيميناي",
+ "Short words only, by MyMemory": "الكلمات القصيرة فقط عبر ماي ميموري",
+ "Your Gemini key is in use": "صار مفتاحك من جيميناي هو المستخدم",
+ "Back to the app’s own Gemini key": "رجع التطبيق لمفتاح جيميناي الخاص به",
+ "The Gemini key is gone": "أُزيل مفتاح جيميناي",
+ "Scan with your phone and paste your Gemini key from Google AI Studio": "امسح الرمز بجوالك والصق مفتاح جيميناي من موقع جوجل للذكاء الاصطناعي",
+ "Words with no Arabic anywhere are now translated by Gemini": "الكلام اللي ما له عربي في أي مصدر صار يترجمه جيميناي",
+ "Translations": "الترجمة",
+ "Translations by Gemini": "الترجمة عبر جيميناي",
+ "Paste your Gemini API key from Google AI Studio. Get one at": "الصق مفتاح جيميناي من موقع جوجل للذكاء الاصطناعي. تحصل عليه من",
+ "Gemini didn’t accept this key.": "جيميناي ما قبل هذا المفتاح."
 }
