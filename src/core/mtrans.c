@@ -1,3 +1,6 @@
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
 /* OUSWISFLIX: machine translation into Arabic of the words no source has in Arabic (descriptions, episode names).
    Asked only for what is on screen: mtrans_ar(text) gives the translation once it is in (from the device's store, or
    from the service), else the text itself and the text is queued (the latest asked first). Gemini (Google AI Studio)
@@ -22,13 +25,17 @@
 
 #define NMT 700
 #define GAP 1.3            /* seconds between two requests (the free tier's per-minute limit) */
-#define GAP_GEM 4.2        /* OUSWISFLIX: Gemini's free tier takes about 15 a minute: never past it, so it never rests for minutes */
+#define GAP_GEM 1.5        /* OUSWISFLIX: a model that says enough for now rests alone; the next model takes the texts meanwhile */
 typedef struct { unsigned long long h; int st, tries, noGem; char *src, *dst; double at, retryAt; } Mt; /* st: 0 free, 1 queued, 2 asked, 3 done, 4 failed */
 static Mt tab[NMT];
-static int busy, model; static double nextAt, gemRest, mmRest;
+static int busy, model, curModel; static double nextAt, gemRest, mmRest;
 static char dir[600];
 static const char *const MODELS[] = { "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-flash-latest", "gemini-2.5-flash" };
 #define NMOD ((int)(sizeof MODELS / sizeof *MODELS))
+/* OUSWISFLIX: each model has its own free allowance (by the minute and by the day): one spent rests alone (a minute, or
+   an hour when its day's is spent), and the next model takes the texts meanwhile; never one spent model stopping all */
+static double modRest[8]; static unsigned char modGone[8];
+static int gem_model(double now) { for (int i = 0; i < NMOD; i++) { int k = (model + i) % NMOD; if (!modGone[k] && now >= modRest[k]) return k; } return -1; }
 
 /* ---- the key: the user's own (from the phone, gemini.key) first, else the build's ---- */
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER; static pthread_once_t once = PTHREAD_ONCE_INIT;
@@ -81,17 +88,18 @@ static void failed(Mt *m) { m->tries++; m->st = m->tries < 3 ? 1 : 4; m->retryAt
 unsigned mtrans_arrived(void) { return arrived; }
 static void done(Mt *m, const char *t) { if (!m) return; if (t && *t && has_arabic(t)) { free(m->dst); m->dst = strdup(t); clean(m->dst); m->st = 3; save(m); arrived++; } else failed(m); }
 static void gem_cb(int st, const unsigned char *body, size_t len, void *ud) {
-  (void)len; (void)ud; Mt *m = cur; cur = NULL; busy = 0; if (!m || m->st != 2) return;
+  (void)ud; Mt *m = cur; cur = NULL; busy = 0; if (!m || m->st != 2) return;
   if (st == 200) { cJSON *j = net_json(body); const cJSON *c = cJSON_GetArrayItem(cJSON_GetObjectItem(j, "candidates"), 0); const cJSON *p = cJSON_GetArrayItem(cJSON_GetObjectItem(cJSON_GetObjectItem(c, "content"), "parts"), 0);
     m->noGem = 1; done(m, cJSON_GetStringValue(cJSON_GetObjectItem(p, "text"))); if (m->st == 3) m->noGem = 0; net_json_free(j); return; } /* (no Arabic from it: the next try by MyMemory) */
-  if (st == 404 && model + 1 < NMOD) { model++; m->st = 1; return; }                 /* that model is gone: the next one */
-  if (st == 429 || st == 503 || st == 0) { gemRest = app_now() + (st == 429 ? 65 : 30); m->st = 1; return; } /* the allowance spent, or busy: a rest, MyMemory meanwhile */
+  int cm = curModel; fprintf(stderr, "[mtrans] gemini %s: %d\n", MODELS[cm], st);
+  if (st == 404) { modGone[cm] = 1; model = (cm + 1) % NMOD; m->st = 1; return; }    /* that model is gone: the next one */
+  if (st == 429 || st == 503 || st == 0) { int day = st == 429 && body && len && memmem(body, len, "PerDay", 6); modRest[cm] = app_now() + (day ? 3600 : st == 429 ? 65 : 30); model = (cm + 1) % NMOD; m->st = 1; return; } /* that model's allowance spent, or busy: it rests, the next model meanwhile (then MyMemory) */
   if (st == 400 || st == 401 || st == 403) { gemRest = app_now() + 3600; m->st = 1; return; } /* a key it refuses */
   m->noGem = 1; failed(m);
 }
 static void mm_cb(int st, const unsigned char *body, size_t len, void *ud) {
   (void)len; (void)ud; Mt *m = cur; cur = NULL; busy = 0; if (!m || m->st != 2) return;
-  cJSON *j = st == 200 ? net_json(body) : NULL; int rs = (int)js_num(j, "responseStatus", 0);
+  cJSON *j = st == 200 ? net_json(body) : NULL; int rs = (int)js_num(j, "responseStatus", 0); fprintf(stderr, "[mtrans] mymemory: %d %d\n", st, rs);
   if (rs == 200) done(m, js_str(js_obj(j, "responseData"), "translatedText", ""));
   else { if (st == 429 || rs == 429 || rs == 403) { mmRest = app_now() + 3600; m->st = 1; } else if (st == 0) m->st = 1; else { m->noGem = 0; failed(m); } } /* (its allowance spent: the text waits, never given up) */
   net_json_free(j);
@@ -102,14 +110,15 @@ static void pump(void) {
   Mt *b = NULL; for (int i = 0; i < NMT; i++) if (tab[i].st == 1 && now >= tab[i].retryAt && (!b || tab[i].at > b->at)) b = &tab[i]; /* the latest asked first */
   if (!b) return;
   char k[128]; pthread_mutex_lock(&mu); snprintf(k, sizeof k, "%s", key); pthread_mutex_unlock(&mu);
-  if (k[0] && now >= gemRest && (!b->noGem || strlen(b->src) > 480 || now < mmRest)) {
+  int gm = k[0] && now >= gemRest ? gem_model(now) : -1;
+  if (gm >= 0 && (!b->noGem || strlen(b->src) > 480 || now < mmRest)) {
     cJSON *rq = cJSON_CreateObject(), *cs = cJSON_AddArrayToObject(rq, "contents"), *c = cJSON_CreateObject(), *ps = cJSON_AddArrayToObject(c, "parts"), *p = cJSON_CreateObject(); cJSON_AddItemToArray(cs, c); cJSON_AddItemToArray(ps, p);
     size_t n = strlen(b->src) + 400; char *pr = malloc(n); if (!pr) { cJSON_Delete(rq); return; }
     snprintf(pr, n, "Translate this text from a film and TV catalogue (a description or an episode title) into natural Modern Standard Arabic. Keep people's names, transliterated as Arabic viewers know them. Reply with the Arabic translation only, nothing else.\n\n%s", b->src);
     cJSON_AddStringToObject(p, "text", pr); free(pr);
     cJSON *gc = cJSON_AddObjectToObject(rq, "generationConfig"); cJSON_AddNumberToObject(gc, "temperature", 0.2);
     char *body = cJSON_PrintUnformatted(rq); cJSON_Delete(rq); if (!body) return;
-    char url[300]; snprintf(url, sizeof url, "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", MODELS[model]);
+    char url[300]; snprintf(url, sizeof url, "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", MODELS[gm]); curModel = gm;
     char hd[220]; snprintf(hd, sizeof hd, "x-goog-api-key: %s", k);
     b->st = 2; cur = b; busy = 1; nextAt = now + GAP_GEM; net_post_hdr_t(url, body, "application/json", hd, 30000, gem_cb, NULL); free(body); return; }
   if (now >= mmRest && strlen(b->src) > 480) { b = NULL; for (int i = 0; i < NMT; i++) if (tab[i].st == 1 && now >= tab[i].retryAt && strlen(tab[i].src) <= 480 && (!b || tab[i].at > b->at)) b = &tab[i]; if (!b) return; } /* (a long one waits for Gemini: a short one goes meanwhile) */
