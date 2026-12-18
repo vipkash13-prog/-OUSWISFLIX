@@ -225,7 +225,11 @@ bwalk() { # tag
   adb shell am force-stop "$PKG"; adb logcat -c
   adb shell "run-as $PKG sh -c 'echo \"SB_SKIP_LOGIN=1;SB_HB_EVERY=20\" > files/test.env'" || echo "warning: could not write the test settings"
   adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_HB_EVERY=20'"
-  sleep 30; shot "$t-60-banner-first"; sleep 30; shot "$t-61-banner-next"
+  sleep 30; shot "$t-60-banner-first"   # the banner focused (Home opens on it): it waits
+  n=$(adb logcat -d | grep -c "\[home\] banner: the next title")
+  echo "$t: banner turns while focused: $n"
+  [ "$n" -eq 0 ] || { echo "error: $t: the banner moved while it had the focus"; fail=1; }
+  key DPAD_UP 1.5; sleep 30; shot "$t-61-banner-next"   # the top bar focused, the banner still in view: it turns
   n=$(adb logcat -d | grep -c "\[home\] banner: the next title")
   echo "$t: banner changed on its own: $n"
   [ "$n" -ge 1 ] || { echo "error: $t: the banner did not move to the next title"; fail=1; }

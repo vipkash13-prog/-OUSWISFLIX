@@ -1903,8 +1903,8 @@ static int hb_layout(void) { return style_shown() == LY_UNFOLD && home_edit_avai
    from Home's first rows, a new one every minute with a soft cross-fade; the turn waits while the banner or its buttons
    have the focus; a new title each time Home shows (another than the last one shown, kept across openings); never the
    same title twice in a row */
-static struct { int fresh, hasPrev; double at; Item prev; Tween x; unsigned seed; } HR = { 1, 0, 0, { 0 }, { 0 }, 0 };
-static void hb_fresh(void) { HR.fresh = 1; }
+static struct { int fresh, hasPrev; double at, freshAt; Item prev; Tween x; unsigned seed; } HR = { 1, 0, 0, -100, { 0 }, { 0 }, 0 };
+static void hb_fresh(void) { if (app_now() - HR.freshAt > 3) HR.fresh = 1; } /* (Home made again a few times as it opens: one new title for the showing) */
 static const Item *hb_item(Board *b) {
   double every = getenv("SB_HB_EVERY") ? atof(getenv("SB_HB_EVERY")) : 0; if (every <= 0) every = 60; /* (SB_HB_EVERY: a test build's shorter wait) */
   const Item *cand[32]; int nc = 0, rows = 0;
@@ -1923,7 +1923,8 @@ static const Item *hb_item(Board *b) {
       if (nc > 1 && !strcmp(cand[pick]->id, last)) pick = (pick + 1) % nc; } /* (a new one each time Home shows, never the one just shown) */
     else pick = (cur_i + 1) % nc; /* (the next one: never the same twice in a row) */
     if (strcmp(cand[pick]->id, HB.id)) { if (HB.id[0]) { HR.prev = HB.it; HR.hasPrev = 1; tween_set(&HR.x, 0); tween_to(&HR.x, 1, 1.2f, EASE_CSS_EASE); } else { HR.hasPrev = 0; tween_set(&HR.x, 1); }
-      snprintf(HB.id, sizeof HB.id, "%s", cand[pick]->id); HB.it = *cand[pick]; store_set("hbLast", HB.id); fprintf(stderr, "[home] banner: %s (%d of %d)%s\n", HB.id, pick + 1, nc, HR.fresh ? ", Home shown" : ""); }
+      snprintf(HB.id, sizeof HB.id, "%s", cand[pick]->id); HB.it = *cand[pick]; store_set("hbLast", HB.id); if (HR.fresh) fprintf(stderr, "[home] banner: a new title as Home shows: %s (%d of %d)\n", HB.id, pick + 1, nc); else fprintf(stderr, "[home] banner: the next title (%d of %d)\n", pick + 1, nc); }
+    if (HR.fresh) HR.freshAt = now;
     HR.fresh = 0; HR.at = now; }
   else if (cur_i >= 0) HB.it = *cand[cur_i]; /* (its words as they come) */
   return &HB.it; }
