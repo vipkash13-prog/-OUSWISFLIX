@@ -4,6 +4,7 @@
 #include "core/stremio.h"
 #include "core/scrobble.h"
 #include "core/traktrows.h"
+#include "core/tmdbtop.h"
 #include "core/traktwatch.h"
 #include "core/forcedsubs.h"
 #include "core/net.h"
@@ -192,18 +193,21 @@ static int board_defs(CatalogDef *out, int max, int from) {
 static int ox_home_defs(CatalogDef *out, int max) {
   int n = 0; char yr[24]; { time_t t = time(NULL); struct tm tm; localtime_r(&t, &tm); snprintf(yr, sizeof yr, "genre=%d", tm.tm_year + 1900); }
   static const char *const R[][5] = { /* title, type, path, extra, key */
-    { "Top 10 Today", "movie", CINEMETA "/catalog/movie/top", "", "ox_top10" },
+    { "Top 10 Movies Today", "movie", "TOP:movie", "", "ox_top10" },
     { "Trending Now", "series", CINEMETA "/catalog/series/top", "", "ox_trend" },
     { "New Releases", "movie", CINEMETA "/catalog/movie/year", "YEAR", "ox_new" },
+    { "Top 10 Series Today", "series", "TOP:tv", "", "ox_top10_tv" }, /* (OUSWISFLIX: the three Top 10 apart: films at the top, series in the middle, anime lower) */
     { "Action", "movie", CINEMETA "/catalog/movie/top", "genre=Action", "ox_g_action" },
     { "Comedy", "movie", CINEMETA "/catalog/movie/top", "genre=Comedy", "ox_g_comedy" },
     { "Drama Series", "series", CINEMETA "/catalog/series/top", "genre=Drama", "ox_g_drama_s" },
+    { "Top 10 Anime Today", "series", "TOP:anime", "", "ox_top10_anime" },
     { "Thriller", "movie", CINEMETA "/catalog/movie/top", "genre=Thriller", "ox_g_thriller" },
     { "Animation", "movie", CINEMETA "/catalog/movie/top", "genre=Animation", "ox_g_anim" },
     { "Crime", "movie", CINEMETA "/catalog/movie/top", "genre=Crime", "ox_g_crime" },
     { "Sci-Fi", "movie", CINEMETA "/catalog/movie/top", "genre=Sci-Fi", "ox_g_scifi" },
     { "Horror", "movie", CINEMETA "/catalog/movie/top", "genre=Horror", "ox_g_horror" } };
   for (size_t i = 0; i < sizeof R / sizeof R[0] && n < max; i++) { const char *ex = !strcmp(R[i][3], "YEAR") ? yr : R[i][3];
+    if (!strncmp(R[i][2], "TOP:", 4)) { char tp[64]; tmdbtop_path(R[i][2] + 4, tp, sizeof tp); def_set(&out[n++], R[i][0], R[i][1], tp, NULL, 0, R[i][4]); continue; } /* (OUSWISFLIX: today's list, no paging) */
     def_set(&out[n++], R[i][0], R[i][1], R[i][2], *ex ? ex : NULL, 1, R[i][4]); }
   return n;
 }
@@ -217,7 +221,7 @@ static int ox_type_defs(CatalogDef *out, int max, const char *ty, const char *ge
     if (n < max) def_set(&out[n++], "Popular", ty, top, ex, 1, sr ? "oxs_gp" : "oxm_gp");
     if (n < max) def_set(&out[n++], "Top Rated", ty, rat, ex, 1, sr ? "oxs_gr" : "oxm_gr");
     return n; }
-  if (n < max) def_set(&out[n++], sr ? "Top 10 Series Today" : "Top 10 Movies Today", ty, top, NULL, 1, sr ? "oxs_top10" : "oxm_top10");
+  if (n < max) { char tp[64]; tmdbtop_path(sr ? "tv" : "movie", tp, sizeof tp); def_set(&out[n++], sr ? "Top 10 Series Today" : "Top 10 Movies Today", ty, tp, NULL, 0, sr ? "oxs_top10" : "oxm_top10"); } /* (OUSWISFLIX: today's list, from TMDB) */
   if (n < max) def_set(&out[n++], "New Releases", ty, yrp, yr, 1, sr ? "oxs_new" : "oxm_new");
   if (n < max) def_set(&out[n++], "Top Rated", ty, rat, NULL, 1, sr ? "oxs_rated" : "oxm_rated");
   static const char *const GM[] = { "Action", "Comedy", "Drama", "Thriller", "Animation", "Crime", "Sci-Fi", "Horror", "Romance", "Family", "Documentary" };
@@ -446,7 +450,7 @@ static void on_cat_job(int st, const unsigned char *b, size_t n, void *ud) { (vo
 static void on_cat_cached(int st, const unsigned char *b, size_t n, void *ud) { (void)st; (void)b; (void)n; CatJob *k = ud; CatReq *r = k->r;
   if (k->l) r->cb(k->l, 1, r->ud);
   if (k->age) { free(r->cachedJson); free(r); free(k); return; } /* (younger than the addon's cacheMaxAge: no request) */
-  free(k); big_asked(r->url, 1); if (traktrows_is(r->url)) traktrows_fetch(r->url, on_catalog, r); else net_get(r->url, on_catalog, r); }
+  free(k); big_asked(r->url, 1); if (traktrows_is(r->url)) traktrows_fetch(r->url, on_catalog, r); else if (tmdbtop_is(r->url)) tmdbtop_fetch(r->url, on_catalog, r); else net_get(r->url, on_catalog, r); }
 static void *cat_cached_run(void *a) { plat_thread_background(5); CatJob *k = a; CatReq *r = k->r;
   size_t cl; unsigned char *t = cache_read(r->key, 0, &cl);
   if (t) { cJSON *c = cJSON_Parse((const char *)t); if (cJSON_IsArray(c) && cJSON_GetArraySize(c)) { r->cachedJson = (char *)t; if (!r->force) k->l = list_from_metas(c, r->type, r->n); } else free(t); cJSON_Delete(c); }
@@ -461,6 +465,7 @@ void sb_catalog_url(const char *url, const char *type, int n, void (*cb)(ItemLis
   /* the addon's own cacheMaxAge: a copy younger than that is the answer (no request) */
   if (r->cachedJson) { char hk[620], cp[1200]; snprintf(hk, sizeof hk, "cah:%s", url); size_t hl; unsigned char *h = cache_read(hk, 0, &hl); long age = h ? atol((const char *)h) : 0; free(h);
     if (age > 0 && cache_file(r->key, age, cp, sizeof cp)) { free(r->cachedJson); free(r); return; } }
+  if (tmdbtop_is(url)) { tmdbtop_fetch(url, on_catalog, r); return; } /* (OUSWISFLIX: the daily Top 10 rows, from TMDB's lists of the day) */
   if (traktrows_is(url)) { traktrows_fetch(url, on_catalog, r); return; } /* (Trakt's rows: asked of Trakt with the account's token, answered as an addon would) */
   net_get_timeout(url, 45000, on_catalog, r); /* (an addon that makes its lists on demand, AIOMetadata from TMDB, took more than the 20 s of other calls: the row stayed hidden) */
 }
