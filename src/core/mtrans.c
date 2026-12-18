@@ -26,7 +26,7 @@
 #define NMT 700
 #define GAP 1.3            /* seconds between two requests (the free tier's per-minute limit) */
 #define GAP_GEM 1.5        /* OUSWISFLIX: a model that says enough for now rests alone; the next model takes the texts meanwhile */
-typedef struct { unsigned long long h; int st, tries, noGem; char *src, *dst; double at, retryAt; } Mt; /* st: 0 free, 1 queued, 2 asked, 3 done, 4 failed */
+typedef struct { unsigned long long h; int st, tries, noGem; char *src, *dst; double at, retryAt, qAt; } Mt; /* st: 0 free, 1 queued, 2 asked, 3 done, 4 failed */
 static Mt tab[NMT];
 static int busy, model, curModel; static double nextAt, gemRest, mmRest;
 static char dir[600];
@@ -84,7 +84,7 @@ static void clean(char *s) { /* the answer: no quotes or spaces round it */
 
 static Mt *cur; static unsigned arrived;
 /* OUSWISFLIX: one text that came back without Arabic: asked again in a while (3 tries), never left English for the whole visit */
-static void failed(Mt *m) { m->tries++; m->st = m->tries < 3 ? 1 : 4; m->retryAt = app_now() + 45.0 * m->tries; }
+static void failed(Mt *m) { m->tries++; m->st = m->tries < 3 ? 1 : 4; m->retryAt = app_now() + 45.0 * m->tries; m->qAt = m->retryAt; }
 unsigned mtrans_arrived(void) { return arrived; }
 static void done(Mt *m, const char *t) { if (!m) return; if (t && *t && has_arabic(t)) { free(m->dst); m->dst = strdup(t); clean(m->dst); m->st = 3; save(m); arrived++; } else failed(m); }
 static void gem_cb(int st, const unsigned char *body, size_t len, void *ud) {
@@ -107,7 +107,9 @@ static void mm_cb(int st, const unsigned char *body, size_t len, void *ud) {
 static void urlenc(const char *s, char *o, size_t cap) { size_t k = 0; for (; *s && k + 4 < cap; s++) { unsigned char c = (unsigned char)*s; if (isalnum(c) || c == '-' || c == '.' || c == '_' || c == '~') o[k++] = (char)c; else k += (size_t)snprintf(o + k, cap - k, "%%%02X", c); } o[k] = 0; }
 static void pump(void) {
   double now = app_now(); if (busy || now < nextAt) return;
-  Mt *b = NULL; for (int i = 0; i < NMT; i++) if (tab[i].st == 1 && now >= tab[i].retryAt && (!b || tab[i].at > b->at)) b = &tab[i]; /* the latest asked first */
+  Mt *b = NULL; for (int i = 0; i < NMT; i++) { Mt *m = &tab[i]; if (m->st != 1 || now < m->retryAt) continue; /* the latest asked first */
+    if (!b) { b = m; continue; } int ms = now - m->at < 1.0, bs = now - b->at < 1.0; /* OUSWISFLIX: what is on screen now (asked this second) first, in the order it came: one asked every frame never keeps the others waiting */
+    if (ms != bs ? ms : ms ? m->qAt < b->qAt : m->at > b->at) b = m; }
   if (!b) return;
   char k[128]; pthread_mutex_lock(&mu); snprintf(k, sizeof k, "%s", key); pthread_mutex_unlock(&mu);
   int gm = k[0] && now >= gemRest ? gem_model(now) : -1;
@@ -128,7 +130,6 @@ static void pump(void) {
   /* OUSWISFLIX: nothing can take it now (both resting): it waits for the first that can, never given up for the visit */
 }
 
-void mtrans_pump(void) { if (dir[0]) pump(); }
 const char *mtrans_ar(const char *src) {
   if (!src || !*src || strcmp(i18n_lang(), "ar") || has_arabic(src) || !has_letters(src) || strlen(src) > 4000) return src;
   mtrans_init();
@@ -136,7 +137,7 @@ const char *mtrans_ar(const char *src) {
   for (int i = 0; i < NMT; i++) { Mt *m = &tab[i]; if (!m->st) { if (!fr) fr = m; continue; } if (m->h == h && !strcmp(m->src, src)) { e = m; break; } if (m->st != 2 && (!old || m->at < old->at)) old = m; }
   double now = app_now();
   if (!e) { e = fr ? fr : old; if (!e) return src; free(e->src); free(e->dst); memset(e, 0, sizeof *e); e->h = h; e->src = strdup(src); if (!e->src) return src;
-    char *t = load(e); if (t) { e->dst = t; e->st = 3; } else e->st = 1; }
+    char *t = load(e); if (t) { e->dst = t; e->st = 3; } else { e->st = 1; e->qAt = now; } }
   e->at = now; pump();
   return e->st == 3 && e->dst ? e->dst : src;
 }

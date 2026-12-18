@@ -333,7 +333,7 @@ static struct {
   EpRec *ep; unsigned char *epOk; int nep; const cJSON **eps;             /* the season's episodes, made as they show */
 } DC;
 static void dc_check(void) {
-  mtrans_pump(); /* OUSWISFLIX: the description asked once (made once below): its translation still goes out while the page is open */
+  if (DC.ok) (void)desc_text(); /* OUSWISFLIX: the description asked every frame while the page is open (made once below): its translation goes out ahead of what is no longer on screen */
   unsigned f = app_frame(); if (f != DC.frame || !DC.ok) { DC.frame = f; DC.mnNow = (long)(time(NULL) / 60); }
   if (DC.ok && DC.ver == D.ver && DC.lv == lib_version() && DC.lg == i18n_gen() && DC.mn == DC.mnNow && DC.tv == taste_version() && DC.mt == mtrans_arrived()) return; /* (OUSWISFLIX: a translation came in: the words made again, never left on the English of a newer text) */
   DC.tv = taste_version(); DC.mt = mtrans_arrived(); DC.ok = 1; DC.ver = D.ver; DC.lv = lib_version(); DC.lg = i18n_gen(); DC.mn = DC.mnNow;
