@@ -325,7 +325,7 @@ static float names_h_now(void) { int two = 0, role = 0; for (int i = 0; i < D.np
 /* one episode card's words and picture address, as draw_ep shows them */
 typedef struct { int unrel, w, res, epNum; float tagW; const char *ov, *nm; char rel[64], src[512], tag[96], title[300], info[160], ovb[300]; } EpRec;
 static struct {
-  int ok; unsigned ver, lv, lg, frame, tv; long mn, mnNow;
+  int ok; unsigned ver, lv, lg, frame, tv, mt; long mn, mnNow;
   char btnLbl[B_KINDS][64]; const char *btnIcon[B_KINDS]; float btnW[B_KINDS]; int wNow; int mark;   /* the buttons by kind */
   char cover[512], fb[512]; const char *name, *desc; int nameN; float descH, namesH;
   MetaParts mp[2];                                                        /* the meta line: without / with the translated name */
@@ -333,9 +333,10 @@ static struct {
   EpRec *ep; unsigned char *epOk; int nep; const cJSON **eps;             /* the season's episodes, made as they show */
 } DC;
 static void dc_check(void) {
+  mtrans_pump(); /* OUSWISFLIX: the description asked once (made once below): its translation still goes out while the page is open */
   unsigned f = app_frame(); if (f != DC.frame || !DC.ok) { DC.frame = f; DC.mnNow = (long)(time(NULL) / 60); }
-  if (DC.ok && DC.ver == D.ver && DC.lv == lib_version() && DC.lg == i18n_gen() && DC.mn == DC.mnNow && DC.tv == taste_version()) return;
-  DC.tv = taste_version(); DC.ok = 1; DC.ver = D.ver; DC.lv = lib_version(); DC.lg = i18n_gen(); DC.mn = DC.mnNow;
+  if (DC.ok && DC.ver == D.ver && DC.lv == lib_version() && DC.lg == i18n_gen() && DC.mn == DC.mnNow && DC.tv == taste_version() && DC.mt == mtrans_arrived()) return; /* (OUSWISFLIX: a translation came in: the words made again, never left on the English of a newer text) */
+  DC.tv = taste_version(); DC.mt = mtrans_arrived(); DC.ok = 1; DC.ver = D.ver; DC.lv = lib_version(); DC.lg = i18n_gen(); DC.mn = DC.mnNow;
   for (int k = 0; k < B_KINDS; k++) { btn_label_now(k, DC.btnLbl[k], sizeof DC.btnLbl[k], &DC.btnIcon[k]); DC.btnW[k] = text_width(DC.btnLbl[k], 26, 600, 0); } DC.mark = taste_mark(ID());
   DC.wNow = watched_now();
   { Item *it = malloc(sizeof *it); DC.cover[0] = DC.fb[0] = 0;

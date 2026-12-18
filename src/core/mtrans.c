@@ -74,8 +74,9 @@ static void clean(char *s) { /* the answer: no quotes or spaces round it */
   char *a = s; while (*a && isspace((unsigned char)*a)) a++; if (a != s) memmove(s, a, strlen(a) + 1);
   n = strlen(s); if (n >= 2 && s[0] == '"' && s[n - 1] == '"') { memmove(s, s + 1, n - 2); s[n - 2] = 0; } }
 
-static Mt *cur;
-static void done(Mt *m, const char *t) { if (!m) return; if (t && *t && has_arabic(t)) { free(m->dst); m->dst = strdup(t); clean(m->dst); m->st = 3; save(m); } else m->st = 4; }
+static Mt *cur; static unsigned arrived;
+unsigned mtrans_arrived(void) { return arrived; }
+static void done(Mt *m, const char *t) { if (!m) return; if (t && *t && has_arabic(t)) { free(m->dst); m->dst = strdup(t); clean(m->dst); m->st = 3; save(m); arrived++; } else m->st = 4; }
 static void gem_cb(int st, const unsigned char *body, size_t len, void *ud) {
   (void)len; (void)ud; Mt *m = cur; cur = NULL; busy = 0; if (!m || m->st != 2) return;
   if (st == 200) { cJSON *j = net_json(body); const cJSON *c = cJSON_GetArrayItem(cJSON_GetObjectItem(j, "candidates"), 0); const cJSON *p = cJSON_GetArrayItem(cJSON_GetObjectItem(cJSON_GetObjectItem(c, "content"), "parts"), 0);
@@ -114,6 +115,7 @@ static void pump(void) {
   b->st = 4; /* nothing can take it now: the original stays */
 }
 
+void mtrans_pump(void) { if (dir[0]) pump(); }
 const char *mtrans_ar(const char *src) {
   if (!src || !*src || strcmp(i18n_lang(), "ar") || has_arabic(src) || !has_letters(src) || strlen(src) > 4000) return src;
   mtrans_init();

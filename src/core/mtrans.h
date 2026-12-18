@@ -10,4 +10,6 @@ int  mtrans_builtin(void);
 int  mtrans_own_key(void);
 void mtrans_key_clear(void);
 unsigned mtrans_generation(void);
+void mtrans_pump(void);     /* sends the next one queued when it may: for a page that asks once and keeps the answer */
+unsigned mtrans_arrived(void); /* how many translations came in so far: a page that keeps its words made once makes them again when it moves */
 #endif
