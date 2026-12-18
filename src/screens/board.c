@@ -185,7 +185,7 @@ static float GK(const Row *r) { float c = RK(r); return c < 1 ? c - (c - (1 - (1
 static float cards_dy(const Row *r) { int ly = LY(r); if (!ly) return r->grid ? 18 : 18 * GK(r) + text_line_height(title_px(r)) + 26 * GK(r); return BL(tpx_f(r)) + (ly == LY_CINEMA ? 22 : 20) * RK(r); }
 static float row_h(const Row *r) { if (r->filt) return FILT_H; if (r->grid) return 18 + card_h(r) + 34; int ly = LY(r);
   if (ly) { float k = RK(r), band = ly == LY_CINEMA ? CI_H * k : uf_band(r) * k + UF_WORDS * k * uf_u(r) /* (OUSWISFLIX: the opened card's words under it) */ + (r->round ? (ly == LY_UNFOLD ? UF_NAMES : 40) * k * (1 - clampf(r->uk.v * 2, 0, 1)) : 0); /* (a compact badge: its name under it, its room closing as the row opens) */
-    float after = ly == LY_UNFOLD ? 66 * k - BL(26 * k) : 60 * k - BL(30 * k); /* (the foot of the cards to the next title's baseline: Cinema 60, Unfold 66) */
+    float after = ly == LY_UNFOLD ? 66 * k - BL(26 * k) + ((uf_top10(r) || r->soon) ? 18 * k : 0) : 60 * k - BL(30 * k); /* (OUSWISFLIX: a Top 10 or Coming soon row: more room under it, the next title clear of its posters and dates) */ /* (the foot of the cards to the next title's baseline: Cinema 60, Unfold 66) */
     return (cards_dy(r) + band + after) * (r->closing || r->opening ? r->hk : 1); }
   return (18 * GK(r) + text_line_height(title_px(r)) + 26 * GK(r) + card_h(r) + 34 * GK(r) + (r->round ? 44 * RK(r) : 0)) * (r->closing || r->opening ? r->hk : 1); } /* (a live badge: its name under it) */ /* (a row closing: its height goes as the ones under it move up) */
 #define TOPN_W 150.0f /* OUSWISFLIX: a Top 10 figure's room before its poster (Classic) */
@@ -1407,12 +1407,17 @@ static void board_tick(float dt) {
    back for up to 0.7 s while the translation is on its way) */
 /* OUSWISFLIX: a textless poster's logo in the app's language, over its foot (card_art chose that poster) */
 static int tl_use(const TmdbLoc *L) { return L->textless && L->textless[0] && (L->nfx || (!(L->poster && L->poster[0]) && L->logo && L->logo[0])); } /* the textless poster: a streaming service's title (its posters carry its name), or no poster in the language but a logo */
-static void card_logo(const Item *it, float x, float y, float cw, float ch) {
+static int item_new(const Item *it);
+static const char *badge_lb(const Row *r, const Item *it) { return it->newEp > 0 ? T("New Episodes") : item_new(it) && strcmp(r->title, "New Releases") ? T("Recently Added") : NULL; } /* (not on every card of the new releases' own row) */
+static int badge_px(float cw) { int px = (int)(cw * 0.075f); return px < 13 ? 13 : px; }
+static float badge_h(float cw) { int px = badge_px(cw); return text_line_height(px) + px * 0.3f; }
+static void card_logo(const Item *it, float x, float y, float cw, float ch, float lift) {
   if (!tmdb_wanted(it->id)) return; const TmdbLoc *L = tmdb_loc(it->type, it->id, 1);
   if (!L || !tl_use(L) || !L->logo || !L->logo[0]) return;
   float lw, lh; GLuint t; if (!logo_fit(L->logo, cw * 0.84f, ch * 0.24f, &lw, &lh, &t)) return;
   gfx_rrect_v(x, y + ch * 0.5f, cw, ch * 0.5f, CARD_R, BLACK_A(0), BLACK_A(150));
-  gfx_image(t, x + (cw - lw) / 2, y + ch - lh - ch * 0.07f, lw, lh, 0, WHITE_A(255), 0, 0, 1, 1); }
+  float bot = ch * 0.07f; if (lift + 6 > bot) bot = lift + 6; /* (OUSWISFLIX: over the red strip, never under it) */
+  gfx_image(t, x + (cw - lw) / 2, y + ch - lh - bot, lw, lh, 0, WHITE_A(255), 0, 0, 1, 1); }
 static const char *card_art(Row *r, const Item *it, int near, char *buf, size_t cap, int *hold, int *final) {
   *hold = 0; *final = 1; if (land(r) || !tmdb_wanted(it->id)) return NULL;
   const TmdbLoc *L = tmdb_loc(it->type, it->id, 1);
@@ -1676,9 +1681,9 @@ static void t10_mark(float x, float y, float s) { float w = s * 0.8f; gfx_rrect(
 static void card_badges(const Row *r, const Item *it, float x, float y, float cw, float ch) {
   if (r->round || WIDE(r) || !strcmp(it->id, LIVE_ALL_ID) || live_type(it->type)) return; int rtl = app_rtl();
   if (r->shape != SH_TOP && t10_rank(it->id)) { float s = cw * 0.26f; if (s > 52) s = 52; t10_mark(rtl ? x : x + cw - s * 0.8f, y, s); }
-  const char *lb = it->newEp > 0 ? T("New Episodes") : item_new(it) && strcmp(r->title, "New Releases") ? T("Recently Added") : NULL; /* (not on every card of the new releases' own row) */
-  if (lb) { int px = (int)(cw * 0.085f); if (px < 14) px = 14; float tw = text_width(lb, px, 700, 0), bw = tw + px, bh = text_line_height(px) + px * 0.3f; if (bw > cw - 8) bw = cw - 8;
-    gfx_rrect(x + (cw - bw) / 2, y + ch - bh - 6, bw, bh, 3, RGB(0xe5, 0x09, 0x14)); text_draw(lb, x + cw / 2, y + ch - bh - 6 + px * 0.15f, px, 700, WHITE_A(255), 0, bw - 4, ALIGN_CENTER); } }
+  const char *lb = badge_lb(r, it);
+  if (lb) { int px = badge_px(cw); float tw = text_width(lb, px, 700, 0), bw = tw + px, bh = badge_h(cw); if (bw > cw - 8) bw = cw - 8; /* OUSWISFLIX: inside the poster, on its foot, as a streaming service's: a small red strip, never out of the poster */
+    gfx_rrect(x + (cw - bw) / 2, y + ch - bh, bw, bh, 3, RGB(0xe5, 0x09, 0x14)); text_draw(lb, x + cw / 2, y + ch - bh + (bh - text_line_height(px)) / 2, px, 700, WHITE_A(255), 0, bw - 4, ALIGN_CENTER); } }
 static void card_at(const Row *r, const Item *it, const CardPrep *cp, float x, float y, float cw, float ch, int load, int bold, int gone) {
   if (top_fig(r) && it >= r->items.items && it < r->items.items + r->items.n && it - r->items.items < 10) { /* OUSWISFLIX: the Top 10's figure behind its poster, on its reading side (right in Arabic), the poster over a little of its edge; one look for all ten, focused or not: a dark fill, a light grey edge */
     int i = (int)(it - r->items.items), rtl = app_rtl(); char nb[4]; snprintf(nb, sizeof nb, "%d", i + 1); float k = RK(r), px = ch * 1.05f, ov = 14 * k, room = (LY(r) == LY_UNFOLD ? UF_TROOM : TOPN_W) * k + ov - 10 * k;
@@ -1696,11 +1701,11 @@ static void card_at(const Row *r, const Item *it, const CardPrep *cp, float x, f
     if (ufNameK <= 0.003f) {} else if (nl > 1) text_draw_wrapped(it->name, x + cw / 2, y + ch + 10, nw, 2, px, wt, nc, 0, ALIGN_CENTER, px * 1.18f); else text_draw(it->name, x + cw / 2, y + ch + 10, px, wt, nc, 0, 0, ALIGN_CENTER); }
   else if (r->round) { card_draw_round(it, x, y, cw); text_draw(it->name, x + cw / 2, y + ch + 14, 22, bold ? 700 : 600, bold ? WHITE_A(255) : WHITE_A(200), 0, cw + 8, ALIGN_CENTER); }
   else { int sh = gone ? card_draw_wh(it, x, y, cw, ch, land(r), r->label, 0) : card_draw_prep(it, cp, x, y, cw, ch, land(r), r->label, load);
-    if (sh >= 0 && !WIDE(r) && !land(r)) card_logo(it, x, y, cw, ch);
+    if (sh >= 0 && !WIDE(r) && !land(r)) card_logo(it, x, y, cw, ch, LY(r) && badge_lb(r, it) ? badge_h(cw) : 0);
     if (r->soon && it->soonAt > 0 && !gone) { char sd[48]; soon_date(it->soonAt, sd, sizeof sd); text_draw(sd, x + cw / 2, y + ch + 8, 22, 700, WHITE_A(225), 0, cw, ALIGN_CENTER); } /* OUSWISFLIX: the day it comes out */
     if (ly == LY_CINEMA && !WIDE(r) && sh >= 0 && strcmp(it->id, LIVE_ALL_ID)) { int in = r->items.n && (uintptr_t)it >= (uintptr_t)r->items.items && (uintptr_t)it < (uintptr_t)(r->items.items + r->items.n); cine_words(r, in ? (int)(it - r->items.items) : -1, it, x, y, cw, ch); } } /* (a stand-in already says its name) */
-  if (k != 1) gfx_scale_pop();
-  if (!gone && LY(r)) card_badges(r, it, x, y, cw, ch); }
+  if (!gone && LY(r)) card_badges(r, it, x, y, cw, ch); /* (OUSWISFLIX: drawn at the poster's own size, inside it: a Top 10's smaller posters had it fall under them) */
+  if (k != 1) gfx_scale_pop(); }
 static int tr_can(const Row *r);
 /* the trailer's card at full growth, from the poster at rest (fx: its left, already mirrored; cy: its top): 16:9, a little
    shorter than the poster (TR_HK) and scaled up a touch (TR_S) about its own middle, kept inside the screen's margins;

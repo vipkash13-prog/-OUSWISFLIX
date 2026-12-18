@@ -194,13 +194,13 @@ static int ox_home_defs(CatalogDef *out, int max) {
   int n = 0; char yr[24]; { time_t t = time(NULL); struct tm tm; localtime_r(&t, &tm); snprintf(yr, sizeof yr, "genre=%d", tm.tm_year + 1900); }
   static const char *const R[][5] = { /* title, type, path, extra, key */
     { "Top 10 Movies Today", "movie", "TOP:movie", "", "ox_top10" },
-    { "Top 10 Series Today", "series", "TOP:tv", "", "ox_top10_tv" },
-    { "Top 10 Anime Today", "series", "TOP:anime", "", "ox_top10_anime" },
     { "Trending Now", "series", CINEMETA "/catalog/series/top", "", "ox_trend" },
     { "New Releases", "movie", CINEMETA "/catalog/movie/year", "YEAR", "ox_new" },
+    { "Top 10 Series Today", "series", "TOP:tv", "", "ox_top10_tv" }, /* (OUSWISFLIX: the three Top 10 apart: films at the top, series in the middle, anime lower) */
     { "Action", "movie", CINEMETA "/catalog/movie/top", "genre=Action", "ox_g_action" },
     { "Comedy", "movie", CINEMETA "/catalog/movie/top", "genre=Comedy", "ox_g_comedy" },
     { "Drama Series", "series", CINEMETA "/catalog/series/top", "genre=Drama", "ox_g_drama_s" },
+    { "Top 10 Anime Today", "series", "TOP:anime", "", "ox_top10_anime" },
     { "Thriller", "movie", CINEMETA "/catalog/movie/top", "genre=Thriller", "ox_g_thriller" },
     { "Animation", "movie", CINEMETA "/catalog/movie/top", "genre=Animation", "ox_g_anim" },
     { "Crime", "movie", CINEMETA "/catalog/movie/top", "genre=Crime", "ox_g_crime" },
