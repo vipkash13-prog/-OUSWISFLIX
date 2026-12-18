@@ -103,6 +103,7 @@ static void home_size_tick(float dt);
 static void st_rest_ring(float x, float y, float w, float h, float r, int ring);
 static int arrSnap;
 static struct { int on, btn; Tween k; char id[SB_ID]; Item it; } HB; /* OUSWISFLIX: Home's banner (hb_draw) */
+static void hb_fresh(void);
 static int hb_layout(void); static const Item *hb_item(Board *b); static int hb_key(Board *b, int k);
 static int editing(const Board *b) { return b->kind == 0 && (ED.arr || ED.ak.v > 0.001f); } /* (Arrange rows showing) */
 static int focusOn(Board *b) { return cur() == b && !topNav.active && !spotOn(b) && !(b->kind == 0 && ED.on) && !(b->kind == 0 && HB.on && hb_layout()); } /* (OUSWISFLIX: the banner focused: no card framed in the rows) */ /* (the studio open: Home's focus rests where it is, a quiet ring) */
@@ -1282,6 +1283,7 @@ static void board_enter_k(Board *b) {
   for (int i = 0; i < b->n; i++) { slide_row(&b->rows[i]); tween_set(&b->rows[i].off, b->rows[i].off.to); }
   if (!app_came_back()) tween_set(&b->hostY, 0); /* (Back from a title: the page stays scrolled where it was) */ b->fastBg = 1; hero_soon(b, 70);
   if (b->kind == 0) LS.snap = 1; /* (the layouts' pages where they stand, never gliding from where they were) */
+  if (b->kind == 0) hb_fresh(); /* (OUSWISFLIX: a new title in the banner each time Home shows) */
   if (b->kind == 0 && hb_layout() && !app_came_back()) { HB.on = 1; HB.btn = 0; tween_set(&HB.k, 1); } /* OUSWISFLIX: Home opens on its banner (Back from a title's page: where it was left, the same row and title) */
   if (b->kind == 0 && app_came_back()) fprintf(stderr, "[home] back from a title: %s (row %d)\n", HB.on ? "banner" : "rows", b->rowIdx);
 }
@@ -1639,7 +1641,7 @@ static void lay_shapes(Board *b) {
   int ly = b->kind == 0 ? style_shown() : 0, top = 0;
   for (int i = 0; i < b->n; i++) { Row *r = &b->rows[i]; unsigned char sh = SH_NONE;
     int cat = r->hasDef && !r->shelved && !r->closing, there = cat ? !(r->answered && !r->items.n) : 0;
-    if ((ly == LY_CINEMA || ly == LY_CLASSIC || ly == LY_UNFOLD) && there && !top && rank_name(r->title) && (!r->answered || r->items.n >= 5)) { sh = SH_TOP; top = 1; } /* (OUSWISFLIX: Classic too, its figures big beside the posters) */
+    if ((ly == LY_CINEMA || ly == LY_CLASSIC || ly == LY_UNFOLD) && there && ((!top && rank_name(r->title)) || strstr(r->key, "top10")) && (!r->answered || r->items.n >= 5)) { sh = SH_TOP; top = 1; } /* (OUSWISFLIX: the daily Top 10 rows, films, series and anime, each with its big figures) */ /* (OUSWISFLIX: Classic too, its figures big beside the posters) */
     if (sh == SH_TOP && (ly == LY_CLASSIC || ly == LY_UNFOLD) && r->answered && r->items.n > 10) { r->items.n = 10; r->more = 0; } /* (ten, no more) */
     if (sh != r->shape) { r->shape = sh; slide_row(r); tween_set(&r->off, r->off.to); } } }
 /* a channel as a tile (Unfold's open row): dark glass, its logo in the middle, its name under it */
@@ -1896,14 +1898,35 @@ static void ci_draw(Board *b, float A) {
 #define HB_R 18.0f
 #define HB_PUSH (HB_Y + HB_H + 48 - 150) /* the rows lower this far while it shows: only the next row's title in view under it */
 static int hb_layout(void) { return style_shown() == LY_UNFOLD && home_edit_available() && !home_rows_only(); }
-static const Item *hb_item(Board *b) { /* the featured title: from the first of Home's catalog rows that came with pictures; every five minutes the row's next one (OUSWISFLIX) */
-  static int pick; static double at; double every = getenv("SB_HB_EVERY") ? atof(getenv("SB_HB_EVERY")) : 0; if (every <= 0) every = 300; /* (SB_HB_EVERY: a test build's shorter wait) */
-  for (int i = 0; i < b->n; i++) { const Row *r = &b->rows[i]; if (!r->hasDef || !r->items.n || r->round) continue;
-    int cand[10], nc = 0; for (int c = 0; c < r->items.n && nc < 10; c++) { const Item *it = &r->items.items[c]; if (it->background[0] && !live_type(it->type)) cand[nc++] = c; }
-    if (!nc) continue;
-    double now = app_now(); if (at <= 0) at = now; if (nc > 1 && now - at >= every) { pick++; at = now; fprintf(stderr, "[home] banner: the next title (%d of %d)\n", pick % nc + 1, nc); }
-    const Item *it = &r->items.items[cand[pick % nc]]; if (strcmp(HB.id, it->id)) { snprintf(HB.id, sizeof HB.id, "%s", it->id); HB.it = *it; } return &HB.it; }
-  return HB.id[0] ? &HB.it : NULL; }
+/* OUSWISFLIX: the featured title. It was stuck on one: the turn every five minutes started over at each opening, on the
+   first title of the first row (the Top 10's first, the same for days), and it never came while Home was left. Now: titles
+   from Home's first rows, a new one every minute with a soft cross-fade; the turn waits while the banner or its buttons
+   have the focus; a new title each time Home shows (another than the last one shown, kept across openings); never the
+   same title twice in a row */
+static struct { int fresh, hasPrev; double at; Item prev; Tween x; unsigned seed; } HR = { 1, 0, 0, { 0 }, { 0 }, 0 };
+static void hb_fresh(void) { HR.fresh = 1; }
+static const Item *hb_item(Board *b) {
+  double every = getenv("SB_HB_EVERY") ? atof(getenv("SB_HB_EVERY")) : 0; if (every <= 0) every = 60; /* (SB_HB_EVERY: a test build's shorter wait) */
+  const Item *cand[32]; int nc = 0, rows = 0;
+  for (int i = 0; i < b->n && nc < 32 && rows < 4; i++) { const Row *r = &b->rows[i]; if (!r->hasDef || !r->items.n || r->round) continue; int took = 0;
+    for (int c = 0; c < r->items.n && took < 8 && nc < 32; c++) { const Item *it = &r->items.items[c]; if (!it->background[0] || live_type(it->type)) continue;
+      int dup = 0; for (int q = 0; q < nc && !dup; q++) dup = !strcmp(cand[q]->id, it->id); if (!dup) { cand[nc++] = it; took++; } }
+    if (took) rows++; }
+  if (!nc) return HB.id[0] ? &HB.it : NULL;
+  double now = app_now(); if (HR.at <= 0) HR.at = now;
+  if (HB.on && !topNav.active && cur() == b) HR.at = now; /* (the banner or its buttons focused: the turn waits) */
+  int cur_i = -1; for (int q = 0; q < nc && cur_i < 0; q++) if (!strcmp(cand[q]->id, HB.id)) cur_i = q;
+  int turn = nc > 1 && now - HR.at >= every;
+  if (!HB.id[0] || HR.fresh || turn) { int pick;
+    if (!HR.seed) HR.seed = (unsigned)time(NULL) * 2654435761u + 1;
+    if (HR.fresh || cur_i < 0) { const char *last = HB.id[0] ? HB.id : store_get("hbLast", ""); HR.seed = HR.seed * 1103515245u + 12345u; pick = (int)((HR.seed >> 8) % (unsigned)nc);
+      if (nc > 1 && !strcmp(cand[pick]->id, last)) pick = (pick + 1) % nc; } /* (a new one each time Home shows, never the one just shown) */
+    else pick = (cur_i + 1) % nc; /* (the next one: never the same twice in a row) */
+    if (strcmp(cand[pick]->id, HB.id)) { if (HB.id[0]) { HR.prev = HB.it; HR.hasPrev = 1; tween_set(&HR.x, 0); tween_to(&HR.x, 1, 1.2f, EASE_CSS_EASE); } else { HR.hasPrev = 0; tween_set(&HR.x, 1); }
+      snprintf(HB.id, sizeof HB.id, "%s", cand[pick]->id); HB.it = *cand[pick]; store_set("hbLast", HB.id); fprintf(stderr, "[home] banner: %s (%d of %d)%s\n", HB.id, pick + 1, nc, HR.fresh ? ", Home shown" : ""); }
+    HR.fresh = 0; HR.at = now; }
+  else if (cur_i >= 0) HB.it = *cand[cur_i]; /* (its words as they come) */
+  return &HB.it; }
 static void hb_play(const Item *it) { /* Play: as Play from Home (a film its best stream; a series the episode it is at, else its page plays it) */
   if (strcmp(it->type, "series")) { player_choose_best(it->type, it->id, it->id); return; }
   const cJSON *st = js_obj(lib_get(it->id), "state"); const char *v = st && js_num(st, "timeOffset", 0) > 0 ? js_str(st, "video_id", "") : "";
@@ -1939,19 +1962,8 @@ static void banner_badges(const Item *it, float xe, float y) {
     if (t) t10_mark(ix, y + (bh - 32) / 2, 32 * 0.85f); else gfx_rrect(ix, y + bh / 2 - 9, 18, 18, 4, RGB(0xe5, 0x09, 0x14));
     text_draw(lb[i], rtl ? ix - 10 : ix + mw + 10, y + (bh - text_line_height(24)) / 2, 24, 700, WHITE_A(255), 0, 0, rtl ? ALIGN_RIGHT : ALIGN_LEFT);
     x = rtl ? X + bw + 14 : X - 14; } }
-static void hb_draw(Board *b, float A) {
-  float k = HB.k.v; if (k <= 0.003f || A <= 0.003f) return; const Item *it = hb_item(b); if (!it) return;
-  int rtl = app_rtl(), al = rtl ? ALIGN_RIGHT : ALIGN_LEFT, foc = HB.on && !topNav.active; float x = HB_X, w = SB_W - 2 * HB_X, y = HB_Y - (1 - k) * (HB_H + HB_Y), h = HB_H;
-  gfx_opacity_push(A * k);
-  if (homeGenre[0] && !homeType[0]) { const char *gt = T(homeGenre); float gh = 60, ty = y + 4, mx = rtl ? x + w - 8 : x; /* OUSWISFLIX: a genre's page: its name over the banner, a red mark beside it, the banner under them */
-    gfx_rrect(mx, ty + 6, 8, 40, 3, RGB(229, 9, 20)); text_draw(gt, rtl ? mx - 18 : mx + 26, ty + (52 - text_line_height(40)) / 2, 40, 800, WHITE_A(255), 0, 0, al); y += gh; h -= gh; }
-  gfx_rrect(x, y, w, h, HB_R, RGB(32, 32, 32));
-  { float asp = 0; GLuint t = img_get(it->background, (int)w, (int)h, &asp); if (t && asp > 0) { float u0, v0, u1, v1; img_cover_uv(asp, w / h, 0, &u0, &v0, &u1, &v1); gfx_image(t, x, y, w, h, HB_R, WHITE_A(255), u0, v0, u1, v1); } }
-  if (rtl) gfx_rrect_h(x + w * 0.35f, y, w * 0.65f, h, HB_R, BLACK_A(0), BLACK_A(215)); else gfx_rrect_h(x, y, w * 0.65f, h, HB_R, BLACK_A(215), BLACK_A(0)); /* the words' side shaded */
-  gfx_rrect_v(x, y + h * 0.45f, w, h * 0.55f, HB_R, BLACK_A(0), BLACK_A(170)); /* and the foot */
-  gfx_ring(x, y, w, h, HB_R, 1, WHITE_A(foc ? 60 : 24));
-  float pad = 56, tx = rtl ? x + w - pad : x + pad, TW = w * 0.46f, by = y + h - pad - 64; /* the buttons' top */
-  /* the words, from the buttons up: two lines of description, the facts, the logo (or the name) */
+/* OUSWISFLIX: the banner's words, from the buttons up: two lines of description, the facts, the logo (or the name) */
+static void hb_words(const Item *it, float x, float y, float w, float h, float tx, float TW, float by, int rtl, int al) {
   float dy = by - 30 - 3 * 40; { const TmdbLoc *L = tmdb_loc(it->type, it->id, 1); const char *ds = tmdb_words(L, it->description); /* OUSWISFLIX: the words in the app's language when the film database has them (in Arabic: never English) */
     int n = text_wrap_count(ds, TW, 3, 30, 400, 0); if (n > 3) n = 3; if (n > 0) text_draw_wrapped(ds, tx, by - 30 - n * 40, TW, n, 30, 400, WHITE_A(235), 0, al, 40); dy = by - 30 - (n > 0 ? n : 0) * 40; }
   float fy = dy - 14 - text_line_height(28); { char fl[256]; facts_line(it, fl, sizeof fl, 1); if (fl[0]) text_draw(fl, tx, fy, 28, 700, WHITE_A(235), 0, TW, al); else fy = dy; } /* OUSWISFLIX: kind • genre • year • length • age */
@@ -1959,6 +1971,23 @@ static void hb_draw(Board *b, float A) {
   { char lu[512]; logo_src(it, lu, sizeof lu); float lw, lh; GLuint lt; float ly;
     if (lu[0] && !img_failed(lu) && logo_fit(lu, 560, 170, &lw, &lh, &lt)) { ly = fy - 20 - lh; gfx_image(lt, rtl ? tx - lw : tx, ly, lw, lh, 0, WHITE_A(255), 0, 0, 1, 1); }
     else { ly = fy - 20 - 2 * 70; const TmdbLoc *Ln = tmdb_loc(it->type, it->id, 1); text_draw_wrapped(Ln && Ln->name && Ln->name[0] ? Ln->name : it->name, tx, ly, TW, 2, 64, 800, WHITE_A(255), -1.2f, al, 70); } }
+}
+static void hb_draw(Board *b, float A) {
+  float k = HB.k.v; if (k <= 0.003f || A <= 0.003f) return; const Item *it = hb_item(b); if (!it) return;
+  int rtl = app_rtl(), al = rtl ? ALIGN_RIGHT : ALIGN_LEFT, foc = HB.on && !topNav.active; float x = HB_X, w = SB_W - 2 * HB_X, y = HB_Y - (1 - k) * (HB_H + HB_Y), h = HB_H;
+  gfx_opacity_push(A * k);
+  if (homeGenre[0] && !homeType[0]) { const char *gt = T(homeGenre); float gh = 60, ty = y + 4, mx = rtl ? x + w - 8 : x; /* OUSWISFLIX: a genre's page: its name over the banner, a red mark beside it, the banner under them */
+    gfx_rrect(mx, ty + 6, 8, 40, 3, RGB(229, 9, 20)); text_draw(gt, rtl ? mx - 18 : mx + 26, ty + (52 - text_line_height(40)) / 2, 40, 800, WHITE_A(255), 0, 0, al); y += gh; h -= gh; }
+  gfx_rrect(x, y, w, h, HB_R, RGB(32, 32, 32));
+  tween_tick(&HR.x, app_dt()); float xf = HR.hasPrev ? HR.x.v : 1; if (xf >= 0.999f) HR.hasPrev = 0; /* (OUSWISFLIX: the last title fading into the new one) */
+  for (int pass = HR.hasPrev ? 0 : 1; pass < 2; pass++) { const Item *pi = pass ? it : &HR.prev; float pa = pass ? xf : 1;
+    float asp = 0; GLuint t = img_get(pi->background, (int)w, (int)h, &asp); if (t && asp > 0) { float u0, v0, u1, v1; img_cover_uv(asp, w / h, 0, &u0, &v0, &u1, &v1); gfx_image(t, x, y, w, h, HB_R, WHITE_A((int)(255 * pa)), u0, v0, u1, v1); } }
+  if (rtl) gfx_rrect_h(x + w * 0.35f, y, w * 0.65f, h, HB_R, BLACK_A(0), BLACK_A(215)); else gfx_rrect_h(x, y, w * 0.65f, h, HB_R, BLACK_A(215), BLACK_A(0)); /* the words' side shaded */
+  gfx_rrect_v(x, y + h * 0.45f, w, h * 0.55f, HB_R, BLACK_A(0), BLACK_A(170)); /* and the foot */
+  gfx_ring(x, y, w, h, HB_R, 1, WHITE_A(foc ? 60 : 24));
+  float pad = 56, tx = rtl ? x + w - pad : x + pad, TW = w * 0.46f, by = y + h - pad - 64; /* the buttons' top */
+  if (HR.hasPrev) { float oa = 1 - 2 * xf; if (oa > 0) { gfx_opacity_push(oa); hb_words(&HR.prev, x, y, w, h, tx, TW, by, rtl, al); gfx_opacity_pop(); } } /* (the last title's words go first, the new ones come after) */
+  { float na = HR.hasPrev ? 2 * xf - 1 : 1; if (na > 0) { gfx_opacity_push(na); hb_words(it, x, y, w, h, tx, TW, by, rtl, al); gfx_opacity_pop(); } }
   /* the buttons: Play and More info, pills; the focused one white with dark words */
   char gl[96]; snprintf(gl, sizeof gl, "%s", homeGenre[0] ? T(homeGenre) : T("Genres")); /* (OUSWISFLIX: the genre shown, or Genres) */
   const char *lb[3] = { T("Watch"), T("More info"), gl }, *ic[3] = { "play", "info", "lib_all" }; float bx = tx; int nbt = homeType[0] ? 3 : 2;
@@ -2218,7 +2247,7 @@ static void uf_unit(Board *b, Row *r, int ri, int ci, float cy, int active) {
 static void uf_row_draw(Board *b, Row *r, int ri, float y, int near, float rowA) {
   int rtl = app_rtl(), active = focusOn(b) && ri == b->rowIdx, edit = ovNoTitle; float u = clampf(r->uk.v, 0, 1);
   float d = 0.04f + (ri < 3 ? ri : 3) * 0.06f, rx = app_revealing() ? 30 * (1 - ease_apply(EASE_WEB, app_reveal_x(d, 0.5f))) : 0, ra = ease_apply(EASE_CSS_EASE, app_reveal_x(d, 0.4f)) * rowA;
-  if (ra <= 0.001f) return; if (!r->locAt && r->items.n && near) r->locAt = app_now(); if (r->shape == SH_TOP) t10_take(r);
+  if (ra <= 0.001f) return; if (!r->locAt && r->items.n && near) r->locAt = app_now(); if (r->shape == SH_TOP && !strstr(r->key, "top10_")) t10_take(r); /* (OUSWISFLIX: the badges go by the films' row) */
   gfx_offset_push(nudge_x(&r->nudge), nudge_y(&r->nudge) + rx); gfx_opacity_push(ra);
   if (!edit) { float k = RK(r), bl = y + BL(tpx_f(r)), tx = rtl ? SB_W - 48 : 48; int t0 = (int)(26 * k + 0.5f), t1 = (int)(30 * k + 0.5f); if (t0 < 22) t0 = 22; if (t1 < 22) t1 = 22; uint32_t tc = WHITE_A((int)(153 + 102 * u));
     if (t0 == t1 || u <= 0.001f || u >= 0.999f) { int tp = u < 0.5f ? t0 : t1; text_draw(T(r->title), tx, bl - BL(tp), tp, 700, tc, -0.3f, SB_W - 260, rtl ? ALIGN_RIGHT : ALIGN_LEFT); }

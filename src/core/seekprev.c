@@ -833,7 +833,7 @@ out:
   if (whyOut) *whyOut = placed ? "" : why; if (offOut) *offOut = best.off;
   if (f) fclose(f); free(at); free(len); free(ta); free(tb); return placed; }
 static void *reuse_run(void *x) { Ctx *c = x; nice_to(10); reuse_check(c, 120, NULL, NULL); ctx_drop(c); return NULL; }
-static void reuse_start(Ctx *c) { pthread_mutex_lock(&c->mu); c->refs++; pthread_mutex_unlock(&c->mu); pthread_t t; if (pthread_create(&t, NULL, reuse_run, c)) ctx_drop(c); else pthread_detach(t); }
+static void reuse_start(Ctx *c) { if (!getenv("SB_PREV_REUSE")) return; /* OUSWISFLIX: never another release's pictures: only the file that plays (a plane from another title showed over a series' bar) */ pthread_mutex_lock(&c->mu); c->refs++; pthread_mutex_unlock(&c->mu); pthread_t t; if (pthread_create(&t, NULL, reuse_run, c)) ctx_drop(c); else pthread_detach(t); }
 int sp_verify_start(MkvSession *film, MkvSession *copy) { sp_verify_reset(); Vfy *v = calloc(1, sizeof *v); if (!v) return 0; v->a = film; v->b = copy; mkv_retain(film); mkv_retain(copy);
   pthread_t t; if (pthread_create(&t, NULL, vfy_run, v)) { mkv_release(film); mkv_release(copy); free(v); return 0; } pthread_detach(t); vf = v; return 1; }
 int sp_verify_state(double *off) { Vfy *v = vf; if (!v) return -2; pthread_mutex_lock(&vfMu); int s = v->state; pthread_mutex_unlock(&vfMu); if (s > 0 && off) *off = v->off; return s; } /* 0 running, 1 the same, -1 not, -2 none */

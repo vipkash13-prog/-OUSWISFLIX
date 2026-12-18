@@ -58,35 +58,39 @@ hwalk() { # tag
   for i in 1 2 3 4 5 6 7; do key DPAD_DOWN 2.5; shot "$t-3$i-home-row$i"; done
 }
 
-# the player on a series' episode: Down from the icons to the bar under them, then seeking along it
+# the player on a series' episode: Up from the buttons to the bar over them, then seeking along it
 swalk() { # tag
   local t="$1" fw=DPAD_RIGHT; [ "$t" = ar ] && fw=DPAD_LEFT
   adb shell am force-stop "$PKG"; adb logcat -c
   adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_PLAY=https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4;SB_PLAY_TITLE=Sample;SB_PLAY_TYPE=series;SB_PLAY_ID=tt0903747;SB_PLAY_VID=tt0903747:1:2'"
   sleep 40
   key DPAD_DOWN 1.5; shot "$t-40-series-controls"
-  wake; key DPAD_DOWN 1.5; shot "$t-41-series-bar"
+  wake; key DPAD_UP 1.5; shot "$t-41-series-bar"
   wake; key DPAD_RIGHT 1; key DPAD_RIGHT 1.5; shot "$t-42-series-seek"
   wake; key DPAD_CENTER 2; key DPAD_DOWN 1.5   # (OK here pauses the film: no wake after it, Play would play it again)
-  local w=0; for i in 1 2; do adb logcat -d | grep -q '\[player\] focus: words' && { w=1; break; }; key DPAD_DOWN 1.5; done   # (a key lost while the pause comes in: once more)
-  shot "$t-43-series-words"
+  local w=0; for i in 1 2; do adb logcat -d | grep -q '\[player\] focus: buttons' && { w=1; break; }; key DPAD_DOWN 1.5; done   # (a key lost while the pause comes in: once more)
+  shot "$t-43-series-buttons"
   if [ "$w" = 1 ]; then
-    # the episodes row in the player, then the More info card: its round buttons over the words (Up), along them, Down back, Back closes it
+    # along the buttons' row to Episodes: the episodes row in the player; then to More info: its card, its round buttons (Up), along them, Down back, Back closes it
+    local e=0; for i in 1 2 3 4 5 6 7 8; do adb logcat -d | grep -q '\[player\] button: eps' && { e=1; break; }; key "$fw" 1.2; done
+    [ "$e" = 1 ] || { echo "error: $t: in the series the focus did not reach Episodes along the buttons"; fail=1; }
     key DPAD_CENTER 3; shot "$t-45-series-episodes"; key BACK 1.5
-    key "$fw" 1.2; key DPAD_CENTER 2; shot "$t-46-series-info-card"
+    local m=0; for i in 1 2 3 4 5 6 7 8; do adb logcat -d | grep -q '\[player\] button: inf' && { m=1; break; }; key "$fw" 1.2; done
+    [ "$m" = 1 ] || { echo "error: $t: in the series the focus did not reach More info along the buttons"; fail=1; }
+    key DPAD_CENTER 2; shot "$t-46-series-info-card"
     key DPAD_UP 1.2; shot "$t-47-series-info-buttons"; key "$fw" 1.2; shot "$t-48-series-info-next"; key DPAD_DOWN 1; key BACK 1.5; shot "$t-49-series-info-closed"
     local ic; ic=$(adb logcat -d | grep -o '\[player\] info card: [a-z]*' | awk '{printf "%s ", $4}')
     echo "$t: More info card: $ic"
     case "$ic" in "open buttons "*closed\ ) ;; *) echo "error: $t: the More info card should open, take Up to its buttons and close on Back (got: $ic)"; fail=1;; esac
-  else echo "error: $t: in the series the focus did not reach the words under the bar (Episodes, More info)"; fail=1; fi
+  else echo "error: $t: in the series the focus did not reach the buttons under the bar"; fail=1; fi
   key BACK 1; sleep 8; key DPAD_RIGHT 1.5; shot "$t-44-series-hidden-seek"   # the controls gone: Left / Right seek at once
   if alive; then echo "$t: the app is running after the series"; else echo "error: $t: the app is not running after the series"; fail=1; fi
   adb logcat -d > "$OUT/$t-series-logcat.txt" 2>/dev/null; grep -E "\[player\]" "$OUT/$t-series-logcat.txt" | tail -12 | cut -c1-200
 }
 
-# the player, on a sample film: the controls come up on play / pause, Left / Right along the icons (never onto the bar),
-# forward to Audio & Subtitles, its three cards; then Up and Down as the screen shows them from top to bottom:
-# the icons, the bar under them, the words under the bar (Down, Down; then Up, Up back to the icons)
+# the player, on a sample film, its buttons under the bar as the original: the controls come up on play / pause, Left /
+# Right along the buttons (never onto the bar), forward to Subtitles (its cards: the subtitles and their look), then
+# Audio (its card: the audio languages alone); then Up and Down as the screen shows them: the bar over the buttons
 pwalk() { # tag
   local t="$1" fw=DPAD_RIGHT; [ "$t" = ar ] && fw=DPAD_LEFT
   adb shell am force-stop "$PKG"; adb logcat -c
@@ -98,15 +102,20 @@ pwalk() { # tag
   if adb logcat -d | grep -q '\[player\] subtitles list:'; then # a long list: All languages (N) on top
     for i in 1 2 3 4 5 6; do key DPAD_UP 0.6; done; key DPAD_CENTER 1.5; shot "$t-22b-player-all-languages"; key BACK 1.2; fi
   echo "$t: subtitles all languages: $(adb logcat -d | grep -o '\[player\] subtitles: [a-z ]*' | sed 's/.*subtitles: //' | tr '\n' '/')"
-  key "$fw" 1.2; shot "$t-23-player-audio-card"
-  key "$fw" 1.2; key DPAD_DOWN 1.2; shot "$t-24-player-look-card"
-  key BACK 2; adb logcat -c; wake; key DPAD_DOWN 1.2; shot "$t-25-player-bar"
+  key "$fw" 1.2; shot "$t-23-player-look-card"
+  key DPAD_DOWN 1.2; shot "$t-24-player-look-size"
+  # Audio: its own button beside Subtitles, its card the audio languages alone
+  key BACK 2; wake; key "$fw" 1.2; shot "$t-24b-player-on-audio"; wake; key DPAD_CENTER 2.5; shot "$t-24c-player-audio-card"
+  local cs; cs=$(adb logcat -d | grep -o '\[player\] cards: [a-z]*' | awk '{printf "%s ", $3}')
+  echo "$t: player cards opened: $cs"
+  [ "$cs" = "subtitles audio " ] || { echo "error: $t: Subtitles and Audio should each open their own cards (got: $cs)"; fail=1; }
+  key BACK 2; adb logcat -c; wake; key DPAD_UP 1.2; shot "$t-25-player-bar"
   wake; key DPAD_RIGHT 1.5; shot "$t-26-player-seek"   # the bar: Right forward in every language
-  wake; key DPAD_DOWN 1.5; shot "$t-27-player-words"
-  wake; key DPAD_UP 1.2; shot "$t-28-player-bar-again"; wake; key DPAD_UP 1.2; shot "$t-29-player-icons"
+  wake; key DPAD_DOWN 1.5; shot "$t-27-player-buttons"
+  wake; key DPAD_UP 1.2; shot "$t-28-player-bar-again"; wake; key DPAD_DOWN 1.2; shot "$t-29-player-buttons-again"
   local fs; fs=$(adb logcat -d | grep -o '\[player\] focus: [a-z]*' | awk '{printf "%s ", $3}')
   echo "$t: player Up / Down moves: $fs"
-  [ "$fs" = "bar words bar icons " ] || { echo "error: $t: in the player Up / Down should go icons > bar > words and back (got: $fs)"; fail=1; }
+  [ "$fs" = "bar buttons bar buttons " ] || { echo "error: $t: in the player Up / Down should go buttons > bar > buttons and back (got: $fs)"; fail=1; }
   if alive; then echo "$t: the app is running after the player"; else echo "error: $t: the app is not running after the player"; fail=1; fi
   adb logcat -d > "$OUT/$t-player-logcat.txt" 2>/dev/null; grep -E "\[player\]" "$OUT/$t-player-logcat.txt" | tail -15 | cut -c1-200
   if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT/$t-player-logcat.txt" | grep -v "SB_JAVA" | head -5; then echo "error: $t: a crash in the player"; fail=1; fi
