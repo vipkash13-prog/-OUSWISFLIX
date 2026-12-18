@@ -446,6 +446,7 @@ int main(int argc, char **argv) {
 #endif
         if (k == K_BACK && e.key.keysym.sym == SDLK_ESCAPE && e.type == SDL_KEYDOWN && SCR == SCR_LOGIN) app_quit();
         if (!k && e.type == SDL_KEYDOWN && SDL_IsTextInputActive() && (e.key.keysym.sym == SDLK_BACKSPACE || e.key.keysym.sym == SDLK_DELETE || e.key.keysym.scancode == SDL_SCANCODE_BACKSPACE)) { app_text("\b"); continue; } /* (#113: the TV's on-screen keyboard's delete, typing: a character off, as the remote's Back does) */
+        if (k && e.type == SDL_KEYDOWN && splash_skip()) continue; /* OUSWISFLIX: a key on the start screen skips it (the key itself does nothing else) */
         if (k) app_key(k, e.type == SDL_KEYDOWN, e.key.repeat);
         /* the remote's number keys: digits typed into whatever takes text (a sign-in field, Search, a profile's name,
            the lock's code); with a real keyboard's text input on, its own text event brings them instead */

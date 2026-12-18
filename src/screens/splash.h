@@ -4,6 +4,7 @@
 void splash_start(int waitForHome, double signedInAt); /* signedInAt: right after signing in (when its loading began), 0 at a start */
 void splash_tick(float dt);
 void splash_draw(void);
+int  splash_skip(void);     /* OUSWISFLIX: a key while it shows: it leaves at once (1: the key was taken) */
 int  splash_up(void);       /* the start screen is showing (or leaving) */
 int  splash_signed_in(void); /* ... as the loading right after signing in */
 #endif
