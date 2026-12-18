@@ -58,13 +58,13 @@ static int key(int k) {
   if (!C.open) { app_overlay = NULL; app_key(app_mirror_key(k), 1, 0); return 1; } /* on its way out: the key is the page's */
   if (C.pick && noteQR) { if (k == K_OK || k == K_BACK) note_stop(); return 1; } /* (the phone's page open: OK or Back closes it, the note kept) */
   if (C.pick && C.sel == NOTE_ROW) { if (k == K_OK) note_open(); else if (k == K_UP) C.sel = RROWS - 1; else if (k == K_BACK) close_card(); return 1; }
-  if (C.pick) { int rtl = app_rtl(), col = C.sel / RROWS, row = C.sel % RROWS, n, was = C.sel;
+  if (C.pick) { int col = C.sel / RROWS, row = C.sel % RROWS, n, was = C.sel;
     if (k == K_OK) pick_go(C.sel);
     else if (k == K_BACK) close_card();
     else if (k == K_UP && row > 0) C.sel--;
     else if (k == K_DOWN) { n = C.sel + 1; if (row < RROWS - 1 && n < NREASON) C.sel = n; else C.sel = NOTE_ROW; } /* (past the last row: the note) */
-    else if (k == (rtl ? K_LEFT : K_RIGHT) && col == 0) { n = C.sel + RROWS; C.sel = n < NREASON ? n : NREASON - 1; }
-    else if (k == (rtl ? K_RIGHT : K_LEFT) && col == 1) C.sel -= RROWS;
+    else if (k == K_RIGHT && col == 0) /* (keys come mirrored already) */ { n = C.sel + RROWS; C.sel = n < NREASON ? n : NREASON - 1; }
+    else if (k == K_LEFT && col == 1) C.sel -= RROWS;
     if (C.sel != was) sound_focus(); return 1; } /* (two columns: four, then three) */
   (void)k; close_card(); return 1; /* any key (Back too) closes it */
 }

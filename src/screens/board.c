@@ -838,7 +838,7 @@ static void hero_view(Board *b, HeroView *v) {
   snprintf(v->name, sizeof v->name, "%s", L && L->name && L->name[0] ? L->name : it->name);
   snprintf(v->metaName, sizeof v->metaName, "%s", L && L->name && L->name[0] && !(L->logo && L->logo[0]) && strcmp(L->name, it->name) ? L->name : "");
   snprintf(v->metaLine, sizeof v->metaLine, "%s", it->metaLine);
-  snprintf(v->desc, sizeof v->desc, "%s", L && L->overview && L->overview[0] ? L->overview : it->description);
+  snprintf(v->desc, sizeof v->desc, "%s", tmdb_words(L, it->description)); /* (in Arabic: no English words) */
   unsigned h = 2166136261u; const char *parts[6] = { v->logo, v->wait ? "W" : "T", v->logo[0] ? "" : v->name, v->metaName, v->metaLine, hero_live(it) ? "" : v->desc }; /* (a channel's words arriving late never fade it again) */
   for (int i = 0; i < 6; i++) { for (const char *p = parts[i]; *p; p++) h = (h ^ (unsigned char)*p) * 16777619u; h = (h ^ 0x1f) * 16777619u; }
   v->sig = h;
@@ -963,7 +963,7 @@ static void hero_tick(Board *b, float dt) {
     const Item *it = &b->hero; char lu[512]; logo_src(it, lu, sizeof lu);
     int loc = tmdb_wait(&b->hw, it->type, it->id, 1, TMDB_WAIT_HERO), logo = !lu[0] || img_loaded(lu) || img_failed(lu), meta = it->description[0] != 0 && sb_meta_cached(it->type, it->id) != NULL; /* the details too: their facts, not the catalog's, so the line never changes after it shows */
     if (lu[0] && !logo) img_get(lu, 520, 175, NULL);
-    if (loc && logo && meta) { const TmdbLoc *L = tmdb_loc(it->type, it->id, 1); meta = desc_ready(b, L && L->overview && L->overview[0] ? L->overview : it->description); } /* its lines rasterised while it is invisible */
+    if (loc && logo && meta) { const TmdbLoc *L = tmdb_loc(it->type, it->id, 1); meta = desc_ready(b, tmdb_words(L, it->description)); } /* its lines rasterised while it is invisible */
     if (hero_live(it)) { if (el >= b->heroFo + 0.01 && (logo || el >= 1.5)) { b->heroPhase = HP_IDLE; hero_put(b); } return; } /* a channel: its logo only */
     if (el >= b->heroFo + 0.01 && ((loc && logo && meta) || el >= 0.45)) { b->heroPhase = HP_IDLE; hero_put(b); } /* the fade-out is over first */
     return;
@@ -1120,14 +1120,20 @@ static int artx_draw(ArtX *A, const char *url, float x, float y, float w, float 
   if (k >= 1) A->old[0] = 0; return drew || (A->url[0] && !tn && !img_failed(A->url)); } /* (0: no picture at all, nor one coming) */
 /* the title's head (its logo, or its name while the logo is late or when it has none) standing on bot at x, within
    maxW x maxH (px: the name's size, lines at most n); returns its top */
+/* OUSWISFLIX: the name always whole: its lines counted at this width and size (never one line's room for two, the second
+   cut by the card's foot), a line more where two are allowed, and only a name longer still a little smaller; never an ellipsis */
+static int name_fit(const char *nm, float maxW, int n, int *px) {
+  int p = *px, k = text_wrap_count(nm, maxW, 12, p, 800, -1.6f); if (k < 1) return 1; if (k <= n) return k;
+  if (n >= 2) n++; while (k > n && p > (int)(*px * 0.6f)) { p -= 2; k = text_wrap_count(nm, maxW, 12, p, 800, -1.6f); }
+  *px = p; return k < 1 ? 1 : k; }
 static float head_draw(Board *b, float x, float bot, float maxW, float maxH, int px, int n, float a) {
-  HeroView *v = &b->view; HeroLay *hl = hero_lay(b); int rtl = app_rtl(), al = rtl ? ALIGN_RIGHT : ALIGN_LEFT; float lw, lh; GLuint lt;
-  int has = logo_fit(v->logo, maxW, maxH, &lw, &lh, &lt), nl = hl->lyName < n ? hl->lyName : n; if (nl < 1) nl = 1; float la, na, lhN = px * 1.04f; hx_step(0, v->id, has, !v->wait, &la, &na);
+  HeroView *v = &b->view; int rtl = app_rtl(), al = rtl ? ALIGN_RIGHT : ALIGN_LEFT; float lw, lh; GLuint lt;
+  int has = logo_fit(v->logo, maxW, maxH, &lw, &lh, &lt), nl = name_fit(v->name, maxW, n, &px); n = nl; float la, na, lhN = px * 1.04f; hx_step(0, v->id, has, !v->wait, &la, &na);
   float top = has ? bot - lh : bot - nl * lhN; gfx_opacity_push(a);
   if (na > 0.003f) { gfx_opacity_push(na); if (has) text_draw_wrapped(v->name, x, bot - nl * lhN, maxW, n, px, 800, WHITE_A(255), -1.6f, al, lhN); else sx_text_wrapped(hero_key(b), v->name, x, bot - nl * lhN, maxW, n, px, 800, WHITE_A(255), -1.6f, al, lhN); gfx_opacity_pop(); }
   if (has) { char sk[80]; snprintf(sk, sizeof sk, "logo:%s", v->id); sx_image(sk, lt, rtl ? x - lw : x, top, lw, lh, 0, WHITE_A((int)(255 * b->logoIn.v * la)), 0, 0, 1, 1); }
   gfx_opacity_pop(); return top; }
-static float head_h(Board *b, float maxW, float maxH, int px) { float lw, lh; GLuint lt; if (logo_fit(b->view.logo, maxW, maxH, &lw, &lh, &lt)) return lh; int n = hero_lay(b)->lyName; return (n < 1 ? 1 : n) * px * 1.04f; } /* (the head's height: what stands over it keeps clear of it) */
+static float head_h(Board *b, float maxW, float maxH, int px) { float lw, lh; GLuint lt; if (logo_fit(b->view.logo, maxW, maxH, &lw, &lh, &lt)) return lh; int n = name_fit(b->view.name, maxW, 1, &px); return n * px * 1.04f; } /* (as head_draw with one line: its caller's) */ /* (the head's height: what stands over it keeps clear of it) */
 /* a channel's state (LIVE once a stream of it works, Off air when none does) at (x, y); its width */
 /* where a channel comes from: its catalog's name, without a trailing "· tv" / "· channel" ("" when unknown) */
 static const char *chan_cat(const char *id, char *cb, size_t cap) { const char *cat = live_catalog_of(id); cb[0] = 0; if (!cat) return cb; snprintf(cb, cap, "%s", cat); char *d = strrchr(cb, '\xc2'); size_t n;
@@ -1274,9 +1280,10 @@ static void board_enter_k(Board *b) {
   if (b->kind == 1) { feat_fill(b); feat_arm(b); fy_enter(b); /* (the rows are where they stay: nothing lowered or dimmed on arrival) */ } /* arriving on the spotlight: the rows start where they will rest (no slide down after) */
   if (app_splash_done) timer_start(&b->fade, 0.5f); /* every switch to this tab: the rows rise in one after another (row_in) */
   for (int i = 0; i < b->n; i++) { slide_row(&b->rows[i]); tween_set(&b->rows[i].off, b->rows[i].off.to); }
-  tween_set(&b->hostY, 0); b->fastBg = 1; hero_soon(b, 70);
+  if (!app_came_back()) tween_set(&b->hostY, 0); /* (Back from a title: the page stays scrolled where it was) */ b->fastBg = 1; hero_soon(b, 70);
   if (b->kind == 0) LS.snap = 1; /* (the layouts' pages where they stand, never gliding from where they were) */
-  if (b->kind == 0 && hb_layout()) { HB.on = 1; HB.btn = 0; tween_set(&HB.k, 1); } /* OUSWISFLIX: Home opens on its banner */
+  if (b->kind == 0 && hb_layout() && !app_came_back()) { HB.on = 1; HB.btn = 0; tween_set(&HB.k, 1); } /* OUSWISFLIX: Home opens on its banner (Back from a title's page: where it was left, the same row and title) */
+  if (b->kind == 0 && app_came_back()) fprintf(stderr, "[home] back from a title: %s (row %d)\n", HB.on ? "banner" : "rows", b->rowIdx);
 }
 static void board_leave(void) {
   for (int i = 0; i < 2; i++) { Board *b = &boards[i]; if (cur() == b) continue; /* another board: the last title leaves at once (its own will fade in) */
@@ -1397,17 +1404,19 @@ static void board_tick(float dt) {
 /* the art a card shows: the translated poster when there is one (a card near the cursor holds its English poster
    back for up to 0.7 s while the translation is on its way) */
 /* OUSWISFLIX: a textless poster's logo in the app's language, over its foot (card_art chose that poster) */
+static int tl_use(const TmdbLoc *L) { return L->textless && L->textless[0] && (L->nfx || (!(L->poster && L->poster[0]) && L->logo && L->logo[0])); } /* the textless poster: a streaming service's title (its posters carry its name), or no poster in the language but a logo */
 static void card_logo(const Item *it, float x, float y, float cw, float ch) {
   if (!tmdb_wanted(it->id)) return; const TmdbLoc *L = tmdb_loc(it->type, it->id, 1);
-  if (!L || (L->poster && L->poster[0]) || !L->textless || !L->textless[0] || !L->logo || !L->logo[0]) return;
+  if (!L || !tl_use(L) || !L->logo || !L->logo[0]) return;
   float lw, lh; GLuint t; if (!logo_fit(L->logo, cw * 0.84f, ch * 0.24f, &lw, &lh, &t)) return;
   gfx_rrect_v(x, y + ch * 0.5f, cw, ch * 0.5f, CARD_R, BLACK_A(0), BLACK_A(150));
   gfx_image(t, x + (cw - lw) / 2, y + ch - lh - ch * 0.07f, lw, lh, 0, WHITE_A(255), 0, 0, 1, 1); }
 static const char *card_art(Row *r, const Item *it, int near, char *buf, size_t cap, int *hold, int *final) {
   *hold = 0; *final = 1; if (land(r) || !tmdb_wanted(it->id)) return NULL;
   const TmdbLoc *L = tmdb_loc(it->type, it->id, 1);
+  if (L && tl_use(L) && !WIDE(r)) { snprintf(buf, cap, "%s", L->textless); char *p = strstr(buf, "/t/p/w500/"); if (p) memcpy(p, "/t/p/w342/", 10); return buf; }
   if (L && L->poster && L->poster[0]) { snprintf(buf, cap, "%s", L->poster); char *p = strstr(buf, "/t/p/w500/"); if (p) memcpy(p, "/t/p/w342/", 10); return buf; }
-  if (L && L->textless && L->textless[0] && L->logo && L->logo[0] && !WIDE(r)) { snprintf(buf, cap, "%s", L->textless); char *p = strstr(buf, "/t/p/w500/"); if (p) memcpy(p, "/t/p/w342/", 10); return buf; } /* OUSWISFLIX: a textless poster, its logo in the language drawn over it (card_logo) */
+  if (0) { snprintf(buf, cap, "%s", L->textless); char *p = strstr(buf, "/t/p/w500/"); if (p) memcpy(p, "/t/p/w342/", 10); return buf; } /* OUSWISFLIX: a textless poster, its logo in the language drawn over it (card_logo) */
   if (!L) *final = 0; /* nothing known yet (or nothing at all): asked again each frame, as before */
   if (near && !L && app_now() - r->locAt < TMDB_WAIT_CARD && tmdb_state(it->type, it->id, 1) == TMDB_PENDING) *hold = 1;
   return NULL;
@@ -1589,7 +1598,7 @@ static void filt_list_draw(Board *b) {
 static int filt_key(Board *b, int k) { /* the strip's own keys; 0: as any row */
   Row *r = &b->rows[b->rowIdx];
   if (FL.open) {
-    if (k == K_RIGHT || k == K_LEFT) { int d = app_mirror_key(k) == K_RIGHT ? 1 : -1, n = filt_chips(); /* along the open line; before its first choice, the pill itself; past either end, the next pill */
+    if (k == K_RIGHT || k == K_LEFT) { int d = k == K_RIGHT ? 1 : -1, n = filt_chips(); /* (keys come mirrored already) along the open line; before its first choice, the pill itself; past either end, the next pill */
       FL.restAt = app_now();
       if (FL.idx + d >= 0 && FL.idx + d < FL.n) FL.idx += d;
       else if (d < 0 && FL.idx == 0) FL.idx = -1;
@@ -1601,7 +1610,7 @@ static int filt_key(Board *b, int k) { /* the strip's own keys; 0: as any row */
     else if (k == K_BACK || k == K_UP || k == K_DOWN) { filt_close(); }
     return 1; }
   int n = filt_chips();
-  if (k == K_RIGHT || k == K_LEFT) { int d = app_mirror_key(k) == K_RIGHT ? 1 : -1; if (r->col + d < 0 || r->col + d >= n) nudge_start(&r->nudge, k); else { r->col += d; sound_focus(); } return 1; }
+  if (k == K_RIGHT || k == K_LEFT) { int d = k == K_RIGHT ? 1 : -1; /* (keys come mirrored already) */ if (r->col + d < 0 || r->col + d >= n) nudge_start(&r->nudge, k); else { r->col += d; sound_focus(); } return 1; }
   if (k == K_OK) { filt_open(r->col); return 1; }
   return 0;
 }
@@ -1887,9 +1896,13 @@ static void ci_draw(Board *b, float A) {
 #define HB_R 18.0f
 #define HB_PUSH (HB_Y + HB_H + 48 - 150) /* the rows lower this far while it shows: only the next row's title in view under it */
 static int hb_layout(void) { return style_shown() == LY_UNFOLD && home_edit_available() && !home_rows_only(); }
-static const Item *hb_item(Board *b) { /* the featured title: the first of Home's catalog rows that came with a picture */
+static const Item *hb_item(Board *b) { /* the featured title: from the first of Home's catalog rows that came with pictures; every five minutes the row's next one (OUSWISFLIX) */
+  static int pick; static double at; double every = getenv("SB_HB_EVERY") ? atof(getenv("SB_HB_EVERY")) : 0; if (every <= 0) every = 300; /* (SB_HB_EVERY: a test build's shorter wait) */
   for (int i = 0; i < b->n; i++) { const Row *r = &b->rows[i]; if (!r->hasDef || !r->items.n || r->round) continue;
-    for (int c = 0; c < r->items.n && c < 3; c++) { const Item *it = &r->items.items[c]; if (it->background[0] && !live_type(it->type)) { if (strcmp(HB.id, it->id)) { snprintf(HB.id, sizeof HB.id, "%s", it->id); HB.it = *it; } return &HB.it; } } }
+    int cand[10], nc = 0; for (int c = 0; c < r->items.n && nc < 10; c++) { const Item *it = &r->items.items[c]; if (it->background[0] && !live_type(it->type)) cand[nc++] = c; }
+    if (!nc) continue;
+    double now = app_now(); if (at <= 0) at = now; if (nc > 1 && now - at >= every) { pick++; at = now; fprintf(stderr, "[home] banner: the next title (%d of %d)\n", pick % nc + 1, nc); }
+    const Item *it = &r->items.items[cand[pick % nc]]; if (strcmp(HB.id, it->id)) { snprintf(HB.id, sizeof HB.id, "%s", it->id); HB.it = *it; } return &HB.it; }
   return HB.id[0] ? &HB.it : NULL; }
 static void hb_play(const Item *it) { /* Play: as Play from Home (a film its best stream; a series the episode it is at, else its page plays it) */
   if (strcmp(it->type, "series")) { player_choose_best(it->type, it->id, it->id); return; }
@@ -1939,7 +1952,7 @@ static void hb_draw(Board *b, float A) {
   gfx_ring(x, y, w, h, HB_R, 1, WHITE_A(foc ? 60 : 24));
   float pad = 56, tx = rtl ? x + w - pad : x + pad, TW = w * 0.46f, by = y + h - pad - 64; /* the buttons' top */
   /* the words, from the buttons up: two lines of description, the facts, the logo (or the name) */
-  float dy = by - 30 - 3 * 40; { const TmdbLoc *L = tmdb_loc(it->type, it->id, 1); const char *ds = L && L->overview && L->overview[0] ? L->overview : it->description; /* OUSWISFLIX: the words in the app's language when the film database has them */
+  float dy = by - 30 - 3 * 40; { const TmdbLoc *L = tmdb_loc(it->type, it->id, 1); const char *ds = tmdb_words(L, it->description); /* OUSWISFLIX: the words in the app's language when the film database has them (in Arabic: never English) */
     int n = text_wrap_count(ds, TW, 3, 30, 400, 0); if (n > 3) n = 3; if (n > 0) text_draw_wrapped(ds, tx, by - 30 - n * 40, TW, n, 30, 400, WHITE_A(235), 0, al, 40); dy = by - 30 - (n > 0 ? n : 0) * 40; }
   float fy = dy - 14 - text_line_height(28); { char fl[256]; facts_line(it, fl, sizeof fl, 1); if (fl[0]) text_draw(fl, tx, fy, 28, 700, WHITE_A(235), 0, TW, al); else fy = dy; } /* OUSWISFLIX: kind • genre • year • length • age */
   banner_badges(it, rtl ? x + 40 : x + w - 40, y + h - 40 - 50); /* (the far bottom corner: "Newly added", the Top 10) */
@@ -2651,7 +2664,7 @@ static int arr_key(Board *b, int k) {
     else nudge_start(&b->nudge, k);
     return 1; }
   if (k == K_UP || k == K_DOWN) { int d = k == K_DOWN ? 1 : -1, n = first_visible_row(b, b->rowIdx + d, d); if (n >= 0) { uf_carry(b, b->rowIdx, n); b->rowIdx = n; arr_sync(b); hero_soon(b, hs_ms(b)); sound_play(SND_FOCUS); } else nudge_start(&b->nudge, k); } /* (from row to row, as on Home) */
-  else if (k == (app_rtl() ? K_LEFT : K_RIGHT)) { HomeSlot *sl = &ED.sl[ED.ai]; char key[80]; snprintf(key, sizeof key, "%s", sl->key); sl->hidden = !sl->hidden; int hid = sl->hidden; if (ED.ai < MAXROWS + 3) ED.hidAt[ED.ai] = app_now(); arr_save(); arr_reflow(b, key); app_edit_kick(hid ? -1 : 1, 0.75f); sound_play(SND_TOGGLE); } /* (Right: hidden or shown at once, where it stands) */
+  else if (k == K_RIGHT) { /* (keys come mirrored already: toward the panel, as the hint shows) */ HomeSlot *sl = &ED.sl[ED.ai]; char key[80]; snprintf(key, sizeof key, "%s", sl->key); sl->hidden = !sl->hidden; int hid = sl->hidden; if (ED.ai < MAXROWS + 3) ED.hidAt[ED.ai] = app_now(); arr_save(); arr_reflow(b, key); app_edit_kick(hid ? -1 : 1, 0.75f); sound_play(SND_TOGGLE); } /* (Right: hidden or shown at once, where it stands) */
   else if (k == K_OK) { ed_pick(); sound_play(SND_HOLD); }
   else if (k == K_BACK) { arr_leave(b); sound_play(SND_TAB); }
   return 1; }
@@ -3073,12 +3086,12 @@ static void pic_disc(BoardPic *p) { /* Discover: the spotlight over the picture,
     static float tw; static unsigned lg; if (lg != i18n_gen() || tw <= 0) { lg = i18n_gen(); tw = text_width(trending_up(), 25, 800, 5.0f); }
     float ly = TREND_Y + (text_line_height(22) - text_line_height(25)) / 2; text_draw(trending_up(), cx + 9, ly, 25, 800, WHITE_A(236), 5.0f, 0, ALIGN_CENTER);
     gfx_circle(rtl ? cx + 9 + tw / 2 + 16 : cx + 9 - tw / 2 - 16, ly + text_line_height(25) / 2, 5, acc_light() | 0xff000000u);
-    char lu[512]; sb_logo_of(hi, lu, sizeof lu); int dl = hi->description[0] ? text_wrap_count(hi->description, 1500, 2, DD_PX, 400, 0) : 0;
+    char lu[512]; sb_logo_of(hi, lu, sizeof lu); const char *hds = tmdb_words(tmdb_loc(hi->type, hi->id, 1), hi->description); int dl = hds[0] ? text_wrap_count(hds, 1500, 2, DD_PX, 400, 0) : 0;
     float metaH = text_line_height(META_PX) > 34 ? text_line_height(META_PX) : 34, textH = 16 + metaH + (dl ? 10 + dl * DD_LH : 0), top = TREND_Y + text_line_height(22) + 22, bot = ROWS_TOP - 30, avail = bot - top - textH;
     float lw = 0, lh = 0; GLuint lt = 0; int hasLogo = logo_fit_area(lu, 100000, 760, avail < 90 ? 90 : avail > 210 ? 210 : avail, &lw, &lh, &lt); float headH = hasLogo ? lh : 58 * 1.04f, y = top + (bot - top - headH - textH) / 2;
     if (hasLogo) gfx_image(lt, cx - lw / 2, y, lw, lh, 0, WHITE_A(255), 0, 0, 1, 1); else text_draw(hi->name, cx, y, 58, 800, WHITE_A(255), -1.6f, 1700, ALIGN_CENTER);
     y += headH + 16; meta_draw_p(pic_meta(hi, META_PX), cx, y, WHITE_A(255), ALIGN_CENTER); y += metaH;
-    if (dl) text_draw_wrapped(hi->description, cx, y + 10, 1500, 2, DD_PX, 400, WHITE_A(204), 0, ALIGN_CENTER, DD_LH);
+    if (dl) text_draw_wrapped(hds, cx, y + 10, 1500, 2, DD_PX, 400, WHITE_A(204), 0, ALIGN_CENTER, DD_LH);
     gfx_opacity_pop(); }
   { int n = 8; float x = SB_W / 2 - (n * 20 + 30 + n * 10) / 2.0f + 5, y = ROWS_TOP - 16; /* the dots: the current one wider and lit */
     for (int i = 0; i < n; i++) { float w = i ? 10 : 40, dx = rtl ? SB_W - x - w : x; gfx_rrect(dx, y, w, 10, 5, i ? WHITE_A(107) : acc_light() | 0xff000000u); x += w + 10; } }
@@ -3105,7 +3118,7 @@ void board_picture(BoardPic *p) {
     else y += text_draw_wrapped(hi->name, x, y, HERO_W, 2, 76, 800, WHITE_A(255), -1.6f, al, 76 * 1.04f) * 76 * 1.04f;
     float metaH = text_line_height(META_PX) > 34 ? text_line_height(META_PX) : 34; int pl = hi->cw || play_home_on(); float pTop = ROWS_TOP - 18 - play_h(26);
     y += 20; meta_draw_p(pic_meta(hi, META_PX), x, y, WHITE_A(255), al); y += metaH;
-    y += 16; { int dn = (int)(((pl ? pTop - 12 : ROWS_TOP - 14) - y) / DESC_LH); if (dn > 3) dn = 3; if (dn > 0) text_draw_wrapped(hi->description, x, y, HERO_W, dn, DESC_PX, 400, WHITE_A(204), 0, al, DESC_LH); }
+    y += 16; { int dn = (int)(((pl ? pTop - 12 : ROWS_TOP - 14) - y) / DESC_LH); if (dn > 3) dn = 3; const char *hds = tmdb_words(tmdb_loc(hi->type, hi->id, 1), hi->description); if (dn > 0 && hds[0]) text_draw_wrapped(hds, x, y, HERO_W, dn, DESC_PX, 400, WHITE_A(204), 0, al, DESC_LH); }
     if (pl) play_line_at(hi, x, pTop, 26, 1, al);
     gfx_opacity_pop(); }
   /* the rows: Continue Watching (wide), then the posters; the focused one at the rows' top, the one above gone */

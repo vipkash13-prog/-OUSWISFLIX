@@ -37,6 +37,8 @@
 #include <time.h>
 #include "core/hit.h"
 #include "core/tmdb.h"
+#include "core/fanart.h"
+#include "core/mtrans.h"
 #include "core/trakt.h"
 #include "screens/revpanel.h"
 #include "ui/qrcard.h"
@@ -103,7 +105,7 @@ static int lookList, openLookList; /* Appearance as the plain list (else two row
 #define NCAT 12
 #define MAXROWS 48
 static Setting profS[PROF_MAX + 2]; /* Profiles: each one (its editor), Add, Ask at start (screens/whos.c) */
-static Setting lookAcc, lookB[4], playBase[17], playS[13], audS[6], lookS[10], langS[44], langOpt, keyS[4], traktS[6], addonS[40], acctS[1], supS[10];
+static Setting lookAcc, lookB[4], playBase[17], playS[13], audS[6], lookS[10], langS[44], langOpt, keyS[8], traktS[6], addonS[40], acctS[1], supS[10];
 static Cat cats[NCAT]; static int ncat;
 static int cat_of(const Setting *opts) { for (int i = 0; i < ncat; i++) if (cats[i].opts == opts) return i; return -1; } /* a page by its rows (its place moves as pages come and go) */ /* (Keys leaves when this build carries every key) */
 
@@ -156,7 +158,7 @@ static int addon_opts(void) {
 }
 /* the user's own keys, added from the phone: TMDB (titles and descriptions in the app's language, its reviews) and
    Trakt (ratings, their spread, people's comments); Language points here */
-static int tmdbOn, traktOn;
+static int tmdbOn, tmdbOwn, traktOn, fanartOwn, gemOwn; /* (OUSWISFLIX fanartOwn: a Fanart.tv key added from the phone is in use) */
 /* Language's page is the list itself: every language a row in its own words (Auto with the TV's), the one in use
    ticked, OK on one switches to it (the app redrawn in it, in the same place); Titles and descriptions last when the
    build has no TMDB key of its own */
@@ -170,10 +172,22 @@ static int lang_opts(void) {
 }
 static int keys_opts(void) {
   int n = 0; tmdbOn = tmdb_has_key(); traktOn = trakt_has_key();
-  if (!tmdb_builtin()) set_act(&keyS[n++], "__tmdb", "Titles and descriptions", tmdbOn ? "In the app\xe2\x80\x99s language, from TMDB. OK to change the key" : "Only in English. OK to add a TMDB key from your phone");
-  if (tmdbOn && !tmdb_builtin()) set_act(&keyS[n++], "__tmdbOff", "Remove the TMDB key", "Titles and descriptions go back to English");
+  /* the TMDB key row stays even when the build carries the app's own key: a key added from the phone is used first */
+  tmdbOwn = tmdb_own_key(); int tb = tmdb_builtin();
+  if (!tb) set_act(&keyS[n++], "__tmdb", "Titles and descriptions", tmdbOn ? "In the app\xe2\x80\x99s language, from TMDB. OK to change the key" : "Only in English. OK to add a TMDB key from your phone");
+  else set_act(&keyS[n++], "__tmdb", "TMDB key", tmdbOwn ? "Your own TMDB key is in use. OK to change it from your phone" : "The app\xe2\x80\x99s own TMDB key is in use. OK to add yours from your phone");
+  if (tmdbOn && !tb) set_act(&keyS[n++], "__tmdbOff", "Remove the TMDB key", "Titles and descriptions go back to English");
+  else if (tmdbOwn) set_act(&keyS[n++], "__tmdbOff", "Remove your TMDB key", "Back to the app\xe2\x80\x99s own key");
   if (!trakt_builtin()) set_act(&keyS[n++], "__trakt", "Ratings and reviews", traktOn ? "The rating, its spread and people\xe2\x80\x99s comments, from Trakt. OK to change the id" : "OK to add a Trakt client id from your phone");
   if (traktOn && !trakt_builtin()) set_act(&keyS[n++], "__traktOff", "Remove the Trakt id", "Ratings and comments from the other sources alone");
+  /* OUSWISFLIX: Fanart.tv beside TMDB: logos in the app's language and backdrops TMDB lacks; a key from the phone first */
+  fanartOwn = fanart_own_key(); int fb = fanart_builtin();
+  set_act(&keyS[n++], "__fanart", "Fanart.tv key", fanartOwn ? "Your own Fanart.tv key is in use. OK to change it from your phone" : fb ? "The app\xe2\x80\x99s own Fanart.tv key is in use. OK to add yours from your phone" : "No key. OK to add a Fanart.tv key from your phone");
+  if (fanartOwn) set_act(&keyS[n++], "__fanartOff", "Remove your Fanart.tv key", fb ? "Back to the app\xe2\x80\x99s own key" : "Logos and backdrops from TMDB alone");
+  /* OUSWISFLIX: the translations (Gemini) of the words no source has in Arabic */
+  gemOwn = mtrans_own_key(); int gb = mtrans_builtin();
+  set_act(&keyS[n++], "__gemini", "Translation key", gemOwn ? "Your own Gemini key is in use. OK to change it from your phone" : gb ? "The app\xe2\x80\x99s own Gemini key is in use. OK to add yours from your phone" : "No key: short words only, by MyMemory. OK to add a Gemini key from your phone");
+  if (gemOwn) set_act(&keyS[n++], "__geminiOff", "Remove your Gemini key", gb ? "Back to the app\xe2\x80\x99s own key" : "Short words only, by MyMemory");
   return n;
 }
 /* Trakt: connect this TV with a code, then a switch for what you watch and a way out */
@@ -205,7 +219,9 @@ static void trakt_code_ready(int ok, void *ud) {
   qrcard_show(&o);
 }
 static void relang(void) { for (int i = 0; i < ncat; i++) if (cats[i].opts == langS) { cats[i].n = lang_opts(); if (S.cat == i && S.idx >= cats[i].n) S.idx = cats[i].n - 1; } for (int i = 0; i < ncat; i++) if (cats[i].opts == keyS) { cats[i].n = keys_opts(); if (S.cat == i && S.idx >= cats[i].n) S.idx = cats[i].n - 1; } S.dirty = 1; }
-static void on_tmdb_card(int on, void *ud) { (void)ud; if (on == tmdbOn) return; relang(); if (on) toast(T("Titles and descriptions in your language"), 2000, NULL); }
+static void on_tmdb_card(int on, void *ud) { (void)ud; int own = tmdb_own_key(), was = tmdbOwn; if (on == tmdbOn && own == was) return; relang(); if (own && !was && tmdb_builtin()) toast(T("Your TMDB key is in use"), 2000, NULL); else if (on) toast(T("Titles and descriptions in your language"), 2000, NULL); }
+static void on_gemini_card(int on, void *ud) { (void)ud; (void)on; if (mtrans_own_key() == gemOwn) return; relang(); toast(T("Your Gemini key is in use"), 2000, NULL); }
+static void on_fanart_card(int on, void *ud) { (void)ud; (void)on; int own = fanart_own_key(), was = fanartOwn; if (own == was) return; relang(); tmdb_relookup(); toast(T("Your Fanart.tv key is in use"), 2000, NULL); }
 static void on_trakt_card(int on, void *ud) { (void)ud; if (on == traktOn) return; relang(); if (on) toast(T("Ratings and comments now come from Trakt too"), 2000, NULL); }
 /* About: the update rows (as the update stands now) and Share logs */
 static void discord_card(void);
@@ -551,7 +567,7 @@ static int key(int k) {
     else if (k == K_LEFT || k == K_BACK) { close_pick(); return 1; }
     return 1; }
   if (S.zone == 0) { int c = S.cat;
-    int toPage = k == (app_rtl() ? K_LEFT : K_RIGHT), trk = cats[c].opts == traktS && trakt_st() != TRAKT_LINKED;
+    int toPage = k == K_RIGHT, /* (keys come mirrored already: toward the page, as for the other tabs) */ trk = cats[c].opts == traktS && trakt_st() != TRAKT_LINKED;
     if (trk && k == K_OK) { trakt_go(); return 1; } /* Trakt, not connected: OK pops the code at once (the right side only tells) */
     else if (trk && toPage) { nudge_start(&S.nudge, k); return 1; }
     else if (cats[c].go && (k == K_OK || toPage)) { if (k == K_OK) go_open(cats[c].go); else nudge_start(&S.nudge, k); return 1; } /* (the tab itself opens it: one press) */
@@ -563,7 +579,7 @@ static int key(int k) {
     else if (k == K_BACK) return 0;
     if (S.cat != c) { S.idx = 0; show_cat(S.cat, S.cat > c ? 1 : -1); } /* (on Log out: who is signed in, its card) */
     return 1; }
-  if (cats[S.cat].go) { if (k == K_OK) go_open(cats[S.cat].go); else if (k == K_BACK || k == (app_rtl() ? K_RIGHT : K_LEFT)) S.zone = 0; else nudge_start(&S.nudge, k); return 1; } /* (its page has no rows: OK opens it, from wherever the focus is) */
+  if (cats[S.cat].go) { if (k == K_OK) go_open(cats[S.cat].go); else if (k == K_BACK || k == K_LEFT) S.zone = 0; else nudge_start(&S.nudge, k); return 1; } /* (its page has no rows: OK opens it, from wherever the focus is) */
   Cat *cat = &cats[S.cat]; Setting *op = S.idx < cat->n ? &cat->opts[S.idx] : NULL;
   if (best_speed_busy()) { if (k == K_BACK) { best_speed_cancel(); toast(T("Speed test stopped"), 1800, NULL); } else nudge_start(&S.nudge, k); return 1; } /* the test: held on its row, in view, till it lands; Back stops it */
   if (wnBtn) { if (cat->opts != supS) wnBtn = 0;
@@ -596,7 +612,11 @@ static int key(int k) {
     if (op->info) return 1;
     if (op->action && !strncmp(op->k, "__lang:", 7)) { set_val(&langOpt, op->k + 7, 0); return 1; } /* a language: at once */
     if (op->action) { if (!strcmp(op->k, "__tmdb")) { qrcard_show_tmdb(on_tmdb_card, NULL); return 1; }
-      if (!strcmp(op->k, "__tmdbOff")) { tmdb_key_clear(); relang(); toast(T("Titles and descriptions in English"), 2000, NULL); return 1; }
+      if (!strcmp(op->k, "__tmdbOff")) { tmdb_key_clear(); relang(); toast(tmdb_builtin() ? T("Back to the app\xe2\x80\x99s own TMDB key") : T("Titles and descriptions in English"), 2000, NULL); return 1; }
+      if (!strcmp(op->k, "__gemini")) { qrcard_show_gemini(on_gemini_card, NULL); return 1; }
+      if (!strcmp(op->k, "__geminiOff")) { mtrans_key_clear(); relang(); toast(mtrans_builtin() ? T("Back to the app\xe2\x80\x99s own Gemini key") : T("The Gemini key is gone"), 2000, NULL); return 1; }
+      if (!strcmp(op->k, "__fanart")) { qrcard_show_fanart(on_fanart_card, NULL); return 1; }
+      if (!strcmp(op->k, "__fanartOff")) { fanart_key_clear(); relang(); tmdb_relookup(); toast(fanart_builtin() ? T("Back to the app\xe2\x80\x99s own Fanart.tv key") : T("The Fanart.tv key is gone"), 2000, NULL); return 1; }
       if (!strcmp(op->k, "__trakt")) { qrcard_show_trakt(on_trakt_card, NULL); return 1; }
       if (!strcmp(op->k, "__traktOff")) { trakt_key_clear(); relang(); toast(T("The Trakt id is gone"), 2000, NULL); return 1; }
       if (!strcmp(op->k, "__keys")) { settings_open_keys(); return 1; }

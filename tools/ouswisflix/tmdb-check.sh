@@ -1,6 +1,36 @@
 #!/usr/bin/env bash
 # فحص قاعدة بيانات الأفلام: هل المفتاح موجود، وهل للأعمال اسم ووصف وشعار بالعربي. لا يطبع المفتاح أبداً.
 set -u
+# مفتاح «جيميناي» للترجمة: موجود؟ مقبول؟ وترجمة جملة قصيرة. لا يُطبع المفتاح أبداً.
+if [ -n "${GEMINI_API_KEY:-}" ]; then
+  echo "مفتاح جيميناي: موجود (طوله ${#GEMINI_API_KEY} حرف، لا يُطبع)"
+  st=$(curl -s -m 20 -o /dev/null -w '%{http_code}' -H "x-goog-api-key: $GEMINI_API_KEY" "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1")
+  echo "• جيميناي يقبل المفتاح: $([ "$st" = 200 ] && echo نعم || echo "لا (الرد $st)")"
+  for m in gemini-2.5-flash-lite gemini-2.0-flash gemini-flash-latest gemini-2.5-flash; do
+    st=$(curl -s -m 40 -o /tmp/gm.json -w '%{http_code}' -H "x-goog-api-key: $GEMINI_API_KEY" -H 'Content-Type: application/json' \
+      -d '{"contents":[{"parts":[{"text":"Translate into natural Modern Standard Arabic, reply with the translation only:\n\nA retired detective returns for one last case."}]}],"generationConfig":{"temperature":0.2}}' \
+      "https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent")
+    echo "• ترجمة تجريبية بالنموذج $m: الرد $st — $(python3 -c 'import json
+try: d=json.load(open("/tmp/gm.json")); print(d["candidates"][0]["content"]["parts"][0]["text"].strip()[:120])
+except Exception: print("")')"
+    [ "$st" = 200 ] && break
+  done; rm -f /tmp/gm.json
+else echo "مفتاح جيميناي: غير موجود في هذا البناء"; fi
+# مفتاح «فان آرت»: موجود؟ مقبول؟ وكم شعار عربي لأعمال معروفة. لا يُطبع المفتاح أبداً.
+if [ -n "${FANART_API_KEY:-}" ]; then
+  echo "مفتاح فان آرت: موجود (طوله ${#FANART_API_KEY} حرف، لا يُطبع)"
+  fa() { curl -s -m 20 -o /tmp/fa.json -w '%{http_code}' "https://webservice.fanart.tv/v3/$1?api_key=$FANART_API_KEY"; }
+  st=$(fa movies/603); echo "• فان آرت يقبل المفتاح: $([ "$st" = 200 ] && echo نعم || echo "لا (الرد $st)")"
+  for t in "movies/603 ماتركس" "movies/19995 أفاتار" "tv/81189 بريكنج_باد" "tv/121361 لعبة_العروش"; do set -- $t; st=$(fa "$1")
+    python3 -c 'import sys,json
+st,name=sys.argv[1],sys.argv[2]
+try: d=json.load(open("/tmp/fa.json"))
+except Exception: d={}
+lg=[x for k in ("hdmovielogo","movielogo","hdtvlogo","clearlogo") for x in d.get(k,[])]
+bg=d.get("moviebackground",[])+d.get("showbackground",[])
+print("• %s: الرد %s، شعارات %d منها عربي %d، خلفيات %d" % (name.replace("_"," "), st, len(lg), sum(1 for x in lg if x.get("lang")=="ar"), len(bg)))' "$st" "$2"; done
+  rm -f /tmp/fa.json
+else echo "مفتاح فان آرت: غير موجود في هذا البناء"; fi
 if [ -z "${TMDB_API_KEY:-}" ]; then echo "المفتاح: غير موجود في هذا البناء"; exit 0; fi
 echo "المفتاح: موجود (طوله ${#TMDB_API_KEY} حرف، لا يُطبع)"
 API=https://api.themoviedb.org/3

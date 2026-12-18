@@ -14,6 +14,7 @@
 #include "core/json.h"
 #include "core/best.h"
 #include "core/tmdb.h"
+#include "core/mtrans.h"
 #include "core/trailer.h"
 #include "ui/shared.h"
 #include "ui/gfx.h"
@@ -183,7 +184,7 @@ static void btn_label_now(int kind, char *out, size_t cap, const char **icon) {
     case B_TRAILER: *icon = "trailer"; snprintf(out, cap, "%s", T("Trailer")); break;
     case B_SIMILAR: *icon = "similar"; snprintf(out, cap, "%s", T("More Titles Like This")); break;
     case B_MARK: { int m = taste_mark(ID()); *icon = taste_mark_icon(m); snprintf(out, cap, "%s", taste_mark_name(m)); break; } /* Love, Like, Not for me, or none yet */
-    case B_REVIEWS: *icon = "reviews"; snprintf(out, cap, "%s", T("Reviews")); break;
+    case B_REVIEWS: *icon = "reviews"; snprintf(out, cap, "%s", T("Ratings and reviews")); break; /* OUSWISFLIX: Trakt's and TMDB's ratings and reviews, their own section in the page */
     case B_COLL: { char nb[16]; snprintf(nb, sizeof nb, "%d", D.collN); *icon = "collection"; snprintf(out, cap, "%s · %s", D.collName[0] ? D.collName : T("Collection"), nb); break; } /* its name and how many films */
     case B_LIB: { int on = lib_has(ID()); *icon = on ? "check" : "plus"; snprintf(out, cap, "%s", T(on ? "In My List" : "Add to My List")); break; }
     default: { int w = watched_now(); *icon = w ? "eyeOff" : "eye"; snprintf(out, cap, "%s", T(w ? "Mark as unwatched" : "Mark as watched")); }
@@ -215,10 +216,11 @@ static void make_btns(void) {
   kinds[n++] = B_PLAY; /* always: the best stream on, it plays it (held: all of them); off, it opens the list */
   /* OUSWISFLIX: as a streaming service's title page on a television: one list, top to bottom */
   if (is_series()) kinds[n++] = B_EPISODES;
+  if (imdb_of(im, sizeof im)[0]) kinds[n++] = B_REVIEWS; /* OUSWISFLIX: the ratings and reviews, every film and series: OK raises them into the page, apart from the rest */
   kinds[n++] = B_SIMILAR; kinds[n++] = B_AUDIO; kinds[n++] = B_LIB; kinds[n++] = B_INFO;
   if (trailer_available(D.meta, ID())) kinds[n++] = B_TRAILER; /* (kept: its trailer) */
   if (D.collKey[0] && D.collN >= 2) kinds[n++] = B_COLL; /* (kept: its collection) */
-  kinds[n++] = B_EYE; /* (kept: Mark as watched) */ (void)im;
+  kinds[n++] = B_EYE; /* (kept: Mark as watched) */
   int same = n == D.nbtn; for (int i = 0; same && i < n; i++) same = D.btn[i].kind == kinds[i];
   if (!same) { /* the buttons change (a trailer or the reviews became known): laid out again in place */
     for (int i = 0; i < n; i++) { Btn *b = &D.btn[i]; int keep = i < D.nbtn ? 1 : 0; float x = keep ? b->x.v : (i ? D.btn[i - 1].x.v + BD + BG : 0); memset(b, 0, sizeof *b); b->kind = kinds[i]; qt_set(&b->x, x); }
@@ -233,7 +235,10 @@ static void toggle_watched_all(void) { /* the whole title: the rules are lib_set
 }
 /* reviews: the panel, grown out of the button (for a series, with a switch between the show and the season in view) */
 static void show_reviews(void) { if (revpanel_page_k() > 0) { revpanel_page_close(); return; } /* (in them already: Reviews again scrolls back up) */ char im[32]; if (!imdb_of(im, sizeof im)[0]) { toast(T("No reviews for this title"), 2600, NULL); return; } Item it = meta_item(); int sl[40], n = 0; for (int i = 0; i < D.nseasons && n < 40; i++) if (D.seasons[i].n > 0) sl[n++] = D.seasons[i].n; revpanel_seasons(sl, n); /* the whole series first, then each season */
-  D.pageZone = 0; revpanel_show_page(&it); } /* (it slides the page down into them, as Down does) */
+  /* OUSWISFLIX: a box of their own over the page, grown out of the focused row (Trakt's score and its spread, the
+     comments, every source's score), apart from the page's other parts; Back folds it back into the row */
+  int rtl = app_rtl(); float LW = (SB_W - 96) * 0.4f, bx = rtl ? SB_W - 48 - LW : 48, by = D.btnsY0 + D.btnsY.v + D.btnIdx * VROW;
+  fprintf(stderr, "[detail] reviews page: %s\n", im); revpanel_from_button(); revpanel_show(&it, n > 0, bx, by, LW, VROW - 10, (VROW - 10) / 2); } /* (it slides the page down into them, as Down does) */
 /* in an episode's reviews the Watched button is that episode's: its words, icon and width */
 static int eye_ep(const char **lbl, const char **icon, float *w) {
   Item ep; if (!revpanel_page_episode(&ep)) return 0; int on = lib_is_marked_watched(&ep);
@@ -312,15 +317,15 @@ static void facts_build(void) {
   else if (cJSON_IsArray(cj)) { const cJSON *e; int k = 0; cJSON_ArrayForEach(e, cj) { if (k >= 2 || !cJSON_IsString(e)) break; size_t l = strlen(co); snprintf(co + l, sizeof co - l, "%s%s", k ? T(", ") : "", T(e->valuestring)); k++; } }
   snprintf(D.facts[1], sizeof D.facts[1], "%s", ""); (void)co; /* OUSWISFLIX: no country line */ D.nfacts = (D.facts[0][0] || D.facts[1][0] || D.facts[2][0]) ? 1 : 0;
 }
-static const char *desc_text(void) { return js_str(D.meta, "description", D.p.it.description); }
+static const char *desc_text(void) { return tmdb_words(NULL, js_str(D.meta, "description", D.p.it.description)); } /* OUSWISFLIX: in Arabic, never English words */
 static float desc_h_now(void) { const char *d = desc_text(); if (!*d) return 0; float h = text_wrap_count(d, (SB_W - 96) * 0.46f, 3, 28, 400, 0) * DESC_LH; /* (OUSWISFLIX: the narrower column) */ return h > 122 ? 122 : h; }
 static float names_h_now(void) { int two = 0, role = 0; for (int i = 0; i < D.nppl; i++) { if (text_wrap_count(D.ppl[i].name, 140, 2, 24, 600, 0) > 1) two = 1; if (D.ppl[i].role[0]) role = 1; } return D.nppl ? (two ? 58 : 29) + (role ? 4 + 26 : 0) : 0; } /* (a name on two lines, the part under it) */
 
 /* ---- what the page draws, made once: again when the details, the library, the language or the minute move ---- */
 /* one episode card's words and picture address, as draw_ep shows them */
-typedef struct { int unrel, w, res, epNum; float tagW; const char *ov; char rel[64], src[512], tag[96], title[300], info[160], ovb[300]; } EpRec;
+typedef struct { int unrel, w, res, epNum; float tagW; const char *ov, *nm; char rel[64], src[512], tag[96], title[300], info[160], ovb[300]; } EpRec;
 static struct {
-  int ok; unsigned ver, lv, lg, frame, tv; long mn, mnNow;
+  int ok; unsigned ver, lv, lg, frame, tv, mt; long mn, mnNow;
   char btnLbl[B_KINDS][64]; const char *btnIcon[B_KINDS]; float btnW[B_KINDS]; int wNow; int mark;   /* the buttons by kind */
   char cover[512], fb[512]; const char *name, *desc; int nameN; float descH, namesH;
   MetaParts mp[2];                                                        /* the meta line: without / with the translated name */
@@ -328,9 +333,10 @@ static struct {
   EpRec *ep; unsigned char *epOk; int nep; const cJSON **eps;             /* the season's episodes, made as they show */
 } DC;
 static void dc_check(void) {
+  if (DC.ok) (void)desc_text(); /* OUSWISFLIX: the description asked every frame while the page is open (made once below): its translation goes out ahead of what is no longer on screen */
   unsigned f = app_frame(); if (f != DC.frame || !DC.ok) { DC.frame = f; DC.mnNow = (long)(time(NULL) / 60); }
-  if (DC.ok && DC.ver == D.ver && DC.lv == lib_version() && DC.lg == i18n_gen() && DC.mn == DC.mnNow && DC.tv == taste_version()) return;
-  DC.tv = taste_version(); DC.ok = 1; DC.ver = D.ver; DC.lv = lib_version(); DC.lg = i18n_gen(); DC.mn = DC.mnNow;
+  if (DC.ok && DC.ver == D.ver && DC.lv == lib_version() && DC.lg == i18n_gen() && DC.mn == DC.mnNow && DC.tv == taste_version() && DC.mt == mtrans_arrived()) return; /* (OUSWISFLIX: a translation came in: the words made again, never left on the English of a newer text) */
+  DC.tv = taste_version(); DC.mt = mtrans_arrived(); DC.ok = 1; DC.ver = D.ver; DC.lv = lib_version(); DC.lg = i18n_gen(); DC.mn = DC.mnNow;
   for (int k = 0; k < B_KINDS; k++) { btn_label_now(k, DC.btnLbl[k], sizeof DC.btnLbl[k], &DC.btnIcon[k]); DC.btnW[k] = text_width(DC.btnLbl[k], 26, 600, 0); } DC.mark = taste_mark(ID());
   DC.wNow = watched_now();
   { Item *it = malloc(sizeof *it); DC.cover[0] = DC.fb[0] = 0;
@@ -365,7 +371,7 @@ static void ep_make(EpRec *r, int i) {
   r->tag[0] = 0; r->tagW = 0;
   if (r->unrel) { if (r->rel[0]) snprintf(r->tag, sizeof r->tag, "%s", T1("Upcoming · {d}", "d", r->rel)); else snprintf(r->tag, sizeof r->tag, "%s", T("Upcoming")); r->tagW = text_width(r->tag, 22, 600, 0.2f) + 50; } /* (sentence case, on dark glass: see draw_ep) */
   r->res = !strcmp(js_str(v, "id", ""), D.resVid);
-  const char *nm = js_str(v, "name", js_str(v, "title", NULL)); if (nm && *nm) snprintf(r->title, sizeof r->title, "%d. %s", r->epNum, nm); else { char n[16]; snprintf(n, sizeof n, "%d", r->epNum); snprintf(r->title, sizeof r->title, "%d. %s", r->epNum, T1("Episode {n}", "n", n)); }
+  const char *nm = js_str(v, "name", js_str(v, "title", NULL)); r->nm = nm && *nm ? nm : NULL; if (nm && *nm) snprintf(r->title, sizeof r->title, "%d. %s", r->epNum, nm); else { char n[16]; snprintf(n, sizeof n, "%d", r->epNum); snprintf(r->title, sizeof r->title, "%d. %s", r->epNum, T1("Episode {n}", "n", n)); }
   { char rt[32] = ""; int mn = sb_runtime_min(js_str(v, "runtime", "")); if (mn) sb_fmt_runtime(mn, rt, sizeof rt); else snprintf(rt, sizeof rt, "%s", js_str(v, "runtime", "")); snprintf(r->info, sizeof r->info, "%s%s%s", r->rel, r->rel[0] && rt[0] ? "  ·  " : "", rt); }
   r->ov = js_str(v, "overview", js_str(v, "description", ""));
   if (!*r->ov && r->unrel) { if (r->rel[0]) snprintf(r->ovb, sizeof r->ovb, "%s", T1("Expected air date: {d}", "d", r->rel)); else snprintf(r->ovb, sizeof r->ovb, "%s", T("Air date to be announced.")); r->ov = r->ovb; }
@@ -472,7 +478,7 @@ static void on_meta(cJSON *m, void *ud) {
   if (tmdb_wait(&D.tw, D.p.it.type, ID(), 0, TMDB_WAIT_PAGE)) adopt();
 }
 static void rating_ahead(const Rating *r, void *ud) { (void)r; (void)ud; } /* (kept by the rating module for when the film starts) */
-static void enter(const void *pp) { mkPopJ = -1; mkPopAt = -10; for (int j = 0; j < NSEG; j++) tween_set(&mkOnT[j], 0); /* (a new page: its mark there at once, no pop) */
+static void enter(const void *pp) { fprintf(stderr, "[detail] open\n"); /* (the emulator walk: a title's page, not a genre's) */ mkPopJ = -1; mkPopAt = -10; for (int j = 0; j < NSEG; j++) tween_set(&mkOnT[j], 0); /* (a new page: its mark there at once, no pop) */
   spoil_forget();
   if (pp) D.p = *(const DetailParams *)pp;
   if (pp && !strncmp(D.p.it.id, "tt", 2)) { taste_quiet(D.p.it.id, D.p.it.type, TQ_PAGE); taste_row_opened(D.p.it.id); } /* (a page opened again and again without playing: a little interest) */
@@ -590,7 +596,7 @@ static int key_in(int k) {
       else { fpill_press(&D.pill); if (D.btnIdx < D.nbtn) btn_act(D.btn[D.btnIdx].kind); } }
     else if (k == K_LEFT || k == K_RIGHT) { nudge_btn(k); return 1; }
     else if (k == K_BACK) return 0;
-    if ((k == K_UP || k == K_DOWN) && D.btnIdx == b0 && D.zone == 0) nudge_btn(k); else if (D.btnIdx != b0) sound_focus();
+    if ((k == K_UP || k == K_DOWN) && D.btnIdx == b0 && D.zone == 0) nudge_btn(k); else if (D.btnIdx != b0) { sound_focus(); if (D.btnIdx < D.nbtn && D.btn[D.btnIdx].kind == B_REVIEWS) fprintf(stderr, "[detail] button: reviews\n"); }
     paint(); return 1; }
   if (D.zone == 5) { int m0 = D.mkSel; /* the three marks: Not for me, Like, Love (Left / Right, OK sets or takes it away) */
     if (k == K_RIGHT && D.mkSel < 3) D.mkSel++; else if (k == K_LEFT && D.mkSel > 1) D.mkSel--;
@@ -795,13 +801,13 @@ static void draw_ep(int i, float x, float y, int parts) { /* parts: 1 the still 
   else if (r->res && D.resPct > 0.01f && D.resPct < 0.97f) { float bw = TW - 28, pw = bw * D.resPct; gfx_rrect(x + 14, y + TH - 13 - 6, bw, 6, 3, WHITE_A(61)); gfx_rrect(app_rtl() ? x + 14 + bw - pw : x + 14, y + TH - 13 - 6, pw, 6, 3, ACC3); } /* inset and rounded */
   if (!(parts & 2)) return;
   } /* (the still) */
-  const char *title = r->title;
+  const char *title = r->title; char trT[360]; if (r->nm) { const char *tn = mtrans_ar(r->nm); if (tn != r->nm) { snprintf(trT, sizeof trT, "%d. %s", r->epNum, tn); title = trT; } } /* OUSWISFLIX: a name with no Arabic anywhere: translated */
   float ty = y + TH + 18; int al = app_rtl() ? ALIGN_RIGHT : ALIGN_LEFT; float tx = app_rtl() ? x + TW : x;
   int sp2 = hid && spoil_mode() == 2; /* Blur pictures and text: a hidden one's title and story out of focus (ui/spoil: the studio's sample draws the same) */
   if (sp2) spoil_text(title, tx, ty, TW, 1, 31, 700, WHITE_A(255), al, 0); else text_draw(title, tx, ty, 31, 700, w ? ACC2 : WHITE_A(255), 0, TW, al); ty += text_line_height(31) + 5;
   const char *info = r->info;
   if (info[0]) { text_draw(info, tx, ty, 24, 600, WHITE_A(184), 0, TW, al); ty += text_line_height(24); }
-  const char *ov = r->ov;
+  const char *ov = r->ov; if (ov != r->ovb) ov = mtrans_ar(ov);
   if (*ov) { if (sp2) spoil_text(ov, tx, ty + 8 + (34 - text_line_height(25)) / 2, TW, 3, 25, 400, WHITE_A(196), al, 34); else text_draw_wrapped(ov, tx, ty + 8 + (34 - text_line_height(25)) / 2, TW, 3, 25, 400, WHITE_A(196), 0, al, 34); }
 }
 /* best stream on, the focus resting 3 s on an episode: a small glass chip on its still says Down lists all its streams;

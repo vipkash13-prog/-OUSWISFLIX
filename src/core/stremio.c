@@ -14,6 +14,7 @@
 #include "core/json.h"
 #include "core/i18n.h"
 #include "core/addons.h"
+#include "core/tmdb.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -518,7 +519,8 @@ const char *sb_poster_of(const Item *it, char *buf, size_t cap) { if (getenv("SB
   buf[0] = 0; return buf;
 }
 static const char *bg_of(const Item *it, char *buf, size_t cap) {
-  if (it->background[0]) copy_str(buf, cap, it->background); else if (sb_is_imdb(it->id)) snprintf(buf, cap, "https://images.metahub.space/background/medium/%s/img", it->id); else copy_str(buf, cap, it->poster);
+  const TmdbLoc *L = !it->background[0] && tmdb_wanted(it->id) ? tmdb_loc(it->type, it->id, 1) : NULL; /* OUSWISFLIX: no backdrop from the addon: TMDB's, else Fanart.tv's */
+  if (L && L->backdrop && *L->backdrop) copy_str(buf, cap, L->backdrop); else if (it->background[0]) copy_str(buf, cap, it->background); else if (sb_is_imdb(it->id)) snprintf(buf, cap, "https://images.metahub.space/background/medium/%s/img", it->id); else copy_str(buf, cap, it->poster);
   return buf;
 }
 /* a wide card's backdrop (430 wide, 460 focused): a source at least that wide, never smaller (TMDB's w300 and

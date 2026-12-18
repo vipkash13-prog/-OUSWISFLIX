@@ -26,6 +26,11 @@ walk() { # tag
   key DPAD_CENTER 6; shot "$t-05-detail"
   key DPAD_DOWN; shot "$t-06-detail-down"
   key BACK 3; shot "$t-07-back-home"
+  local bt; bt=$(adb logcat -d | grep -o '\[home\] back from a title: [a-z]*' | tail -1 | sed 's/.*title: //')
+  if adb logcat -d | grep -q '\[detail\] open'; then # (a title's page opened; on some layouts this row is the genres, whose page is Home's own)
+    echo "$t: back from a title: $bt"
+    [ "$bt" = rows ] || { echo "error: $t: Back from a title's page should come back to the same row, not the top (got: $bt)"; fail=1; }
+  else echo "$t: back from a title: (a genre page opened here, not a title's)"; fi
   for i in 1 2 3 4 5 6; do key DPAD_UP 0.6; done; shot "$t-08-topbar"
   key DPAD_LEFT; shot "$t-09-topbar-left"
   key DPAD_LEFT; key DPAD_CENTER 4; shot "$t-10-search-or-settings"
@@ -58,7 +63,18 @@ swalk() { # tag
   key DPAD_DOWN 1.5; shot "$t-40-series-controls"
   key DPAD_DOWN 1.5; shot "$t-41-series-bar"
   key DPAD_RIGHT 1; key DPAD_RIGHT 1.5; shot "$t-42-series-seek"
-  key DPAD_CENTER 2; key DPAD_DOWN 1.5; shot "$t-43-series-words"
+  key DPAD_CENTER 2; key DPAD_DOWN 1.5
+  local w=0; for i in 1 2; do adb logcat -d | grep -q '\[player\] focus: words' && { w=1; break; }; key DPAD_DOWN 1.5; done   # (a key lost while the pause comes in: once more)
+  shot "$t-43-series-words"
+  if [ "$w" = 1 ]; then
+    # the episodes row in the player, then the More info card: its round buttons over the words (Up), along them, Down back, Back closes it
+    key DPAD_CENTER 3; shot "$t-45-series-episodes"; key BACK 1.5
+    key "$fw" 1.2; key DPAD_CENTER 2; shot "$t-46-series-info-card"
+    key DPAD_UP 1.2; shot "$t-47-series-info-buttons"; key "$fw" 1.2; shot "$t-48-series-info-next"; key DPAD_DOWN 1; key BACK 1.5; shot "$t-49-series-info-closed"
+    local ic; ic=$(adb logcat -d | grep -o '\[player\] info card: [a-z]*' | awk '{printf "%s ", $4}')
+    echo "$t: More info card: $ic"
+    case "$ic" in "open buttons "*closed\ ) ;; *) echo "error: $t: the More info card should open, take Up to its buttons and close on Back (got: $ic)"; fail=1;; esac
+  else echo "error: $t: in the series the focus did not reach the words under the bar (Episodes, More info)"; fail=1; fi
   key BACK 1; sleep 8; key DPAD_RIGHT 1.5; shot "$t-44-series-hidden-seek"   # the controls gone: Left / Right seek at once
   if alive; then echo "$t: the app is running after the series"; else echo "error: $t: the app is not running after the series"; fail=1; fi
   adb logcat -d > "$OUT/$t-series-logcat.txt" 2>/dev/null; grep -E "\[player\]" "$OUT/$t-series-logcat.txt" | tail -12 | cut -c1-200
@@ -75,6 +91,9 @@ pwalk() { # tag
   key DPAD_DOWN 1.5; shot "$t-20-player-controls"
   key "$fw" 0.8; key "$fw" 0.8; key "$fw" 1.2; shot "$t-21-player-on-subs"
   key DPAD_CENTER 2.5; shot "$t-22-player-cards"
+  if adb logcat -d | grep -q '\[player\] subtitles list:'; then # a long list: All languages (N) on top
+    for i in 1 2 3 4 5 6; do key DPAD_UP 0.6; done; key DPAD_CENTER 1.5; shot "$t-22b-player-all-languages"; key BACK 1.2; fi
+  echo "$t: subtitles all languages: $(adb logcat -d | grep -o '\[player\] subtitles: [a-z ]*' | sed 's/.*subtitles: //' | tr '\n' '/')"
   key "$fw" 1.2; shot "$t-23-player-audio-card"
   key "$fw" 1.2; key DPAD_DOWN 1.2; shot "$t-24-player-look-card"
   key BACK 2; adb logcat -c; key DPAD_DOWN 1.2; shot "$t-25-player-bar"
@@ -155,6 +174,51 @@ gwalk() { # tag
   if alive; then echo "$t: the app is running after the genres"; else echo "error: $t: the app is not running after the genres"; fail=1; fi
 }
 
+# a title's ratings and reviews: their own button in the page's list, OK raises them into the page (the score, its
+# spread and the comments, as Settings > Keys shows them), Down through them, Back lets them down, Back again home
+vwalk() { # tag
+  local t="$1"
+  start
+  key DPAD_DOWN; key DPAD_RIGHT; key DPAD_RIGHT; key DPAD_DOWN; key DPAD_DOWN
+  key DPAD_CENTER 8; shot "$t-80-detail"
+  local i; for i in 1 2 3; do key DPAD_DOWN 1.5; adb logcat -d | grep -q "\[detail\] button: reviews" && break; done
+  shot "$t-81-reviews-button"
+  key DPAD_CENTER 10; shot "$t-82-reviews"
+  key DPAD_DOWN 3; shot "$t-83-reviews-down"
+  # the tabs (All, TMDB, Trakt) and the seasons run from the reading start: in Arabic, Left goes to the next one on the left, Right comes back
+  local mv; key DPAD_LEFT 2; mv=$(adb logcat -d | grep -oE "\[reviews\] (tab|season): [0-9]+" | tail -1)
+  if [ -z "$mv" ]; then key DPAD_DOWN 2; key DPAD_LEFT 2; mv=$(adb logcat -d | grep -oE "\[reviews\] (tab|season): [0-9]+" | tail -1); fi
+  shot "$t-83b-reviews-left"
+  if [ -n "$mv" ]; then key DPAD_RIGHT 2; local back; back=$(adb logcat -d | grep -oE "\[reviews\] (tab|season): [0-9]+" | tail -1); shot "$t-83c-reviews-right"
+    echo "$t: reviews arrows: left -> ${mv#\[reviews\] } / right -> ${back#\[reviews\] }"
+    [ "${mv##* }" = 1 ] || { echo "error: $t: Left on the reviews' first tab did not go to the next one"; fail=1; }
+    [ "${back##* }" = 0 ] || { echo "error: $t: Right did not come back to the first tab"; fail=1; }
+  else echo "$t: reviews arrows: no tabs or seasons to move along (no comments came)"; fi
+  key BACK 3; shot "$t-84-reviews-back"
+  key BACK 4; shot "$t-85-back-home"
+  local lg; lg=$(adb logcat -d)
+  local fb rp; fb=$(echo "$lg" | grep -c "\[detail\] button: reviews"); rp=$(echo "$lg" | grep -o "reviews page: tt[0-9]*" | head -1)
+  echo "$t: reviews button reached: $fb / opened: ${rp:-none}"
+  [ "$fb" -ge 1 ] || { echo "error: $t: the title page has no ratings and reviews button"; fail=1; }
+  [ -n "$rp" ] || { echo "error: $t: OK on the ratings and reviews button did not open them"; fail=1; }
+  echo "$lg" > "$OUT/$t-reviews-logcat.txt"
+  if echo "$lg" | grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash with the reviews"; fail=1; fi
+  if alive; then echo "$t: the app is running after the reviews"; else echo "error: $t: the app is not running after the reviews"; fail=1; fi
+}
+
+# the banner on its own: a new title from its row after the wait (five minutes in the app; 20 seconds here)
+bwalk() { # tag
+  local t="$1" n
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "run-as $PKG sh -c 'echo \"SB_SKIP_LOGIN=1;SB_HB_EVERY=20\" > files/test.env'" || echo "warning: could not write the test settings"
+  adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_HB_EVERY=20'"
+  sleep 30; shot "$t-60-banner-first"; sleep 30; shot "$t-61-banner-next"
+  n=$(adb logcat -d | grep -c "\[home\] banner: the next title")
+  echo "$t: banner changed on its own: $n"
+  [ "$n" -ge 1 ] || { echo "error: $t: the banner did not move to the next title"; fail=1; }
+  if alive; then echo "$t: the app is running after the banner wait"; else echo "error: $t: the app is not running after the banner wait"; fail=1; fi
+}
+
 adb wait-for-device
 adb shell getprop ro.product.cpu.abilist
 adb install -r -g "$APK" || { echo "error: install failed"; exit 1; }
@@ -167,6 +231,6 @@ start; walk en; pwalk en
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar
+start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar
 
 exit $fail
