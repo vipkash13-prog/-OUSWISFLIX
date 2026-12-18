@@ -1120,14 +1120,20 @@ static int artx_draw(ArtX *A, const char *url, float x, float y, float w, float 
   if (k >= 1) A->old[0] = 0; return drew || (A->url[0] && !tn && !img_failed(A->url)); } /* (0: no picture at all, nor one coming) */
 /* the title's head (its logo, or its name while the logo is late or when it has none) standing on bot at x, within
    maxW x maxH (px: the name's size, lines at most n); returns its top */
+/* OUSWISFLIX: the name always whole: its lines counted at this width and size (never one line's room for two, the second
+   cut by the card's foot), a line more where two are allowed, and only a name longer still a little smaller; never an ellipsis */
+static int name_fit(const char *nm, float maxW, int n, int *px) {
+  int p = *px, k = text_wrap_count(nm, maxW, 12, p, 800, -1.6f); if (k < 1) return 1; if (k <= n) return k;
+  if (n >= 2) n++; while (k > n && p > (int)(*px * 0.6f)) { p -= 2; k = text_wrap_count(nm, maxW, 12, p, 800, -1.6f); }
+  *px = p; return k < 1 ? 1 : k; }
 static float head_draw(Board *b, float x, float bot, float maxW, float maxH, int px, int n, float a) {
-  HeroView *v = &b->view; HeroLay *hl = hero_lay(b); int rtl = app_rtl(), al = rtl ? ALIGN_RIGHT : ALIGN_LEFT; float lw, lh; GLuint lt;
-  int has = logo_fit(v->logo, maxW, maxH, &lw, &lh, &lt), nl = hl->lyName < n ? hl->lyName : n; if (nl < 1) nl = 1; float la, na, lhN = px * 1.04f; hx_step(0, v->id, has, !v->wait, &la, &na);
+  HeroView *v = &b->view; int rtl = app_rtl(), al = rtl ? ALIGN_RIGHT : ALIGN_LEFT; float lw, lh; GLuint lt;
+  int has = logo_fit(v->logo, maxW, maxH, &lw, &lh, &lt), nl = name_fit(v->name, maxW, n, &px); n = nl; float la, na, lhN = px * 1.04f; hx_step(0, v->id, has, !v->wait, &la, &na);
   float top = has ? bot - lh : bot - nl * lhN; gfx_opacity_push(a);
   if (na > 0.003f) { gfx_opacity_push(na); if (has) text_draw_wrapped(v->name, x, bot - nl * lhN, maxW, n, px, 800, WHITE_A(255), -1.6f, al, lhN); else sx_text_wrapped(hero_key(b), v->name, x, bot - nl * lhN, maxW, n, px, 800, WHITE_A(255), -1.6f, al, lhN); gfx_opacity_pop(); }
   if (has) { char sk[80]; snprintf(sk, sizeof sk, "logo:%s", v->id); sx_image(sk, lt, rtl ? x - lw : x, top, lw, lh, 0, WHITE_A((int)(255 * b->logoIn.v * la)), 0, 0, 1, 1); }
   gfx_opacity_pop(); return top; }
-static float head_h(Board *b, float maxW, float maxH, int px) { float lw, lh; GLuint lt; if (logo_fit(b->view.logo, maxW, maxH, &lw, &lh, &lt)) return lh; int n = hero_lay(b)->lyName; return (n < 1 ? 1 : n) * px * 1.04f; } /* (the head's height: what stands over it keeps clear of it) */
+static float head_h(Board *b, float maxW, float maxH, int px) { float lw, lh; GLuint lt; if (logo_fit(b->view.logo, maxW, maxH, &lw, &lh, &lt)) return lh; int n = name_fit(b->view.name, maxW, 1, &px); return n * px * 1.04f; } /* (as head_draw with one line: its caller's) */ /* (the head's height: what stands over it keeps clear of it) */
 /* a channel's state (LIVE once a stream of it works, Off air when none does) at (x, y); its width */
 /* where a channel comes from: its catalog's name, without a trailing "· tv" / "· channel" ("" when unknown) */
 static const char *chan_cat(const char *id, char *cb, size_t cap) { const char *cat = live_catalog_of(id); cb[0] = 0; if (!cat) return cb; snprintf(cb, cap, "%s", cat); char *d = strrchr(cb, '\xc2'); size_t n;
