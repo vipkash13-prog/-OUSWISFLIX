@@ -1,8 +1,7 @@
 name: بناء OUSWISFLIX
 
 on:
-  push:
-    branches-ignore: [main]
+  push:   # (every branch, main too: a merge into main is built and tested again, and publishes a new version: the release job)
   pull_request:
   workflow_dispatch:
 
@@ -81,6 +80,7 @@ jobs:
 
   test-release:
     needs: apk
+    if: github.ref != 'refs/heads/main'   # (the main branch never touches the test build ouswisflix-test)
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -151,3 +151,94 @@ jobs:
           name: ouswisflix-shots
           path: shots
           retention-days: 1
+
+  # ---- the official release: only on main, only for a new version, only after the build and the full emulator test
+  #      passed; the file published is this run's signed file, checked on the emulator and against the last release's key
+  release-plan:
+    needs: [apk, emulator]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      ver: ${{ steps.p.outputs.ver }}
+      go: ${{ steps.p.outputs.go }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: رقم الإصدار والوصف
+        id: p
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          set -e
+          V=$(python3 -c 'import json; print(json.load(open("pkg/appinfo.json"))["version"])')
+          echo "ver=$V" >> "$GITHUB_OUTPUT"
+          if gh api "repos/$R/git/ref/tags/v$V" >/dev/null 2>&1; then echo "v$V منشور من قبل: لا نشر"; echo "go=0" >> "$GITHUB_OUTPUT"; exit 0; fi
+          L=$(gh api "repos/$R/releases/latest" --jq .tag_name 2>/dev/null | sed 's/^v//' || true)
+          if [ -n "$L" ] && [ "$(printf '%s\n%s\n' "$L" "$V" | sort -V | tail -1)" != "$V" ]; then echo "error: الرقم $V ليس أعلى من آخر إصدار $L"; exit 1; fi
+          N="release-notes/$V.md"; [ -f "$N" ] || { echo "error: لا يوجد وصف الإصدار $N"; exit 1; }
+          n=$(grep -c '^- ' "$N" || true); [ "$n" -ge 1 ] && [ "$n" -le 5 ] || { echo "error: الوصف يحتاج من سطر إلى ٥ أسطر تبدأ بشرطة (فيه $n)"; exit 1; }
+          echo "go=1" >> "$GITHUB_OUTPUT"; echo "سيُنشر v$V بعد فحص الملف الموقّع"
+
+  release-check:
+    needs: release-plan
+    if: needs.release-plan.outputs.go == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: ouswisflix-apk
+          path: dist
+      - name: تفعيل المحاكاة
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: الملف الموقّع نفسه على المحاكي
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          target: google_apis
+          arch: x86_64
+          profile: tv_1080p
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tools/ouswisflix/release-check.sh "$(ls dist/*-release.apk | head -1)" "${{ needs.release-plan.outputs.ver }}" relshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ouswisflix-release-check
+          path: relshots
+          retention-days: 1
+
+  release:
+    needs: [release-plan, release-check]
+    if: needs.release-plan.outputs.go == '1'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: ouswisflix-apk
+          path: dist
+      - name: نشر الإصدار الرسمي
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+          V: ${{ needs.release-plan.outputs.ver }}
+        run: |
+          set -e
+          APK=$(ls dist/*-release.apk 2>/dev/null | head -1); [ -n "$APK" ] || { echo "error: لا يوجد ملف موقّع في هذا البناء"; exit 1; }
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          cert() { "$BT/apksigner" verify --print-certs "$1" | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}'; }
+          NEW=$(cert "$APK"); [ -n "$NEW" ] || { echo "error: الملف غير موقّع"; exit 1; }
+          U=$(gh api "repos/$R/releases/latest" --jq '.assets[] | select(.name=="ouswisflix-androidtv.apk") | .url' 2>/dev/null || true)
+          if [ -n "$U" ]; then curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$U" -o last.apk
+            OLD=$(cert last.apk); [ "$NEW" = "$OLD" ] || { echo "error: مفتاح التوقيع غير مفتاح آخر إصدار: لا نشر"; exit 1; }; echo "نفس مفتاح آخر إصدار"; fi
+          gh api "repos/$R/git/ref/tags/v$V" >/dev/null 2>&1 && { echo "v$V نُشر أثناء هذا التشغيل: لا شيء"; exit 0; }
+          mkdir -p out && cp "$APK" "out/ouswisflix-androidtv-$V.apk" && cp "$APK" out/ouswisflix-androidtv.apk && sha256sum out/*.apk
+          gh release create "v$V" out/ouswisflix-androidtv-$V.apk out/ouswisflix-androidtv.apk -R "$R" --target "${{ github.sha }}" --title "أوسويس فليكس $V" --notes-file "release-notes/$V.md" --latest
+          echo "https://github.com/$R/releases/tag/v$V"
+
