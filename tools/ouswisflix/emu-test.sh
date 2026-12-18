@@ -243,6 +243,8 @@ adb shell dumpsys package "$PKG" | grep -E "versionName|versionCode|primaryCpuAb
 
 for i in $(seq 1 30); do adb shell ping -c1 -W2 v3-cinemeta.strem.io >/dev/null 2>&1 && break; sleep 2; done; echo "network: $(adb shell ping -c1 -W2 v3-cinemeta.strem.io >/dev/null 2>&1 && echo up || echo down)"
 start; walk en; pwalk en
+# the splash screen, as the app opens again (its files already in place): pictures every 0.7 s for the report
+adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1" >/dev/null; for i in 1 2 3 4 5 6; do sleep 0.7; shot "en-00-splash-$i"; done; sleep 8
 
 # Arabic, right to left: the emulator's own language changed (as the TV's would be)
 adb root >/dev/null 2>&1; sleep 3
