@@ -262,7 +262,8 @@ void detail_refresh_watched(void) { if (!D.meta) return; load_watched(); }
 
 /* ---- the people: a strip of faces (directors, writers, then the cast in billing order); the names show at once,
    the faces and IMDb ids arrive one by one ---- */
-static void ppl_add(const char *n) { char t[128]; snprintf(t, sizeof t, "%s", n); char *a = t; while (*a == ' ') a++; char *e = a + strlen(a); while (e > a && e[-1] == ' ') *--e = 0;
+static int name_ok(const char *s);
+static void ppl_add(const char *n) { char t[128]; snprintf(t, sizeof t, "%s", n); char *a = t; while (*a == ' ') a++; char *e = a + strlen(a); while (e > a && e[-1] == ' ') *--e = 0; if (!name_ok(a)) return; /* (OUSWISFLIX: no name in another script) */
   if (!*a || D.nppl >= MAXPPL) return; for (int i = 0; i < D.nppl; i++) if (!strcmp(D.ppl[i].name, a)) return;
   Person *p = &D.ppl[D.nppl++]; memset(p, 0, sizeof *p); snprintf(p->name, sizeof p->name, "%s", a); }
 static void on_face(int i, const char *id, const char *img, void *ud) {
@@ -275,7 +276,7 @@ static void ppl_build(void) {
   D.nppl = 0;
   { const Credit *c = NULL; int n = credits_get(D.p.it.type, ID(), &c); /* TMDB's people: the cast and the parts they play, with their photos */
     if (n < 0 && app_now() - D.openAt < 2.0) { faces_cancel(); D.pIdx = 0; return; } /* on its way: the row waits for it (2 s at most), never a short list replaced by it */
-    if (n > 0) { for (int i = 0; i < n && D.nppl < MAXPPL; i++) { int dup = 0; for (int k = 0; k < D.nppl && !dup; k++) dup = !strcmp(D.ppl[k].name, c[i].name); if (dup) continue;
+    if (n > 0) { for (int i = 0; i < n && D.nppl < MAXPPL; i++) { int dup = !name_ok(c[i].name); for (int k = 0; k < D.nppl && !dup; k++) dup = !strcmp(D.ppl[k].name, c[i].name); if (dup) continue; /* (OUSWISFLIX: no name in another script) */
         Person *p = &D.ppl[D.nppl++]; memset(p, 0, sizeof *p); snprintf(p->name, sizeof p->name, "%s", c[i].name); snprintf(p->img, sizeof p->img, "%s", c[i].img); p->tid = c[i].tid; p->settled = 1;
         snprintf(p->role, sizeof p->role, "%s", c[i].kind == CRED_DIRECTOR ? T("Director") : c[i].kind == CRED_WRITER ? T("Writer") : c[i].role); }
       D.pIdx = keep < D.nppl ? keep : 0; faces_cancel();
@@ -541,10 +542,19 @@ static void not_aired(const char *vid) {
 static int tab_n(void) { return is_series() ? 3 : 2; }
 static int tab_kind(int i) { return is_series() ? i : i + 1; } /* 0 Episodes, 1 More like this, 2 Trailers & more */
 static const char *tab_name(int k) { return T(k == 0 ? "Episodes" : k == 1 ? "More Like This" : "Trailers & More"); }
+/* OUSWISFLIX: a person's name in a script the page can show its reader: Arabic or Latin letters (a Thai film's addon gave
+   its cast in Thai); another script's name is left out, the next source's taken instead */
+static int name_ok(const char *s) {
+  if (!s || !*s) return 0; const unsigned char *p = (const unsigned char *)s;
+  while (*p) { unsigned c = *p; int n = 0; if (c < 0x80) { p++; continue; } if ((c & 0xe0) == 0xc0) { c &= 0x1f; n = 1; } else if ((c & 0xf0) == 0xe0) { c &= 0x0f; n = 2; } else if ((c & 0xf8) == 0xf0) { c &= 0x07; n = 3; } else return 0;
+    p++; for (int i = 0; i < n; i++) { if ((*p & 0xc0) != 0x80) return 0; c = (c << 6) | (*p & 0x3f); p++; }
+    if (c < 0x250 || (c >= 0x300 && c < 0x370) || (c >= 0x600 && c < 0x700) || (c >= 0x750 && c < 0x780) || (c >= 0x1e00 && c < 0x1f00) || (c >= 0x2000 && c < 0x2070) || (c >= 0xfb50 && c < 0xff00)) continue;
+    return 0; }
+  return 1; }
 /* the cast as one line: "Starring: A, B, C" */
 static void cast_line(char *out, size_t cap) {
   out[0] = 0; int n = 0; size_t l; const cJSON *x = cJSON_GetObjectItem(D.meta, "cast"), *e;
-  #define ADD(nm) do { if (n < 4 && (nm) && *(nm)) { l = strlen(out); snprintf(out + l, cap - l, "%s%s", n ? T(", ") : "", (nm)); n++; } } while (0)
+  #define ADD(nm) do { if (n < 4 && (nm) && *(nm) && name_ok(nm)) { l = strlen(out); snprintf(out + l, cap - l, "%s%s", n ? T(", ") : "", (nm)); n++; } } while (0)
   if (cJSON_IsArray(x)) cJSON_ArrayForEach(e, x) { if (cJSON_IsString(e)) ADD(e->valuestring); }
   if (!n) cJSON_ArrayForEach(e, js_arr(D.meta, "links")) { if (!strcasecmp(js_str(e, "category", ""), "Cast")) ADD(js_str(e, "name", "")); }
   if (!n) for (int i = 0; i < D.nppl; i++) { if (strcmp(D.ppl[i].role, T("Director")) && strcmp(D.ppl[i].role, T("Writer"))) ADD(D.ppl[i].name); }
@@ -557,8 +567,9 @@ static int marks_on(void) { char im[32]; return SB_TASTE_MARKS && imdb_of(im, si
 static int ox_dir_line(char *out, size_t cap) {
   out[0] = 0; int n = 0; const char *cats[2] = { is_series() ? "Writers" : "Directors", is_series() ? "Directors" : "Writers" }; const char *keys[2] = { is_series() ? "writer" : "director", is_series() ? "director" : "writer" };
   for (int k = 0; k < 2 && !n; k++) { const cJSON *x = cJSON_GetObjectItem(D.meta, keys[k]), *e; size_t l;
-    if (cJSON_IsArray(x)) cJSON_ArrayForEach(e, x) { if (n < 3 && cJSON_IsString(e) && *e->valuestring) { l = strlen(out); snprintf(out + l, cap - l, "%s%s", n ? T(", ") : "", e->valuestring); n++; } }
-    if (!n) cJSON_ArrayForEach(e, js_arr(D.meta, "links")) { if (n < 3 && !strcasecmp(js_str(e, "category", ""), cats[k])) { l = strlen(out); snprintf(out + l, cap - l, "%s%s", n ? T(", ") : "", js_str(e, "name", "")); n++; } }
+    if (cJSON_IsArray(x)) cJSON_ArrayForEach(e, x) { if (n < 3 && cJSON_IsString(e) && *e->valuestring && name_ok(e->valuestring)) { l = strlen(out); snprintf(out + l, cap - l, "%s%s", n ? T(", ") : "", e->valuestring); n++; } }
+    if (!n) cJSON_ArrayForEach(e, js_arr(D.meta, "links")) { if (n < 3 && !strcasecmp(js_str(e, "category", ""), cats[k]) && name_ok(js_str(e, "name", ""))) { l = strlen(out); snprintf(out + l, cap - l, "%s%s", n ? T(", ") : "", js_str(e, "name", "")); n++; } }
+    if (!n && k == 0) for (int i = 0; i < D.nppl && n < 3; i++) if (!strcmp(D.ppl[i].role, T(is_series() ? "Writer" : "Director")) && name_ok(D.ppl[i].name)) { size_t l2 = strlen(out); snprintf(out + l2, cap - l2, "%s%s", n ? T(", ") : "", D.ppl[i].name); n++; } /* (OUSWISFLIX: the film database's, when the addon's are in another script) */
     if (n) { char t[600]; snprintf(t, sizeof t, "%s %s", T(k == 0 ? (is_series() ? "Writer:" : "Director:") : (is_series() ? "Director:" : "Writer:")), out); snprintf(out, cap, "%s", t); } }
   return n; }
 /* ---- OUSWISFLIX: Cast & more info: every name and fact, over the page (Back or OK closes it) ---- */
@@ -574,11 +585,11 @@ static Screen infScr = { NULL, NULL, inf_key, inf_tick, inf_draw, NULL, NULL, NU
 void detail_info_open(void) {
   INF.n = 0; char b[640]; const cJSON *e; size_t l;
   #define LINE(lbl) do { if (b[0] && INF.n < 8) snprintf(INF.lines[INF.n++], sizeof INF.lines[0], "%s %s", T(lbl), b); } while (0)
-  b[0] = 0; { int n = 0; const cJSON *x = cJSON_GetObjectItem(D.meta, "cast"); if (cJSON_IsArray(x)) cJSON_ArrayForEach(e, x) { if (n < 14 && cJSON_IsString(e)) { l = strlen(b); snprintf(b + l, sizeof b - l, "%s%s", n ? T(", ") : "", e->valuestring); n++; } }
-    if (!n) cJSON_ArrayForEach(e, js_arr(D.meta, "links")) { if (n < 14 && !strcasecmp(js_str(e, "category", ""), "Cast")) { l = strlen(b); snprintf(b + l, sizeof b - l, "%s%s", n ? T(", ") : "", js_str(e, "name", "")); n++; } } } LINE("Cast:");
+  b[0] = 0; { int n = 0; const cJSON *x = cJSON_GetObjectItem(D.meta, "cast"); if (cJSON_IsArray(x)) cJSON_ArrayForEach(e, x) { if (n < 14 && cJSON_IsString(e) && name_ok(e->valuestring)) { l = strlen(b); snprintf(b + l, sizeof b - l, "%s%s", n ? T(", ") : "", e->valuestring); n++; } }
+    if (!n) cJSON_ArrayForEach(e, js_arr(D.meta, "links")) { if (n < 14 && !strcasecmp(js_str(e, "category", ""), "Cast") && name_ok(js_str(e, "name", ""))) { l = strlen(b); snprintf(b + l, sizeof b - l, "%s%s", n ? T(", ") : "", js_str(e, "name", "")); n++; } } } LINE("Cast:");
   for (int k = 0; k < 2; k++) { b[0] = 0; int n = 0; const char *key = k ? "writer" : "director", *cat = k ? "Writers" : "Directors"; const cJSON *x = cJSON_GetObjectItem(D.meta, key);
-    if (cJSON_IsArray(x)) cJSON_ArrayForEach(e, x) { if (n < 6 && cJSON_IsString(e)) { l = strlen(b); snprintf(b + l, sizeof b - l, "%s%s", n ? T(", ") : "", e->valuestring); n++; } }
-    if (!n) cJSON_ArrayForEach(e, js_arr(D.meta, "links")) { if (n < 6 && !strcasecmp(js_str(e, "category", ""), cat)) { l = strlen(b); snprintf(b + l, sizeof b - l, "%s%s", n ? T(", ") : "", js_str(e, "name", "")); n++; } }
+    if (cJSON_IsArray(x)) cJSON_ArrayForEach(e, x) { if (n < 6 && cJSON_IsString(e) && name_ok(e->valuestring)) { l = strlen(b); snprintf(b + l, sizeof b - l, "%s%s", n ? T(", ") : "", e->valuestring); n++; } }
+    if (!n) cJSON_ArrayForEach(e, js_arr(D.meta, "links")) { if (n < 6 && !strcasecmp(js_str(e, "category", ""), cat) && name_ok(js_str(e, "name", ""))) { l = strlen(b); snprintf(b + l, sizeof b - l, "%s%s", n ? T(", ") : "", js_str(e, "name", "")); n++; } }
     LINE(k ? "Writer:" : "Director:"); }
   b[0] = 0; { int n = 0; cJSON_ArrayForEach(e, js_arr(D.meta, "genres")) { if (cJSON_IsString(e)) { l = strlen(b); snprintf(b + l, sizeof b - l, "%s%s", n++ ? T(", ") : "", T(e->valuestring)); } } } LINE("Genres:");
   b[0] = 0; { const char *c = js_str(D.meta, "country", ""); if (*c) snprintf(b, sizeof b, "%s", T(c)); } LINE("Country:");

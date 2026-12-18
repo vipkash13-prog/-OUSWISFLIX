@@ -18,6 +18,7 @@
 #include "ui/sound.h"
 #include "core/hit.h"
 #include "core/coll.h"
+#include "core/tmdb.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,7 +47,7 @@ static const char *S_LB[4] = { "Recently added", "Recently watched", "A\xe2\x80\
 typedef struct { Item it; int year, cw, done; double added, seen; float pct, left; char poster[512]; char ckey[24]; int nIn, nAll, det; } LibIt; /* ckey: a collection's card (nIn: its films in the Library; det: its own pictures and words in) */ /* poster: the address the card draws */
 /* the head's words: its facts (they can come a moment later than the title, then they crossfade in place); mp and
    lftW: the meta line and the time left, measured when the facts are made */
-typedef struct { int left; float pct; char meta[200], gen[200], bits[120], lft[80], desc[1024]; int measured; float lftW; MetaParts mp; } Facts;
+typedef struct { int left; float pct; char meta[200], gen[200], bits[120], lft[80], desc[1024], type[16], id[SB_ID]; int measured; float lftW; MetaParts mp; } Facts; /* (OUSWISFLIX: type, id: its words in the app's language, from the film database, when they come) */
 #define FACTS_WORDS offsetof(Facts, measured) /* what is compared: the words, not their measures */
 typedef struct { Item it; int on; char logo[512]; Facts f; } Head;
 static struct {
@@ -157,7 +158,7 @@ static void rail_paint(int snap) {
 /* ---- the head: the focused title, shortly after the focus rests there ---- */
 static void head_facts(const Item *h, const cJSON *m, Facts *F) {
   const LibIt *o = NULL; for (int j = 0; j < L.nall; j++) if (!strcmp(L.all[j].it.id, h->id)) { o = &L.all[j]; break; }
-  memset(F, 0, sizeof *F);
+  memset(F, 0, sizeof *F); snprintf(F->type, sizeof F->type, "%s", h->type); snprintf(F->id, sizeof F->id, "%s", h->id);
   if (m) { const char *rel = js_str(m, "releaseInfo", js_str(m, "year", "")), *rt = js_str(m, "runtime", ""), *ir = js_str(m, "imdbRating", ""); char irb[16];
     { const cJSON *n = cJSON_GetObjectItemCaseSensitive(m, "imdbRating"); if (cJSON_IsNumber(n) && n->valuedouble > 0) { snprintf(irb, sizeof irb, "%.1f", n->valuedouble); ir = irb; } } /* a number too */
     snprintf(F->meta, sizeof F->meta, "%s %s %s%s", rel, rt, *ir ? "IMDb " : "", ir);
@@ -308,7 +309,8 @@ static void facts_draw(Facts *F, float hx, float y, int al, int rtl) {
   if (F->lft[0]) { float lx = mw > 0 ? 22 : 0, tw = F->lftW; text_draw(F->lft, rtl ? hx - mw - lx : hx + mw + lx, y, 25, 600, WHITE_A(255), 0, 0, al);
     if (F->left) { float bx = rtl ? hx - mw - lx - tw - 18 - 200 : hx + mw + lx + tw + 18, by = y + text_line_height(25) / 2 - 3; gfx_rrect(bx, by, 200, 6, 3, WHITE_A(64)); float pw = 200 * clampf(F->pct, 0, 1); gfx_rrect(rtl ? bx + 200 - pw : bx, by, pw, 6, 3, WHITE_A(255)); } }
   y += text_line_height(25) + 12;
-  if (F->desc[0]) text_draw_wrapped(F->desc, hx, y, 1150, 2, 27, 400, WHITE_A(209), 0, al, 40);
+  { const char *ds = F->desc; if (F->id[0] && !(F->bits[0] && !F->meta[0] && !F->gen[0] && strstr(F->bits, T("Collection")))) ds = tmdb_words(tmdb_loc(F->type, F->id, 1), F->desc); /* OUSWISFLIX: in the app's language, as the title's page says it (a collection: its own words) */
+    if (ds && ds[0]) text_draw_wrapped(ds, hx, y, 1150, 2, 27, 400, WHITE_A(209), 0, al, 40); }
 }
 /* one title in the head at alpha a; old = the facts it had a moment ago, still fading out under the new ones (fk) */
 static void head_draw(Head *h, Facts *old, float a, float fk) {
