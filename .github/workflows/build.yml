@@ -47,6 +47,7 @@ jobs:
       - name: فحص قاعدة بيانات الأفلام بالعربي
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          FANART_API_KEY: ${{ secrets.FANART_API_KEY }}
         run: bash tools/ouswisflix/tmdb-check.sh
 
       - name: البناء
@@ -57,6 +58,7 @@ jobs:
           RELEASE_KEY_PASS: ${{ secrets.RELEASE_KEY_PASS }}
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
+          FANART_API_KEY: ${{ secrets.FANART_API_KEY }}
           SB_EXTRA_CFLAGS: -DSB_BUILD_NO=${{ github.run_number }}   # (the build's number in Settings > About)
         run: bash tools/ouswisflix/ci-build.sh
 

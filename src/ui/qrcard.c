@@ -124,6 +124,20 @@ void qrcard_show_tmdb(void (*onClose)(int hasKey, void *ud), void *ud) {
   o.onClose = tmdb_closed;
   qrcard_show(&o); tm.cb = onClose; tm.ud = ud; tm.gen = tmdb_generation();
 }
+/* OUSWISFLIX: Settings > Keys > Fanart.tv: its key page; onClose(hasOwnKey, ud) once it is closed */
+#include "core/fanart.h"
+static struct { void (*cb)(int, void *); void *ud; unsigned gen; } fa;
+static int fanart_check(void *ud) { (void)ud; return fanart_generation() != fa.gen; }
+static void fanart_closed(void *ud) { (void)ud; void (*cb)(int, void *) = fa.cb; fa.cb = NULL; if (cb) cb(fanart_has_key(), fa.ud); }
+void qrcard_show_fanart(void (*onClose)(int hasKey, void *ud), void *ud) {
+  fanart_init(); /* the Fanart.tv side ready to take the key from the phone */
+  char url[600]; httpd_url("/fanart", url, sizeof url);
+  QrCardOpts o; memset(&o, 0, sizeof o);
+  o.title = T("Fanart.tv key"); o.sub = T("Scan with your phone and paste your Fanart.tv key. Get one at fanart.tv"); o.url = url;
+  o.check = fanart_check; o.doneTitle = T("Key saved"); o.doneSub = T("Logos and backdrops now come from Fanart.tv too"); o.doneHold = 1.6f;
+  o.onClose = fanart_closed;
+  qrcard_show(&o); fa.cb = onClose; fa.ud = ud; fa.gen = fanart_generation();
+}
 /* Settings > Playback > Torrent server: its page; the card goes once the address is saved */
 #include "core/p2p.h"
 static unsigned tsGen0; static int ts_check(void *ud) { (void)ud; return p2p_server_gen() != tsGen0; }

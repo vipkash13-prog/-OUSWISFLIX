@@ -2,6 +2,7 @@
 #include "platform/plat.h"
 #include "core/tmdb.h"
 #include "core/httpd.h"
+#include "core/fanart.h"
 #include "core/store.h"
 #include "core/i18n.h"
 #include "core/app.h"
@@ -24,11 +25,11 @@
 #define IMG "https://image.tmdb.org/t/p/w500"
 
 /* ---- a lookup's result --------------------------------------------------------------------------- */
-typedef struct { TmdbLoc pub; char *name, *overview, *logo, *poster, *tpo, *genres[8]; TmdbEp *eps; cJSON *names; } Loc; /* (OUSWISFLIX: names: the people's names in the app's language, {"Bob Odenkirk": "..."}) */
+typedef struct { TmdbLoc pub; char *name, *overview, *logo, *poster, *tpo, *bg, *genres[8]; TmdbEp *eps; cJSON *names; } Loc; /* (OUSWISFLIX: names: the people's names in the app's language, {"Bob Odenkirk": "..."}) */
 static char *dupe(const char *s) { return strdup(s ? s : ""); }
 static void loc_free(Loc *l) {
   if (!l) return;
-  free(l->name); free(l->overview); free(l->logo); free(l->poster); free(l->tpo); for (int i = 0; i < l->pub.ngenres; i++) free(l->genres[i]);
+  free(l->name); free(l->overview); free(l->logo); free(l->poster); free(l->tpo); free(l->bg); for (int i = 0; i < l->pub.ngenres; i++) free(l->genres[i]);
   for (int i = 0; i < l->pub.neps; i++) { free((char *)l->eps[i].name); free((char *)l->eps[i].overview); }
   free(l->eps); cJSON_Delete(l->names); free(l);
 }
@@ -43,7 +44,7 @@ static int ep_cmp(const void *a, const void *b) { const TmdbEp *x = a, *y = b; r
 /* the helper's JSON ({name, overview, genres, logo, poster, eps: {"s:e": [name, overview]}, lt}) -> a result */
 static Loc *loc_from_json(const cJSON *v) {
   Loc *l = calloc(1, sizeof *l);
-  l->tpo = dupe(js_str(v, "tpo", "")); l->pub.textless = l->tpo; l->pub.newEp = js_num(v, "nep", 0) != 0; l->pub.newSeason = js_num(v, "nss", 0) != 0; l->pub.nfx = js_num(v, "nfx", 0) != 0;
+  l->tpo = dupe(js_str(v, "tpo", "")); l->pub.textless = l->tpo; l->bg = dupe(js_str(v, "bg", "")); l->pub.backdrop = l->bg; l->pub.newEp = js_num(v, "nep", 0) != 0; l->pub.newSeason = js_num(v, "nss", 0) != 0; l->pub.nfx = js_num(v, "nfx", 0) != 0;
   l->name = dupe(js_str(v, "name", "")); l->overview = dupe(js_str(v, "overview", "")); l->logo = dupe(js_str(v, "logo", "")); l->poster = dupe(js_str(v, "poster", ""));
   const cJSON *g; cJSON_ArrayForEach(g, js_arr(v, "genres")) if (cJSON_IsString(g) && l->pub.ngenres < 8) l->genres[l->pub.ngenres++] = dupe(g->valuestring);
   const cJSON *eps = js_obj(v, "eps"), *e; int n = cJSON_GetArraySize(eps), k = 0;
@@ -147,7 +148,7 @@ static cJSON *fetch(const Job *j, int *err, int *none) {
   if (!*kind) { cJSON_Delete(f); *none = 1; return NULL; }
   tid = (int)js_num(!strcmp(kind, "tv") ? tv : mv, "id", 0); cJSON_Delete(f); }
   char il[3]; snprintf(il, sizeof il, "%s", j->lang); const char *rg = j->lang[2] == '-' ? j->lang + 3 : ""; /* pt-BR: the words of "pt" in "BR", the pictures of "pt" */
-  snprintf(p, sizeof p, "/%s/%d?language=%s&append_to_response=images,translations%s&include_image_language=%s", kind, tid, j->lang, j->light ? "" : ",credits", il); { size_t pl = strlen(p); snprintf(p + pl, sizeof p - pl, ",null"); } /* OUSWISFLIX: the textless posters too (the logo in the app's language over one) */
+  snprintf(p, sizeof p, "/%s/%d?language=%s&append_to_response=images,translations%s%s&include_image_language=%s", kind, tid, j->lang, j->light ? "" : ",credits", !strcmp(kind, "tv") ? ",external_ids" : "", il); /* (OUSWISFLIX external_ids: TheTVDB's id, Fanart.tv's for a series) */ { size_t pl = strlen(p); snprintf(p + pl, sizeof p - pl, ",null"); } /* OUSWISFLIX: the textless posters too (the logo in the app's language over one) */
   cJSON *d = tmdb_get(p, j->key, &st);
   if (!d || !js_num(d, "id", 0)) { cJSON_Delete(d); *err = E_NET; return NULL; }
   const char *name = "", *ov = ""; const cJSON *t;
@@ -162,10 +163,16 @@ static cJSON *fetch(const Job *j, int *err, int *none) {
   cJSON_AddItemToObject(v, "genres", gs);
   const cJSON *im = js_obj(d, "images"); const char *lg = best_image(js_arr(im, "logos"), il), *po = best_image(js_arr(im, "posters"), il); char u[600];
   snprintf(u, sizeof u, "%s%s", *lg ? IMG : "", lg); cJSON_AddStringToObject(v, "logo", u);
-  snprintf(u, sizeof u, "%s%s", *po ? IMG : "", po); cJSON_AddStringToObject(v, "poster", u); cJSON_AddNumberToObject(v, "pv", 4);
+  snprintf(u, sizeof u, "%s%s", *po ? IMG : "", po); cJSON_AddStringToObject(v, "poster", u); cJSON_AddNumberToObject(v, "pv", 5);
+  { /* OUSWISFLIX: the backdrop: TMDB's textless one (else in the language); then Fanart.tv for what TMDB lacks: the logo in the language, the backdrop */
+    const char *bd = best_image(js_arr(im, "backdrops"), ""); if (!*bd) bd = best_image(js_arr(im, "backdrops"), il);
+    char bgu[600] = "", flg[600] = "", fbg[600] = ""; if (*bd) snprintf(bgu, sizeof bgu, "https://image.tmdb.org/t/p/w1280%s", bd);
+    if ((!*lg || !*bgu) && fanart_has_key()) { char fid[24] = ""; if (!strcmp(kind, "tv")) { int tvdb = (int)js_num(js_obj(d, "external_ids"), "tvdb_id", 0); if (tvdb > 0) snprintf(fid, sizeof fid, "%d", tvdb); } else snprintf(fid, sizeof fid, "%d", tid);
+      if (*fid && fanart_art(kind, fid, il, flg, sizeof flg, fbg, sizeof fbg)) { if (!*lg && *flg) { cJSON_DeleteItemFromObjectCaseSensitive(v, "logo"); cJSON_AddStringToObject(v, "logo", flg); cJSON_AddNumberToObject(v, "flogo", 1); } if (!*bgu && *fbg) snprintf(bgu, sizeof bgu, "%s", fbg); } }
+    cJSON_AddStringToObject(v, "bg", bgu); if (fanart_has_key()) cJSON_AddNumberToObject(v, "fa", 1); }
   int nfx = 0; { const char *ar2[2] = { "networks", "production_companies" }; for (int q = 0; q < 2; q++) { const cJSON *x; cJSON_ArrayForEach(x, js_arr(d, ar2[q])) { const char *cn = js_str(x, "name", ""); if (strstr(cn, "Netflix") || strstr(cn, "NETFLIX")) nfx = 1; } } }
   if (nfx) cJSON_AddNumberToObject(v, "nfx", 1); /* OUSWISFLIX: a streaming service's own title: its posters carry that service's name; a textless one instead (board.c) */
-  if ((!*po && *lg) || nfx) { const char *tp = best_image(js_arr(im, "posters"), ""); if (*tp) { snprintf(u, sizeof u, "%s%s", IMG, tp); cJSON_AddStringToObject(v, "tpo", u); } } /* OUSWISFLIX: no poster in the language: a textless one, its logo drawn over it */
+  if ((!*po && *js_str(v, "logo", "")) || nfx) { const char *tp = best_image(js_arr(im, "posters"), ""); if (*tp) { snprintf(u, sizeof u, "%s%s", IMG, tp); cJSON_AddStringToObject(v, "tpo", u); } } /* OUSWISFLIX: no poster in the language: a textless one, its logo drawn over it */
   if (!strcmp(kind, "tv")) { /* OUSWISFLIX: a new episode out this week, or a new season on its way */
     time_t now = time(NULL); const cJSON *le = js_obj(d, "last_episode_to_air"), *ne = js_obj(d, "next_episode_to_air"); int y, mo, da; struct tm tm;
     if (le && sscanf(js_str(le, "air_date", ""), "%d-%d-%d", &y, &mo, &da) == 3) { memset(&tm, 0, sizeof tm); tm.tm_year = y - 1900; tm.tm_mon = mo - 1; tm.tm_mday = da; tm.tm_hour = 12; double ago = difftime(now, mktime(&tm)); if (ago >= 0 && ago < 8 * 86400.0) cJSON_AddNumberToObject(v, "nep", 1); }
@@ -209,7 +216,7 @@ static void run(Job *j) {
   char path[1400]; snprintf(path, sizeof path, "%s/%s_%s.json", locDir, j->lang, j->id);
   char *t = read_file(path, NULL); cJSON *c = t ? cJSON_Parse(t) : NULL; free(t);
   const cJSON *cv0 = js_obj(c, "v");
-  if (cv0 && now_ms() - js_num(c, "at", 0) < FRESH_MS && (js_num(cv0, "pv", 0) >= 4 || js_num(cv0, "none", 0)) && (j->light || (!js_num(cv0, "lt", 0) && (js_num(cv0, "none", 0) || cJSON_GetObjectItemCaseSensitive(cv0, "names"))))) { /* (OUSWISFLIX: a page's copy from before the people's names: asked again) */ /* on disk and fresh */
+  if (cv0 && now_ms() - js_num(c, "at", 0) < FRESH_MS && (js_num(cv0, "pv", 0) >= 5 || js_num(cv0, "none", 0)) && (js_num(cv0, "none", 0) || js_num(cv0, "fa", 0) >= (fanart_has_key() ? 1 : 0)) && /* (OUSWISFLIX: a Fanart.tv key added since: asked again) */ (j->light || (!js_num(cv0, "lt", 0) && (js_num(cv0, "none", 0) || cJSON_GetObjectItemCaseSensitive(cv0, "names"))))) { /* (OUSWISFLIX: a page's copy from before the people's names: asked again) */ /* on disk and fresh */
     if (js_num(cv0, "none", 0)) j->none = 1; else j->v = loc_from_json(cv0);
     cJSON_Delete(c); return; }
   cJSON_Delete(c);
@@ -313,6 +320,7 @@ int tmdb_has_key(void) { drain(); return key[0] != 0; }
 /* the same from any thread (the pictures' workers): the key as it stands, nothing else touched */
 int tmdb_call_any(const char *path, char *url, size_t ucap, char *hdr, size_t hcap) { if (!key[0] || !apiBase[0]) return 0; call_url(path, key, url, ucap, hdr, hcap); return 1; }
 int tmdb_call(const char *path, char *url, size_t ucap, char *hdr, size_t hcap) { drain(); if (!key[0] || !apiBase[0]) return 0; call_url(path, key, url, ucap, hdr, hcap); return 1; }
+void tmdb_relookup(void) { resetReq = 1; } /* OUSWISFLIX: the Fanart.tv key changed: every title asked again */
 void tmdb_key_clear(void) { remove(keyPath); snprintf(key, sizeof key, "%s", builtin); resetReq = 1; }
 int tmdb_builtin(void) { if (!inited) tmdb_init(); return builtin[0] != 0; }
 int tmdb_own_key(void) { drain(); return key[0] && strcmp(key, builtin) != 0; } /* a key the user added from the phone is the one in use */
@@ -367,6 +375,7 @@ void tmdb_apply_meta(cJSON *m, const TmdbLoc *L) {
     cJSON_AddItemToObject(m, "genres", g); }
   if (*L->logo) set_str(m, "locLogo", L->logo);
   if (*L->poster) set_str(m, "locPoster", L->poster);
+  if (L->backdrop && *L->backdrop && !*js_str(m, "background", "")) set_str(m, "background", L->backdrop); /* OUSWISFLIX: no backdrop from the addon: TMDB's, else Fanart.tv's */
   { const Loc *lo = (const Loc *)L; const cJSON *nm = lo->names; if (nm && cJSON_GetArraySize(nm)) { const char *ks[3] = { "cast", "director", "writer" }; cJSON *a, *e; /* OUSWISFLIX: the people in the app's language where TMDB knows them */
       for (int k = 0; k < 3; k++) cJSON_ArrayForEach(e, cJSON_GetObjectItemCaseSensitive(m, ks[k])) { if (!cJSON_IsString(e)) continue; const cJSON *t = cJSON_GetObjectItemCaseSensitive(nm, e->valuestring); if (cJSON_IsString(t)) cJSON_SetValuestring(e, t->valuestring); }
       cJSON_ArrayForEach(a, cJSON_GetObjectItemCaseSensitive(m, "links")) { cJSON *n2 = cJSON_GetObjectItemCaseSensitive(a, "name"); if (!cJSON_IsString(n2)) continue; const cJSON *t = cJSON_GetObjectItemCaseSensitive(nm, n2->valuestring); if (cJSON_IsString(t)) cJSON_SetValuestring(n2, t->valuestring); } } }

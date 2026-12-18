@@ -68,7 +68,7 @@ if os.path.isfile(src):
 def arr(name):
     v = kv.get(name, '').encode(); pad = hashlib.sha256(b'sb:' + name.encode()).digest()
     return 'static const unsigned char SBK_%s[] = { %s0 }, SBK_%s_PAD[32] = { %s };\n#define SBK_%s_LEN %d\n' % (name, ''.join('%d,' % (c ^ pad[i % 32]) for i, c in enumerate(v)), name, ','.join(str(x) for x in pad), name, len(v))
-body = '/* made by tools/build.sh from the private keys file: never commit */\n' + arr('TRAKT_CLIENT_ID') + arr('TMDB_API_KEY')
+body = '/* made by tools/build.sh from the private keys file: never commit */\n' + arr('TRAKT_CLIENT_ID') + arr('TMDB_API_KEY') + arr('FANART_API_KEY')
 # the crash relay's address (tools/crashrelay): CRASH_URL in the keys file, or $SB_CRASH_URL; the TV's builds only
 # (the TVs: webOS and Android TV; another target only when asked for, a test. SB_CRASH_URL set but empty: off, a build for tests)
 crash = os.environ['SB_CRASH_URL'] if 'SB_CRASH_URL' in os.environ else (kv.get('CRASH_URL', '') if sys.argv[3] == 'webos' or (sys.argv[3] in ('atv-arm64', 'atv-armv7') and os.environ.get('SB_CRASH_SEND') == '1') else '')
@@ -77,7 +77,7 @@ if crash and not ((crash.startswith('https://') or crash.startswith('http://127.
 body += '#define SB_CRASH_URL "%s"\n' % crash
 body += '#define SB_RELEASE %d\n' % (1 if os.environ.get('SB_RELEASE') else 0) # (tools/release.sh: a build for people; development switches off)
 if not os.path.isfile(out) or open(out).read() != body: open(out, 'w').write(body)
-print('== keys built in: %s' % (', '.join(n for n in ('TRAKT_CLIENT_ID', 'TMDB_API_KEY') if kv.get(n)) or 'none (%s)' % src))
+print('== keys built in: %s' % (', '.join(n for n in ('TRAKT_CLIENT_ID', 'TMDB_API_KEY', 'FANART_API_KEY') if kv.get(n)) or 'none (%s)' % src))
 print('== crash reports: %s' % ('on (to the relay in the keys file)' if crash else 'off (no CRASH_URL)')) # (the address never printed: it stays in the private keys file)
 # the account entries' secret (SBX_G1, SBX_G2...: one per generation): never whole in the binary. A table of 256
 # bytes that look random, and per generation two index rows and a correction row: byte i of the secret is

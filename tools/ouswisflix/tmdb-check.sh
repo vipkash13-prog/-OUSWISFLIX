@@ -1,6 +1,21 @@
 #!/usr/bin/env bash
 # فحص قاعدة بيانات الأفلام: هل المفتاح موجود، وهل للأعمال اسم ووصف وشعار بالعربي. لا يطبع المفتاح أبداً.
 set -u
+# مفتاح «فان آرت»: موجود؟ مقبول؟ وكم شعار عربي لأعمال معروفة. لا يُطبع المفتاح أبداً.
+if [ -n "${FANART_API_KEY:-}" ]; then
+  echo "مفتاح فان آرت: موجود (طوله ${#FANART_API_KEY} حرف، لا يُطبع)"
+  fa() { curl -s -m 20 -o /tmp/fa.json -w '%{http_code}' "https://webservice.fanart.tv/v3/$1?api_key=$FANART_API_KEY"; }
+  st=$(fa movies/603); echo "• فان آرت يقبل المفتاح: $([ "$st" = 200 ] && echo نعم || echo "لا (الرد $st)")"
+  for t in "movies/603 ماتركس" "movies/19995 أفاتار" "tv/81189 بريكنج_باد" "tv/121361 لعبة_العروش"; do set -- $t; st=$(fa "$1")
+    python3 -c 'import sys,json
+st,name=sys.argv[1],sys.argv[2]
+try: d=json.load(open("/tmp/fa.json"))
+except Exception: d={}
+lg=[x for k in ("hdmovielogo","movielogo","hdtvlogo","clearlogo") for x in d.get(k,[])]
+bg=d.get("moviebackground",[])+d.get("showbackground",[])
+print("• %s: الرد %s، شعارات %d منها عربي %d، خلفيات %d" % (name.replace("_"," "), st, len(lg), sum(1 for x in lg if x.get("lang")=="ar"), len(bg)))' "$st" "$2"; done
+  rm -f /tmp/fa.json
+else echo "مفتاح فان آرت: غير موجود في هذا البناء"; fi
 if [ -z "${TMDB_API_KEY:-}" ]; then echo "المفتاح: غير موجود في هذا البناء"; exit 0; fi
 echo "المفتاح: موجود (طوله ${#TMDB_API_KEY} حرف، لا يُطبع)"
 API=https://api.themoviedb.org/3

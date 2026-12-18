@@ -14,6 +14,7 @@
 typedef struct { int s, e; const char *name, *overview; } TmdbEp;
 typedef struct {
   const char *name, *overview, *logo, *poster;   /* "" when TMDB has none in the app's language */
+  const char *backdrop;                          /* OUSWISFLIX: TMDB's backdrop (textless first), else Fanart.tv's; "" none */
   const char *textless; int newEp, newSeason, nfx;  /* (nfx: made by a streaming service whose name its posters carry) */
     /* OUSWISFLIX: a textless poster (no poster in the language, a logo in it); a new episode this week; a new season on its way */
   const char *genres[8]; int ngenres;             /* TMDB's genre names, in the app's language */
@@ -34,6 +35,7 @@ int  tmdb_call_any(const char *path, char *url, size_t ucap, char *hdr, size_t h
 int  tmdb_call(const char *path, char *url, size_t ucap, char *hdr, size_t hcap); /* (a path such as "/collection/10?language=fr"): its URL and header; 0 with no key */
 int  tmdb_builtin(void);            /* this build carries the app's own key: nobody needs to add one */
 int  tmdb_own_key(void);            /* the user's own key (added from the phone) is in use, not the app's */
+void tmdb_relookup(void);              /* OUSWISFLIX: ask every title again (the Fanart.tv key changed) */
 void tmdb_key_clear(void);            /* "Remove the TMDB key" */
 /* changes whenever lookups start again (a key added or removed, another language): screens drop what they
    applied */
