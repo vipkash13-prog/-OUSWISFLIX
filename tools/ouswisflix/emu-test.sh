@@ -242,6 +242,8 @@ adb install -r -g "$APK" || { echo "error: install failed"; exit 1; }
 adb shell dumpsys package "$PKG" | grep -E "versionName|versionCode|primaryCpuAbi" | head -3
 
 for i in $(seq 1 30); do adb shell ping -c1 -W2 v3-cinemeta.strem.io >/dev/null 2>&1 && break; sleep 2; done; echo "network: $(adb shell ping -c1 -W2 v3-cinemeta.strem.io >/dev/null 2>&1 && echo up || echo down)"
+# the splash screen, as the app opens (its picture for the report)
+adb shell am force-stop "$PKG"; adb shell "run-as $PKG sh -c 'echo SB_SKIP_LOGIN=1 > files/test.env'" >/dev/null 2>&1; adb shell am start -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1" >/dev/null; sleep 1.2; shot "en-00-splash"; sleep 1; shot "en-00b-splash"
 start; walk en; pwalk en
 
 # Arabic, right to left: the emulator's own language changed (as the TV's would be)

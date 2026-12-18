@@ -431,8 +431,8 @@ static int chipFocused(int i) { return topNav.active && topNav.idx == i && !upda
 /* the Settings + Search pill: the clock's pill's height and glass, a disc each */
 static float corner_pill_w(void) { float w = clockW() + 2 * CLOCK_PAD + (SCR != SCR_LOGIN ? CLOCK_FACE + CLOCK_IN : 0); return w < 158 ? 158 : w; } /* the clock's pill's size at rest */
 static float corner_pill_x(void) { return app_rtl() ? topNav.chipX[NAV_SEARCH] : topNav.chipX[NAV_SET]; }
-#define NAV_WORD_H 46.0f /* OUSWISFLIX: the wordmark at the start of the bar (assets/wordmark.png, 900x122) */
-#define NAV_WORD_W (NAV_WORD_H * 900 / 122.0f)
+#define NAV_WORD_H 50.0f /* OUSWISFLIX: the wordmark at the start of the bar (assets/wordmark.png, 1274x244: the red word alone) */
+#define NAV_WORD_W (NAV_WORD_H * 1274 / 244.0f)
 static void topnav_layout(void) {
   float w[NAV_NTAB], tot = 0;
   for (int i = 0; i < NAV_NTAB; i++) { int f = chipFocused(NAV_HOME + i) || chipCur(NAV_HOME + i); w[i] = text_width(chipLabel(NAV_HOME + i), 32, f ? 700 : 400, 0) + 80; tot += w[i] + 18; }

@@ -47,14 +47,13 @@ void splash_draw(void) {
   float t = (float)(app_now() - t0), cx = SB_W / 2, cy = SB_H / 2 - 40, R = 118;
   gfx_rect(0, 0, SB_W, SB_H, PAGE);
   if (signedAt > 0) { login_backdrop_draw(); login_loading_draw(signedAt, 1); gfx_opacity_pop(); return; } /* right after signing in: the same loading carries on, no mark */
-  { float g = ease_apply(EASE_IN_OUT, t / 1.1f), sp = 1 + 0.9f * (1 - ease_apply(EASE_OUT, t / 1.6f)); /* the glows, in OUSWISFLIX's red */
-    orbs_step(&orbs, app_dt() * 2.2f, 0, sp, 2.2f); orbs_draw_col(&orbs, g * 0.55f, 0xff3b30, 0x8a0710); }
-  /* OUSWISFLIX: the brand's own picture (assets/brand.png, the logo with its words), settling from 0.94 as it fades in */
-  float k = ease_apply(EASE_OUT, (t - 0.05f) / 0.8f), s = 0.94f + 0.06f * k;
-  if (gone) { s = outS + (1.05f - outS) * lv; } else outS = s;
-  static char bu[1100]; if (!bu[0]) snprintf(bu, sizeof bu, "file://%s/brand.png", plat_asset_dir());
-  float asp = 0; GLuint tex = img_get(bu, 1100, 551, &asp);
-  if (tex) { float w = 780, h = asp > 0 ? w / asp : w * 551 / 1100.0f; (void)R;
-    gfx_scale_push(s, s, cx, cy + 40); gfx_opacity_push(k); gfx_image(tex, cx - w / 2, cy + 40 - h / 2, w, h, 0, WHITE_A(255), 0, 0, 1, 1); gfx_opacity_pop(); gfx_scale_pop(); }
+  /* OUSWISFLIX: the brand's picture (assets/splash.jpg, 1280x720: the red word and its line on its own dark ground) over
+     the whole screen, settling from 1.04 as it fades in */
+  float k = ease_apply(EASE_OUT, (t - 0.05f) / 0.8f), s = 1.04f - 0.04f * k; (void)R; (void)cx; (void)cy;
+  if (gone) { s = outS + (1.03f - outS) * lv; } else outS = s;
+  static char bu[1100]; if (!bu[0]) snprintf(bu, sizeof bu, "file://%s/splash.jpg", plat_asset_dir());
+  float asp = 0; GLuint tex = img_get(bu, 1280, 720, &asp);
+  if (tex) { float u0, v0, u1, v1; img_cover_uv(asp > 0 ? asp : 16 / 9.0f, (float)SB_W / SB_H, 0, &u0, &v0, &u1, &v1);
+    gfx_scale_push(s, s, SB_W / 2, SB_H / 2); gfx_opacity_push(k); gfx_image(tex, 0, 0, SB_W, SB_H, 0, WHITE_A(255), u0, v0, u1, v1); gfx_opacity_pop(); gfx_scale_pop(); }
   gfx_opacity_pop();
 }
