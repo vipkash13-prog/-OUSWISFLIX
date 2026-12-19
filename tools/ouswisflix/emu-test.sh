@@ -258,7 +258,8 @@ lwalk() { # tag
   key DPAD_CENTER 12; shot "$t-94-live-full"                # OK: full screen
   adb logcat -d | grep -q "\[xlive\] a channel full screen" || { echo "error: $t: OK did not open the channel full screen"; fail=1; }
   key DPAD_DOWN 3; shot "$t-95-live-zap-slip"; sleep 9; shot "$t-95b-live-zap"   # Down: the next channel, its slip with what is on
-  adb shell input keyevent 8; adb shell input keyevent 7; adb shell input keyevent 8; sleep 4; shot "$t-96-live-number"; sleep 8   # 1 0 1: channel 101
+  adb logcat -c; adb shell input keyevent 8; adb shell input keyevent 7; adb shell input keyevent 8; sleep 4; shot "$t-96-live-number"; sleep 8   # 1 0 1: channel 101
+  adb logcat -d | grep -q "streams asked for xtl:1101" || { echo "error: $t: the number 101 did not open its channel over the player"; fail=1; }
   adb logcat -c; for i in 1 2 3 4 5; do key BACK 2.5; adb logcat -d | grep -q "\[xlive\] back from the player" && break; done; shot "$t-97-live-back"   # (a channel: Back goes to the channel before, then leaves)
   adb logcat -d | grep -q "\[xlive\] back from the player" || { echo "error: $t: Back did not leave the channel"; fail=1; }
   key DPAD_UP 1.2; key DPAD_UP 1.5; key DPAD_CENTER 5; shot "$t-98-live-guide"   # Up to the header, its TV guide

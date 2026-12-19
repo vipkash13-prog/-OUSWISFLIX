@@ -325,12 +325,14 @@ static void draw(void) {
   draw_digits(); draw_pin(); }
 static void tick(float dt) {
   (void)dt;
-  if (X.digits[0] && app_now() - X.digitsAt > 1.6) open_digits();
+  { static int was; static double offAt; int po = player_open(); if (po) { was = 1; offAt = 0; } else if (was) { if (!offAt) offAt = app_now(); else if (app_now() - offAt > 0.5) { was = 0; fprintf(stderr, "[xlive] back from the player\n"); } } } /* (the page itself again, the player gone half a second) */
   if (X.okPending) { if (!app_ok_down()) { X.okPending = 0; if (cur_ch() && X.mode == M_CH) play_list(X.list, X.nlist, X.chIdx); }
     else if (app_now() - X.okAt > 0.6) { X.okPending = 0; const XtCh *c = cur_ch(); if (c) { int on = !xt_fav(c->sid); xt_fav_set(c->sid, on); sound_play(SND_TOGGLE); fprintf(stderr, "[xlive] favourite %s\n", on ? "on" : "off"); toast(on ? T("Added to favorites") : T("Removed from favorites"), 1800, NULL); } } } }
 void xlive_ok_held(void) { if (!X.okPending) return; X.okPending = 0; const XtCh *c = cur_ch(); if (!c) return; int on = !xt_fav(c->sid); xt_fav_set(c->sid, on); sound_play(SND_TOGGLE); fprintf(stderr, "[xlive] favourite %s\n", on ? "on" : "off"); toast(on ? T("Added to favorites") : T("Removed from favorites"), 1800, NULL); }
 static void enter(const void *p) { (void)p; if (!app_came_back()) { X.mode = M_HUB; X.hubRow = 0; X.hubCol = 0; } X.enterAt = app_now(); X.pinOn = 0; board_home_set_type(""); }
 static void leave(void) { X.okPending = 0; X.digits[0] = 0; }
 int xlive_bar_hidden(void) { return SCR == SCR_LIVE && X.mode != M_HUB; }
+/* a channel number typed: it opens 1.6 s after the last digit, over a channel playing full screen too (the page's own tick rests then) */
+void xlive_digits_tick(void) { if (X.digits[0] && app_now() - X.digitsAt > 1.6) open_digits(); }
 int xlive_key_digit(const char *t) { text_in(t); return 1; }
 Screen xliveScreen = { enter, leave, key, tick, draw, NULL, NULL, text_in, NULL, NULL };
