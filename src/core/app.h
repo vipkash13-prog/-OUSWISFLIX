@@ -6,7 +6,7 @@
 #include "core/anim.h"
 #include "core/stremio.h"
 
-typedef enum { SCR_LOGIN = 0, SCR_HOME, SCR_DISC, SCR_LIB, SCR_DETAIL, SCR_SIM, SCR_SEARCH, SCR_SET, SCR_N } Scr;
+typedef enum { SCR_LOGIN = 0, SCR_HOME, SCR_DISC, SCR_LIB, SCR_DETAIL, SCR_SIM, SCR_SEARCH, SCR_SET, SCR_LIVE, SCR_N } Scr; /* (SCR_LIVE: OUSWISFLIX's Live TV, screens/xlive.c) */
 typedef struct {
   void (*enter)(const void *params);
   void (*leave)(void);
@@ -110,9 +110,10 @@ float app_hold_k(double since);        /* 0..1 of a hold begun then, on the same
 #define NAV_DISC 3      /* Series (Discover, its type series) */
 #define NAV_MOV 4       /* Movies (Discover, its type movie) */
 #define NAV_LIB 5       /* My List (the Library) */
-#define NAV_FACE 6      /* the face of the one watching, beside Search (only with profiles: screens/whos.c) */
-#define NAV_NTAB 4      /* the tabs: NAV_HOME .. NAV_LIB */
-typedef struct { int idx, active; int want; double swAt; Nudge nudge; Tween px, pw, pill; float pillShown; Tween cornerF[2], cornerS[2], dotK[2]; Tween setRot; float chipX[7], chipW[7]; int laidOut; } TopNav;
+#define NAV_LIVE 6      /* OUSWISFLIX: Live TV (the user's own account), beside Series */
+#define NAV_FACE 7      /* the face of the one watching, beside Search (only with profiles: screens/whos.c) */
+#define NAV_NTAB 5      /* the tabs: NAV_HOME .. NAV_LIVE (in the bar: Home, Series, Live TV, Movies, My Space) */
+typedef struct { int idx, active; int want; double swAt; Nudge nudge; Tween px, pw, pill; float pillShown; Tween cornerF[2], cornerS[2], dotK[2]; Tween setRot; float chipX[8], chipW[8]; int laidOut; } TopNav;
 extern TopNav topNav;
 void topnav_focus(void);
 void topnav_draw(void);

@@ -4,6 +4,7 @@
 #include "core/stremio.h"
 #include "core/scrobble.h"
 #include "core/traktrows.h"
+#include "core/xtream.h"
 #include "core/tmdbtop.h"
 #include "core/traktwatch.h"
 #include "core/forcedsubs.h"
@@ -105,7 +106,11 @@ void sb_logout(void) {
 static unsigned adGen; static int adGenOk; /* (see addon_gen) */
 void sb_forget_local(void) { profiles_account_leave(); /* (this account's profiles parked under its id, main in use: what follows is main's and the account's) */ if (scrobble_state() != TRAKT_OFF) scrobble_unlink(); tw_forget(); traktrows_forget(); store_remove("notifs"); /* (another account's new episodes and Trakt rows never show to the next one) */ /* (Trakt goes with the account: connected under it, never left for the next one) */ store_remove("authKey"); store_remove("user"); store_remove("addons"); store_remove("lib"); store_remove("streams"); store_flush(); lib_invalidate(); adGenOk = 0; }
 /* addons */
-cJSON *sb_addons(void) { cJSON *a = store_node("addons"); return cJSON_IsArray(a) ? a : NULL; }
+cJSON *sb_addons(void) { cJSON *a = store_node("addons"); a = cJSON_IsArray(a) ? a : NULL;
+  /* OUSWISFLIX: the Live TV account's own addon after the account's (made again only when either list changes) */
+  const cJSON *x = xt_addon_entry(); if (!x) return a; static cJSON *m; static const cJSON *ma; static unsigned mg = ~0u; static int mn = -1;
+  int n = a ? cJSON_GetArraySize(a) : 0; if (!m || ma != a || mn != n || mg != xt_addon_gen()) { cJSON_Delete(m); m = a ? cJSON_Duplicate(a, 1) : cJSON_CreateArray(); cJSON_AddItemToArray(m, cJSON_Duplicate(x, 1)); ma = a; mn = n; mg = xt_addon_gen(); adGenOk = 0; }
+  return m; }
 /* a number for the addons as they are set up now (their addresses, which carry their configuration): the title
    pages kept in memory and on disk belong to one; set up again on any device, the old copies are not used (an addon
    that puts streams in its title pages would hand out the old configuration's, which it calls obsolete) */
@@ -232,7 +237,8 @@ static int ox_type_defs(CatalogDef *out, int max, const char *ty, const char *ge
 }
 int sb_home_typed; /* set by Home's board while it makes its own rows (the launcher's rows and live TV always Home's) */
 int sb_home_defs(CatalogDef *out, int max) {
-  { const char *ty = sb_home_typed ? board_home_type() : ""; if (*ty) { int n = ox_type_defs(out, max, ty, board_home_genre()), k = n; if (*board_home_genre()) return n;
+  { const char *ty = sb_home_typed ? board_home_type() : ""; if (!strcmp(ty, "xtmovie") || !strcmp(ty, "xtseries")) return xt_board_defs(out, max, !strcmp(ty, "xtseries") ? XT_SER : XT_VOD); /* OUSWISFLIX: Live TV's films or series: a row per category */
+    if (*ty) { int n = ox_type_defs(out, max, ty, board_home_genre()), k = n; if (*board_home_genre()) return n;
       int m = board_defs(out + n, max - n, 0); /* the installed catalogs of that type after its own rows */
       for (int i = 0; i < m; i++) { if (strcmp(out[n + i].type, ty)) continue; int dup = 0; for (int j = 0; j < k && !dup; j++) dup = !strcmp(out[j].path, out[n + i].path) && !strcmp(out[j].extra, out[n + i].extra);
         if (!dup) { if (n + i != k) out[k] = out[n + i]; k++; } }

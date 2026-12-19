@@ -37,6 +37,7 @@
 #include <time.h>
 #include "core/hit.h"
 #include "core/tmdb.h"
+#include "core/xtream.h"
 #include "core/fanart.h"
 #include "core/mtrans.h"
 #include "core/trakt.h"
@@ -102,10 +103,10 @@ int settings_player_choices(const char *k, const char **v, const char **lb, int 
   for (size_t i = 0; i < sizeof PL / sizeof PL[0]; i++) if (!strcmp(PL[i].k, k)) { int n = PL[i].n < max ? PL[i].n : max; for (int j = 0; j < n; j++) { if (v) v[j] = PL[i].o[j].v; if (lb) lb[j] = PL[i].o[j].lb; } if (def) *def = PL[i].d; return n; }
   if (def) *def = ""; return 0; }
 static int lookList, openLookList; /* Appearance as the plain list (else two rows: Home Studio, All options as a list) */
-#define NCAT 12
+#define NCAT 13 /* (OUSWISFLIX: + Live TV) */
 #define MAXROWS 48
 static Setting profS[PROF_MAX + 2]; /* Profiles: each one (its editor), Add, Ask at start (screens/whos.c) */
-static Setting lookAcc, lookB[4], playBase[17], playS[13], audS[6], lookS[10], langS[44], langOpt, keyS[8], traktS[6], addonS[40], acctS[1], supS[10];
+static Setting lookAcc, lookB[4], playBase[17], playS[13], audS[6], lookS[10], langS[44], langOpt, keyS[8], liveS[120], traktS[6], addonS[40], acctS[1], supS[10];
 static Cat cats[NCAT]; static int ncat;
 static int cat_of(const Setting *opts) { for (int i = 0; i < ncat; i++) if (cats[i].opts == opts) return i; return -1; } /* a page by its rows (its place moves as pages come and go) */ /* (Keys leaves when this build carries every key) */
 
@@ -221,6 +222,25 @@ static void trakt_code_ready(int ok, void *ud) {
 static void relang(void) { for (int i = 0; i < ncat; i++) if (cats[i].opts == langS) { cats[i].n = lang_opts(); if (S.cat == i && S.idx >= cats[i].n) S.idx = cats[i].n - 1; } for (int i = 0; i < ncat; i++) if (cats[i].opts == keyS) { cats[i].n = keys_opts(); if (S.cat == i && S.idx >= cats[i].n) S.idx = cats[i].n - 1; } S.dirty = 1; }
 static void on_tmdb_card(int on, void *ud) { (void)ud; int own = tmdb_own_key(), was = tmdbOwn; if (on == tmdbOn && own == was) return; relang(); if (own && !was && tmdb_builtin()) toast(T("Your TMDB key is in use"), 2000, NULL); else if (on) toast(T("Titles and descriptions in your language"), 2000, NULL); }
 static void on_gemini_card(int on, void *ud) { (void)ud; (void)on; if (mtrans_own_key() == gemOwn) return; relang(); toast(T("Your Gemini key is in use"), 2000, NULL); }
+/* OUSWISFLIX: Live TV: the user's own Xtream accounts (added from the phone, checked, kept on this TV), the one in use,
+   the adult categories' code and the categories hidden or shown */
+static int live_opts(void) {
+  int n = 0, na = xt_accounts(); char k[48], lb[96], ds[200];
+  set_act(&liveS[n++], "__xtAdd", "Add an account", "From your phone: the server address, your user name and your password. Checked, then kept on this TV only");
+  for (int i = 0; i < na && n < 20; i++) { snprintf(k, sizeof k, "__xtUse:%d", i); int on = i == xt_active(); set_act(&liveS[n], k, xt_acc_name(i), on ? T("In use") : T("OK to use this account")); liveS[n].raw = 1; n++; }
+  for (int i = 0; i < na && n < 30; i++) { snprintf(k, sizeof k, "__xtDel:%d", i); snprintf(lb, sizeof lb, "%s", T1("Remove {n}", "n", xt_acc_name(i))); set_act(&liveS[n], k, lb, T("Its channels and lists leave this TV")); liveS[n].raw = 1; liveS[n].danger = 1; n++; }
+  if (xt_has()) set_act(&liveS[n++], "__xtRefresh", "Update the lists now", "Channels, films and series asked again from the server (by itself every 6 hours)");
+  set_act(&liveS[n++], "__xtPin", "Adult categories code", xt_pin_set() ? "Set. OK to change it from your phone" : "Not set: the adult categories stay closed. OK to choose a code from your phone");
+  if (xt_pin_set()) set_act(&liveS[n++], "__xtPinOff", "Remove the code", "The adult categories stay closed until a code is set again");
+  if (xt_hidden_count()) { snprintf(ds, sizeof ds, "%d", xt_hidden_count()); set_act(&liveS[n++], "__xtUnhide", "Show every hidden category", T1("{n} hidden", "n", ds)); }
+  /* every category, OK hides or shows it */
+  static const char *const KN[3] = { "Channels", "Films", "Series" };
+  for (int kind = 0; kind < 3; kind++) { int nc = xt_has() ? xt_ncat_all(kind) : 0;
+    for (int i = 0; i < nc && n < 120; i++) { const XtCat *c = xt_cat_all(kind, i); if (!c) continue; snprintf(k, sizeof k, "__xtCat:%d:%s", kind, c->id); int hid = xt_cat_hidden(kind, c->id);
+      snprintf(lb, sizeof lb, "%s Â· %s", T(KN[kind]), c->name); set_act(&liveS[n], k, lb, hid ? T("Hidden. OK to show it") : c->adult ? T("Adult: opens with the code. OK to hide it") : T("Shown. OK to hide it")); liveS[n].raw = 1; n++; } }
+  return n; }
+static void live_relayout(void) { for (int i = 0; i < ncat; i++) if (cats[i].opts == liveS) { cats[i].n = live_opts(); if (S.cat == i && S.idx >= cats[i].n) S.idx = cats[i].n - 1; } S.dirty = 1; }
+static void on_xt_card(int on, void *ud) { (void)ud; (void)on; live_relayout(); }
 static void on_fanart_card(int on, void *ud) { (void)ud; (void)on; int own = fanart_own_key(), was = fanartOwn; if (own == was) return; relang(); tmdb_relookup(); toast(T("Your Fanart.tv key is in use"), 2000, NULL); }
 static void on_trakt_card(int on, void *ud) { (void)ud; if (on == traktOn) return; relang(); if (on) toast(T("Ratings and comments now come from Trakt too"), 2000, NULL); }
 /* About: the update rows (as the update stands now) and Share logs */
@@ -347,6 +367,7 @@ static void build(void) {
     { "Account and system", "Addons", "set_addon", "", NULL, addonS, na, 0 },
     { "Account and system", "Trakt", "set_trakt", "Track what you watch", "trakt", traktS, 1, 0 },
     { "Account and system", "Keys", "set_keys", "Titles in your language, ratings and reviews", "keys", keyS, nk, 0 },
+    { "Account and system", "Live TV", "xt_tv", "Your own account: channels, films and series", NULL, liveS, live_opts(), 0 }, /* OUSWISFLIX */
     { "Account and system", "About", "info", "Version, updates, logs and support", "about", supS, nab, 0 },
     { "", "Log out", "set_out", "", "acct", acctS, 0, 1 } }; /* (no row of its own: the category itself is the button, the page shows who is signed in) */
   int fullHome = home_edit_available() && !home_rows_only(); /* (Home Studio holds every Appearance setting: no Appearance page) */
@@ -616,6 +637,14 @@ static int key(int k) {
       if (!strcmp(op->k, "__gemini")) { qrcard_show_gemini(on_gemini_card, NULL); return 1; }
       if (!strcmp(op->k, "__geminiOff")) { mtrans_key_clear(); relang(); toast(mtrans_builtin() ? T("Back to the app\xe2\x80\x99s own Gemini key") : T("The Gemini key is gone"), 2000, NULL); return 1; }
       if (!strcmp(op->k, "__fanart")) { qrcard_show_fanart(on_fanart_card, NULL); return 1; }
+      if (!strcmp(op->k, "__xtAdd")) { qrcard_show_xtream(0, on_xt_card, NULL); return 1; } /* OUSWISFLIX: Live TV */
+      if (!strcmp(op->k, "__xtPin")) { qrcard_show_xtream(1, on_xt_card, NULL); return 1; }
+      if (!strcmp(op->k, "__xtPinOff")) { xt_pin_clear(); live_relayout(); toast(T("The code is gone: the adult categories stay closed"), 2200, NULL); return 1; }
+      if (!strcmp(op->k, "__xtUnhide")) { xt_hidden_clear(); live_relayout(); toast(T("Every category shows again"), 2000, NULL); return 1; }
+      if (!strcmp(op->k, "__xtRefresh")) { xt_refresh(); toast(T("Updating your listsâ¦"), 2000, NULL); return 1; }
+      if (!strncmp(op->k, "__xtUse:", 8)) { xt_use(atoi(op->k + 8)); live_relayout(); toast(T("This account is in use"), 2000, NULL); return 1; }
+      if (!strncmp(op->k, "__xtDel:", 8)) { xt_remove(atoi(op->k + 8)); live_relayout(); toast(T("The account is removed from this TV"), 2000, NULL); return 1; }
+      if (!strncmp(op->k, "__xtCat:", 8)) { int kind = atoi(op->k + 8); const char *id = strchr(op->k + 8, ':'); if (id) { id++; xt_cat_hide(kind, id, !xt_cat_hidden(kind, id)); live_relayout(); } return 1; }
       if (!strcmp(op->k, "__fanartOff")) { fanart_key_clear(); relang(); tmdb_relookup(); toast(fanart_builtin() ? T("Back to the app\xe2\x80\x99s own Fanart.tv key") : T("The Fanart.tv key is gone"), 2000, NULL); return 1; }
       if (!strcmp(op->k, "__trakt")) { qrcard_show_trakt(on_trakt_card, NULL); return 1; }
       if (!strcmp(op->k, "__traktOff")) { trakt_key_clear(); relang(); toast(T("The Trakt id is gone"), 2000, NULL); return 1; }
@@ -998,6 +1027,7 @@ static void preview_about(float x, float y, float w) {
 /* a USB notice: Playback, on the USB drive's row (there it is switched on) */
 void settings_open_usb(void) { for (int i = 0; i < ncat; i++) if (cats[i].opts == playS) { int c = S.cat; S.cat = i; S.zone = 1; S.idx = iUsb; if (S.idx >= cats[i].n) S.idx = cats[i].n - 1; show_cat(i, i >= c ? 1 : -1); return; } }
 void settings_open_audio(void) { for (int i = 0; i < ncat; i++) if (cats[i].opts == audS) { int c = S.cat; S.cat = i; S.zone = 1; S.idx = 0; show_cat(i, i >= c ? 1 : -1); return; } } /* OUSWISFLIX: a title page's Audio & subtitles */
+void settings_open_live(void) { if (SCR != SCR_SET) { topNav.idx = NAV_SET; app_go(SCR_SET, NULL, 0); } for (int i = 0; i < ncat; i++) if (cats[i].opts == liveS) { int c = S.cat; S.cat = i; S.zone = 1; S.idx = 0; show_cat(i, i >= c ? 1 : -1); return; } }
 void settings_open_keys(void) { for (int i = 0; i < ncat; i++) if (cats[i].opts == keyS) { int c = S.cat; S.cat = i; S.zone = 1; S.idx = 0; show_cat(i, i >= c ? 1 : -1); return; } }
 void settings_dev_open(const char *spec) { /* (development: SB_OPEN="settings:<page>[:key=value;...]") */
   char b[300]; snprintf(b, sizeof b, "%s", spec); char *kv = strchr(b, ':'); if (kv) { *kv++ = 0; for (char *t = strtok(kv, ";"); t; t = strtok(NULL, ";")) { char *e = strchr(t, '='); if (e) { *e = 0; store_set(t, e + 1); } } }

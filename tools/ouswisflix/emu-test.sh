@@ -236,6 +236,38 @@ bwalk() { # tag
   if alive; then echo "$t: the app is running after the banner wait"; else echo "error: $t: the app is not running after the banner wait"; fail=1; fi
 }
 
+# Live TV: a stand-in Xtream server on this machine (made-up account and channels), reached from the emulator at 10.0.2.2,
+# the account added as the phone's page adds it (checked with the server first), then the section walked with the remote
+XTPORT=8089; python3 "$(dirname "$0")/xtream-mock.py" "$XTPORT" "$OUT/../xtmock" > "$OUT/../xtmock.log" 2>&1 &
+XTPID=$!; trap 'kill $XTPID 2>/dev/null' EXIT
+lwalk() { # tag
+  local t="$1"
+  for i in $(seq 1 60); do grep -q "Xtream stand-in" "$OUT/../xtmock.log" 2>/dev/null && break; sleep 2; done; head -3 "$OUT/../xtmock.log"
+  adb shell am force-stop "$PKG"; adb logcat -c
+  local env="SB_SKIP_LOGIN=1;SB_XT_ADD=http://10.0.2.2:$XTPORT|demo|demo|%D8%A7%D9%84%D8%A8%D9%8A%D8%AA;SB_OPEN=live"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" || echo "warning: could not write the test settings"
+  adb shell am start -W -n "$PKG/$ACT" --es env "'$env'"
+  sleep 40; shot "$t-70-live-hub"
+  adb logcat -d | grep -E "\[xtream\]" | head -5
+  adb logcat -d | grep -q "\[xtream\] an account was checked and kept" || { echo "error: $t: the test account was not checked and kept"; fail=1; }
+  adb logcat -d | grep -qE "\[xtream\] [0-9]+ channels" || { echo "error: $t: the account's lists did not load"; fail=1; }
+  key DPAD_CENTER 8; shot "$t-71-live-channels"            # OK on Channels: the categories, the channels, the preview
+  key DPAD_DOWN 6; shot "$t-72-live-channel-2"             # the next channel: its picture in the window, what is on
+  adb shell input keyevent --longpress DPAD_CENTER; sleep 2; shot "$t-73-live-favourite"
+  adb logcat -d | grep -q "\[xlive\] favourite on" || { echo "error: $t: a long press did not add the channel to the favourites"; fail=1; }
+  key DPAD_CENTER 10; shot "$t-74-live-full"                # OK: full screen
+  adb logcat -d | grep -q "\[xlive\] a channel full screen" || { echo "error: $t: OK did not open the channel full screen"; fail=1; }
+  key DPAD_DOWN 8; shot "$t-75-live-zap"                    # Down: the next channel, its slip with what is on
+  adb shell input keyevent 8; adb shell input keyevent 7; adb shell input keyevent 8; sleep 9; shot "$t-76-live-number"   # 1 0 1: channel 101
+  key BACK 3; key BACK 3; shot "$t-77-live-back"
+  key DPAD_UP 1.5; key DPAD_CENTER 4; shot "$t-78-live-guide"   # the header's TV guide
+  key BACK 2; key BACK 2; shot "$t-79-live-hub-recent"
+  key DPAD_LEFT 1.5; key DPAD_CENTER 15; shot "$t-80-live-films"   # Films: a row per category
+  key DPAD_CENTER 10; shot "$t-81-live-film-page"
+  key BACK 3; key BACK 3
+  if alive; then echo "$t: the app is running after Live TV"; else echo "error: $t: the app is not running after Live TV"; fail=1; fi
+}
+
 adb wait-for-device
 adb shell getprop ro.product.cpu.abilist
 adb install -r -g "$APK" || { echo "error: install failed"; exit 1; }
@@ -250,6 +282,6 @@ adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_S
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar
+start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar
 
 exit $fail
