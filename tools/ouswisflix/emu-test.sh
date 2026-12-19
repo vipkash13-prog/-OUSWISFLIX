@@ -285,8 +285,8 @@ lstart() { # tag
   adb shell am force-stop "$PKG"; adb logcat -c
   adb shell "run-as $PKG sh -c 'echo SB_SKIP_LOGIN=1 > files/test.env'" || echo "warning: could not write the test settings"
   local tt; tt=$(adb shell am start -W -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1" | tr -d '\r' | awk -F': ' '/TotalTime/ {print $2}'); echo "$t: the app opened in ${tt:-?} ms (its first frame)"
-  sleep 1.2; shot "$t-105-reopen-splash"; sleep 2.8
-  adb logcat -d | grep -q "\[start\] the splash shows" || { echo "error: $t: no splash within 4 s of opening the app"; fail=1; }
+  local i; for i in $(seq 1 16); do adb logcat -d | grep -q "\[start\] the splash picture shows" && break; sleep 0.25; done; sleep 0.8; shot "$t-105-reopen-splash"
+  adb logcat -d | grep "\[start\] the splash picture shows" || { echo "error: $t: the splash picture did not show within 4 s of opening the app"; fail=1; }
   [ -n "$tt" ] && [ "$tt" -gt 5000 ] && { echo "error: $t: the app took over 5 s to its first frame"; fail=1; }
   adb logcat -d | grep -q "\[xtream\] 1 account on this TV, one in use; nothing read from it as the app opens" || { echo "error: $t: the Xtream account is not on the TV after a restart"; fail=1; }
   sleep 20; shot "$t-106-reopen-home"

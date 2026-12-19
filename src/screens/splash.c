@@ -45,7 +45,6 @@ void splash_tick(float dt) {
 /* OUSWISFLIX: the brand picture on the page, its red glows behind */
 void splash_draw(void) {
   if (!on) return;
-  { static int said; if (!said) { said = 1; fprintf(stderr, "[start] the splash shows\n"); } } /* (the emulator test checks it comes at once) */
   float lv = gone ? ease_apply(EASE_CSS_EASE, timer_x(&out)) : 0, a = 1 - lv; gfx_opacity_push(a);
   float t = (float)(app_now() - t0), cx = SB_W / 2, cy = SB_H / 2 - 40, R = 118;
   gfx_rect(0, 0, SB_W, SB_H, PAGE);
@@ -53,7 +52,7 @@ void splash_draw(void) {
   /* OUSWISFLIX: the brand's picture (assets/splash.jpg, 1280x720: the red word and its line on its own dark ground) over
      the whole screen, settling from 1.04 as it fades in */
   static char bu[1100]; if (!bu[0]) snprintf(bu, sizeof bu, "file://%s/splash.jpg", plat_asset_dir());
-  float asp = 0; GLuint tex = img_get(bu, 1280, 720, &asp); if (tex && !shownAt) shownAt = app_now(); if (signedAt <= 0) t = shownAt > 0 ? (float)(app_now() - shownAt) : 0; /* (its motion from when the picture is there) */
+  float asp = 0; GLuint tex = img_get(bu, 1280, 720, &asp); if (tex && !shownAt) { shownAt = app_now(); fprintf(stderr, "[start] the splash picture shows (%.0f ms after the splash began)\n", (shownAt - t0) * 1000); } /* (the emulator test checks it comes at once) */ if (signedAt <= 0) t = shownAt > 0 ? (float)(app_now() - shownAt) : 0; /* (its motion from when the picture is there) */
   float k = ease_apply(EASE_IN_OUT, t / 0.9f), s = 1.0f + 0.03f * ease_apply(EASE_OUT, t / 3.0f); (void)R; (void)cx; (void)cy; /* (fading in, then growing a very little while it stays) */
   if (gone) { s = outS + 0.015f * lv; } else outS = s;
   if (tex) { float u0, v0, u1, v1; img_cover_uv(asp > 0 ? asp : 16 / 9.0f, (float)SB_W / SB_H, 0, &u0, &v0, &u1, &v1);
