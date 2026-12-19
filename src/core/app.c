@@ -1098,6 +1098,7 @@ static void key_core(int k, int down, int repeat) {
   if (down && !repeat && k != K_CHAR) app_breadcrumb(crumbClick && k == K_OK ? "a click" : key_word(k)); /* (typed characters: counted where they are typed, never kept) */
   if (down) keyHeld = repeat != 0;
   if (k == K_OK) okDown = down;
+  if (k == K_OK && down && repeat && SCR == SCR_LIVE && !player_open() && !app_overlay) { extern void xlive_ok_held(void); xlive_ok_held(); return; } /* OUSWISFLIX: Live TV: OK held (its first repeat) makes a favourite */
   if (player_open() && streams_over_player()) { if (down && !(k == K_OK && repeat)) streams_over_key(k); return; } /* a channel's streams over the picture: the sheet has the keys */
   if (player_open()) { if (!(k == K_OK && repeat && down)) player_key(k, down); return; }
   if (!down) { if (k == K_OK) ok_up(); return; }

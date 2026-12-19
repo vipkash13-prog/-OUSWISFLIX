@@ -251,8 +251,6 @@
  "Live": "مباشر",
  "Channels": "القنوات",
  "Films": "الأفلام",
- "{n} channels · {c} categories": "{n} قناة · {c} فئة",
- "{n} films · updated today": "{n} فيلم · محدّثة اليوم",
  "{n} series": "{n} مسلسل",
  "not yet": "لم يحدث بعد",
  "just now": "الآن",
@@ -336,5 +334,7 @@
  "Fill in the server, the user name and the password.": "اكتب السيرفر واسم المستخدم وكلمة المرور.",
  "Choose a code of 4 to 8 digits. The adult categories open only with it.": "اختر رقماً سرياً من ٤ إلى ٨ أرقام. فئات الكبار لا تُفتح إلا به.",
  "Code": "الرقم السري",
- "The code must be 4 to 8 digits.": "الرقم السري يجب أن يكون من ٤ إلى ٨ أرقام."
+ "The code must be 4 to 8 digits.": "الرقم السري يجب أن يكون من ٤ إلى ٨ أرقام.",
+ "{n} channels • {c} categories": "{n} قناة • {c} فئة",
+ "{n} films • updated today": "{n} فيلم • محدّثة اليوم"
 }

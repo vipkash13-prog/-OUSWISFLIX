@@ -247,24 +247,25 @@ lwalk() { # tag
   local env="SB_SKIP_LOGIN=1;SB_XT_ADD=http://10.0.2.2:$XTPORT|demo|demo|%D8%A7%D9%84%D8%A8%D9%8A%D8%AA;SB_OPEN=live"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" || echo "warning: could not write the test settings"
   adb shell am start -W -n "$PKG/$ACT" --es env "'$env'"
-  sleep 40; shot "$t-70-live-hub"
+  sleep 40; shot "$t-90-live-hub"
   adb logcat -d | grep -E "\[xtream\]" | head -5
   adb logcat -d | grep -q "\[xtream\] an account was checked and kept" || { echo "error: $t: the test account was not checked and kept"; fail=1; }
   adb logcat -d | grep -qE "\[xtream\] [0-9]+ channels" || { echo "error: $t: the account's lists did not load"; fail=1; }
-  key DPAD_CENTER 8; shot "$t-71-live-channels"            # OK on Channels: the categories, the channels, the preview
-  key DPAD_DOWN 6; shot "$t-72-live-channel-2"             # the next channel: its picture in the window, what is on
-  adb shell input keyevent --longpress DPAD_CENTER; sleep 2; shot "$t-73-live-favourite"
+  key DPAD_CENTER 8; shot "$t-91-live-channels"            # OK on Channels: the categories, the channels, the preview
+  key DPAD_DOWN 6; shot "$t-92-live-channel-2"             # the next channel: its picture in the window, what is on
+  adb shell input keyevent --longpress DPAD_CENTER; sleep 2; shot "$t-93-live-favourite"
   adb logcat -d | grep -q "\[xlive\] favourite on" || { echo "error: $t: a long press did not add the channel to the favourites"; fail=1; }
-  key DPAD_CENTER 10; shot "$t-74-live-full"                # OK: full screen
+  key DPAD_CENTER 12; shot "$t-94-live-full"                # OK: full screen
   adb logcat -d | grep -q "\[xlive\] a channel full screen" || { echo "error: $t: OK did not open the channel full screen"; fail=1; }
-  key DPAD_DOWN 8; shot "$t-75-live-zap"                    # Down: the next channel, its slip with what is on
-  adb shell input keyevent 8; adb shell input keyevent 7; adb shell input keyevent 8; sleep 9; shot "$t-76-live-number"   # 1 0 1: channel 101
-  key BACK 3; key BACK 3; shot "$t-77-live-back"
-  key DPAD_UP 1.5; key DPAD_CENTER 4; shot "$t-78-live-guide"   # the header's TV guide
-  key BACK 2; key BACK 2; shot "$t-79-live-hub-recent"
-  key DPAD_LEFT 1.5; key DPAD_CENTER 15; shot "$t-80-live-films"   # Films: a row per category
-  key DPAD_CENTER 10; shot "$t-81-live-film-page"
+  key DPAD_DOWN 3; shot "$t-95-live-zap-slip"; sleep 9; shot "$t-95b-live-zap"   # Down: the next channel, its slip with what is on
+  adb shell input keyevent 8; adb shell input keyevent 7; adb shell input keyevent 8; sleep 4; shot "$t-96-live-number"; sleep 8   # 1 0 1: channel 101
+  key BACK 2; key BACK 3; shot "$t-97-live-back"
+  key DPAD_UP 1.2; key DPAD_UP 1.2; key DPAD_UP 1.5; key DPAD_CENTER 5; shot "$t-98-live-guide"   # the header's TV guide
+  key BACK 2; key BACK 2; shot "$t-99-live-hub-recent"
+  key DPAD_LEFT 1.5; key DPAD_CENTER 15; shot "$t-100-live-films"   # Films: a row per category
+  key DPAD_DOWN 2; key DPAD_CENTER 10; shot "$t-101-live-film-page"
   key BACK 3; key BACK 3
+  echo "---- $t: Live TV's log ----"; adb logcat -d | grep -E "\[(xtream|xlive|live|board|home|player)\]" | tail -60
   if alive; then echo "$t: the app is running after Live TV"; else echo "error: $t: the app is not running after Live TV"; fail=1; fi
 }
 

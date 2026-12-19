@@ -350,7 +350,7 @@ static void answer_catalog(Job *j, const char *type, const char *cid, const char
     for (int i = 0; i < nvods[v]; i++) { const XtVod *x = &vods[v][i]; if (!cat_open(kind, x->cat) || (*cat && strcmp(x->cat, cat))) continue; if (*q) { char l[160]; lower(x->name, l, sizeof l); if (!strstr(l, q)) continue; } ord[n++] = (XtVod *)x; }
     if (!*cat && !*q) qsort(ord, (size_t)n, sizeof *ord, by_added); /* (all of them: the newest first) */
     for (int i = skip; i < n && got < 100; i++, got++) cJSON_AddItemToArray(metas, meta_of_vod(ord[i], v)); free(ord); }
-  (void)type; job_answer(j, 200, o); }
+  fprintf(stderr, "[xtream] a %s list answered: %d titles\n", kind == XT_LIVE ? "channel" : kind == XT_SER ? "series" : "film", got); (void)type; job_answer(j, 200, o); }
 
 /* a title's page: the server's facts, the story in Arabic from TMDB when the server names TMDB's id */
 typedef struct { Job *j; cJSON *meta; int series; } MetaCtx;
@@ -435,6 +435,6 @@ unsigned xt_addon_get(const char *url, NetCb cb, void *ud) {
   if (np >= 3 && !strcmp(parts[0], "catalog")) { answer_catalog(j, a1, a2, a3); return j->id; }
   if (np >= 3 && !strcmp(parts[0], "meta")) { if (!strncmp(a2, "xtv:", 4)) ask_info(j, atoi(a2 + 4), 0, NULL, 0); else if (!strncmp(a2, "xts:", 4)) { int sid = atoi(a2 + 4); const cJSON *r = si_get(sid); if (r) meta_series(j, sid, r); else ask_info(j, sid, 1, NULL, 0); }
     else if (!strncmp(a2, "xtl:", 4)) { int i = xt_ch_by_sid(atoi(a2 + 4)); cJSON *o = cJSON_CreateObject(); if (i >= 0) cJSON_AddItemToObject(o, "meta", meta_of_ch(&chs[i])); job_answer(j, i >= 0 ? 200 : 404, o); } else job_answer(j, 404, NULL); return j->id; }
-  if (np >= 3 && !strcmp(parts[0], "stream")) { answer_stream(j, a2); return j->id; }
+  if (np >= 3 && !strcmp(parts[0], "stream")) { fprintf(stderr, "[xtream] streams asked for %s\n", a2); answer_stream(j, a2); return j->id; }
   if (np >= 1 && !strcmp(parts[0], "subtitles")) { cJSON *o = cJSON_CreateObject(); cJSON_AddArrayToObject(o, "subtitles"); job_answer(j, 200, o); return j->id; }
   job_answer(j, 404, NULL); return j->id; }
