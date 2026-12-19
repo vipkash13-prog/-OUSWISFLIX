@@ -1,3 +1,4 @@
+#include "core/xtream.h"
 #include "core/taste.h"
 #include "screens/player.h"
 #include "core/traktwatch.h"
@@ -2176,6 +2177,9 @@ void player_key(int k, int down) {
     return; }
   if (k == K_YELLOW && live_title() && live_catalogs() > 0 && P.mode != 6 && P.mode != 2) { hub_from_player(); return; } /* the yellow key: the channels over the picture */
   if (P.mode == 6) { if (k == K_CH_UP || k == K_CH_DOWN) { live_zap(k == K_CH_UP ? 1 : -1); return; } hub_key(k); if (!hub_on()) P.mode = 0; return; } /* the hub has the keys */
+  if (P.mode == 0 && live_title() && P.seekT < 0 && !strncmp(P.id, "xtl:", 4)) { /* OUSWISFLIX: a Live TV channel of the user's account: Up / Down switch (its category's line-up), yellow or Last the channel before */
+    if ((k == K_UP || k == K_DOWN || k == K_CH_UP || k == K_CH_DOWN) && live_lineup_n() > 1) { live_zap(k == K_UP || k == K_CH_UP ? -1 : 1); return; }
+    if (k == K_YELLOW || k == K_LAST) { extern int xlive_last_sid(void); extern void xlive_play_sid(int, int); int s = xlive_last_sid(); if (s) xlive_play_sid(s, 1); return; } }
   if (P.mode == 0 && live_title() && P.seekT < 0) { /* a channel: the channel keys switch (the yellow key or the Channels button: the hub), Left / Right bring the controls (nothing to seek); Down as ever */
     if ((k == K_CH_UP || k == K_CH_DOWN) && live_lineup_n() > 1) { live_zap(k == K_CH_UP ? 1 : -1); return; }
     if (k == K_OK && live_catalogs() > 0) { hub_from_player(); return; } /* OK: the channels */
@@ -2845,6 +2849,7 @@ void player_away(int behind) {
   if (!P.open || P.closing) return;
   awayHold = 1; if (!paused() && video_state() == VID_PLAYING) { video_pause(); save_progress(1); fprintf(stderr, "[player] behind another app: paused at %.0f s\n", video_time()); } }
 void player_tick(float dt) {
+  { static char seen[SB_ID]; if (P.open && !strncmp(P.id, "xtl:", 4) && strcmp(seen, P.id)) { snprintf(seen, sizeof seen, "%s", P.id); extern void xlive_note_playing(int); extern void xt_recent_add(int); int s = atoi(P.id + 4); xlive_note_playing(s); xt_recent_add(s); } else if (!P.open) seen[0] = 0; } /* OUSWISFLIX: a Live TV channel now playing: the last channel and Recent follow */
   speed_tick(); taste_watch_tick(dt);
   if (awayHold && (!P.open || P.closing)) awayHold = 0;
   if (awayHold && video_state() == VID_PLAYING) { extern int app_behind(void); if (app_behind()) { video_pause(); save_progress(1); fprintf(stderr, "[player] behind another app: held as it started\n"); } }
@@ -4142,8 +4147,9 @@ static void live_card_draw(void) {
   if (wasTuning && !c->tuning && !c->failed) popAt = now; wasTuning = c->tuning;
   if (c->tuning) snprintf(ln, sizeof ln, "%s", T("Tuning in…")); else if (c->failed) snprintf(ln, sizeof ln, "%s", T("This channel isn't broadcasting right now"));
   else if (c->backHint) snprintf(ln, sizeof ln, "%s", T("Back again to leave"));
+  else if (!strncmp(it->id, "xtl:", 4) && xt_now(atoi(it->id + 4), NULL)) snprintf(ln, sizeof ln, "%s", xt_now(atoi(it->id + 4), NULL)->title); /* OUSWISFLIX: a Live TV channel: what is on now */
   else { int k = live_lineup_cur(), n = live_lineup_n(); if (k >= 0 && n > 1) { char a1[12], b1[12]; snprintf(a1, sizeof a1, "%d", k + 1); snprintf(b1, sizeof b1, "%d", n); snprintf(ln, sizeof ln, "%s", T2("{n} of {total}", "n", a1, "total", b1)); } else ln[0] = 0; }
-  const float H = 88, R = H / 2, D = 66; int open = c->tuning || c->failed || c->backHint || now - c->at < 1.6;
+  const float H = 88, R = H / 2, D = 66; int open = c->tuning || c->failed || c->backHint || now - c->at < (!strncmp(it->id, "xtl:", 4) ? 3.0 : 1.6); /* (OUSWISFLIX: a Live TV channel's slip stays 3 s) */
   /* the words shown: when they change, the old ones fade out, the pill takes the new ones' size, then they fade in
      (nothing is ever cut by its edge) */
   float dt = app_dt();

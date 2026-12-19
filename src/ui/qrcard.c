@@ -170,3 +170,17 @@ void qrcard_show_trakt(void (*onClose)(int hasKey, void *ud), void *ud) {
   o.onClose = trakt_closed;
   qrcard_show(&o); tk.cb = onClose; tk.ud = ud; tk.gen = trakt_generation();
 }
+
+/* OUSWISFLIX: Settings › Live TV: the account page and the adult categories' code page; onClose once closed */
+#include "core/xtream.h"
+static struct { void (*cb)(int, void *); void *ud; unsigned gen; } xq;
+static int xt_check(void *ud) { (void)ud; return xt_acc_gen() != xq.gen; }
+static void xt_closed(void *ud) { (void)ud; void (*cb)(int, void *) = xq.cb; xq.cb = NULL; if (cb) cb(xt_has(), xq.ud); }
+void qrcard_show_xtream(int pinPage, void (*onClose)(int ok, void *ud), void *ud) {
+  xt_init(); char url[600]; httpd_url(pinPage ? "/xtpin" : "/xtream", url, sizeof url);
+  QrCardOpts o; memset(&o, 0, sizeof o);
+  if (pinPage) { o.title = T("Adult categories code"); o.sub = T("Scan with your phone and choose a code of 4 to 8 digits"); o.doneTitle = T("Code saved"); o.doneSub = T("The adult categories open only with it"); }
+  else { o.title = T("Add your Live TV account"); o.sub = T("Scan with your phone and type your server, user name and password. They stay on this TV"); o.doneTitle = T("Account added"); o.doneSub = T("Your channels, films and series are loading"); }
+  o.url = url; o.check = xt_check; o.doneHold = 1.8f; o.onClose = xt_closed;
+  qrcard_show(&o); xq.cb = onClose; xq.ud = ud; xq.gen = xt_acc_gen();
+}

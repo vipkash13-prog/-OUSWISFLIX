@@ -29,6 +29,7 @@ void qrcard_show_tmdb(void (*onClose)(int hasKey, void *ud), void *ud);
 void qrcard_show_trakt(void (*onClose)(int hasKey, void *ud), void *ud);
 void qrcard_show_gemini(void (*onClose)(int hasKey, void *ud), void *ud); /* OUSWISFLIX: Gemini's key, from the phone */
 void qrcard_show_fanart(void (*onClose)(int hasKey, void *ud), void *ud); /* OUSWISFLIX: the Fanart.tv key, from the phone */
+void qrcard_show_xtream(int pinPage, void (*onClose)(int ok, void *ud), void *ud); /* OUSWISFLIX: Live TV: the account (0) or the adult code (1), from the phone */
 /* Settings > Playback > Torrent server: its page (this device only) */
 void qrcard_show_tserver(void (*onClose)(void *ud), void *ud);
 #endif

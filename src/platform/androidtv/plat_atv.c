@@ -157,6 +157,7 @@ int plat_map_key(const SDL_KeyboardEvent *e) {
     case 84: if (e->state == SDL_PRESSED && !e->repeat) app_go(SCR_SEARCH, NULL, 0); return K_NONE;   /* SEARCH (remotes with a search key): the Search page */
     case 82: return K_RED;   /* MENU (remotes without colour keys, Fire TV's Menu): what Red opens on LG, the title's or card's menu */
     case 165: return K_INFO; /* INFO: Stats for nerds on and off, anywhere, as LG's Info key */
+    case 229: return K_LAST; /* LAST_CHANNEL (OUSWISFLIX: Live TV, the channel before) */
     default: return K_NONE; }
   switch (e->keysym.sym) {   /* a keyboard plugged into the box */
     case SDLK_LEFT: return K_LEFT; case SDLK_RIGHT: return K_RIGHT; case SDLK_UP: return K_UP; case SDLK_DOWN: return K_DOWN;

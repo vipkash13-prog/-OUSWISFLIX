@@ -34,6 +34,10 @@ void httpd_set_trakt_handler(int (*fn)(const char *key));
 /* OUSWISFLIX: the Fanart.tv key page's Save (core/fanart.c): 1 = Fanart.tv accepted the key and it is kept */
 void httpd_set_fanart_handler(int (*fn)(const char *key));
 void httpd_set_gemini_handler(int (*fn)(const char *key)); /* OUSWISFLIX: Gemini's key page (core/mtrans.c) */
+/* OUSWISFLIX: the Live TV account page ("/xtream"): the server, user name, password and a name; the answer an HTTP code
+   (204 kept, 401 the server refused it, 502 no answer, 400 something missing); and its code page ("/xtpin") */
+void httpd_set_xtream_handler(int (*fn)(const char *server, const char *user, const char *pass, const char *name));
+void httpd_set_xtpin_handler(int (*fn)(const char *pin));
 /* the torrent server page's Save (core/p2p.c): 1 = an address it takes ("" clears it) */
 void httpd_set_ts_handler(int (*fn)(const char *key));
 #endif
