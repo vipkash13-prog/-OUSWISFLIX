@@ -251,6 +251,7 @@ lwalk() { # tag
   adb logcat -d | grep -E "\[xtream\]" | head -5
   adb logcat -d | grep -q "\[xtream\] an account was checked and kept" || { echo "error: $t: the test account was not checked and kept"; fail=1; }
   adb logcat -d | grep -qE "\[xtream\] [0-9]+ channels" || { echo "error: $t: the account's lists did not load"; fail=1; }
+  adb logcat -d | grep -qE "\[xtream\] [0-9]+ channels.*; [2-9][0-9]* channel names in decorated letters shown plain" || { echo "error: $t: the names in decorated letters (SP⚽RTS, 𝐒𝐏𝐎𝐑𝐓𝐒) were not made plain"; fail=1; }
   key DPAD_CENTER 8; shot "$t-91-live-channels"            # OK on Channels: the categories, the channels, the preview
   key DPAD_DOWN 6; shot "$t-92-live-channel-2"             # the next channel: its picture in the window, what is on
   adb shell input keyevent --longpress DPAD_CENTER; sleep 2; shot "$t-93-live-favourite"

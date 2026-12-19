@@ -168,8 +168,44 @@ static void scan_init(XScan *x, int kind, Out *o) {
   o->kind = kind; if (kind == XT_LIVE) xs_init(x, W_LIVE, 6, on_rec, o); else if (kind == XT_VOD) xs_init(x, W_VOD, 9, on_rec, o); else xs_init(x, W_SER, 10, on_rec, o); }
 /* one title's line, read back */
 typedef struct { int id; const char *cat, *ext, *year, *rating, *name, *icon; long added; } VRec;
+static int plainify(char *s);
 static int vrec(char *line, VRec *r) { char *f[8]; size_t L = strlen(line); while (L && (line[L - 1] == '\n' || line[L - 1] == '\r')) line[--L] = 0; if (split_tabs(line, f, 8) < 8) return 0;
-  r->id = atoi(f[0]); r->cat = f[1]; r->added = atol(f[2]); r->ext = f[3]; r->year = f[4]; r->rating = f[5]; r->name = f[6]; r->icon = f[7]; return r->id > 0; }
+  r->id = atoi(f[0]); r->cat = f[1]; r->added = atol(f[2]); r->ext = f[3]; r->year = f[4]; r->rating = f[5]; r->name = f[6]; r->icon = f[7]; plainify(f[6]); return r->id > 0; }
+
+/* ---- names in decorated letters ("𝐒𝐏𝐎𝐑𝐓𝐒", "ˢᴾᴼᴿᵀˢ", "SP⚽RTS", "Ⓑⓔⓘⓝ"): the app's fonts have none of them, and a
+   letter no font has was dropped (a gap: "SP  RTS"). Each becomes the plain letter it looks like, in place (never longer) ---- */
+static int u8dec(const unsigned char *p, uint32_t *cp) {
+  if (p[0] < 0x80) { *cp = p[0]; return 1; }
+  if ((p[0] & 0xE0) == 0xC0 && (p[1] & 0xC0) == 0x80) { *cp = ((uint32_t)(p[0] & 0x1F) << 6) | (p[1] & 0x3F); return 2; }
+  if ((p[0] & 0xF0) == 0xE0 && (p[1] & 0xC0) == 0x80 && (p[2] & 0xC0) == 0x80) { *cp = ((uint32_t)(p[0] & 0x0F) << 12) | ((uint32_t)(p[1] & 0x3F) << 6) | (p[2] & 0x3F); return 3; }
+  if ((p[0] & 0xF8) == 0xF0 && (p[1] & 0xC0) == 0x80 && (p[2] & 0xC0) == 0x80 && (p[3] & 0xC0) == 0x80) { *cp = ((uint32_t)(p[0] & 0x07) << 18) | ((uint32_t)(p[1] & 0x3F) << 12) | ((uint32_t)(p[2] & 0x3F) << 6) | (p[3] & 0x3F); return 4; }
+  *cp = p[0]; return 1; }
+static int plain_of(uint32_t c) { /* the plain letter or digit a decorated one stands for; 0: none */
+  if (c >= 0xFF01 && c <= 0xFF5E) return (int)(c - 0xFEE0);                                  /* fullwidth */
+  if (c >= 0x1D400 && c <= 0x1D6A3) { int k = (int)((c - 0x1D400) % 52); return k < 26 ? 'A' + k : 'a' + k - 26; } /* bold, italic, script, fraktur, double-struck, sans, mono */
+  if (c >= 0x1D7CE && c <= 0x1D7FF) return '0' + (int)((c - 0x1D7CE) % 10);
+  if (c >= 0x24B6 && c <= 0x24CF) return 'A' + (int)(c - 0x24B6); if (c >= 0x24D0 && c <= 0x24E9) return 'a' + (int)(c - 0x24D0); /* circled */
+  if (c == 0x24EA || c == 0x24FF) return '0'; if (c >= 0x2460 && c <= 0x2468) return '1' + (int)(c - 0x2460); if (c >= 0x2776 && c <= 0x277E) return '1' + (int)(c - 0x2776);
+  if (c >= 0x1F130 && c <= 0x1F149) return 'A' + (int)(c - 0x1F130); if (c >= 0x1F150 && c <= 0x1F169) return 'A' + (int)(c - 0x1F150); if (c >= 0x1F170 && c <= 0x1F189) return 'A' + (int)(c - 0x1F170); /* squared, negative circled / squared */
+  if (c >= 0x2080 && c <= 0x2089) return '0' + (int)(c - 0x2080); if (c >= 0x2074 && c <= 0x2079) return '4' + (int)(c - 0x2074);
+  static const struct { unsigned c; char p; } T1[] = { /* small capitals, modifier and super/subscript letters, letterlike forms */
+    {0x2070,'0'},{0xB9,'1'},{0xB2,'2'},{0xB3,'3'},
+    {0x1D00,'A'},{0x299,'B'},{0x1D04,'C'},{0x1D05,'D'},{0x1D07,'E'},{0xA730,'F'},{0x262,'G'},{0x29C,'H'},{0x26A,'I'},{0x1D0A,'J'},{0x1D0B,'K'},{0x29F,'L'},{0x1D0D,'M'},{0x274,'N'},{0x1D0F,'O'},{0x1D18,'P'},{0x1EB,'Q'},{0x280,'R'},{0xA731,'S'},{0x1D1B,'T'},{0x1D1C,'U'},{0x1D20,'V'},{0x1D21,'W'},{0x28F,'Y'},{0x1D22,'Z'},
+    {0x1D2C,'A'},{0x1D2E,'B'},{0x1D30,'D'},{0x1D31,'E'},{0x1D33,'G'},{0x1D34,'H'},{0x1D35,'I'},{0x1D36,'J'},{0x1D37,'K'},{0x1D38,'L'},{0x1D39,'M'},{0x1D3A,'N'},{0x1D3C,'O'},{0x1D3E,'P'},{0x1D3F,'R'},{0x1D40,'T'},{0x1D41,'U'},{0x2C7D,'V'},{0x1D42,'W'},
+    {0x1D43,'a'},{0x1D47,'b'},{0x1D9C,'c'},{0x1D48,'d'},{0x1D49,'e'},{0x1DA0,'f'},{0x1D4D,'g'},{0x2B0,'h'},{0x2071,'i'},{0x2B2,'j'},{0x1D4F,'k'},{0x2E1,'l'},{0x1D50,'m'},{0x207F,'n'},{0x1D52,'o'},{0x1D56,'p'},{0x2B3,'r'},{0x2E2,'s'},{0x1D57,'t'},{0x1D58,'u'},{0x1D5B,'v'},{0x2B7,'w'},{0x2E3,'x'},{0x2B8,'y'},{0x1DBB,'z'},
+    {0x2090,'a'},{0x2091,'e'},{0x2092,'o'},{0x2093,'x'},{0x2095,'h'},{0x2096,'k'},{0x2097,'l'},{0x2098,'m'},{0x2099,'n'},{0x209A,'p'},{0x209B,'s'},{0x209C,'t'},
+    {0x2102,'C'},{0x210A,'g'},{0x210B,'H'},{0x210C,'H'},{0x210D,'H'},{0x2110,'I'},{0x2111,'I'},{0x2112,'L'},{0x2115,'N'},{0x2119,'P'},{0x211A,'Q'},{0x211B,'R'},{0x211C,'R'},{0x211D,'R'},{0x2124,'Z'},{0x2128,'Z'},{0x212C,'B'},{0x212D,'C'},{0x212F,'e'},{0x2130,'E'},{0x2131,'F'},{0x2133,'M'},{0x2134,'o'} };
+  for (size_t i = 0; i < sizeof T1 / sizeof T1[0]; i++) if (T1[i].c == c) return T1[i].p;
+  return 0; }
+static int round_o(uint32_t c) { return c == 0x26BD || c == 0x2B55 || c == 0x26AA || c == 0x26AB || c == 0x25EF || c == 0x25CB || c == 0x25CF || c == 0x1F534 || c == 0x1F535 || c == 0x1F3C0 || c == 0x1F3D0 || c == 0x1F7E0 || c == 0x1F7E1 || c == 0x1F7E2; } /* a ball or a ring standing for an O, inside a word */
+static int is_az(int c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); }
+static int plainify(char *s) { /* 1: a letter changed */
+  if (!s) return 0; unsigned char *r = (unsigned char *)s, *w = r; int prev = 0, any = 0;
+  while (*r) { uint32_t c; int n = u8dec(r, &c); int p = c >= 0x80 ? plain_of(c) : 0;
+    if (!p && round_o(c) && is_az(prev)) { const unsigned char *q = r + n; uint32_t d; int m = u8dec(q, &d); if (d == 0xFE0F || d == 0xFE0E) { q += m; m = u8dec(q, &d); } int nx = d < 0x80 ? (int)d : plain_of(d); if (is_az(nx)) p = (prev >= 'A' && prev <= 'Z') ? 'O' : 'o'; }
+    if (p) { *w++ = (unsigned char)p; r += n; prev = p; any = 1; uint32_t d; int m = u8dec(r, &d); if (d == 0xFE0F || d == 0xFE0E) r += m; continue; } /* (an emoji's variation sign goes with it) */
+    memmove(w, r, (size_t)n); w += n; r += n; prev = c < 0x80 ? (int)c : 0; }
+  *w = 0; return any; }
 
 /* ---- the lists in use: one snapshot, made by the worker, swapped in on the drawing thread; whoever reads it from
    another thread holds a reference ---- */
@@ -177,7 +213,7 @@ typedef struct Snap {
   int refs; Acc a; char key[16], dir[600];
   XtCat *cats[3]; int ncats[3]; int *shown[3], nshown[3];
   XtCh *chs; int nchs; int *byCat, *catAt; int *sidH; unsigned sidMask; char *pool;
-  XtInfo info; time_t updAt;
+  XtInfo info; time_t updAt; int nplain;
 } Snap;
 static void snap_free(Snap *s) { if (!s) return; for (int k = 0; k < 3; k++) { free(s->cats[k]); free(s->shown[k]); } free(s->chs); free(s->byCat); free(s->catAt); free(s->sidH); free(s->pool); free(s); }
 typedef struct Idx { int refs, kind, ncat; char path[760]; char (*cid)[16]; uint32_t **off; int *cnt, *cap; int *h; unsigned hmask; uint32_t *recent; int nrecent; long n; } Idx;
@@ -194,7 +230,7 @@ static unsigned pow2(unsigned n) { unsigned c = 16; while (c < n) c <<= 1; retur
 static int read_cats(const char *path, XtCat **out) {
   size_t n = 0; char *b = slurp(path, &n); if (!b) return -1; cJSON *j = cJSON_Parse(b); free(b); if (!cJSON_IsArray(j)) { cJSON_Delete(j); return -1; }
   int N = cJSON_GetArraySize(j), k = 0; XtCat *c = calloc((size_t)(N ? N : 1), sizeof *c); if (!c) { cJSON_Delete(j); return -1; } const cJSON *e; char t[64];
-  cJSON_ArrayForEach(e, j) { XtCat *x = &c[k]; snprintf(x->id, sizeof x->id, "%s", jstr(e, "category_id", t, sizeof t)); snprintf(x->name, sizeof x->name, "%s", jstr(e, "category_name", t, sizeof t)); if (!x->id[0]) continue; x->adult = adult_name(x->name); x->n = -1; k++; }
+  cJSON_ArrayForEach(e, j) { XtCat *x = &c[k]; snprintf(x->id, sizeof x->id, "%s", jstr(e, "category_id", t, sizeof t)); snprintf(x->name, sizeof x->name, "%s", jstr(e, "category_name", t, sizeof t)); if (!x->id[0]) continue; plainify(x->name); x->adult = adult_name(x->name); x->n = -1; k++; }
   cJSON_Delete(j); *out = c; return k; }
 /* made from the TV's files (the worker): NULL when they are not all there */
 static Snap *snap_build(const Acc *a, const char *key, const char *dir) {
@@ -211,7 +247,7 @@ static Snap *snap_build(const Acc *a, const char *key, const char *dir) {
   for (int i = 0; i < nc; i++) { unsigned h = shash(s->cats[XT_LIVE][i].id) & cm; while (ch[h] >= 0) h = (h + 1) & cm; ch[h] = i; }
   for (int i = 0; i < nc; i++) s->cats[XT_LIVE][i].n = 0;
   char *p0 = s->pool; while (*p0) { char *nl = strchr(p0, '\n'); if (nl) *nl = 0; char *f[6]; split_tabs(p0, f, 6); XtCh *c = &s->chs[s->nchs];
-    c->sid = atoi(f[0]); if (c->sid > 0) { c->num = atoi(f[1]); if (c->num <= 0) c->num = s->nchs + 1; snprintf(c->cat, sizeof c->cat, "%s", f[2]); c->epg = f[3]; c->name = f[4]; c->icon = f[5]; c->ci = -1;
+    c->sid = atoi(f[0]); if (c->sid > 0) { c->num = atoi(f[1]); if (c->num <= 0) c->num = s->nchs + 1; snprintf(c->cat, sizeof c->cat, "%s", f[2]); c->epg = f[3]; c->name = f[4]; s->nplain += plainify(f[4]); c->icon = f[5]; c->ci = -1;
       unsigned h = shash(c->cat) & cm; while (ch[h] >= 0) { if (!strcmp(s->cats[XT_LIVE][ch[h]].id, c->cat)) { c->ci = ch[h]; break; } h = (h + 1) & cm; } if (c->ci >= 0) s->cats[XT_LIVE][c->ci].n++; s->nchs++; }
     if (!nl) break; p0 = nl + 1; }
   free(ch);
@@ -310,7 +346,7 @@ static void take_mail(void) {
   int hasInfo = MB.hasInfo; XtInfo in = MB.info; MB.hasInfo = 0; int done = MB.done, failed = MB.failed; MB.done = MB.failed = 0; pthread_mutex_unlock(&bmu);
   int changed = 0;
   if (s) { pthread_mutex_lock(&rmu); Snap *old = S; S = s; pthread_mutex_unlock(&rmu); sput(old); updAt = s->updAt; changed = 1;
-    fprintf(stderr, "[xtream] %d channels in %d categories; %d film and %d series categories (%s)\n", s->nchs, s->ncats[0], s->ncats[1], s->ncats[2], server ? "from the server" : "the TV's copy"); }
+    fprintf(stderr, "[xtream] %d channels in %d categories; %d film and %d series categories (%s); %d channel names in decorated letters shown plain\n", s->nchs, s->ncats[0], s->ncats[1], s->ncats[2], server ? "from the server" : "the TV's copy", s->nplain); }
   for (int v = 0; v < 2; v++) if (x[v]) { pthread_mutex_lock(&rmu); Idx *old = IX[v]; IX[v] = x[v]; pthread_mutex_unlock(&rmu); iput(old); changed = 1;
     fprintf(stderr, "[xtream] the %s' full list: %ld titles in %d categories (%.1f s, off the screen)\n", v ? "series" : "films", x[v]->n, x[v]->ncat, secs[v]); }
   if (hasInfo && S) { S->info = in; changed = 1; }

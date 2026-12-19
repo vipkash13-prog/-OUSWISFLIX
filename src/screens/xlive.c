@@ -103,7 +103,6 @@ void xlive_note_playing(int sid) { if (sid && sid != lastSid) { prevSid = lastSi
 /* ---- keys ---- */
 static void to_channels(void) { X.mode = M_CH; X.zone = 1; X.catIdx = xt_nfav() ? 0 : 2; if (X.catIdx >= ncats()) X.catIdx = 0; X.listCat[0] = 0; list_make(); sound_play(SND_TAB); }
 static void open_board(int kind) { board_home_set_type(kind == XT_SER ? "xtseries" : "xtmovie"); app_go(SCR_HOME, NULL, 0); }
-static int hub_nrec(int *out, int max) { return xt_ch_in_cat("__rec", out, max); }
 static void ask_pin(int cat) { if (!xt_pin_set()) { toast(T("Set a code for the adult categories in Settings \xe2\x80\xba Live TV"), 3000, NULL); return; } X.pinOn = 1; X.pin[0] = 0; X.pinCat = cat; X.pinBad = 0; }
 static void open_digits(void) {
   int num = atoi(X.digits); X.digits[0] = 0; if (num <= 0) { if (prevSid) xlive_play_sid(prevSid, player_open()); return; } /* (0 alone: the last channel) */
@@ -119,11 +118,10 @@ static int key(int k) {
   if (k == K_YELLOW || k == K_LAST) { if (prevSid) xlive_play_sid(prevSid, 0); return 1; }
   if (!xt_has()) { if (k == K_OK) { settings_open_live(); return 1; } if (k == K_UP) { topnav_focus(); return 1; } return k != K_BACK ? 1 : 0; }
   if (X.mode == M_HUB) {
-    int rec[30]; int nr = hub_nrec(rec, 30);
-    if (k == K_UP) { if (X.hubRow == 1) { X.hubRow = 0; sound_focus(); } else topnav_focus(); return 1; }
-    if (k == K_DOWN) { if (X.hubRow == 0 && nr) { X.hubRow = 1; if (X.recCol >= nr) X.recCol = nr - 1; sound_focus(); } return 1; }
-    if (k == K_LEFT || k == K_RIGHT) { int d = k == K_RIGHT ? 1 : -1; if (X.hubRow == 0) { int c = X.hubCol + d; if (c >= 0 && c < 3) { X.hubCol = c; sound_focus(); } } else { int c = X.recCol + d; if (c >= 0 && c < (nr < 5 ? nr : 5)) { X.recCol = c; sound_focus(); } } return 1; }
-    if (k == K_OK) { if (X.hubRow == 0) { if (X.hubCol == 0) to_channels(); else open_board(X.hubCol == 1 ? XT_VOD : XT_SER); } else if (X.recCol < nr) play_list(rec, nr, X.recCol); return 1; }
+    if (k == K_UP) { topnav_focus(); return 1; }
+    if (k == K_DOWN) return 1;
+    if (k == K_LEFT || k == K_RIGHT) { int d = k == K_RIGHT ? 1 : -1; int c = X.hubCol + d; if (c >= 0 && c < 3) { X.hubCol = c; sound_focus(); } return 1; }
+    if (k == K_OK) { if (X.hubCol == 0) to_channels(); else open_board(X.hubCol == 1 ? XT_VOD : XT_SER); return 1; }
     return 0; }
   if (X.mode == M_GUIDE) {
     if (k == K_BACK) { X.mode = M_CH; X.zone = 2; return 1; }
@@ -212,15 +210,7 @@ static void draw_hub(void) {
   if (in.maxc > 0) { snprintf(n, sizeof n, "%d", in.active); sx(n, m, sizeof m); snprintf(a1, sizeof a1, "%d", in.maxc); char a2[40]; sx(a1, a2, sizeof a2); snprintf(t, sizeof t, "%s", T2("Devices: {n} of {m}", "n", m, "m", a2)); CHIP(t, 0); }
   { char ag[80]; ago(in.updated, ag, sizeof ag); snprintf(t, sizeof t, "%s", T1("Last update: {t}", "t", ag)); CHIP(t, 0); }
   #undef CHIP
-  /* watched lately */
-  int rec[30]; int nr = hub_nrec(rec, 30); if (!nr) return; if (nr > 5) nr = 5;
-  text_draw(T("Recently watched"), tx, 860, 38, 800, WHITE_A(255), 0, 0, al);
-  float cw = 300, ch = 128, cg = 26; for (int i = 0; i < nr; i++) { const XtCh *c = xt_ch(rec[i]); float x = RX(74 + i * (cw + cg), cw), yy = 926; int f = X.hubRow == 1 && X.recCol == i;
-    gfx_rrect(x, yy, cw, ch, 18, f ? RGB(255, 255, 255) : RGB(28, 28, 36)); gfx_ring(x, yy, cw, ch, 18, 1.5f, WHITE_A(f ? 0 : 22));
-    float ls = 84, lx = rtl() ? x + cw - 22 - ls : x + 22; logo_box(c, lx, yy + 22, ls, 16, 1);
-    float tx2 = rtl() ? lx - 18 : lx + ls + 18, tw = cw - ls - 62; int ta = rtl() ? ALIGN_RIGHT : ALIGN_LEFT; uint32_t fg = f ? RGB(20, 20, 20) : WHITE_A(255), sg = f ? RGB(90, 90, 90) : WHITE_A(150);
-    text_draw_wrapped(c->name, tx2, yy + 12, tw, 2, 23, 700, fg, 0, ta, 28); float pr = 0; const XtProg *p = xt_now(c->sid, &pr); text_draw(p ? p->title : "", tx2, yy + 70, 19, 500, sg, 0, tw, ta); /* (a long name on two lines: "8K: beIN SPORTS 1" whole) */
-    float bx = rtl() ? tx2 - tw : tx2; gfx_rrect(bx, yy + 104, tw, 5, 2.5f, f ? RGBA(0, 0, 0, 40) : WHITE_A(40)); if (pr > 0) gfx_rrect(rtl() ? bx + tw * (1 - pr) : bx, yy + 104, tw * pr, 5, 2.5f, f ? RGB(229, 9, 20) : WHITE_A(230)); } }
+  /* (no "Recently watched" row here: the owner's call, Channels has it) */ }
 
 static void draw_header(const char *title) {
   float asp = 0; char wm[600]; snprintf(wm, sizeof wm, "file://%s/wordmark.png", plat_asset_dir()); GLuint t = img_get(wm, 360, 70, &asp); float wh = 46, ww = asp > 0 ? wh * asp : 240;
