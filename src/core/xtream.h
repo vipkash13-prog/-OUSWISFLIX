@@ -3,8 +3,12 @@
    kept, and kept on this TV alone (xtream.json in the app's data, never in the store, never synced, never printed).
    Several accounts, one in use.
 
-   What the account has is read once and kept on the TV (refreshed every 6 hours, or on demand): its live categories
-   and channels, its films and its series with their categories. The guide (now / next) is asked per channel.
+   Nothing big is ever read, parsed or sorted on the drawing thread (an account can hold 57,000 channels and 187,000
+   films): a worker reads the lists as they arrive, a piece at a time, into small files on the TV (one line a title),
+   and the screen only ever swaps in what is ready. The channels and every category are kept in memory, compactly;
+   a category of films or series is read when its row or page asks for it (from the server, until the account's full
+   list is on the TV: that one comes in the background, once a day, for search, the counts and "Recently added").
+   The guide (now / next) is asked per channel.
 
    The films and series reach the rest of the app as an addon of its own, answered here and never on the network
    ("xtream://ox/…": catalogs, titles, streams): the title page, the player, Continue Watching and Search take them as
@@ -20,9 +24,8 @@
 enum { XT_LIVE = 0, XT_VOD = 1, XT_SER = 2 };
 #define XT_ADDON_ID "ouswisflix.xtream"
 
-typedef struct { char id[16], name[96]; int n, adult; } XtCat;
-typedef struct { int sid, num; char name[112], icon[256], cat[16], epg[48]; } XtCh;
-typedef struct { int id; char name[128], icon[256], cat[16], ext[8], rating[8], year[8]; long added; } XtVod; /* a film (ext: its file's), or a series (id: the series') */
+typedef struct { char id[16], name[96]; int n, adult, hid, shut; } XtCat; /* n: its titles (-1: not counted yet); shut: hidden, or adult and locked */
+typedef struct { int sid, num, ci; const char *name, *icon, *epg; char cat[16]; } XtCh; /* ci: its category's place (-1: none) */
 typedef struct { time_t st, en; char title[128], desc[400]; } XtProg;
 typedef struct { int n, state; double at; XtProg p[16]; } XtEpg; /* state 0 asked, 1 known, -1 none */
 typedef struct { char name[96], status[24]; long exp; int days, active, maxc, has; time_t updated; } XtInfo;
@@ -43,6 +46,7 @@ int  xt_has(void);                   /* an account in use */
 int  xt_ready(void);                 /* its lists are here (from the TV's copy or the server) */
 int  xt_loading(void);
 void xt_refresh(void);               /* asked again now */
+void xt_want(void);                  /* its lists wanted now (Live TV opened): read on a worker, never as the app opens */
 void xt_info(XtInfo *o);
 
 /* lists (the hidden categories left out; the locked ones in, xt_cat_locked says) */
@@ -50,7 +54,7 @@ int  xt_ncat(int kind);
 const XtCat *xt_cat(int kind, int i);
 int  xt_ncat_all(int kind);          /* every category, the hidden ones too (Settings lists them) */
 const XtCat *xt_cat_all(int kind, int i);
-int  xt_count(int kind);             /* channels / films / series, the hidden categories' left out */
+int  xt_count(int kind);             /* channels / films / series, the hidden categories' left out (-1: not counted yet) */
 int  xt_nch(void);
 const XtCh *xt_ch(int i);
 int  xt_ch_by_sid(int sid);          /* index, -1 */
@@ -89,4 +93,5 @@ unsigned xt_addon_get(const char *url, NetCb cb, void *ud);
 void xt_cancel(unsigned id);
 const struct cJSON *xt_addon_entry(void);    /* the addon as the addon list holds it (NULL: no account) */
 int  xt_board_defs(CatalogDef *out, int max, int kind); /* a row per category (films or series), for their page */
+void xt_watch_frames(void);          /* from Live TV on: a frame that waits over 3 s is logged (the test looks for it) */
 #endif

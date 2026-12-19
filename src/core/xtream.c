@@ -1,5 +1,6 @@
 /* OUSWISFLIX: Live TV from the user's own Xtream Codes account (see xtream.h). Nothing here is ever printed with its
-   address, user name or password: the log says what happened ("[xtream] 1248 channels"), never where. */
+   address, user name or password: the log says what happened ("[xtream] 1248 channels"), never where.
+   Nothing here reads, parses or sorts a big list on the drawing thread (see xtream.h). */
 #include "core/xtream.h"
 #include "core/json.h"
 #include "core/addons.h"
@@ -17,6 +18,10 @@
 #include <pthread.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <stdint.h>
+#include <time.h>
+#include <sys/resource.h>
+#include <sys/syscall.h>
 
 #define MAXACC 8
 #define REFRESH_S (6 * 3600)
@@ -25,15 +30,6 @@ static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER; /* the accounts (the phon
 static Acc acc[MAXACC]; static int nacc, active = -1; static char accPath[600];
 static cJSON *extra; /* per account, on this TV: favourites, recent, hidden categories; and the code (hashed) */
 static unsigned gen, addonGen, accGen; static int inited; /* (accGen: an account or the code changed, from the phone or here) */
-
-/* ---- the lists of the account in use ---- */
-static XtCat *cats[3]; static int ncats[3];
-static XtCh *chs; static int nchs;
-static XtVod *vods[2]; static int nvods[2]; /* [0] films, [1] series */
-static XtInfo info;
-static int haveLists, loading, pend; static double loadedAt; static time_t updAt; /* (updAt: when the lists last came from the server) */
-static unsigned loadGen;
-static int unlocked; /* the code was given: the adult categories open until the app closes */
 
 static double now_s(void) { return app_now(); }
 static unsigned fnv(const char *s) { unsigned h = 2166136261u; for (; *s; s++) h = (h ^ (unsigned char)*s) * 16777619u; return h; }
@@ -95,73 +91,340 @@ static int adult_name(const char *n) {
   char l[128]; size_t i = 0; for (; n[i] && i + 1 < sizeof l; i++) l[i] = (char)tolower((unsigned char)n[i]); l[i] = 0;
   for (size_t k = 0; k < sizeof W / sizeof W[0]; k++) if (strstr(l, W[k])) return 1; return 0; }
 
-/* ---- the TV's copy of the lists ---- */
-static const char *const PART[7] = { "info", "live_categories", "live_streams", "vod_categories", "vod_streams", "series_categories", "series" };
-static const char *const ACTION[7] = { "", "get_live_categories", "get_live_streams", "get_vod_categories", "get_vod_streams", "get_series_categories", "get_series" };
-static void cache_path(int part, char *out, size_t cap) { snprintf(out, cap, "%s/xt_%s_%s.json", store_data_dir(), cur_key(), PART[part]); }
-static void cache_put(int part, const unsigned char *b, size_t n) {
-  char p[700], t[720]; cache_path(part, p, sizeof p); snprintf(t, sizeof t, "%s.tmp", p); FILE *f = fopen(t, "wb"); if (!f) return;
-  int ok = fwrite(b, 1, n, f) == n; if (fclose(f) != 0) ok = 0; chmod(t, 0600); if (ok) rename(t, p); else remove(t); }
-static void cache_clear(const char *key) { for (int i = 0; i < 7; i++) { char p[700]; snprintf(p, sizeof p, "%s/xt_%s_%s.json", store_data_dir(), key, PART[i]); remove(p); } }
+static volatile int phoneAdded;
+void xt_use(int i);
+void xt_want(void);
 
-static void cat_counts(void) {
-  for (int k = 0; k < 3; k++) for (int i = 0; i < ncats[k]; i++) cats[k][i].n = 0;
-  #define BUMP(K, C) do { for (int q = 0; q < ncats[K]; q++) if (!strcmp(cats[K][q].id, (C))) { cats[K][q].n++; break; } } while (0)
-  for (int i = 0; i < nchs; i++) BUMP(XT_LIVE, chs[i].cat);
-  for (int i = 0; i < nvods[0]; i++) BUMP(XT_VOD, vods[0][i].cat);
-  for (int i = 0; i < nvods[1]; i++) BUMP(XT_SER, vods[1][i].cat);
-  #undef BUMP
-}
-static void take(int part, const cJSON *j) { /* one list, as the server or the TV's copy has it */
-  char b[64];
-  if (part == 0) { const cJSON *u = js_obj(j, "user_info"); if (!u) return; memset(&info, 0, sizeof info); info.has = 1;
-    snprintf(info.status, sizeof info.status, "%s", jstr(u, "status", b, sizeof b)); info.exp = jnum(u, "exp_date"); info.active = (int)jnum(u, "active_cons"); info.maxc = (int)jnum(u, "max_connections");
-    long d = info.exp > 0 ? (info.exp - (long)time(NULL)) : -1; info.days = info.exp > 0 ? (int)(d > 0 ? (d + 86399) / 86400 : 0) : -1; return; }
-  if (part == 1 || part == 3 || part == 5) { int k = part == 1 ? XT_LIVE : part == 3 ? XT_VOD : XT_SER; int n = cJSON_GetArraySize(j); free(cats[k]); cats[k] = calloc((size_t)(n ? n : 1), sizeof(XtCat)); ncats[k] = 0;
-    const cJSON *e; cJSON_ArrayForEach(e, j) { XtCat *c = &cats[k][ncats[k]]; snprintf(c->id, sizeof c->id, "%s", jstr(e, "category_id", b, sizeof b)); snprintf(c->name, sizeof c->name, "%s", jstr(e, "category_name", b, sizeof b)); if (!c->id[0]) continue; c->adult = adult_name(c->name); ncats[k]++; }
-    cat_counts(); return; }
-  if (part == 2) { int n = cJSON_GetArraySize(j); free(chs); chs = calloc((size_t)(n ? n : 1), sizeof(XtCh)); nchs = 0; const cJSON *e;
-    cJSON_ArrayForEach(e, j) { XtCh *c = &chs[nchs]; c->sid = (int)jnum(e, "stream_id"); if (c->sid <= 0) continue; c->num = (int)jnum(e, "num"); if (c->num <= 0) c->num = nchs + 1;
-      snprintf(c->name, sizeof c->name, "%s", jstr(e, "name", b, sizeof b)); snprintf(c->icon, sizeof c->icon, "%s", jstr(e, "stream_icon", b, sizeof b)); snprintf(c->cat, sizeof c->cat, "%s", jstr(e, "category_id", b, sizeof b)); snprintf(c->epg, sizeof c->epg, "%s", jstr(e, "epg_channel_id", b, sizeof b)); nchs++; }
-    cat_counts(); return; }
-  if (part == 4 || part == 6) { int v = part == 6; int n = cJSON_GetArraySize(j); free(vods[v]); vods[v] = calloc((size_t)(n ? n : 1), sizeof(XtVod)); nvods[v] = 0; const cJSON *e;
-    cJSON_ArrayForEach(e, j) { XtVod *x = &vods[v][nvods[v]]; x->id = (int)jnum(e, v ? "series_id" : "stream_id"); if (x->id <= 0) continue;
-      snprintf(x->name, sizeof x->name, "%s", jstr(e, "name", b, sizeof b)); snprintf(x->icon, sizeof x->icon, "%s", jstr(e, v ? "cover" : "stream_icon", b, sizeof b)); snprintf(x->cat, sizeof x->cat, "%s", jstr(e, "category_id", b, sizeof b));
-      snprintf(x->ext, sizeof x->ext, "%s", jstr(e, "container_extension", b, sizeof b)); snprintf(x->rating, sizeof x->rating, "%s", jstr(e, "rating", b, sizeof b));
-      { const char *d = jstr(e, v ? "releaseDate" : "releasedate", b, sizeof b); if (strlen(d) >= 4 && isdigit((unsigned char)d[0])) snprintf(x->year, sizeof x->year, "%.4s", d); }
-      x->added = jnum(e, v ? "last_modified" : "added"); nvods[v]++; }
-    cat_counts(); return; } }
+/* ---- the TV's copy of the lists: small files, one line a title (written by the worker as the server's answer
+   arrives, never held whole) ---- */
+#define DAY_S (24 * 3600)
+static void fpath(const char *dir, const char *key, const char *name, char *out, size_t cap) { snprintf(out, cap, "%s/xt_%s_%s", dir, key, name); }
+static const char *const OLDF[] = { "live_streams.json", "vod_streams.json", "series.json" }; /* (an earlier build kept the whole answers) */
+static const char *const KEEPF[] = { "info.json", "live_categories.json", "vod_categories.json", "series_categories.json", "live.tsv", "vod.tsv", "series.tsv" };
+static void cache_clear(const char *key) { char p[760]; for (size_t i = 0; i < sizeof KEEPF / sizeof KEEPF[0]; i++) { fpath(store_data_dir(), key, KEEPF[i], p, sizeof p); remove(p); } for (size_t i = 0; i < 3; i++) { fpath(store_data_dir(), key, OLDF[i], p, sizeof p); remove(p); } }
+static long file_age(const char *p) { struct stat sb; if (stat(p, &sb) != 0) return -1; long a = (long)(time(NULL) - sb.st_mtime); return a < 0 ? 0 : a; }
+static char *slurp(const char *p, size_t *n) {
+  FILE *f = fopen(p, "rb"); if (!f) return NULL; fseek(f, 0, SEEK_END); long L = ftell(f); fseek(f, 0, SEEK_SET);
+  if (L < 0 || L > (256L << 20)) { fclose(f); return NULL; } char *b = malloc((size_t)L + 1); if (!b) { fclose(f); return NULL; }
+  size_t got = fread(b, 1, (size_t)L, f); fclose(f); b[got] = 0; if (n) *n = got; return b; }
+static int split_tabs(char *line, char **f, int max) { int n = 0; char *p = line; while (n < max) { f[n++] = p; char *t = strchr(p, '\t'); if (!t) break; *t = 0; p = t + 1; } for (int i = n; i < max; i++) f[i] = ""; return n; }
 
-typedef struct { unsigned g; int part, fromDisk; } LoadUd;
-static void fetch_part(int part);
-static void part_done(void) {
-  if (--pend > 0) return; loading = 0; haveLists = 1; loadedAt = now_s(); gen++;
-  fprintf(stderr, "[xtream] %d channels, %d films, %d series (%d, %d, %d categories)\n", nchs, nvods[0], nvods[1], ncats[0], ncats[1], ncats[2]); }
-static void on_part(int st, const unsigned char *body, size_t len, void *ud) {
-  LoadUd *u = ud; int part = u->part, disk = u->fromDisk; unsigned g = u->g; free(u);
-  if (g != loadGen) return; /* (another account since) */
-  cJSON *j = st == 200 ? net_json(body) : NULL;
-  int ok = j && (part == 0 ? cJSON_IsObject(j) : cJSON_IsArray(j));
-  if (ok) { take(part, j); if (!disk) { cache_put(part, body, len); if (part == 2) updAt = time(NULL); } }
-  if (j) net_json_free(j);
-  if (disk && !ok) { fetch_part(part); return; } /* (no copy on the TV: the server) */
-  if (!disk && !ok) fprintf(stderr, "[xtream] the server didn't send its %s (HTTP %d)\n", PART[part], st);
-  part_done(); }
-static void fetch_part(int part) {
-  if (active < 0) { part_done(); return; } char url[1200]; if (!api_url(&acc[active], ACTION[part], NULL, url, sizeof url)) { part_done(); return; }
-  LoadUd *u = malloc(sizeof *u); if (!u) { part_done(); return; } u->g = loadGen; u->part = part; u->fromDisk = 0;
-  if (!net_get_timeout(url, 120000, on_part, u)) { free(u); part_done(); } }
-static void load(int fromDisk) {
-  loadGen++; loading = 1; pend = 7; int fresh = 0;
-  if (fromDisk) { char p[700]; struct stat sb; cache_path(2, p, sizeof p); if (stat(p, &sb) == 0) { updAt = sb.st_mtime; fresh = time(NULL) - sb.st_mtime < REFRESH_S; } }
-  for (int i = 0; i < 7; i++) {
-    if (fromDisk && fresh) { char p[700]; cache_path(i, p, sizeof p); LoadUd *u = malloc(sizeof *u); if (!u) { part_done(); continue; } u->g = loadGen; u->part = i; u->fromDisk = 1; if (!net_file(p, on_part, u)) { free(u); fetch_part(i); } }
-    else fetch_part(i); } }
-static void clear_lists(void) {
-  for (int k = 0; k < 3; k++) { free(cats[k]); cats[k] = NULL; ncats[k] = 0; } free(chs); chs = NULL; nchs = 0;
-  for (int v = 0; v < 2; v++) { free(vods[v]); vods[v] = NULL; nvods[v] = 0; } memset(&info, 0, sizeof info); haveLists = 0; }
+/* ---- a JSON list read as it arrives: each element (an object) handed over with the fields asked for, nested values
+   skipped; a piece at a time, so 75 MB of films never sits in memory ---- */
+#define XS_MAXF 10
+#define XS_VAL 720
+typedef struct XScan {
+  const char *const *want; int nwant;
+  char val[XS_MAXF][XS_VAL]; int has[XS_MAXF];
+  int depth, inStr, esc, uni, un, expectKey, target, prim, cl, kl; unsigned uv, hi; char key[40];
+  void (*rec)(struct XScan *x, void *ud); void *ud; long nrec;
+} XScan;
+static void xs_init(XScan *x, const char *const *want, int nwant, void (*rec)(XScan *, void *), void *ud) { memset(x, 0, sizeof *x); x->want = want; x->nwant = nwant; x->rec = rec; x->ud = ud; x->target = -2; }
+static void xs_put(XScan *x, unsigned char c) { if (x->target == -1) { if (x->kl < (int)sizeof x->key - 1) x->key[x->kl++] = (char)c; } else if (x->target >= 0 && x->cl < XS_VAL - 1) x->val[x->target][x->cl++] = (char)c; }
+static void xs_putu(XScan *x, unsigned cp) {
+  if (cp < 0x20) { xs_put(x, ' '); return; } if (cp < 0x80) { xs_put(x, (unsigned char)cp); return; }
+  if (cp < 0x800) { xs_put(x, (unsigned char)(0xC0 | (cp >> 6))); xs_put(x, (unsigned char)(0x80 | (cp & 0x3F))); return; }
+  if (cp < 0x10000) { xs_put(x, (unsigned char)(0xE0 | (cp >> 12))); xs_put(x, (unsigned char)(0x80 | ((cp >> 6) & 0x3F))); xs_put(x, (unsigned char)(0x80 | (cp & 0x3F))); return; }
+  xs_put(x, (unsigned char)(0xF0 | (cp >> 18))); xs_put(x, (unsigned char)(0x80 | ((cp >> 12) & 0x3F))); xs_put(x, (unsigned char)(0x80 | ((cp >> 6) & 0x3F))); xs_put(x, (unsigned char)(0x80 | (cp & 0x3F))); }
+static void xs_close_val(XScan *x, int prim) {
+  if (x->target >= 0) { char *v = x->val[x->target]; v[x->cl] = 0; if (prim && !strcmp(v, "null")) v[0] = 0; x->has[x->target] = 1; }
+  x->target = -2; x->prim = 0; }
+static void xs_feed(XScan *x, const unsigned char *p, size_t n) {
+  for (size_t i = 0; i < n; i++) { unsigned char c = p[i];
+    if (x->inStr) {
+      if (x->uni) { int h = isdigit(c) ? c - '0' : (c >= 'a' && c <= 'f') ? c - 'a' + 10 : (c >= 'A' && c <= 'F') ? c - 'A' + 10 : 0; x->uv = (x->uv << 4) | (unsigned)h;
+        if (++x->un == 4) { x->uni = 0; unsigned cp = x->uv; if (cp >= 0xD800 && cp < 0xDC00) x->hi = cp; else if (cp >= 0xDC00 && cp < 0xE000) { if (x->hi) xs_putu(x, 0x10000 + ((x->hi - 0xD800) << 10) + (cp - 0xDC00)); x->hi = 0; } else { x->hi = 0; if (x->depth == 2) xs_putu(x, cp); } } continue; }
+      if (x->esc) { x->esc = 0; if (c == 'u') { x->uni = 1; x->un = 0; x->uv = 0; } else if (x->depth == 2) xs_put(x, c == 'n' || c == 't' || c == 'r' || c == 'b' || c == 'f' ? ' ' : c); continue; }
+      if (c == '\\') { x->esc = 1; continue; }
+      if (c == '"') { x->inStr = 0; if (x->depth == 2 && !x->expectKey) xs_close_val(x, 0); continue; }
+      if (x->depth == 2) xs_put(x, c == '\t' || c == '\n' || c == '\r' ? ' ' : c); continue; }
+    switch (c) {
+      case '"': x->inStr = 1; if (x->depth == 2) { if (x->expectKey) { x->target = -1; x->kl = 0; } else { x->prim = 0; x->cl = 0; } } break;
+      case '{': case '[': x->depth++; if (x->depth == 2 && c == '{') { memset(x->has, 0, sizeof x->has); x->expectKey = 1; x->target = -2; } else if (x->depth == 3) { x->target = -2; x->prim = 0; } break;
+      case '}': case ']': if (x->depth == 2) { if (x->prim) xs_close_val(x, 1); if (c == '}') { x->nrec++; x->rec(x, x->ud); } } if (x->depth > 0) x->depth--; break;
+      case ':': if (x->depth == 2 && x->expectKey) { x->key[x->kl] = 0; x->expectKey = 0; x->target = -2; for (int k = 0; k < x->nwant; k++) if (!strcmp(x->key, x->want[k])) { x->target = k; x->val[k][0] = 0; } x->cl = 0; x->prim = 1; } break;
+      case ',': if (x->depth == 2) { if (x->prim) xs_close_val(x, 1); x->expectKey = 1; x->target = -2; } break;
+      default: if (x->depth == 2 && !x->expectKey && x->prim && !isspace(c)) xs_put(x, c); break; } } }
+static const char *xs_v(const XScan *x, int k) { return k < x->nwant && x->has[k] ? x->val[k] : ""; }
 
-/* ---- the phone page's Save (the server's thread): the account checked before it is kept ---- */
+/* the fields kept, per list, and the line written for each title */
+static const char *const W_LIVE[] = { "stream_id", "num", "category_id", "epg_channel_id", "name", "stream_icon" };
+static const char *const W_VOD[] = { "stream_id", "category_id", "added", "container_extension", "releasedate", "rating", "name", "stream_icon", "year" };
+static const char *const W_SER[] = { "series_id", "category_id", "last_modified", "container_extension", "releaseDate", "rating", "name", "cover", "release_date", "year" };
+typedef struct { FILE *f; char *buf; size_t len, cap; int kind; long n; } Out;
+static void out_line(Out *o, const char *s) {
+  size_t L = strlen(s); if (o->f) { fwrite(s, 1, L, o->f); o->n++; return; }
+  if (o->len + L + 1 > o->cap) { size_t nc = o->cap ? o->cap * 2 : 1 << 16; while (nc < o->len + L + 1) nc *= 2; char *nb = realloc(o->buf, nc); if (!nb) return; o->buf = nb; o->cap = nc; }
+  memcpy(o->buf + o->len, s, L); o->len += L; o->buf[o->len] = 0; o->n++; }
+static void year4(const char *a, const char *b, const char *c, char *out) { const char *s[3] = { a, b, c }; out[0] = 0; for (int i = 0; i < 3; i++) if (strlen(s[i]) >= 4 && isdigit((unsigned char)s[i][0])) { memcpy(out, s[i], 4); out[4] = 0; return; } }
+static void on_rec(XScan *x, void *ud) {
+  Out *o = ud; char line[2400];
+  if (o->kind == XT_LIVE) { int sid = atoi(xs_v(x, 0)); if (sid <= 0) return;
+    snprintf(line, sizeof line, "%d\t%d\t%.15s\t%.47s\t%.200s\t%.600s\n", sid, atoi(xs_v(x, 1)), xs_v(x, 2), xs_v(x, 3), xs_v(x, 4), xs_v(x, 5)); out_line(o, line); return; }
+  int id = atoi(xs_v(x, 0)); if (id <= 0) return; char y[8]; year4(xs_v(x, 4), x->nwant > 8 ? xs_v(x, 8) : "", xs_v(x, o->kind == XT_SER ? 9 : 8), y);
+  char ext[8]; snprintf(ext, sizeof ext, "%s", xs_v(x, 3)); for (char *e = ext; *e; e++) if (!isalnum((unsigned char)*e)) { *e = 0; break; }
+  snprintf(line, sizeof line, "%d\t%.15s\t%ld\t%s\t%s\t%.7s\t%.300s\t%.600s\n", id, xs_v(x, 1), atol(xs_v(x, 2)), ext, y, xs_v(x, 5), xs_v(x, 6), xs_v(x, 7)); out_line(o, line); }
+static void scan_init(XScan *x, int kind, Out *o) {
+  o->kind = kind; if (kind == XT_LIVE) xs_init(x, W_LIVE, 6, on_rec, o); else if (kind == XT_VOD) xs_init(x, W_VOD, 9, on_rec, o); else xs_init(x, W_SER, 10, on_rec, o); }
+/* one title's line, read back */
+typedef struct { int id; const char *cat, *ext, *year, *rating, *name, *icon; long added; } VRec;
+static int vrec(char *line, VRec *r) { char *f[8]; size_t L = strlen(line); while (L && (line[L - 1] == '\n' || line[L - 1] == '\r')) line[--L] = 0; if (split_tabs(line, f, 8) < 8) return 0;
+  r->id = atoi(f[0]); r->cat = f[1]; r->added = atol(f[2]); r->ext = f[3]; r->year = f[4]; r->rating = f[5]; r->name = f[6]; r->icon = f[7]; return r->id > 0; }
+
+/* ---- the lists in use: one snapshot, made by the worker, swapped in on the drawing thread; whoever reads it from
+   another thread holds a reference ---- */
+typedef struct Snap {
+  int refs; Acc a; char key[16], dir[600];
+  XtCat *cats[3]; int ncats[3]; int *shown[3], nshown[3];
+  XtCh *chs; int nchs; int *byCat, *catAt; int *sidH; unsigned sidMask; char *pool;
+  XtInfo info; time_t updAt;
+} Snap;
+static void snap_free(Snap *s) { if (!s) return; for (int k = 0; k < 3; k++) { free(s->cats[k]); free(s->shown[k]); } free(s->chs); free(s->byCat); free(s->catAt); free(s->sidH); free(s->pool); free(s); }
+typedef struct Idx { int refs, kind, ncat; char path[760]; char (*cid)[16]; uint32_t **off; int *cnt, *cap; int *h; unsigned hmask; uint32_t *recent; int nrecent; long n; } Idx;
+static void idx_free(Idx *x) { if (!x) return; for (int i = 0; i < x->ncat; i++) free(x->off[i]); free(x->off); free(x->cid); free(x->cnt); free(x->cap); free(x->h); free(x->recent); free(x); }
+static pthread_mutex_t rmu = PTHREAD_MUTEX_INITIALIZER; /* the references, and S / IX as other threads take them */
+static Snap *S; static Idx *IX[2];
+static Snap *sget(void) { pthread_mutex_lock(&rmu); Snap *s = S; if (s) s->refs++; pthread_mutex_unlock(&rmu); return s; }
+static void sput(Snap *s) { if (!s) return; pthread_mutex_lock(&rmu); int z = --s->refs == 0; pthread_mutex_unlock(&rmu); if (z) snap_free(s); }
+static Idx *iget(int v) { pthread_mutex_lock(&rmu); Idx *x = IX[v]; if (x) x->refs++; pthread_mutex_unlock(&rmu); return x; }
+static void iput(Idx *x) { if (!x) return; pthread_mutex_lock(&rmu); int z = --x->refs == 0; pthread_mutex_unlock(&rmu); if (z) idx_free(x); }
+static unsigned shash(const char *s) { return fnv(s); }
+static unsigned pow2(unsigned n) { unsigned c = 16; while (c < n) c <<= 1; return c; }
+
+static int read_cats(const char *path, XtCat **out) {
+  size_t n = 0; char *b = slurp(path, &n); if (!b) return -1; cJSON *j = cJSON_Parse(b); free(b); if (!cJSON_IsArray(j)) { cJSON_Delete(j); return -1; }
+  int N = cJSON_GetArraySize(j), k = 0; XtCat *c = calloc((size_t)(N ? N : 1), sizeof *c); if (!c) { cJSON_Delete(j); return -1; } const cJSON *e; char t[64];
+  cJSON_ArrayForEach(e, j) { XtCat *x = &c[k]; snprintf(x->id, sizeof x->id, "%s", jstr(e, "category_id", t, sizeof t)); snprintf(x->name, sizeof x->name, "%s", jstr(e, "category_name", t, sizeof t)); if (!x->id[0]) continue; x->adult = adult_name(x->name); x->n = -1; k++; }
+  cJSON_Delete(j); *out = c; return k; }
+/* made from the TV's files (the worker): NULL when they are not all there */
+static Snap *snap_build(const Acc *a, const char *key, const char *dir) {
+  char p[760]; Snap *s = calloc(1, sizeof *s); if (!s) return NULL; s->refs = 1; s->a = *a; snprintf(s->key, sizeof s->key, "%s", key); snprintf(s->dir, sizeof s->dir, "%s", dir);
+  static const char *const CF[3] = { "live_categories.json", "vod_categories.json", "series_categories.json" };
+  for (int k = 0; k < 3; k++) { fpath(dir, key, CF[k], p, sizeof p); int n = read_cats(p, &s->cats[k]); if (n < 0) { snap_free(s); return NULL; } s->ncats[k] = n; s->shown[k] = calloc((size_t)(n ? n : 1), sizeof(int)); }
+  fpath(dir, key, "info.json", p, sizeof p); { char *b = slurp(p, NULL); cJSON *j = b ? cJSON_Parse(b) : NULL; free(b); const cJSON *u = js_obj(j, "user_info"); char t[64];
+    if (u) { s->info.has = 1; snprintf(s->info.status, sizeof s->info.status, "%s", jstr(u, "status", t, sizeof t)); s->info.exp = jnum(u, "exp_date"); s->info.active = (int)jnum(u, "active_cons"); s->info.maxc = (int)jnum(u, "max_connections"); } cJSON_Delete(j); }
+  fpath(dir, key, "live.tsv", p, sizeof p); { struct stat sb; if (stat(p, &sb) == 0) s->updAt = sb.st_mtime; }
+  size_t len = 0; s->pool = slurp(p, &len); if (!s->pool) { snap_free(s); return NULL; }
+  long lines = 0; for (size_t i = 0; i < len; i++) if (s->pool[i] == '\n') lines++;
+  s->chs = calloc((size_t)(lines ? lines : 1), sizeof(XtCh)); if (!s->chs) { snap_free(s); return NULL; }
+  int nc = s->ncats[XT_LIVE]; unsigned cm = pow2((unsigned)nc * 2) - 1; int *ch = malloc(sizeof(int) * (cm + 1)); if (!ch) { snap_free(s); return NULL; } for (unsigned i = 0; i <= cm; i++) ch[i] = -1;
+  for (int i = 0; i < nc; i++) { unsigned h = shash(s->cats[XT_LIVE][i].id) & cm; while (ch[h] >= 0) h = (h + 1) & cm; ch[h] = i; }
+  for (int i = 0; i < nc; i++) s->cats[XT_LIVE][i].n = 0;
+  char *p0 = s->pool; while (*p0) { char *nl = strchr(p0, '\n'); if (nl) *nl = 0; char *f[6]; split_tabs(p0, f, 6); XtCh *c = &s->chs[s->nchs];
+    c->sid = atoi(f[0]); if (c->sid > 0) { c->num = atoi(f[1]); if (c->num <= 0) c->num = s->nchs + 1; snprintf(c->cat, sizeof c->cat, "%s", f[2]); c->epg = f[3]; c->name = f[4]; c->icon = f[5]; c->ci = -1;
+      unsigned h = shash(c->cat) & cm; while (ch[h] >= 0) { if (!strcmp(s->cats[XT_LIVE][ch[h]].id, c->cat)) { c->ci = ch[h]; break; } h = (h + 1) & cm; } if (c->ci >= 0) s->cats[XT_LIVE][c->ci].n++; s->nchs++; }
+    if (!nl) break; p0 = nl + 1; }
+  free(ch);
+  s->catAt = calloc((size_t)nc + 2, sizeof(int)); s->byCat = malloc(sizeof(int) * (size_t)(s->nchs ? s->nchs : 1)); if (!s->catAt || !s->byCat) { snap_free(s); return NULL; }
+  for (int i = 0; i < nc; i++) s->catAt[i + 1] = s->catAt[i] + s->cats[XT_LIVE][i].n; { int *fill = calloc((size_t)nc + 1, sizeof(int)); if (fill) { for (int i = 0; i < s->nchs; i++) { int ci = s->chs[i].ci; if (ci >= 0) s->byCat[s->catAt[ci] + fill[ci]++] = i; } free(fill); } }
+  s->sidMask = pow2((unsigned)s->nchs * 2) - 1; s->sidH = calloc((size_t)s->sidMask + 1, sizeof(int)); if (!s->sidH) { snap_free(s); return NULL; }
+  for (int i = 0; i < s->nchs; i++) { unsigned h = ((unsigned)s->chs[i].sid * 2654435761u) & s->sidMask; while (s->sidH[h]) { if (s->chs[s->sidH[h] - 1].sid == s->chs[i].sid) break; h = (h + 1) & s->sidMask; } if (!s->sidH[h]) s->sidH[h] = i + 1; }
+  return s; }
+
+/* a full list's index (the worker): where each category's titles are in the file, how many, the newest hundred */
+static int idx_slot(Idx *x, const char *cid, int make) {
+  unsigned h = shash(cid) & x->hmask; while (x->h[h] >= 0) { if (!strcmp(x->cid[x->h[h]], cid)) return x->h[h]; h = (h + 1) & x->hmask; }
+  if (!make || x->ncat >= (int)(x->hmask / 2)) return -1; int i = x->ncat++; snprintf(x->cid[i], sizeof x->cid[i], "%s", cid); x->h[h] = i; return i; }
+typedef struct { long added; uint32_t off; } AddOff;
+static int by_add_desc(const void *a, const void *b) { long x = ((const AddOff *)a)->added, y = ((const AddOff *)b)->added; return x < y ? 1 : x > y ? -1 : 0; }
+static Idx *idx_build(const char *path, int kind, volatile unsigned *genp, unsigned g) {
+  FILE *f = fopen(path, "rb"); if (!f) return NULL; Idx *x = calloc(1, sizeof *x); if (!x) { fclose(f); return NULL; }
+  x->refs = 1; x->kind = kind; snprintf(x->path, sizeof x->path, "%s", path); x->hmask = 8191; x->h = malloc(sizeof(int) * 8192); x->cid = calloc(4096, sizeof *x->cid); x->off = calloc(4096, sizeof *x->off); x->cnt = calloc(4096, sizeof(int)); x->cap = calloc(4096, sizeof(int));
+  if (!x->h || !x->cid || !x->off || !x->cnt || !x->cap) { fclose(f); idx_free(x); return NULL; } for (int i = 0; i < 8192; i++) x->h[i] = -1;
+  size_t nadd = 0, capAdd = 0; AddOff *ad = NULL; char line[4096]; uint32_t off = 0;
+  while (fgets(line, sizeof line, f)) { size_t L = strlen(line); uint32_t here = off; off += (uint32_t)L;
+    if (L && line[L - 1] != '\n') { int c; while ((c = fgetc(f)) != EOF) { off++; if (c == '\n') break; } } /* (a line too long: never one the worker writes) */
+    if (genp && *genp != g) { free(ad); fclose(f); idx_free(x); return NULL; }
+    char *t1 = strchr(line, '\t'); if (!t1) continue; char *t2 = strchr(t1 + 1, '\t'); if (!t2) continue; char cid[16]; size_t cl = (size_t)(t2 - t1 - 1); if (cl > 15) cl = 15; memcpy(cid, t1 + 1, cl); cid[cl] = 0;
+    long added = atol(t2 + 1); int sl = idx_slot(x, cid, 1); if (sl < 0) continue;
+    if (x->cnt[sl] >= x->cap[sl]) { int nc = x->cap[sl] ? x->cap[sl] * 2 : 64; uint32_t *no = realloc(x->off[sl], sizeof(uint32_t) * (size_t)nc); if (!no) continue; x->off[sl] = no; x->cap[sl] = nc; }
+    x->off[sl][x->cnt[sl]++] = here; x->n++;
+    if (nadd >= capAdd) { size_t nc = capAdd ? capAdd * 2 : 4096; AddOff *na = realloc(ad, sizeof *ad * nc); if (!na) continue; ad = na; capAdd = nc; } ad[nadd].added = added; ad[nadd].off = here; nadd++; }
+  fclose(f);
+  if (nadd) { qsort(ad, nadd, sizeof *ad, by_add_desc); x->nrecent = nadd < 200 ? (int)nadd : 200; x->recent = malloc(sizeof(uint32_t) * (size_t)x->nrecent); if (x->recent) for (int i = 0; i < x->nrecent; i++) x->recent[i] = ad[i].off; else x->nrecent = 0; }
+  free(ad); return x; }
+
+/* ---- the worker's mailbox: what it made, for the drawing thread to take on its next frame ---- */
+static pthread_mutex_t bmu = PTHREAD_MUTEX_INITIALIZER;
+static struct { unsigned g; Snap *snap; int snapServer; Idx *idx[2]; double idxSecs[2]; int hasInfo; XtInfo info; int done, failed; } MB;
+static volatile unsigned loadGen;
+static int loading; static double loadStartedAt;
+typedef struct { unsigned g; Acc a; char key[16], dir[600]; int force; } LoadArg;
+static int still(const LoadArg *L) { return L->g == loadGen; }
+static int fetch_file(const LoadArg *L, const char *action, const char *name, int wantArray) {
+  char url[1200], p[760], t[780]; if (!api_url(&L->a, action, NULL, url, sizeof url)) return 0; size_t len = 0; int st = 0;
+  unsigned char *b = net_fetch_sync(url, &len, &st, 60000); if (!b || st != 200) { free(b); return 0; }
+  cJSON *j = cJSON_Parse((const char *)b); int ok = wantArray ? cJSON_IsArray(j) : cJSON_IsObject(js_obj(j, "user_info")); cJSON_Delete(j);
+  if (ok) { fpath(L->dir, L->key, name, p, sizeof p); snprintf(t, sizeof t, "%s.tmp", p); FILE *f = fopen(t, "wb"); if (f) { int w = fwrite(b, 1, len, f) == len; if (fclose(f) != 0) w = 0; chmod(t, 0600); if (w) rename(t, p); else { remove(t); ok = 0; } } else ok = 0; }
+  free(b); return ok; }
+typedef struct { XScan x; Out o; const LoadArg *L; volatile int *dead; } StreamCtx;
+static int stream_sink(const unsigned char *p, size_t n, void *ud) { StreamCtx *c = ud; if (c->L && !still(c->L)) return 0; if (c->dead && *c->dead) return 0; if (p && n) xs_feed(&c->x, p, n); return 1; }
+/* a whole list from the server into a file of lines, as it arrives (a 10-minute limit); 1 when it came */
+static int fetch_lines(const LoadArg *L, const char *action, int kind, const char *name) {
+  char url[1200], p[760], t[780]; if (!api_url(&L->a, action, NULL, url, sizeof url)) return 0; fpath(L->dir, L->key, name, p, sizeof p); snprintf(t, sizeof t, "%s.tmp", p);
+  StreamCtx *c = calloc(1, sizeof *c); if (!c) return 0; c->L = L; c->o.f = fopen(t, "wb"); if (!c->o.f) { free(c); return 0; } scan_init(&c->x, kind, &c->o);
+  int st = net_stream_sync(url, 600000, stream_sink, c); int w = fclose(c->o.f) == 0; chmod(t, 0600); long n = c->o.n; free(c);
+  if (st == 200 && w && still(L)) { rename(t, p); return n >= 0 ? 1 : 0; } remove(t); if (still(L)) fprintf(stderr, "[xtream] the server didn't send its %s list (HTTP %d)\n", kind == XT_LIVE ? "channel" : kind == XT_VOD ? "film" : "series", st); return 0; }
+static void mb_snap(const LoadArg *L, Snap *s, int server) { pthread_mutex_lock(&bmu); if (L->g == loadGen) { Snap *old = MB.snap; MB.g = L->g; MB.snap = s; MB.snapServer = server; s = old; } pthread_mutex_unlock(&bmu); if (s) snap_free(s); }
+static void mb_idx(const LoadArg *L, int v, Idx *x, double secs) { pthread_mutex_lock(&bmu); if (L->g == loadGen) { Idx *old = MB.idx[v]; MB.g = L->g; MB.idx[v] = x; MB.idxSecs[v] = secs; x = old; } pthread_mutex_unlock(&bmu); if (x) idx_free(x); }
+static void mb_info(const LoadArg *L) { char p[760]; fpath(L->dir, L->key, "info.json", p, sizeof p); char *b = slurp(p, NULL); cJSON *j = b ? cJSON_Parse(b) : NULL; free(b); const cJSON *u = js_obj(j, "user_info"); char t[64];
+  if (u) { XtInfo in; memset(&in, 0, sizeof in); in.has = 1; snprintf(in.status, sizeof in.status, "%s", jstr(u, "status", t, sizeof t)); in.exp = jnum(u, "exp_date"); in.active = (int)jnum(u, "active_cons"); in.maxc = (int)jnum(u, "max_connections");
+    pthread_mutex_lock(&bmu); if (L->g == loadGen) { MB.g = L->g; MB.info = in; MB.hasInfo = 1; } pthread_mutex_unlock(&bmu); } cJSON_Delete(j); }
+static double mono(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return ts.tv_sec + ts.tv_nsec / 1e9; }
+static void low_priority(void) { setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 10); } /* (the screen's thread always first) */
+static void *loader(void *arg) {
+  LoadArg *L = arg; char p[760]; low_priority();
+  for (size_t i = 0; i < 3; i++) { fpath(L->dir, L->key, OLDF[i], p, sizeof p); remove(p); } /* (an earlier build's whole answers: tens of MB) */
+  Snap *s = snap_build(&L->a, L->key, L->dir); int had = s != NULL; if (s) mb_snap(L, s, 0);
+  fpath(L->dir, L->key, "live.tsv", p, sizeof p); long age = file_age(p);
+  if (still(L) && (L->force || !had || age < 0 || age > REFRESH_S)) {
+    int ok = fetch_file(L, NULL, "info.json", 0);
+    ok = fetch_file(L, "get_live_categories", "live_categories.json", 1) && ok; ok = fetch_file(L, "get_vod_categories", "vod_categories.json", 1) && ok; ok = fetch_file(L, "get_series_categories", "series_categories.json", 1) && ok;
+    if (still(L)) ok = fetch_lines(L, "get_live_streams", XT_LIVE, "live.tsv") && ok;
+    if (still(L)) { Snap *s2 = snap_build(&L->a, L->key, L->dir); if (s2) mb_snap(L, s2, 1); else if (!had) { pthread_mutex_lock(&bmu); if (L->g == loadGen) MB.failed = 1; pthread_mutex_unlock(&bmu); } }
+    (void)ok; }
+  else if (still(L)) { if (fetch_file(L, NULL, "info.json", 0)) mb_info(L); }
+  /* the full lists of films and series, for search, the counts and "Recently added": in the background, once a day */
+  for (int v = 0; v < 2 && still(L); v++) { const char *nm = v ? "series.tsv" : "vod.tsv"; fpath(L->dir, L->key, nm, p, sizeof p); long a2 = file_age(p);
+    if (a2 >= 0) { double t0 = mono(); Idx *x = idx_build(p, v ? XT_SER : XT_VOD, &loadGen, L->g); if (x) mb_idx(L, v, x, mono() - t0); }
+    if (still(L) && (L->force || a2 < 0 || a2 > DAY_S)) { double t0 = mono(); if (fetch_lines(L, v ? "get_series" : "get_vod_streams", v ? XT_SER : XT_VOD, nm) && still(L)) { Idx *x = idx_build(p, v ? XT_SER : XT_VOD, &loadGen, L->g); if (x) mb_idx(L, v, x, mono() - t0); } } }
+  pthread_mutex_lock(&bmu); if (L->g == loadGen) { MB.g = L->g; MB.done = 1; } pthread_mutex_unlock(&bmu);
+  free(L); return NULL; }
+
+/* ---- the drawing thread's side ---- */
+static time_t updAt; static int unlocked; /* (unlocked: the code was given: the adult categories open until the app closes) */
+static void flags_now(void) { /* hidden, locked: kept on each category, so a list of 57,000 channels never asks per channel */
+  if (!S) return; for (int k = 0; k < 3; k++) { S->nshown[k] = 0; for (int i = 0; i < S->ncats[k]; i++) { XtCat *c = &S->cats[k][i]; c->hid = xt_cat_hidden(k, c->id); c->shut = c->hid || (c->adult && !unlocked); if (!c->hid) S->shown[k][S->nshown[k]++] = i; } } }
+static void apply_counts(void) {
+  if (!S) return; for (int v = 0; v < 2; v++) { int k = v ? XT_SER : XT_VOD; Idx *x = IX[v]; for (int i = 0; i < S->ncats[k]; i++) { XtCat *c = &S->cats[k][i]; if (!x) { c->n = -1; continue; } int sl = idx_slot(x, c->id, 0); c->n = sl >= 0 ? x->cnt[sl] : 0; } } }
+static void lru_clear(void); static void ext_clear(void);
+static void drop_lists(void) {
+  pthread_mutex_lock(&rmu); Snap *s = S; S = NULL; Idx *a = IX[0], *b = IX[1]; IX[0] = IX[1] = NULL; pthread_mutex_unlock(&rmu); sput(s); iput(a); iput(b); lru_clear(); ext_clear();
+  pthread_mutex_lock(&bmu); if (MB.snap) snap_free(MB.snap); for (int v = 0; v < 2; v++) if (MB.idx[v]) idx_free(MB.idx[v]); memset(&MB, 0, sizeof MB); pthread_mutex_unlock(&bmu); }
+static void start_load(int force) {
+  if (active < 0 || active >= nacc) return; LoadArg *L = calloc(1, sizeof *L); if (!L) return; L->g = ++loadGen; L->a = acc[active]; snprintf(L->key, sizeof L->key, "%s", cur_key()); snprintf(L->dir, sizeof L->dir, "%s", store_data_dir()); L->force = force;
+  loading = 1; loadStartedAt = now_s(); pthread_t th; pthread_attr_t at; pthread_attr_init(&at); pthread_attr_setstacksize(&at, 256 * 1024);
+  if (pthread_create(&th, &at, loader, L) == 0) pthread_detach(th); else { free(L); loading = 0; } pthread_attr_destroy(&at); }
+static void take_mail(void) {
+  pthread_mutex_lock(&bmu); if (MB.g != loadGen) { pthread_mutex_unlock(&bmu); return; } Snap *s = MB.snap; int server = MB.snapServer; MB.snap = NULL; Idx *x[2] = { MB.idx[0], MB.idx[1] }; double secs[2] = { MB.idxSecs[0], MB.idxSecs[1] }; MB.idx[0] = MB.idx[1] = NULL;
+  int hasInfo = MB.hasInfo; XtInfo in = MB.info; MB.hasInfo = 0; int done = MB.done, failed = MB.failed; MB.done = MB.failed = 0; pthread_mutex_unlock(&bmu);
+  int changed = 0;
+  if (s) { pthread_mutex_lock(&rmu); Snap *old = S; S = s; pthread_mutex_unlock(&rmu); sput(old); updAt = s->updAt; changed = 1;
+    fprintf(stderr, "[xtream] %d channels in %d categories; %d film and %d series categories (%s)\n", s->nchs, s->ncats[0], s->ncats[1], s->ncats[2], server ? "from the server" : "the TV's copy"); }
+  for (int v = 0; v < 2; v++) if (x[v]) { pthread_mutex_lock(&rmu); Idx *old = IX[v]; IX[v] = x[v]; pthread_mutex_unlock(&rmu); iput(old); changed = 1;
+    fprintf(stderr, "[xtream] the %s' full list: %ld titles in %d categories (%.1f s, off the screen)\n", v ? "series" : "films", x[v]->n, x[v]->ncat, secs[v]); }
+  if (hasInfo && S) { S->info = in; changed = 1; }
+  if (changed) { flags_now(); apply_counts(); gen++; }
+  if (failed) fprintf(stderr, "[xtream] the account's lists could not be read\n");
+  if (done) loading = 0; }
+static int frameWatch; static double lastFrame;
+void xt_watch_frames(void) { frameWatch = 1; }
+
+/* ---- answers to the addon's requests: made by two workers, handed back on a later frame ---- */
+typedef struct Job { unsigned id; NetCb cb; void *ud; char *body; int st, ready; volatile int dead; struct Job *next; } Job;
+static Job *jobs; static unsigned jobSeq; static pthread_mutex_t jmu = PTHREAD_MUTEX_INITIALIZER;
+static Job *job_new(NetCb cb, void *ud) { Job *j = calloc(1, sizeof *j); if (!j) return NULL; pthread_mutex_lock(&jmu); j->id = 0x80000000u | (++jobSeq & 0x7fffffffu); j->cb = cb; j->ud = ud; j->next = jobs; jobs = j; pthread_mutex_unlock(&jmu); return j; }
+static void job_answer(Job *j, int st, cJSON *o) { if (!j) { cJSON_Delete(o); return; } char *b = o ? cJSON_PrintUnformatted(o) : NULL; cJSON_Delete(o); pthread_mutex_lock(&jmu); j->st = st; j->body = b; j->ready = 1; pthread_mutex_unlock(&jmu); }
+void xt_tick(void) {
+  if (!inited) return;
+  { extern int player_open(void); static int wasP; double t = mono(); int po = player_open(); /* (the player opening or closing: its own business, not the lists') */
+    if (frameWatch && lastFrame > 0 && !po && !wasP && t - lastFrame > 3.0) fprintf(stderr, "[xtream] the screen stopped for %d ms\n", (int)((t - lastFrame) * 1000)); lastFrame = t; wasP = po; }
+  if (phoneAdded) { int what = phoneAdded; phoneAdded = 0; if (what == 1) { xt_use(active); } gen++; accGen++; }
+  take_mail();
+  { static double firstAt; double nw = now_s(); if (!firstAt) firstAt = nw; if (!S && !loading && xt_has() && nw - firstAt > 30 && app_idle() > 5) start_load(0); } /* (the lists in the background, long after Home is up, the remote at rest) */
+  if (S && !loading && updAt > 0 && time(NULL) - updAt > REFRESH_S && now_s() - loadStartedAt > 600) start_load(0);
+  for (;;) { Job *pick = NULL; pthread_mutex_lock(&jmu); Job **pp = NULL; for (Job **q = &jobs; *q; q = &(*q)->next) if ((*q)->ready) { pick = *q; pp = q; } if (pick) *pp = pick->next; pthread_mutex_unlock(&jmu); /* (answers in the order asked: the list is newest first) */
+    if (!pick) break; if (!pick->dead && pick->cb) pick->cb(pick->st, (const unsigned char *)(pick->body ? pick->body : ""), pick->body ? strlen(pick->body) : 0, pick->ud); free(pick->body); free(pick); } }
+void xt_cancel(unsigned id) { pthread_mutex_lock(&jmu); for (Job *j = jobs; j; j = j->next) if (j->id == id) j->dead = 1; pthread_mutex_unlock(&jmu); }
+
+/* ---- a category of films or series asked of the server (until the full list is on the TV): kept in memory, a few ---- */
+#define NLRU 12
+typedef struct { int kind; char key[16], cid[24]; char *buf; uint32_t *off; int n; unsigned use; } CatList;
+static CatList lru[NLRU]; static unsigned lruUse; static pthread_mutex_t lmu = PTHREAD_MUTEX_INITIALIZER;
+static void lru_clear(void) { pthread_mutex_lock(&lmu); for (int i = 0; i < NLRU; i++) { free(lru[i].buf); free(lru[i].off); memset(&lru[i], 0, sizeof lru[i]); } pthread_mutex_unlock(&lmu); }
+static int lru_find(int kind, const char *key, const char *cid) { for (int i = 0; i < NLRU; i++) if (lru[i].buf && lru[i].kind == kind && !strcmp(lru[i].key, key) && !strcmp(lru[i].cid, cid)) return i; return -1; }
+/* the films' file extensions, by id (a stream's address needs it): from the lines answered */
+#define NEXT 65536
+static struct { int id; char ext[6]; } EXT[NEXT];
+static void ext_clear(void) { pthread_mutex_lock(&lmu); memset(EXT, 0, sizeof EXT); pthread_mutex_unlock(&lmu); }
+static void ext_put(int id, const char *e) { if (id <= 0 || !*e) return; unsigned h = ((unsigned)id * 2654435761u) & (NEXT - 1); for (int k = 0; k < 16; k++, h = (h + 1) & (NEXT - 1)) if (!EXT[h].id || EXT[h].id == id) { EXT[h].id = id; snprintf(EXT[h].ext, sizeof EXT[h].ext, "%s", e); return; } }
+static int ext_get(int id, char *out, size_t cap) { int ok = 0; pthread_mutex_lock(&lmu); unsigned h = ((unsigned)id * 2654435761u) & (NEXT - 1); for (int k = 0; k < 16; k++, h = (h + 1) & (NEXT - 1)) { if (!EXT[h].id) break; if (EXT[h].id == id) { snprintf(out, cap, "%s", EXT[h].ext); ok = 1; break; } } pthread_mutex_unlock(&lmu); return ok; }
+
+static cJSON *meta_of_rec(const VRec *r, int series) {
+  cJSON *m = cJSON_CreateObject(); char id[32]; snprintf(id, sizeof id, "%s%d", series ? "xts:" : "xtv:", r->id); cJSON_AddStringToObject(m, "id", id); cJSON_AddStringToObject(m, "type", series ? "series" : "movie");
+  cJSON_AddStringToObject(m, "name", r->name); if (r->icon[0]) cJSON_AddStringToObject(m, "poster", r->icon); cJSON_AddStringToObject(m, "posterShape", "poster");
+  if (r->year[0]) cJSON_AddStringToObject(m, "releaseInfo", r->year); if (r->rating[0] && atof(r->rating) > 0) cJSON_AddStringToObject(m, "imdbRating", r->rating); return m; }
+static cJSON *meta_of_ch(const XtCh *c) { cJSON *m = cJSON_CreateObject(); char id[32]; snprintf(id, sizeof id, "xtl:%d", c->sid); cJSON_AddStringToObject(m, "id", id); cJSON_AddStringToObject(m, "type", "tv"); cJSON_AddStringToObject(m, "name", c->name); if (c->icon[0]) { cJSON_AddStringToObject(m, "poster", c->icon); cJSON_AddStringToObject(m, "logo", c->icon); } cJSON_AddStringToObject(m, "posterShape", "square"); return m; }
+static void urldec(const char *in, char *out, size_t cap) { size_t o = 0; for (const char *p = in; *p && o + 1 < cap; p++) { if (*p == '%' && isxdigit((unsigned char)p[1]) && isxdigit((unsigned char)p[2])) { char h[3] = { p[1], p[2], 0 }; out[o++] = (char)strtol(h, NULL, 16); p += 2; } else out[o++] = *p == '+' ? ' ' : *p; } out[o] = 0; }
+static void lower(const char *in, char *out, size_t cap) { size_t i = 0; for (; in[i] && i + 1 < cap; i++) out[i] = (char)tolower((unsigned char)in[i]); out[i] = 0; }
+/* a line taken into the answer (the categories shut left out); 1 when it went in */
+typedef struct { cJSON *metas; int v, got, seen, skip, max; const char *q; const Snap *s; } Pick;
+static int shut_cat(const Snap *s, int kind, const char *cid) { for (int i = 0; i < s->ncats[kind]; i++) if (s->cats[kind][i].shut && !strcmp(s->cats[kind][i].id, cid)) return 1; return 0; }
+static int any_shut(const Snap *s, int kind) { for (int i = 0; i < s->ncats[kind]; i++) if (s->cats[kind][i].shut) return 1; return 0; }
+static int take_line(Pick *pk, char *line, int checkShut) {
+  VRec r; if (!vrec(line, &r)) return 0; if (checkShut && shut_cat(pk->s, pk->v ? XT_SER : XT_VOD, r.cat)) return 0;
+  if (pk->q && *pk->q) { char l[320]; lower(r.name, l, sizeof l); if (!strstr(l, pk->q)) return 0; }
+  if (pk->seen++ < pk->skip) return 0; if (!pk->v) { pthread_mutex_lock(&lmu); ext_put(r.id, r.ext); pthread_mutex_unlock(&lmu); }
+  cJSON_AddItemToArray(pk->metas, meta_of_rec(&r, pk->v)); pk->got++; return 1; }
+static void page_from_file(Pick *pk, const char *path, const uint32_t *off, int n, int checkShut) {
+  FILE *f = fopen(path, "rb"); if (!f) return; char line[4096];
+  for (int i = pk->skip; i < n && pk->got < pk->max; i++) { if (fseek(f, (long)off[i], SEEK_SET) != 0 || !fgets(line, sizeof line, f)) continue; int sk = pk->skip; pk->skip = 0; pk->seen = 0; take_line(pk, line, checkShut); pk->skip = sk; }
+  fclose(f); }
+/* a category asked of the server (the worker): its lines into memory, kept among the last few */
+static int fetch_cat(const Snap *s, int kind, const char *cid, volatile int *dead) {
+  char more[64], cidE[64], url[1200]; enc(cid, cidE, sizeof cidE); snprintf(more, sizeof more, "&category_id=%s", cidE);
+  if (!api_url(&s->a, kind == XT_SER ? "get_series" : "get_vod_streams", more, url, sizeof url)) return 0;
+  StreamCtx *c = calloc(1, sizeof *c); if (!c) return 0; c->dead = dead; scan_init(&c->x, kind, &c->o); double t0 = mono();
+  int st = net_stream_sync(url, 120000, stream_sink, c); Out o = c->o; free(c);
+  if (st != 200 || !o.buf) { free(o.buf); if (st != -1) fprintf(stderr, "[xtream] a category didn't come (HTTP %d)\n", st); return 0; }
+  uint32_t *off = malloc(sizeof(uint32_t) * (size_t)(o.n ? o.n : 1)); int n = 0; if (!off) { free(o.buf); return 0; }
+  for (size_t i = 0, at = 0; i < o.len; i++) if (o.buf[i] == '\n') { off[n++] = (uint32_t)at; at = i + 1; }
+  pthread_mutex_lock(&lmu); int slot = lru_find(kind, s->key, cid); if (slot < 0) { slot = 0; for (int i = 1; i < NLRU; i++) if (lru[i].use < lru[slot].use) slot = i; }
+  free(lru[slot].buf); free(lru[slot].off); lru[slot].kind = kind; snprintf(lru[slot].key, sizeof lru[slot].key, "%s", s->key); snprintf(lru[slot].cid, sizeof lru[slot].cid, "%s", cid); lru[slot].buf = o.buf; lru[slot].off = off; lru[slot].n = n; lru[slot].use = ++lruUse; pthread_mutex_unlock(&lmu);
+  fprintf(stderr, "[xtream] a %s category came from the server: %d titles (%.1f s, off the screen)\n", kind == XT_SER ? "series" : "film", n, mono() - t0); return 1; }
+static int page_from_lru(Pick *pk, int kind, const char *key, const char *cid) {
+  pthread_mutex_lock(&lmu); int i = lru_find(kind, key, cid); if (i < 0) { pthread_mutex_unlock(&lmu); return 0; } lru[i].use = ++lruUse;
+  char line[4096]; for (int q = pk->skip; q < lru[i].n && pk->got < pk->max; q++) { const char *a = lru[i].buf + lru[i].off[q]; const char *e = strchr(a, '\n'); size_t L = e ? (size_t)(e - a) : strlen(a); if (L >= sizeof line) L = sizeof line - 1; memcpy(line, a, L); line[L] = 0;
+    pthread_mutex_unlock(&lmu); int sk = pk->skip; pk->skip = 0; pk->seen = 0; take_line(pk, line, 0); pk->skip = sk; pthread_mutex_lock(&lmu); i = lru_find(kind, key, cid); if (i < 0) break; }
+  pthread_mutex_unlock(&lmu); return 1; }
+
+typedef struct Task { Job *j; char cid[96], extra[400]; struct Task *next; } Task;
+static Task *tq, *tqEnd; static pthread_mutex_t tmu = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t tcv = PTHREAD_COND_INITIALIZER;
+static void answer_catalog(Job *j, const char *cid, const char *extraStr) {
+  char search[200] = "", q[200] = ""; int skip = 0;
+  if (extraStr && *extraStr) { char ex[400]; snprintf(ex, sizeof ex, "%s", extraStr); char *sv = NULL; for (char *t = strtok_r(ex, "&", &sv); t; t = strtok_r(NULL, "&", &sv)) { char *eq = strchr(t, '='); if (!eq) continue; *eq = 0; if (!strcmp(t, "search")) urldec(eq + 1, search, sizeof search); else if (!strcmp(t, "skip")) skip = atoi(eq + 1); } }
+  lower(search, q, sizeof q);
+  cJSON *o = cJSON_CreateObject(), *metas = cJSON_AddArrayToObject(o, "metas"); cJSON_AddNumberToObject(o, "cacheMaxAge", 1800);
+  int kind = -1; char cat[32] = "";
+  if (!strncmp(cid, "xtq_", 4)) kind = atoi(cid + 4); else if (!strncmp(cid, "xtc_", 4)) { kind = atoi(cid + 4); const char *u = strchr(cid + 4, '_'); if (u) snprintf(cat, sizeof cat, "%s", u + 1); }
+  if (kind < 0 || kind > 2) { job_answer(j, 404, o); return; }
+  if (!strcmp(cat, "all")) cat[0] = 0;
+  Snap *s = sget(); if (!s) { job_answer(j, 200, o); return; } double t0 = mono();
+  Pick pk = { metas, kind == XT_SER, 0, 0, skip, 100, q, s }; const char *how = "";
+  if (kind == XT_LIVE) { int a = 0, b = s->nchs; const int *ix = NULL; if (*cat) { a = b = 0; for (int i = 0; i < s->ncats[0]; i++) if (!strcmp(s->cats[0][i].id, cat)) { a = s->catAt[i]; b = s->catAt[i + 1]; ix = s->byCat; } }
+    for (int k = a; k < b && pk.got < 100; k++) { const XtCh *c = &s->chs[ix ? ix[k] : k]; if (c->ci >= 0 && s->cats[0][c->ci].shut) continue; if (*q) { char l[256]; lower(c->name, l, sizeof l); if (!strstr(l, q)) continue; } if (pk.seen++ < skip) continue; cJSON_AddItemToArray(metas, meta_of_ch(c)); pk.got++; } how = "channels"; }
+  else { int v = kind == XT_SER; Idx *x = iget(v);
+    if (*q) { if (x) { FILE *f = fopen(x->path, "rb"); char line[4096]; int sh = any_shut(s, kind); if (f) { while (pk.got < 100 && fgets(line, sizeof line, f)) { if (j->dead) break; take_line(&pk, line, sh); } fclose(f); } how = "search, the full list"; }
+      else { pthread_mutex_lock(&lmu); int ids[NLRU], nl = 0; for (int i = 0; i < NLRU; i++) if (lru[i].buf && lru[i].kind == kind && !strcmp(lru[i].key, s->key)) ids[nl++] = i; char cids[NLRU][24]; for (int i = 0; i < nl; i++) snprintf(cids[i], 24, "%s", lru[ids[i]].cid); pthread_mutex_unlock(&lmu);
+        pk.max = 100; for (int i = 0; i < nl && pk.got < 100; i++) { Pick p2 = pk; p2.skip = 0; p2.seen = 0; p2.q = q; pthread_mutex_lock(&lmu); int li = lru_find(kind, s->key, cids[i]); char line[4096]; for (int r = 0; li >= 0 && r < lru[li].n && p2.got < 100; r++) { const char *aa = lru[li].buf + lru[li].off[r]; const char *e = strchr(aa, '\n'); size_t L = e ? (size_t)(e - aa) : strlen(aa); if (L >= sizeof line) L = sizeof line - 1; memcpy(line, aa, L); line[L] = 0; take_line(&p2, line, 0); } pthread_mutex_unlock(&lmu); pk.got = p2.got; }
+        how = "search, the categories opened (the full list is still coming)"; } }
+    else if (!*cat) { if (x) { page_from_file(&pk, x->path, x->recent, x->nrecent, any_shut(s, kind)); how = "the newest"; } }
+    else { int sl = x ? idx_slot(x, cat, 0) : -1;
+      if (x && sl >= 0) { page_from_file(&pk, x->path, x->off[sl], x->cnt[sl], 0); how = "a category, the full list"; }
+      else if (page_from_lru(&pk, kind, s->key, cat)) how = "a category, kept";
+      else if (!j->dead && fetch_cat(s, kind, cat, &j->dead)) { page_from_lru(&pk, kind, s->key, cat); how = "a category, from the server"; } }
+    iput(x); }
+  sput(s);
+  if (!j->dead) fprintf(stderr, "[xtream] a %s list answered: %d titles (%s, %.2f s on a worker)\n", kind == XT_LIVE ? "channel" : kind == XT_SER ? "series" : "film", pk.got, how, mono() - t0);
+  job_answer(j, 200, o); }
+static void *worker(void *arg) { (void)arg; low_priority();
+  for (;;) { pthread_mutex_lock(&tmu); while (!tq) pthread_cond_wait(&tcv, &tmu); Task *t = tq; tq = t->next; if (!tq) tqEnd = NULL; pthread_mutex_unlock(&tmu);
+    if (t->j->dead) job_answer(t->j, 200, NULL); else answer_catalog(t->j, t->cid, t->extra); free(t); } return NULL; }
+static void task_add(Job *j, const char *cid, const char *extra) {
+  Task *t = calloc(1, sizeof *t); if (!t) { job_answer(j, 500, NULL); return; } t->j = j; snprintf(t->cid, sizeof t->cid, "%s", cid); snprintf(t->extra, sizeof t->extra, "%s", extra ? extra : "");
+  pthread_mutex_lock(&tmu); if (tqEnd) tqEnd->next = t; else tq = t; tqEnd = t; pthread_cond_signal(&tcv); pthread_mutex_unlock(&tmu); }
+static void workers_start(void) { for (int i = 0; i < 2; i++) { pthread_t th; pthread_attr_t at; pthread_attr_init(&at); pthread_attr_setstacksize(&at, 256 * 1024); if (pthread_create(&th, &at, worker, NULL) == 0) pthread_detach(th); pthread_attr_destroy(&at); } }
+
 static int check_and_add(const char *server, const char *user, const char *pass, const char *name) {
   Acc a; memset(&a, 0, sizeof a); norm_server(server, a.server, sizeof a.server);
   { const char *s = user; while (isspace((unsigned char)*s)) s++; snprintf(a.user, sizeof a.user, "%s", s); size_t n = strlen(a.user); while (n && isspace((unsigned char)a.user[n - 1])) a.user[--n] = 0; }
@@ -180,7 +443,7 @@ static int check_and_add(const char *server, const char *user, const char *pass,
   if (at < 0) return 507;
   fprintf(stderr, "[xtream] an account was checked and kept (%d on this TV)\n", nacc);
   return 204; }
-static volatile int phoneAdded; /* (the main thread loads the account the phone added) */
+/* (phoneAdded: the main thread loads the account the phone added) */
 static int from_phone(const char *server, const char *user, const char *pass, const char *name) { int r = check_and_add(server, user, pass, name); if (r == 204) phoneAdded = 1; return r; }
 static int pin_from_phone(const char *pin) {
   size_t n = strlen(pin); if (n < 4 || n > 8) return 400; for (size_t i = 0; i < n; i++) if (!isdigit((unsigned char)pin[i])) return 400;
@@ -188,33 +451,18 @@ static int pin_from_phone(const char *pin) {
   pthread_mutex_lock(&mu); if (!extra) extra = cJSON_CreateObject(); cJSON_DeleteItemFromObject(extra, "pin"); cJSON_AddStringToObject(extra, "pin", h); save_locked(); pthread_mutex_unlock(&mu);
   phoneAdded = 2; return 204; }
 
-static void urldec(const char *in, char *out, size_t cap);
 static void *test_add(void *arg) { char *c = arg, *f[4] = { c, NULL, NULL, NULL }; for (int i = 1; i < 4; i++) { char *b = f[i - 1] ? strchr(f[i - 1], '|') : NULL; if (b) { *b = 0; f[i] = b + 1; } }
   char nm[200] = ""; if (f[3]) urldec(f[3], nm, sizeof nm); if (f[1] && f[2]) { int r = from_phone(f[0], f[1], f[2], nm); fprintf(stderr, "[xtream] the test account: %d\n", r); } free(c); return NULL; }
+
 void xt_init(void) {
   if (inited) return; inited = 1;
   snprintf(accPath, sizeof accPath, "%s/xtream.json", store_data_dir());
   pthread_mutex_lock(&mu); load_file(); pthread_mutex_unlock(&mu);
-  httpd_set_xtream_handler(from_phone); httpd_set_xtpin_handler(pin_from_phone);
-  if (active >= 0) { addonGen++; load(1); }
+  httpd_set_xtream_handler(from_phone); httpd_set_xtpin_handler(pin_from_phone); workers_start();
+  fprintf(stderr, "[xtream] %d account%s on this TV%s; nothing read from it as the app opens\n", nacc, nacc == 1 ? "" : "s", active >= 0 ? ", one in use" : "");
+  if (active >= 0) addonGen++; /* (its lists: never as the app opens. Live TV opened, or the app at rest a while after Home: xt_want) */
   const char *t = getenv("SB_XT_ADD"); /* tests only: "server|user|pass|name" (the name %-encoded), added as the phone's page would (checked first) */
   if (t && *t) { char *c = strdup(t); pthread_t th; if (c && pthread_create(&th, NULL, test_add, c) == 0) pthread_detach(th); else free(c); } }
-
-/* ---- answers to the addon's requests, handed back on a later frame ---- */
-typedef struct Job { unsigned id; NetCb cb; void *ud; char *body; int st, ready, dead; struct Job *next; } Job;
-static Job *jobs; static unsigned jobSeq;
-static Job *job_new(NetCb cb, void *ud) { Job *j = calloc(1, sizeof *j); if (!j) return NULL; j->id = 0x80000000u | (++jobSeq & 0x7fffffffu); j->cb = cb; j->ud = ud; j->next = jobs; jobs = j; return j; }
-static void job_answer(Job *j, int st, cJSON *o) { if (!j) { cJSON_Delete(o); return; } j->st = st; j->body = o ? cJSON_PrintUnformatted(o) : NULL; cJSON_Delete(o); j->ready = 1; }
-static unsigned lastTick;
-void xt_tick(void) {
-  if (!inited) return;
-  if (phoneAdded) { int what = phoneAdded; phoneAdded = 0; if (what == 1) { xt_use(active); } gen++; accGen++; }
-  if (active >= 0 && haveLists && !loading && now_s() - loadedAt > REFRESH_S) load(0);
-  /* (answers in the order asked: the list is newest first) */
-  for (;;) { Job *pick = NULL, **pp = NULL; for (Job **q = &jobs; *q; q = &(*q)->next) if ((*q)->ready) { pick = *q; pp = q; }
-    if (!pick) break; *pp = pick->next; if (!pick->dead && pick->cb) pick->cb(pick->st, (const unsigned char *)(pick->body ? pick->body : ""), pick->body ? strlen(pick->body) : 0, pick->ud); free(pick->body); free(pick); }
-  lastTick++; }
-void xt_cancel(unsigned id) { for (Job *j = jobs; j; j = j->next) if (j->id == id) j->dead = 1; }
 
 /* ---- accounts ---- */
 unsigned xt_gen(void) { return gen; }
@@ -224,47 +472,53 @@ int xt_accounts(void) { return nacc; }
 const char *xt_acc_name(int i) { return i >= 0 && i < nacc ? acc[i].name : ""; }
 int xt_active(void) { return active; }
 int xt_has(void) { return active >= 0 && active < nacc; }
-int xt_ready(void) { return haveLists; }
+int xt_ready(void) { return S != NULL; }
 int xt_loading(void) { return loading; }
-void xt_use(int i) { if (i < 0 || i >= nacc) return; pthread_mutex_lock(&mu); active = i; save_locked(); pthread_mutex_unlock(&mu); clear_lists(); addonGen++; gen++; load(1); }
+void xt_want(void) { if (xt_has() && !S && !loading) start_load(0); }
+void xt_use(int i) { if (i < 0 || i >= nacc) return; pthread_mutex_lock(&mu); active = i; save_locked(); pthread_mutex_unlock(&mu); loadGen++; drop_lists(); addonGen++; gen++; start_load(0); }
 void xt_remove(int i) {
-  if (i < 0 || i >= nacc) return; char k[16]; acc_key(i, k, sizeof k); cache_clear(k);
+  if (i < 0 || i >= nacc) return; char k[16]; acc_key(i, k, sizeof k); loadGen++; drop_lists(); cache_clear(k);
   pthread_mutex_lock(&mu); if (extra) cJSON_DeleteItemFromObject(extra, k); for (int q = i; q + 1 < nacc; q++) acc[q] = acc[q + 1]; nacc--; memset(&acc[nacc], 0, sizeof acc[nacc]);
   if (active == i) active = nacc ? 0 : -1; else if (active > i) active--; save_locked(); pthread_mutex_unlock(&mu);
-  clear_lists(); addonGen++; gen++; if (active >= 0) load(1); fprintf(stderr, "[xtream] an account was removed (%d left)\n", nacc); }
-void xt_refresh(void) { if (active >= 0 && !loading) load(0); }
-void xt_info(XtInfo *o) { *o = info; o->updated = updAt; snprintf(o->name, sizeof o->name, "%s", xt_acc_name(active)); }
+  addonGen++; gen++; if (active >= 0) start_load(0); else loading = 0; fprintf(stderr, "[xtream] an account was removed (%d left)\n", nacc); }
+void xt_refresh(void) { if (active >= 0 && !loading) start_load(1); }
+void xt_info(XtInfo *o) {
+  if (S) *o = S->info; else memset(o, 0, sizeof *o);
+  if (o->exp > 0) { long d = o->exp - (long)time(NULL); o->days = d > 0 ? (int)((d + 86399) / 86400) : 0; } else o->days = -1;
+  o->updated = updAt; snprintf(o->name, sizeof o->name, "%s", xt_acc_name(active)); }
 
-/* ---- lists ---- */
+/* ---- lists (the drawing thread: each a few steps, whatever the account's size) ---- */
 int xt_cat_hidden(int kind, const char *id) { const cJSON *h = xnode("hidden"), *e; char k[40]; snprintf(k, sizeof k, "%d:%s", kind, id); cJSON_ArrayForEach(e, h) if (cJSON_IsString(e) && !strcmp(e->valuestring, k)) return 1; return 0; }
 void xt_cat_hide(int kind, const char *id, int on) {
   cJSON *h = xnode("hidden"); if (!h) return; char k[40]; snprintf(k, sizeof k, "%d:%s", kind, id); int i = 0, at = -1; const cJSON *e; cJSON_ArrayForEach(e, h) { if (cJSON_IsString(e) && !strcmp(e->valuestring, k)) at = i; i++; }
   if (on && at < 0) cJSON_AddItemToArray(h, cJSON_CreateString(k)); else if (!on && at >= 0) cJSON_DeleteItemFromArray(h, at); else return;
-  pthread_mutex_lock(&mu); save_locked(); pthread_mutex_unlock(&mu); gen++; }
+  pthread_mutex_lock(&mu); save_locked(); pthread_mutex_unlock(&mu); flags_now(); gen++; }
 int xt_hidden_count(void) { const cJSON *h = xnode("hidden"); return h ? cJSON_GetArraySize(h) : 0; }
-void xt_hidden_clear(void) { cJSON *h = xnode("hidden"); if (!h) return; while (cJSON_GetArraySize(h)) cJSON_DeleteItemFromArray(h, 0); pthread_mutex_lock(&mu); save_locked(); pthread_mutex_unlock(&mu); gen++; }
+void xt_hidden_clear(void) { cJSON *h = xnode("hidden"); if (!h) return; while (cJSON_GetArraySize(h)) cJSON_DeleteItemFromArray(h, 0); pthread_mutex_lock(&mu); save_locked(); pthread_mutex_unlock(&mu); flags_now(); gen++; }
 int xt_pin_set(void) { return extra && cJSON_IsString(cJSON_GetObjectItem(extra, "pin")); }
-int xt_pin_ok(const char *pin) { if (!xt_pin_set()) return 0; char h[32]; snprintf(h, sizeof h, "%08x", fnv(pin) ^ 0x5bd1e995u); int ok = !strcmp(h, cJSON_GetObjectItem(extra, "pin")->valuestring); if (ok) { unlocked = 1; gen++; } return ok; }
-void xt_pin_clear(void) { if (!extra) return; cJSON_DeleteItemFromObject(extra, "pin"); pthread_mutex_lock(&mu); save_locked(); pthread_mutex_unlock(&mu); unlocked = 0; gen++; }
-void xt_lock_again(void) { unlocked = 0; gen++; }
-static const XtCat *cat_by_id(int kind, const char *id) { for (int i = 0; i < ncats[kind]; i++) if (!strcmp(cats[kind][i].id, id)) return &cats[kind][i]; return NULL; }
+int xt_pin_ok(const char *pin) { if (!xt_pin_set()) return 0; char h[32]; snprintf(h, sizeof h, "%08x", fnv(pin) ^ 0x5bd1e995u); int ok = !strcmp(h, cJSON_GetObjectItem(extra, "pin")->valuestring); if (ok) { unlocked = 1; flags_now(); gen++; } return ok; }
+void xt_pin_clear(void) { if (!extra) return; cJSON_DeleteItemFromObject(extra, "pin"); pthread_mutex_lock(&mu); save_locked(); pthread_mutex_unlock(&mu); unlocked = 0; flags_now(); gen++; }
+void xt_lock_again(void) { unlocked = 0; flags_now(); gen++; }
+static const XtCat *cat_by_id(int kind, const char *id) { if (!S) return NULL; for (int i = 0; i < S->ncats[kind]; i++) if (!strcmp(S->cats[kind][i].id, id)) return &S->cats[kind][i]; return NULL; }
 int xt_cat_adult(int kind, const char *id) { const XtCat *c = cat_by_id(kind, id); return c && c->adult; }
 int xt_cat_locked(int kind, const char *id) { return xt_cat_adult(kind, id) && !unlocked; } /* (no code set: they stay shut; Settings › Live TV sets one) */
-static int cat_shown(int kind, const char *id) { return !xt_cat_hidden(kind, id); }
-static int cat_open(int kind, const char *id) { return cat_shown(kind, id) && !xt_cat_locked(kind, id); }
-int xt_ncat(int kind) { int n = 0; for (int i = 0; i < ncats[kind]; i++) if (cat_shown(kind, cats[kind][i].id)) n++; return n; }
-const XtCat *xt_cat(int kind, int i) { for (int q = 0; q < ncats[kind]; q++) if (cat_shown(kind, cats[kind][q].id) && i-- == 0) return &cats[kind][q]; return NULL; }
-int xt_count(int kind) { int n = 0; for (int i = 0; i < ncats[kind]; i++) if (cat_open(kind, cats[kind][i].id)) n += cats[kind][i].n; return n; }
-int xt_nch(void) { return nchs; }
-int xt_ncat_all(int kind) { return kind >= 0 && kind < 3 ? ncats[kind] : 0; }
-const XtCat *xt_cat_all(int kind, int i) { return kind >= 0 && kind < 3 && i >= 0 && i < ncats[kind] ? &cats[kind][i] : NULL; }
-const XtCh *xt_ch(int i) { return i >= 0 && i < nchs ? &chs[i] : NULL; }
-int xt_ch_by_sid(int sid) { for (int i = 0; i < nchs; i++) if (chs[i].sid == sid) return i; return -1; }
-int xt_ch_by_num(int num) { for (int i = 0; i < nchs; i++) if (chs[i].num == num && cat_open(XT_LIVE, chs[i].cat)) return i; return -1; }
-static int sid_list(const char *what, int *out, int max) { const cJSON *l = xnode(what), *e; int n = 0; cJSON_ArrayForEach(e, l) { if (n >= max) break; int i = xt_ch_by_sid((int)e->valuedouble); if (i >= 0 && cat_open(XT_LIVE, chs[i].cat)) out[n++] = i; } return n; }
+int xt_ncat(int kind) { return S && kind >= 0 && kind < 3 ? S->nshown[kind] : 0; }
+const XtCat *xt_cat(int kind, int i) { return S && kind >= 0 && kind < 3 && i >= 0 && i < S->nshown[kind] ? &S->cats[kind][S->shown[kind][i]] : NULL; }
+int xt_count(int kind) { if (!S || kind < 0 || kind > 2) return 0; int n = 0; for (int i = 0; i < S->ncats[kind]; i++) { const XtCat *c = &S->cats[kind][i]; if (c->shut) continue; if (c->n < 0) return -1; n += c->n; } return n; }
+int xt_nch(void) { return S ? S->nchs : 0; }
+int xt_ncat_all(int kind) { return S && kind >= 0 && kind < 3 ? S->ncats[kind] : 0; }
+const XtCat *xt_cat_all(int kind, int i) { return S && kind >= 0 && kind < 3 && i >= 0 && i < S->ncats[kind] ? &S->cats[kind][i] : NULL; }
+static const XtCh NOCH = { 0, 0, -1, "", "", "", "" };
+const XtCh *xt_ch(int i) { return S && i >= 0 && i < S->nchs ? &S->chs[i] : &NOCH; } /* (never NULL: a list made before new lists came in) */
+static int ch_open(const XtCh *c) { return c->ci < 0 || !S->cats[XT_LIVE][c->ci].shut; }
+int xt_ch_by_sid(int sid) { if (!S || sid <= 0) return -1; unsigned h = ((unsigned)sid * 2654435761u) & S->sidMask; while (S->sidH[h]) { int i = S->sidH[h] - 1; if (S->chs[i].sid == sid) return i; h = (h + 1) & S->sidMask; } return -1; }
+int xt_ch_by_num(int num) { if (!S) return -1; for (int i = 0; i < S->nchs; i++) if (S->chs[i].num == num && ch_open(&S->chs[i])) return i; return -1; }
+static int sid_list(const char *what, int *out, int max) { if (!S) return 0; const cJSON *l = xnode(what), *e; int n = 0; cJSON_ArrayForEach(e, l) { if (n >= max) break; int i = xt_ch_by_sid((int)e->valuedouble); if (i >= 0 && ch_open(&S->chs[i])) out[n++] = i; } return n; }
 int xt_ch_in_cat(const char *cat, int *out, int max) {
-  if (!strcmp(cat, "__fav")) return sid_list("fav", out, max); if (!strcmp(cat, "__rec")) return sid_list("recent", out, max);
-  int n = 0; for (int i = 0; i < nchs && n < max; i++) if ((!*cat || !strcmp(chs[i].cat, cat)) && cat_open(XT_LIVE, chs[i].cat)) out[n++] = i; return n; }
+  if (!S) return 0; if (!strcmp(cat, "__fav")) return sid_list("fav", out, max); if (!strcmp(cat, "__rec")) return sid_list("recent", out, max);
+  int n = 0; if (!*cat) { for (int i = 0; i < S->nchs && n < max; i++) if (ch_open(&S->chs[i])) out[n++] = i; return n; }
+  for (int c = 0; c < S->ncats[XT_LIVE]; c++) if (!strcmp(S->cats[XT_LIVE][c].id, cat)) { if (S->cats[XT_LIVE][c].shut) return 0; for (int k = S->catAt[c]; k < S->catAt[c + 1] && n < max; k++) out[n++] = S->byCat[k]; return n; }
+  return 0; }
 void xt_ch_item(const XtCh *c, Item *it) { memset(it, 0, sizeof *it); snprintf(it->id, sizeof it->id, "xtl:%d", c->sid); snprintf(it->type, sizeof it->type, "tv"); snprintf(it->name, sizeof it->name, "%s", c->name); snprintf(it->logo, sizeof it->logo, "%s", c->icon); snprintf(it->poster, sizeof it->poster, "%s", c->icon); it->shape = 2; }
 void xt_ch_livech(const XtCh *c, LiveCh *lc) { memset(lc, 0, sizeof *lc); snprintf(lc->id, sizeof lc->id, "xtl:%d", c->sid); snprintf(lc->type, sizeof lc->type, "tv"); snprintf(lc->name, sizeof lc->name, "%s", c->name); snprintf(lc->logo, sizeof lc->logo, "%s", c->icon); snprintf(lc->poster, sizeof lc->poster, "%s", c->icon); }
 int xt_sid_of(const char *id) { return id && !strncmp(id, "xtl:", 4) ? atoi(id + 4) : 0; }
@@ -320,39 +574,13 @@ const struct cJSON *xt_addon_entry(void) {
     cJSON *ex = cJSON_AddArrayToObject(c, "extra"), *s = cJSON_CreateObject(); cJSON_AddStringToObject(s, "name", "search"); cJSON_AddTrueToObject(s, "isRequired"); cJSON_AddItemToArray(ex, s); cJSON_AddItemToArray(cs, c); }
   return e; }
 int xt_board_defs(CatalogDef *out, int max, int kind) {
-  int n = 0; const char *ty = kind == XT_SER ? "series" : "movie"; if (!xt_has()) return 0;
+  int n = 0; const char *ty = kind == XT_SER ? "series" : "movie"; if (!xt_has() || !S) return 0;
   #define DEF(T_, ID_) do { CatalogDef *d = &out[n++]; memset(d, 0, sizeof *d); snprintf(d->title, sizeof d->title, "%s", T_); snprintf(d->type, sizeof d->type, "%s", ty); snprintf(d->path, sizeof d->path, "%s/catalog/%s/%s", base_now(), ty, ID_); d->skip = 1; snprintf(d->key, sizeof d->key, "xt%s", ID_); snprintf(d->url, sizeof d->url, "%s.json", d->path); } while (0)
-  if (n < max) { char id[24]; snprintf(id, sizeof id, "xtc_%d_all", kind); DEF(T(kind == XT_SER ? "Recently added series" : "Recently added films"), id); }
-  for (int i = 0; i < ncats[kind] && n < max; i++) { const XtCat *c = &cats[kind][i]; if (!c->n || !cat_open(kind, c->id)) continue; char id[40]; snprintf(id, sizeof id, "xtc_%d_%s", kind, c->id); DEF(c->name, id); }
+  if (n < max && IX[kind == XT_SER] && IX[kind == XT_SER]->nrecent) { char id[24]; snprintf(id, sizeof id, "xtc_%d_all", kind); DEF(T(kind == XT_SER ? "Recently added series" : "Recently added films"), id); }
+  for (int i = 0; i < S->ncats[kind] && n < max; i++) { const XtCat *c = &S->cats[kind][i]; if (!c->n || c->shut) continue; char id[40]; snprintf(id, sizeof id, "xtc_%d_%s", kind, c->id); DEF(c->name, id); } /* (n -1: not counted yet, it shows) */
   #undef DEF
   fprintf(stderr, "[xtream] the %s page: %d rows\n", kind == XT_SER ? "series" : "films", n); return n; }
 
-static void urldec(const char *in, char *out, size_t cap) { size_t o = 0; for (const char *p = in; *p && o + 1 < cap; p++) { if (*p == '%' && isxdigit((unsigned char)p[1]) && isxdigit((unsigned char)p[2])) { char h[3] = { p[1], p[2], 0 }; out[o++] = (char)strtol(h, NULL, 16); p += 2; } else out[o++] = *p == '+' ? ' ' : *p; } out[o] = 0; }
-static void lower(const char *in, char *out, size_t cap) { size_t i = 0; for (; in[i] && i + 1 < cap; i++) out[i] = (char)tolower((unsigned char)in[i]); out[i] = 0; }
-static cJSON *meta_of_vod(const XtVod *x, int series) {
-  cJSON *m = cJSON_CreateObject(); char id[32]; snprintf(id, sizeof id, "%s%d", series ? "xts:" : "xtv:", x->id); cJSON_AddStringToObject(m, "id", id); cJSON_AddStringToObject(m, "type", series ? "series" : "movie");
-  cJSON_AddStringToObject(m, "name", x->name); if (x->icon[0]) cJSON_AddStringToObject(m, "poster", x->icon); cJSON_AddStringToObject(m, "posterShape", "poster");
-  if (x->year[0]) cJSON_AddStringToObject(m, "releaseInfo", x->year); if (x->rating[0] && atof(x->rating) > 0) cJSON_AddStringToObject(m, "imdbRating", x->rating); return m; }
-static cJSON *meta_of_ch(const XtCh *c) { cJSON *m = cJSON_CreateObject(); char id[32]; snprintf(id, sizeof id, "xtl:%d", c->sid); cJSON_AddStringToObject(m, "id", id); cJSON_AddStringToObject(m, "type", "tv"); cJSON_AddStringToObject(m, "name", c->name); if (c->icon[0]) { cJSON_AddStringToObject(m, "poster", c->icon); cJSON_AddStringToObject(m, "logo", c->icon); } cJSON_AddStringToObject(m, "posterShape", "square"); return m; }
-static int by_added(const void *a, const void *b) { long x = (*(const XtVod *const *)a)->added, y = (*(const XtVod *const *)b)->added; return x < y ? 1 : x > y ? -1 : 0; }
-static void answer_catalog(Job *j, const char *type, const char *cid, const char *extraStr) {
-  char search[200] = "", q[200] = ""; int skip = 0;
-  if (extraStr && *extraStr) { char ex[400]; snprintf(ex, sizeof ex, "%s", extraStr); for (char *t = strtok(ex, "&"); t; t = strtok(NULL, "&")) { char *eq = strchr(t, '='); if (!eq) continue; *eq = 0; if (!strcmp(t, "search")) urldec(eq + 1, search, sizeof search); else if (!strcmp(t, "skip")) skip = atoi(eq + 1); } }
-  lower(search, q, sizeof q);
-  cJSON *o = cJSON_CreateObject(), *metas = cJSON_AddArrayToObject(o, "metas"); cJSON_AddNumberToObject(o, "cacheMaxAge", 1800);
-  int kind = -1; char cat[32] = "";
-  if (!strncmp(cid, "xtq_", 4)) kind = atoi(cid + 4); else if (!strncmp(cid, "xtc_", 4)) { kind = atoi(cid + 4); const char *u = strchr(cid + 4, '_'); if (u) snprintf(cat, sizeof cat, "%s", u + 1); }
-  if (kind < 0 || kind > 2) { job_answer(j, 404, o); return; }
-  if (!strcmp(cat, "all")) cat[0] = 0;
-  int got = 0, seen = 0;
-  if (kind == XT_LIVE) { for (int i = 0; i < nchs && got < 100; i++) { const XtCh *c = &chs[i]; if (!cat_open(XT_LIVE, c->cat) || (*cat && strcmp(c->cat, cat))) continue; if (*q) { char l[128]; lower(c->name, l, sizeof l); if (!strstr(l, q)) continue; } if (seen++ < skip) continue; cJSON_AddItemToArray(metas, meta_of_ch(c)); got++; } }
-  else { int v = kind == XT_SER; XtVod **ord = malloc(sizeof *ord * (size_t)(nvods[v] ? nvods[v] : 1)); int n = 0; if (!ord) { job_answer(j, 500, o); return; }
-    for (int i = 0; i < nvods[v]; i++) { const XtVod *x = &vods[v][i]; if (!cat_open(kind, x->cat) || (*cat && strcmp(x->cat, cat))) continue; if (*q) { char l[160]; lower(x->name, l, sizeof l); if (!strstr(l, q)) continue; } ord[n++] = (XtVod *)x; }
-    if (!*cat && !*q) qsort(ord, (size_t)n, sizeof *ord, by_added); /* (all of them: the newest first) */
-    for (int i = skip; i < n && got < 100; i++, got++) cJSON_AddItemToArray(metas, meta_of_vod(ord[i], v)); free(ord); }
-  fprintf(stderr, "[xtream] a %s list answered: %d titles\n", kind == XT_LIVE ? "channel" : kind == XT_SER ? "series" : "film", got); (void)type; job_answer(j, 200, o); }
-
-/* a title's page: the server's facts, the story in Arabic from TMDB when the server names TMDB's id */
 typedef struct { Job *j; cJSON *meta; int series; } MetaCtx;
 static void on_tmdb_story(int st, const unsigned char *b, size_t len, void *ud) {
   (void)len; MetaCtx *c = ud; cJSON *t = st == 200 ? net_json(b) : NULL; const char *ov = js_str(t, "overview", ""), *nm = js_str(t, c->series ? "name" : "title", "");
@@ -363,18 +591,18 @@ static void meta_done(Job *j, cJSON *meta, const char *tmdb, int series) {
     if (c) { c->j = j; c->meta = meta; c->series = series; if (tmdb_request(p, on_tmdb_story, c)) return; free(c); } }
   cJSON *o = cJSON_CreateObject(); cJSON_AddItemToObject(o, "meta", meta); cJSON_AddNumberToObject(o, "cacheMaxAge", 3600); job_answer(j, 200, o); }
 static void add_list(cJSON *m, const char *key, const char *csv) { if (!csv || !*csv) return; cJSON *a = cJSON_AddArrayToObject(m, key); char t[600]; snprintf(t, sizeof t, "%s", csv); for (char *p = strtok(t, ","); p; p = strtok(NULL, ",")) { while (*p == ' ') p++; size_t n = strlen(p); while (n && p[n - 1] == ' ') p[--n] = 0; if (*p) cJSON_AddItemToArray(a, cJSON_CreateString(p)); } }
-static const XtVod *vod_find(int v, int id) { for (int i = 0; i < nvods[v]; i++) if (vods[v][i].id == id) return &vods[v][i]; return NULL; }
 typedef struct { Job *j; int id, series; char want[64]; int stream; } InfoCtx;
 #define NSI 6
 static struct { int sid; cJSON *j; } seriesInfo[NSI]; static int siNext;
 static cJSON *si_get(int sid) { for (int i = 0; i < NSI; i++) if (seriesInfo[i].sid == sid && seriesInfo[i].j) return seriesInfo[i].j; return NULL; }
 static void si_put(int sid, cJSON *j) { for (int i = 0; i < NSI; i++) if (seriesInfo[i].sid == sid) { cJSON_Delete(seriesInfo[i].j); seriesInfo[i].j = j; return; } cJSON_Delete(seriesInfo[siNext].j); seriesInfo[siNext].sid = sid; seriesInfo[siNext].j = j; siNext = (siNext + 1) % NSI; }
 static void series_streams(Job *j, int sid, int season, int ep);
+static void movie_stream(Job *j, int vid, const char *ext);
 static void meta_series(Job *j, int sid, const cJSON *r) {
-  char b[64]; const cJSON *in = js_obj(r, "info"); const XtVod *x = vod_find(1, sid);
+  char b[64]; const cJSON *in = js_obj(r, "info"); 
   cJSON *m = cJSON_CreateObject(); char id[32]; snprintf(id, sizeof id, "xts:%d", sid); cJSON_AddStringToObject(m, "id", id); cJSON_AddStringToObject(m, "type", "series");
-  const char *nm = jstr(in, "name", b, sizeof b); cJSON_AddStringToObject(m, "name", *nm ? nm : x ? x->name : "");
-  { const char *c = jstr(in, "cover", b, sizeof b); if (!*c && x) c = x->icon; if (*c) cJSON_AddStringToObject(m, "poster", c); }
+  const char *nm = jstr(in, "name", b, sizeof b); cJSON_AddStringToObject(m, "name", nm);
+  { const char *c = jstr(in, "cover", b, sizeof b); if (*c) cJSON_AddStringToObject(m, "poster", c); }
   { const cJSON *bp = cJSON_GetObjectItem(in, "backdrop_path"); const char *bg = cJSON_IsArray(bp) && cJSON_GetArraySize(bp) && cJSON_IsString(cJSON_GetArrayItem(bp, 0)) ? cJSON_GetArrayItem(bp, 0)->valuestring : cJSON_IsString(bp) ? bp->valuestring : ""; if (bg && *bg) cJSON_AddStringToObject(m, "background", bg); }
   { const char *p = jstr(in, "plot", b, sizeof b); if (*p) cJSON_AddStringToObject(m, "description", p); }
   { const char *d = jstr(in, "releaseDate", b, sizeof b); if (strlen(d) >= 4) { char y[8]; snprintf(y, sizeof y, "%.4s", d); cJSON_AddStringToObject(m, "releaseInfo", y); } }
@@ -388,13 +616,13 @@ static void meta_series(Job *j, int sid, const cJSON *r) {
   char tm[32]; snprintf(tm, sizeof tm, "%s", jstr(in, "tmdb", b, sizeof b)); if (!*tm) snprintf(tm, sizeof tm, "%s", jstr(in, "tmdb_id", b, sizeof b));
   meta_done(j, m, tm, 1); }
 static void meta_movie(Job *j, int vid, const cJSON *r) {
-  char b[64]; const cJSON *in = js_obj(r, "info"), *md = js_obj(r, "movie_data"); const XtVod *x = vod_find(0, vid);
+  char b[64]; const cJSON *in = js_obj(r, "info"), *md = js_obj(r, "movie_data"); 
   cJSON *m = cJSON_CreateObject(); char id[32]; snprintf(id, sizeof id, "xtv:%d", vid); cJSON_AddStringToObject(m, "id", id); cJSON_AddStringToObject(m, "type", "movie");
-  const char *nm = jstr(md, "name", b, sizeof b); if (!*nm) nm = jstr(in, "name", b, sizeof b); cJSON_AddStringToObject(m, "name", *nm ? nm : x ? x->name : "");
-  { const char *c = jstr(in, "cover_big", b, sizeof b); if (!*c) c = jstr(in, "movie_image", b, sizeof b); if (!*c && x) c = x->icon; if (*c) cJSON_AddStringToObject(m, "poster", c); }
+  const char *nm = jstr(md, "name", b, sizeof b); if (!*nm) nm = jstr(in, "name", b, sizeof b); cJSON_AddStringToObject(m, "name", nm);
+  { const char *c = jstr(in, "cover_big", b, sizeof b); if (!*c) c = jstr(in, "movie_image", b, sizeof b); if (*c) cJSON_AddStringToObject(m, "poster", c); }
   { const cJSON *bp = cJSON_GetObjectItem(in, "backdrop_path"); const char *bg = cJSON_IsArray(bp) && cJSON_GetArraySize(bp) && cJSON_IsString(cJSON_GetArrayItem(bp, 0)) ? cJSON_GetArrayItem(bp, 0)->valuestring : cJSON_IsString(bp) ? bp->valuestring : ""; if (bg && *bg) cJSON_AddStringToObject(m, "background", bg); }
   { const char *p = jstr(in, "plot", b, sizeof b); if (!*p) p = jstr(in, "description", b, sizeof b); if (*p) cJSON_AddStringToObject(m, "description", p); }
-  { const char *d = jstr(in, "releasedate", b, sizeof b); if (strlen(d) >= 4) { char y[8]; snprintf(y, sizeof y, "%.4s", d); cJSON_AddStringToObject(m, "releaseInfo", y); } else if (x && x->year[0]) cJSON_AddStringToObject(m, "releaseInfo", x->year); }
+  { const char *d = jstr(in, "releasedate", b, sizeof b); if (strlen(d) >= 4) { char y[8]; snprintf(y, sizeof y, "%.4s", d); cJSON_AddStringToObject(m, "releaseInfo", y); } }
   { long s = jnum(in, "duration_secs"); if (s > 0) { char rt[24]; snprintf(rt, sizeof rt, "%ld min", (s + 59) / 60); cJSON_AddStringToObject(m, "runtime", rt); } }
   { const char *rt = jstr(in, "rating", b, sizeof b); if (*rt && atof(rt) > 0) cJSON_AddStringToObject(m, "imdbRating", rt); }
   add_list(m, "genres", jstr(in, "genre", b, sizeof b)); add_list(m, "cast", jstr(in, "cast", b, sizeof b)); add_list(m, "director", jstr(in, "director", b, sizeof b));
@@ -404,6 +632,7 @@ static void on_info(int st, const unsigned char *b, size_t len, void *ud) {
   if (!r || !cJSON_IsObject(r)) { if (r) net_json_free(r); job_answer(c->j, 404, NULL); free(c); return; }
   if (c->series) { cJSON *keep = cJSON_Duplicate(r, 1); si_put(c->id, keep);
     if (c->stream) { int s = 0, e = 0; sscanf(c->want, "%d:%d", &s, &e); series_streams(c->j, c->id, s, e); } else meta_series(c->j, c->id, r); }
+  else if (c->stream) { char b[32]; const char *ext = jstr(js_obj(r, "movie_data"), "container_extension", b, sizeof b); char e2[8]; snprintf(e2, sizeof e2, "%s", *ext ? ext : "mp4"); movie_stream(c->j, c->id, e2); }
   else meta_movie(c->j, c->id, r);
   net_json_free(r); free(c); }
 static void ask_info(Job *j, int id, int series, const char *want, int stream) {
@@ -411,6 +640,8 @@ static void ask_info(Job *j, int id, int series, const char *want, int stream) {
   if (!api_url(&acc[active], series ? "get_series_info" : "get_vod_info", more, url, sizeof url)) { job_answer(j, 404, NULL); return; }
   InfoCtx *c = calloc(1, sizeof *c); if (!c) { job_answer(j, 500, NULL); return; } c->j = j; c->id = id; c->series = series; c->stream = stream; snprintf(c->want, sizeof c->want, "%s", want ? want : "");
   if (!net_get_timeout(url, 30000, on_info, c)) { free(c); job_answer(j, 502, NULL); } }
+static cJSON *stream_obj(const char *url, const char *title);
+static void movie_stream(Job *j, int vid, const char *ext) { char url[1400]; cJSON *o = cJSON_CreateObject(), *a = cJSON_AddArrayToObject(o, "streams"); media_url("movie", vid, ext, url, sizeof url); cJSON_AddItemToArray(a, stream_obj(url, T("Live TV"))); job_answer(j, 200, o); }
 static cJSON *stream_obj(const char *url, const char *title) { cJSON *s = cJSON_CreateObject(); cJSON_AddStringToObject(s, "url", url); cJSON_AddStringToObject(s, "name", "OUSWISFLIX"); cJSON_AddStringToObject(s, "title", title); cJSON *bh = cJSON_AddObjectToObject(s, "behaviorHints"); cJSON_AddTrueToObject(bh, "notWebReady"); cJSON_AddStringToObject(bh, "bingeGroup", "ouswisflix-xtream"); return s; }
 static void series_streams(Job *j, int sid, int season, int ep) {
   const cJSON *r = si_get(sid); if (!r) { char w[32]; snprintf(w, sizeof w, "%d:%d", season, ep); ask_info(j, sid, 1, w, 1); return; }
@@ -421,7 +652,7 @@ static void series_streams(Job *j, int sid, int season, int ep) {
 static void answer_stream(Job *j, const char *id) {
   cJSON *o = cJSON_CreateObject(), *a = cJSON_AddArrayToObject(o, "streams"); char url[1400];
   if (!strncmp(id, "xtl:", 4)) { int sid = atoi(id + 4); media_url("live", sid, "ts", url, sizeof url); cJSON_AddItemToArray(a, stream_obj(url, T("Live TV"))); media_url("live", sid, "m3u8", url, sizeof url); cJSON_AddItemToArray(a, stream_obj(url, "HLS")); job_answer(j, 200, o); return; }
-  if (!strncmp(id, "xtv:", 4)) { int vid = atoi(id + 4); const XtVod *x = vod_find(0, vid); media_url("movie", vid, x && x->ext[0] ? x->ext : "mp4", url, sizeof url); cJSON_AddItemToArray(a, stream_obj(url, T("Live TV"))); job_answer(j, 200, o); return; }
+  if (!strncmp(id, "xtv:", 4)) { int vid = atoi(id + 4); char e[8]; cJSON_Delete(o); if (ext_get(vid, e, sizeof e)) movie_stream(j, vid, e); else ask_info(j, vid, 0, NULL, 1); return; } /* (its file's extension: from its list, else from its page on the server) */
   if (!strncmp(id, "xts:", 4)) { int sid = 0, s = 0, e = 0; if (sscanf(id + 4, "%d:%d:%d", &sid, &s, &e) == 3) { cJSON_Delete(o); series_streams(j, sid, s, e); return; } }
   job_answer(j, 200, o); }
 unsigned xt_addon_get(const char *url, NetCb cb, void *ud) {
@@ -432,9 +663,9 @@ unsigned xt_addon_get(const char *url, NetCb cb, void *ud) {
   char *parts[5] = { 0 }; int np = 0; for (char *t = strtok(path, "/"); t && np < 5; t = strtok(NULL, "/")) parts[np++] = t;
   char a1[400] = "", a2[400] = "", a3[600] = ""; if (np > 1) urldec(parts[1], a1, sizeof a1); if (np > 2) urldec(parts[2], a2, sizeof a2); if (np > 3) snprintf(a3, sizeof a3, "%s", parts[3]);
   if (np == 1 && !strcmp(parts[0], "manifest")) { const cJSON *e = xt_addon_entry(); job_answer(j, e ? 200 : 404, e ? cJSON_Duplicate(cJSON_GetObjectItem(e, "manifest"), 1) : NULL); return j->id; }
-  if (np >= 3 && !strcmp(parts[0], "catalog")) { answer_catalog(j, a1, a2, a3); return j->id; }
+  if (np >= 3 && !strcmp(parts[0], "catalog")) { (void)a1; xt_want(); task_add(j, a2, a3); return j->id; } /* (a worker makes it: never on the drawing thread) */
   if (np >= 3 && !strcmp(parts[0], "meta")) { if (!strncmp(a2, "xtv:", 4)) ask_info(j, atoi(a2 + 4), 0, NULL, 0); else if (!strncmp(a2, "xts:", 4)) { int sid = atoi(a2 + 4); const cJSON *r = si_get(sid); if (r) meta_series(j, sid, r); else ask_info(j, sid, 1, NULL, 0); }
-    else if (!strncmp(a2, "xtl:", 4)) { int i = xt_ch_by_sid(atoi(a2 + 4)); cJSON *o = cJSON_CreateObject(); if (i >= 0) cJSON_AddItemToObject(o, "meta", meta_of_ch(&chs[i])); job_answer(j, i >= 0 ? 200 : 404, o); } else job_answer(j, 404, NULL); return j->id; }
+    else if (!strncmp(a2, "xtl:", 4)) { int i = xt_ch_by_sid(atoi(a2 + 4)); cJSON *o = cJSON_CreateObject(); if (i >= 0) cJSON_AddItemToObject(o, "meta", meta_of_ch(&S->chs[i])); job_answer(j, i >= 0 ? 200 : 404, o); } else job_answer(j, 404, NULL); return j->id; }
   if (np >= 3 && !strcmp(parts[0], "stream")) { fprintf(stderr, "[xtream] streams asked for %s\n", a2); answer_stream(j, a2); return j->id; }
   if (np >= 1 && !strcmp(parts[0], "subtitles")) { cJSON *o = cJSON_CreateObject(); cJSON_AddArrayToObject(o, "subtitles"); job_answer(j, 200, o); return j->id; }
   job_answer(j, 404, NULL); return j->id; }

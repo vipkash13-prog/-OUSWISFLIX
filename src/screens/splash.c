@@ -45,6 +45,7 @@ void splash_tick(float dt) {
 /* OUSWISFLIX: the brand picture on the page, its red glows behind */
 void splash_draw(void) {
   if (!on) return;
+  { static int said; if (!said) { said = 1; fprintf(stderr, "[start] the splash shows\n"); } } /* (the emulator test checks it comes at once) */
   float lv = gone ? ease_apply(EASE_CSS_EASE, timer_x(&out)) : 0, a = 1 - lv; gfx_opacity_push(a);
   float t = (float)(app_now() - t0), cx = SB_W / 2, cy = SB_H / 2 - 40, R = 118;
   gfx_rect(0, 0, SB_W, SB_H, PAGE);

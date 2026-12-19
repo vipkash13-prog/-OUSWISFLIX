@@ -336,5 +336,6 @@
  "Code": "الرقم السري",
  "The code must be 4 to 8 digits.": "الرقم السري يجب أن يكون من ٤ إلى ٨ أرقام.",
  "{n} channels • {c} categories": "{n} قناة • {c} فئة",
- "{n} films • updated today": "{n} فيلم • محدّثة اليوم"
+ "{n} films • updated today": "{n} فيلم • محدّثة اليوم",
+ "{n} categories": "{n} فئة"
 }

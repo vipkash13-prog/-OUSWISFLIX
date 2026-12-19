@@ -266,9 +266,35 @@ lwalk() { # tag
   key BACK 2; key BACK 2; key BACK 3; shot "$t-99-live-hub-recent"
   key DPAD_LEFT 1.5; key DPAD_CENTER 15; shot "$t-100-live-films"   # Films: a row per category
   key DPAD_DOWN 2; key DPAD_CENTER 10; shot "$t-101-live-film-page"
+  # opened again on Live TV (the account's lists from the TV's copy now), then Series: a row per category
+  adb shell am force-stop "$PKG"; local env2="SB_SKIP_LOGIN=1;SB_OPEN=live"
+  adb shell "run-as $PKG sh -c 'echo \"$env2\" > files/test.env'" || echo "warning: could not write the test settings"
+  adb shell am start -W -n "$PKG/$ACT" --es env "'$env2'" >/dev/null; sleep 25; shot "$t-102-live-hub-again"
+  key DPAD_LEFT 1.5; key DPAD_LEFT 1.5; key DPAD_CENTER 15; shot "$t-103-live-series"
+  key DPAD_DOWN 2; key DPAD_CENTER 10; shot "$t-104-live-series-page"
   key BACK 3; key BACK 3
+  adb logcat -d | grep -q "\[xtream\] a film list answered" || { echo "error: $t: no film list was answered"; fail=1; }
+  adb logcat -d | grep -q "\[xtream\] a series list answered" || { echo "error: $t: no series list was answered"; fail=1; }
+  if adb logcat -d | grep "\[xtream\] the screen stopped"; then echo "error: $t: the screen froze (above) with an account as big as the owner's"; fail=1; fi
   echo "---- $t: Live TV's log ----"; adb logcat -d | grep -E "\[(xtream|xlive|live|board|home|player)\]" | tail -60
   if alive; then echo "$t: the app is running after Live TV"; else echo "error: $t: the app is not running after Live TV"; fail=1; fi
+}
+# the app opened again with the big account on the TV: the splash at once, nothing read from the account as it opens
+lstart() { # tag
+  local t="$1"
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "run-as $PKG sh -c 'echo SB_SKIP_LOGIN=1 > files/test.env'" || echo "warning: could not write the test settings"
+  local tt; tt=$(adb shell am start -W -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1" | tr -d '\r' | awk -F': ' '/TotalTime/ {print $2}'); echo "$t: the app opened in ${tt:-?} ms (its first frame)"
+  sleep 1.2; shot "$t-105-reopen-splash"; sleep 2.8
+  adb logcat -d | grep -q "\[start\] the splash shows" || { echo "error: $t: no splash within 4 s of opening the app"; fail=1; }
+  [ -n "$tt" ] && [ "$tt" -gt 5000 ] && { echo "error: $t: the app took over 5 s to its first frame"; fail=1; }
+  adb logcat -d | grep -q "\[xtream\] 1 account on this TV, one in use; nothing read from it as the app opens" || { echo "error: $t: the Xtream account is not on the TV after a restart"; fail=1; }
+  sleep 20; shot "$t-106-reopen-home"
+  local rd ch; rd=$(adb logcat -d | grep -n "\[start\] ready in" | head -1 | cut -d: -f1); ch=$(adb logcat -d | grep -n "\[xtream\] [0-9]* channels in" | head -1 | cut -d: -f1)
+  adb logcat -d | grep -E "\[start\] (the splash|ready)|\[xtream\]" | head -8
+  [ -z "$rd" ] && { echo "error: $t: the app was not ready 24 s after opening"; fail=1; }
+  [ -n "$ch" ] && [ -n "$rd" ] && [ "$ch" -lt "$rd" ] && { echo "error: $t: the account's lists were read before Home was ready"; fail=1; }
+  if alive; then echo "$t: the app is running after opening again"; else echo "error: $t: the app is not running after opening again"; fail=1; fi
 }
 
 adb wait-for-device
@@ -285,6 +311,6 @@ adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_S
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar
+start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar
 
 exit $fail

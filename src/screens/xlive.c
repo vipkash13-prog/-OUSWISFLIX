@@ -172,8 +172,9 @@ static void draw_card(int i, float x, float y, float w, float h, int focused, fl
   float ib = 96, ix = rtl() ? x + w - 44 - ib : x + 44, iy = y + 44; gfx_rrect(ix, iy, ib, ib, 24, WHITE_A(38)); icon_draw(IC[i], ix + 20, iy + 20, ib - 40, WHITE_A(255));
   if (i == 0) live_tag(rtl() ? x + 46 : x + w - 46 - 70, y + 50);
   static const char *const TT[3] = { "Channels", "Films", "Series" }; const char *title = T(TT[i]);
-  char sub[120], n1[32], n2[32]; numx(xt_count(i == 0 ? XT_LIVE : i == 1 ? XT_VOD : XT_SER), n1, sizeof n1);
+  char sub[120], n1[32], n2[32]; int cnt = xt_count(i == 0 ? XT_LIVE : i == 1 ? XT_VOD : XT_SER); numx(cnt, n1, sizeof n1);
   if (i == 0) { numx(xt_ncat(XT_LIVE), n2, sizeof n2); snprintf(sub, sizeof sub, "%s", T2("{n} channels \xe2\x80\xa2 {c} categories", "n", n1, "c", n2)); }
+  else if (cnt < 0) { numx(xt_ncat(i == 1 ? XT_VOD : XT_SER), n2, sizeof n2); snprintf(sub, sizeof sub, "%s", T1("{n} categories", "n", n2)); } /* (the full list still on its way: counted once it is on the TV) */
   else if (i == 1) snprintf(sub, sizeof sub, "%s", T1("{n} films \xe2\x80\xa2 updated today", "n", n1)); else snprintf(sub, sizeof sub, "%s", T1("{n} series", "n", n1));
   float tx = rtl() ? x + w - 46 : x + 46; int al = rtl() ? ALIGN_RIGHT : ALIGN_LEFT;
   text_draw(title, tx, y + h - 168, 66, 800, WHITE_A(255), -0.5f, w - 92, al);
@@ -218,8 +219,8 @@ static void draw_hub(void) {
     gfx_rrect(x, yy, cw, ch, 18, f ? RGB(255, 255, 255) : RGB(28, 28, 36)); gfx_ring(x, yy, cw, ch, 18, 1.5f, WHITE_A(f ? 0 : 22));
     float ls = 84, lx = rtl() ? x + cw - 22 - ls : x + 22; logo_box(c, lx, yy + 22, ls, 16, 1);
     float tx2 = rtl() ? lx - 18 : lx + ls + 18, tw = cw - ls - 62; int ta = rtl() ? ALIGN_RIGHT : ALIGN_LEFT; uint32_t fg = f ? RGB(20, 20, 20) : WHITE_A(255), sg = f ? RGB(90, 90, 90) : WHITE_A(150);
-    text_draw(c->name, tx2, yy + 26, 26, 700, fg, 0, tw, ta); float pr = 0; const XtProg *p = xt_now(c->sid, &pr); text_draw(p ? p->title : "", tx2, yy + 60, 21, 500, sg, 0, tw, ta);
-    float bx = rtl() ? tx2 - tw : tx2; gfx_rrect(bx, yy + 98, tw, 5, 2.5f, f ? RGBA(0, 0, 0, 40) : WHITE_A(40)); if (pr > 0) gfx_rrect(rtl() ? bx + tw * (1 - pr) : bx, yy + 98, tw * pr, 5, 2.5f, f ? RGB(229, 9, 20) : WHITE_A(230)); } }
+    text_draw_wrapped(c->name, tx2, yy + 12, tw, 2, 23, 700, fg, 0, ta, 28); float pr = 0; const XtProg *p = xt_now(c->sid, &pr); text_draw(p ? p->title : "", tx2, yy + 70, 19, 500, sg, 0, tw, ta); /* (a long name on two lines: "8K: beIN SPORTS 1" whole) */
+    float bx = rtl() ? tx2 - tw : tx2; gfx_rrect(bx, yy + 104, tw, 5, 2.5f, f ? RGBA(0, 0, 0, 40) : WHITE_A(40)); if (pr > 0) gfx_rrect(rtl() ? bx + tw * (1 - pr) : bx, yy + 104, tw * pr, 5, 2.5f, f ? RGB(229, 9, 20) : WHITE_A(230)); } }
 
 static void draw_header(const char *title) {
   float asp = 0; char wm[600]; snprintf(wm, sizeof wm, "file://%s/wordmark.png", plat_asset_dir()); GLuint t = img_get(wm, 360, 70, &asp); float wh = 46, ww = asp > 0 ? wh * asp : 240;
@@ -267,8 +268,16 @@ static void draw_channels(void) {
   gfx_clip_pop();
   /* the focused channel: its picture and what is on, on the far side */
   const XtCh *c = cur_ch(); float pw = 720, ph = 405, px = rtl() ? 72 : SB_W - 72 - pw, py = 140;
-  if (c) { Item it; xt_ch_item(c, &it); if (!app_overlay && !topNav.active && X.mode == M_CH) lpk_want(&it, px, py, pw, ph);
-    lpk_draw(it.id, c->icon, px, py, pw, ph, 26, 1, RGB(20, 60, 30), RGB(14, 40, 22)); gfx_ring(px, py, pw, ph, 26, 2, RGBA(80, 200, 120, 90));
+  if (c) { Item it; xt_ch_item(c, &it);
+    /* its picture only once the remote has rested on it a second (moving down the list, none starts: no load, no
+       black between channels); until then its logo on a calm ground, over the last picture as that one fades */
+    static int dwSid; static double dwAt; if (c->sid != dwSid) { dwSid = c->sid; dwAt = app_now(); }
+    int rested = app_now() - dwAt >= 1.0 && app_idle() >= 0.9;
+    if (rested && !app_overlay && !topNav.active && X.mode == M_CH) lpk_want(&it, px, py, pw, ph);
+    lpk_draw(it.id, "", px, py, pw, ph, 26, 1, RGB(34, 37, 50), RGB(18, 20, 28));
+    { static float la; float want = lpk_state(it.id, NULL, 0) == 2 ? 0 : 1; la += (want - la) * fminf(1, app_dt() * (want > la ? 14 : 5)); /* (the logo leaves as the picture comes in, comes back at once on a move) */
+      if (la > 0.01f) { float ls = 168; gfx_opacity_push(la); logo_box(c, px + (pw - ls) / 2, py + (ph - ls) / 2 - 10, ls, 34, 1); gfx_opacity_pop(); } }
+    gfx_ring(px, py, pw, ph, 26, 2, WHITE_A(46));
     float tgx = rtl() ? px + pw - 26 - 70 : px + 26; live_tag(tgx, py + 24); char q[16] = ""; if (lpk_state(it.id, q, sizeof q) == 2 && q[0]) { float qw = text_width(q, 20, 800, 0) + 22, qx = rtl() ? tgx - 12 - qw : tgx + 82; gfx_rrect(qx, py + 24, qw, 30, 6, BLACK_A(160)); text_draw(q, qx + qw / 2, py + 39 - text_line_height(20) / 2.0f, 20, 800, WHITE_A(255), 0, 0, ALIGN_CENTER); }
     float pr = 0; const XtProg *p = xt_now(c->sid, &pr), *nx = xt_next(c->sid);
     if (p) { float ow = text_width(p->title, 26, 700, 0) + 40; if (ow > pw - 60) ow = pw - 60; float ox = rtl() ? px + pw - 24 - ow : px + 24; gfx_rrect(ox, py + ph - 76, ow, 52, 12, BLACK_A(170)); text_draw(p->title, ox + ow / 2, py + ph - 50 - text_line_height(26) / 2.0f, 26, 700, WHITE_A(255), 0, ow - 30, ALIGN_CENTER); }
@@ -329,7 +338,7 @@ static void tick(float dt) {
   if (X.okPending) { if (!app_ok_down()) { X.okPending = 0; if (cur_ch() && X.mode == M_CH) play_list(X.list, X.nlist, X.chIdx); }
     else if (app_now() - X.okAt > 0.6) { X.okPending = 0; const XtCh *c = cur_ch(); if (c) { int on = !xt_fav(c->sid); xt_fav_set(c->sid, on); sound_play(SND_TOGGLE); fprintf(stderr, "[xlive] favourite %s\n", on ? "on" : "off"); toast(on ? T("Added to favorites") : T("Removed from favorites"), 1800, NULL); } } } }
 void xlive_ok_held(void) { if (!X.okPending) return; X.okPending = 0; const XtCh *c = cur_ch(); if (!c) return; int on = !xt_fav(c->sid); xt_fav_set(c->sid, on); sound_play(SND_TOGGLE); fprintf(stderr, "[xlive] favourite %s\n", on ? "on" : "off"); toast(on ? T("Added to favorites") : T("Removed from favorites"), 1800, NULL); }
-static void enter(const void *p) { (void)p; if (!app_came_back()) { X.mode = M_HUB; X.hubRow = 0; X.hubCol = 0; } X.enterAt = app_now(); X.pinOn = 0; board_home_set_type(""); }
+static void enter(const void *p) { (void)p; xt_watch_frames(); xt_want(); if (!app_came_back()) { X.mode = M_HUB; X.hubRow = 0; X.hubCol = 0; } X.enterAt = app_now(); X.pinOn = 0; board_home_set_type(""); }
 static void leave(void) { X.okPending = 0; X.digits[0] = 0; }
 int xlive_bar_hidden(void) { return SCR == SCR_LIVE && X.mode != M_HUB; }
 /* a channel number typed: it opens 1.6 s after the last digit, over a channel playing full screen too (the page's own tick rests then) */
