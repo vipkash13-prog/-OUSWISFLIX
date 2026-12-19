@@ -325,7 +325,7 @@ int xt_board_defs(CatalogDef *out, int max, int kind) {
   if (n < max) { char id[24]; snprintf(id, sizeof id, "xtc_%d_all", kind); DEF(T(kind == XT_SER ? "Recently added series" : "Recently added films"), id); }
   for (int i = 0; i < ncats[kind] && n < max; i++) { const XtCat *c = &cats[kind][i]; if (!c->n || !cat_open(kind, c->id)) continue; char id[40]; snprintf(id, sizeof id, "xtc_%d_%s", kind, c->id); DEF(c->name, id); }
   #undef DEF
-  return n; }
+  fprintf(stderr, "[xtream] the %s page: %d rows\n", kind == XT_SER ? "series" : "films", n); return n; }
 
 static void urldec(const char *in, char *out, size_t cap) { size_t o = 0; for (const char *p = in; *p && o + 1 < cap; p++) { if (*p == '%' && isxdigit((unsigned char)p[1]) && isxdigit((unsigned char)p[2])) { char h[3] = { p[1], p[2], 0 }; out[o++] = (char)strtol(h, NULL, 16); p += 2; } else out[o++] = *p == '+' ? ' ' : *p; } out[o] = 0; }
 static void lower(const char *in, char *out, size_t cap) { size_t i = 0; for (; in[i] && i + 1 < cap; i++) out[i] = (char)tolower((unsigned char)in[i]); out[i] = 0; }
