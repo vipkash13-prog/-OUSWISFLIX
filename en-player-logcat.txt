@@ -1,0 +1,201 @@
+--------- beginning of main
+12-19 14:30:08.305  7232  7258 D EGL_emulation: app_time_stats: avg=100.69ms min=77.00ms max=123.76ms count=10
+12-19 14:30:08.392   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(11)
+12-19 14:30:08.694  7232  7259 I StremioOrigin: [player] focus: bar
+12-19 14:30:09.057   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(12)
+12-19 14:30:09.319  7232  7258 D EGL_emulation: app_time_stats: avg=58.96ms min=12.54ms max=117.59ms count=16
+12-19 14:30:10.013   362   433 D goldfish-address-space: claimShared: Ask to claim region [0x3fb4c6000 0x3fbcaf000]
+12-19 14:30:10.057   176   176 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-19 14:30:10.058  7640  7641 I Gralloc4: mapper 4.x is not supported
+12-19 14:30:10.072  7640  7641 D HostConnection: createUnique: call
+12-19 14:30:10.075  7640  7641 D HostConnection: HostConnection::get() New Host Connection established 0x7a38ee208b10, tid 7641
+12-19 14:30:10.075  7640  7641 D goldfish-address-space: allocate: Ask for block of size 0x100
+12-19 14:30:10.075  7640  7641 D goldfish-address-space: allocate: ioctl allocate returned offset 0x3f5ffc000 size 0x2000
+12-19 14:30:10.097   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(8)
+12-19 14:30:10.114  7640  7641 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_vulkan_queue_submit_with_commands ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-19 14:30:10.210   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(18)
+12-19 14:30:10.381  7232  7258 D EGL_emulation: app_time_stats: avg=106.22ms min=87.03ms max=139.58ms count=10
+12-19 14:30:10.827   484  7377 D BufferPoolAccessor2.0: bufferpool2 0x77496289b318 : 5(20480 size) total buffers - 1(4096 size) used buffers - 2572/2577 (recycle/alloc) - 11/2576 (fetch/transfer)
+12-19 14:30:10.918   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(26)
+12-19 14:30:11.115   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(16)
+12-19 14:30:11.123  7232  7375 D BufferPoolAccessor2.0: bufferpool2 0x7b141d858c68 : 5(40960 size) total buffers - 1(8192 size) used buffers - 2593/2598 (recycle/alloc) - 17/2596 (fetch/transfer)
+12-19 14:30:11.478  7232  7258 D EGL_emulation: app_time_stats: avg=99.70ms min=69.53ms max=114.23ms count=11
+12-19 14:30:11.911   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(8)
+12-19 14:30:12.230  7232  7356 D BufferPoolAccessor2.0: bufferpool2 0x7b141d883b38 : 5(10485760 size) total buffers - 5(10485760 size) used buffers - 1542/1548 (recycle/alloc) - 11/1544 (fetch/transfer)
+12-19 14:30:12.482  7232  7258 D EGL_emulation: app_time_stats: avg=100.34ms min=78.00ms max=119.80ms count=10
+12-19 14:30:12.516  7232  7259 I StremioOrigin: [frame] pictures: 0 queued, 0 to upload
+12-19 14:30:12.517  7232  7259 I StremioOrigin: [frame] 3300 drawn, 49 fps, 15 MB of pictures, cpu 0.8 ms (pumps 0.1 tick 0.3 draw 0.3 flush 0.2 evict 0.0), swap 4.5 ms, 18 calls 186 quads
+12-19 14:30:12.517  7232  7259 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 19.4 p50 16.7 p95 35.9 worst 59.5 | late 42 (longest run 9) | steps down 0 up 0 | 300 frames
+12-19 14:30:12.517  7232  7259 I StremioOrigin: [frame] gl flushes 0.0 ms per frame; text: lines 0.1 ms, widths 0.0 ms, 12 rasterised, 12 shaped, 3457 lookups (per frame over 300)
+12-19 14:30:12.997   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(23)
+12-19 14:30:13.496  1554  5602 I Dialer  : OmtpVvmCarrierCfgHlpr - OmtpEvent:CONFIG_STATUS_SMS_TIME_OUT
+12-19 14:30:13.496  1554  1554 I Dialer  : RetryPolicy - discarding deferred status: configuration_state=4
+12-19 14:30:13.496  1554  1554 I Dialer  : VvmTaskExecutor - no more tasks, stopping service if no task are added in 5000 millis
+12-19 14:30:13.501  1554  1554 I Dialer  : VvmTaskReceiver - task received
+12-19 14:30:13.501  1554  1554 I Dialer  : VvmTaskReceiver - TaskExecutor already running
+12-19 14:30:13.501  1554  1554 I Dialer  : Task.createTask - create task:com.android.voicemail.impl.ActivationTask
+12-19 14:30:13.501  1554  1554 I Dialer  : RetryPolicy - retry #3 for com.android.voicemail.impl.ActivationTask@190f6a2 queued, executing in 5000
+12-19 14:30:13.501  1554  1554 I Dialer  : VvmTaskExecutor - com.android.voicemail.impl.ActivationTask@190f6a2 added
+12-19 14:30:13.501  1554  1554 I Dialer  : VvmTaskExecutor - minimal wait time:5000
+12-19 14:30:13.501  1554  1554 I Dialer  : VvmTaskExecutor - sleep for 5000 millis
+12-19 14:30:13.876  7232  7259 I StremioOrigin: [seek] accuracy: the picture shown is -3.3 s from where it lands (130.2 s; a picture every 10 s, 71 made)
+12-19 14:30:13.878  7232  7259 I StremioOrigin: [player] seek 121 s -> 130 s
+12-19 14:30:13.881  7232  7259 I StremioOrigin: [video] ev buffering at 130.1 s (30665 ms ahead)
+12-19 14:30:13.882  7232  7259 I StremioOrigin: [video] waiting for data at 130.1 s (30665 ms buffered)
+12-19 14:30:13.882  7232  7324 D MediaCodec: keep callback message for reclaim
+12-19 14:30:13.883  7232  7356 I CCodecConfig: query failed after returning 12 values (BAD_INDEX)
+12-19 14:30:13.883  7232  7356 W Codec2Client: query -- param skipped: index = 1342179345.
+12-19 14:30:13.883  7232  7356 W Codec2Client: query -- param skipped: index = 2415921170.
+12-19 14:30:13.883  7232  7356 W Codec2Client: query -- param skipped: index = 1610614798.
+12-19 14:30:13.884  7232  7259 I StremioOrigin: [video] 1 frames dropped in 55002 ms (2 this film)
+12-19 14:30:13.884  7232  7375 D CCodecBuffers: [c2.android.aac.decoder#110:1D-Output.Impl[N]] Client returned a buffer it does not own according to our record: 0
+12-19 14:30:13.885   367  7369 D SimpleC2Component: work form old generation: was 2 now 1
+12-19 14:30:13.887  7232  7375 D CCodecBuffers: [c2.android.aac.decoder#110:1D-Output.Impl[N]] Client returned a buffer it does not own according to our record: 1
+12-19 14:30:13.887  7232  7375 D CCodecBuffers: [c2.android.aac.decoder#110:1D-Output.Impl[N]] Client returned a buffer it does not own according to our record: 2
+12-19 14:30:13.887  7232  7375 D CCodecBuffers: [c2.android.aac.decoder#110:1D-Output.Impl[N]] Client returned a buffer it does not own according to our record: 3
+12-19 14:30:13.887  7232  7324 D MediaCodec: keep callback message for reclaim
+12-19 14:30:13.887  7232  7375 I CCodecConfig: query failed after returning 19 values (BAD_INDEX)
+12-19 14:30:13.887  7232  7375 W Codec2Client: query -- param skipped: index = 1342179345.
+12-19 14:30:13.887  7232  7375 W Codec2Client: query -- param skipped: index = 2415921170.
+12-19 14:30:13.887  7232  7375 W Codec2Client: query -- param skipped: index = 1610614798.
+12-19 14:30:13.936  7232  7357 D CCodecBufferChannel: [c2.goldfish.h264.decoder#287] flushed work; ignored.
+12-19 14:30:13.937  7232  7357 D CCodecBufferChannel: [c2.goldfish.h264.decoder#287] Discard frames from previous generation.
+12-19 14:30:13.946  7232  7258 D EGL_emulation: app_time_stats: avg=244.06ms min=78.87ms max=891.89ms count=6
+12-19 14:30:13.950   405  2915 W AudioFlinger: createTrack_l(): mismatch between requested flags (00000008) and output flags (00000002)
+12-19 14:30:13.952   405  2915 D AudioFlinger: Client defaulted notificationFrames to 5512 for frameCount 11025
+12-19 14:30:13.952   405  2915 D AF::TrackHandle: OpPlayAudio: track:58 usage:1 not muted
+12-19 14:30:13.958  7232  7259 I StremioOrigin: [home] the TV's home screen: 1 titles
+12-19 14:30:14.254  7232  7259 I StremioOrigin: [video] ev buffering done after 377 ms
+12-19 14:30:14.302   362   433 D goldfish-address-space: claimShared: Ask to claim region [0x3fd7bb000 0x3fdfa4000]
+12-19 14:30:14.333   334  7431 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+12-19 14:30:14.333   334  7431 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+12-19 14:30:14.348   176   176 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-19 14:30:14.348  7656  7657 I Gralloc4: mapper 4.x is not supported
+12-19 14:30:14.349  7232  7324 D AudioTrack: getTimestamp_l(18): device stall time corrected using current time 317084139113
+12-19 14:30:14.370  7656  7657 D HostConnection: createUnique: call
+12-19 14:30:14.372  7656  7657 D HostConnection: HostConnection::get() New Host Connection established 0x78556dc8f910, tid 7657
+12-19 14:30:14.373  7656  7657 D goldfish-address-space: allocate: Ask for block of size 0x100
+12-19 14:30:14.373  7656  7657 D goldfish-address-space: allocate: ioctl allocate returned offset 0x3f5ffc000 size 0x2000
+12-19 14:30:14.416  7656  7657 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_vulkan_queue_submit_with_commands ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-19 14:30:14.417   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(9)
+12-19 14:30:14.545   334  7431 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+12-19 14:30:14.545   334  7431 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+12-19 14:30:14.686   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(63)
+12-19 14:30:15.004  7232  7258 D EGL_emulation: app_time_stats: avg=89.24ms min=47.28ms max=254.63ms count=11
+12-19 14:30:15.417   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(20)
+12-19 14:30:16.043  7232  7259 I StremioOrigin: [perf] a hiccup: 23 fps at the lowest, 1 s, in a film
+12-19 14:30:16.078  7232  7258 D EGL_emulation: app_time_stats: avg=65.79ms min=14.42ms max=142.03ms count=15
+12-19 14:30:16.246   484  7377 D BufferPoolAccessor2.0: bufferpool2 0x77496289b318 : 5(20480 size) total buffers - 1(4096 size) used buffers - 2810/2815 (recycle/alloc) - 11/2814 (fetch/transfer)
+12-19 14:30:16.439   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(4)
+12-19 14:30:16.613   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(33)
+12-19 14:30:16.620  7232  7375 D BufferPoolAccessor2.0: bufferpool2 0x7b141d858c68 : 5(40960 size) total buffers - 1(8192 size) used buffers - 2833/2838 (recycle/alloc) - 17/2835 (fetch/transfer)
+12-19 14:30:16.746   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(74)
+12-19 14:30:17.056   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(19)
+12-19 14:30:17.099  7232  7258 D EGL_emulation: app_time_stats: avg=102.02ms min=73.76ms max=126.15ms count=10
+12-19 14:30:17.349  7232  7356 D BufferPoolAccessor2.0: bufferpool2 0x7b141d883b38 : 5(10485760 size) total buffers - 1(2097152 size) used buffers - 1745/1751 (recycle/alloc) - 11/1750 (fetch/transfer)
+12-19 14:30:17.413   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(22)
+12-19 14:30:17.937  7232  7259 I StremioOrigin: [player] focus: buttons
+12-19 14:30:18.052   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(38)
+12-19 14:30:18.102  7232  7258 D EGL_emulation: app_time_stats: avg=74.51ms min=21.01ms max=126.63ms count=13
+12-19 14:30:18.185   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(4)
+12-19 14:30:18.487   334  7431 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+12-19 14:30:18.487   334  7431 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+12-19 14:30:18.537  1554  5602 I Dialer  : VvmTaskExecutor - executing task com.android.voicemail.impl.ActivationTask@190f6a2
+12-19 14:30:18.537  1554  5602 I Dialer  : PreOMigrationHandler - ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, ***, UserHandle{0} already migrated
+12-19 14:30:18.539   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(27)
+12-19 14:30:18.596  1716  1912 I VoicemailNotifier: receivers for android.intent.action.PROVIDER_CHANGED :[]
+12-19 14:30:18.600  1554  5602 I Dialer  : VvmActivationTask - VVM content provider configured - vvm_type_cvvm
+12-19 14:30:18.600  1554  5602 I Dialer  : OmtpVvmCarrierCfgHlpr - OmtpEvent:CONFIG_ACTIVATING
+12-19 14:30:18.613  1716  1912 I VoicemailNotifier: receivers for android.intent.action.PROVIDER_CHANGED :[]
+12-19 14:30:18.633   946  1210 D SmsNumberUtils: enter filterDestAddr. destAddr="[BajqU4K5_YhSYbs-7QUn0dOwcmI]"
+12-19 14:30:18.637   946  1210 D SmsNumberUtils: destAddr is not formatted.
+12-19 14:30:18.637   946  1210 D SmsNumberUtils: leave filterDestAddr, new destAddr="[BajqU4K5_YhSYbs-7QUn0dOwcmI]"
+--------- beginning of system
+12-19 14:30:18.656   511   562 W BroadcastQueue: Permission Denial: broadcasting Intent { act=com.android.voicemailomtp.sms.REQUEST_SENT flg=0x10 pkg=com.android.dialer } from com.android.dialer (pid=-1, uid=10098) requires com.android.dialer.permission.DIALER_ORIGIN due to registered receiver BroadcastFilter{107ea10 10098/u0 ReceiverList{e03aed3 1554 com.android.dialer/10098/u0 remote:5e250c2}}
+12-19 14:30:18.765   511   699 D ConnectivityService: releasing NetworkRequest [ REQUEST id=138, [ Transports: CELLULAR Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&NOT_VCN_MANAGED Uid: 10101 RequestorUid: 10101 RequestorPkg: com.google.android.googlequicksearchbox] ] (release request)
+12-19 14:30:18.767   327   346 I netd    : networkSetPermissionForNetwork(101, 1) <1.23ms>
+12-19 14:30:19.174  7232  7258 D EGL_emulation: app_time_stats: avg=79.48ms min=33.20ms max=121.20ms count=13
+12-19 14:30:19.465  7232  7259 I StremioOrigin: [still] of 3600 frames: 2776 not drawn, 0 in part (0% of the screen on average), 824 whole (new 2, pictures 22, clear 1, batches 60, big 737; resets 3, spills 2)
+12-19 14:30:19.465  7232  7259 I StremioOrigin: [still] spills by: freed 0, freed outside the pool 0, text page 0, texture changed 2, offscreen 0
+12-19 14:30:19.473  7232  7259 I StremioOrigin: [frame] pictures: 0 queued, 0 to upload
+12-19 14:30:19.474  7232  7259 I StremioOrigin: [frame] 3600 drawn, 46 fps, 15 MB of pictures, cpu 1.4 ms (pumps 0.1 tick 0.5 draw 0.9 flush 0.1 evict 0.0), swap 8.6 ms, 36 calls 338 quads
+12-19 14:30:19.474  7232  7259 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 23.2 p50 16.7 p95 68.5 worst 104.8 | late 50 (longest run 19) | steps down 0 up 0 | 300 frames
+12-19 14:30:19.474  7232  7259 I StremioOrigin: [frame] gl flushes 0.0 ms per frame; text: lines 0.1 ms, widths 0.0 ms, 19 rasterised, 32 shaped, 2955 lookups (per frame over 300)
+12-19 14:30:19.652   362   433 D goldfish-address-space: claimShared: Ask to claim region [0x3fb4c6000 0x3fbcaf000]
+12-19 14:30:19.683   176   176 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-19 14:30:19.685  7671  7672 I Gralloc4: mapper 4.x is not supported
+12-19 14:30:19.692  7671  7672 D HostConnection: createUnique: call
+12-19 14:30:19.693  7671  7672 D HostConnection: HostConnection::get() New Host Connection established 0x738d69444f10, tid 7672
+12-19 14:30:19.693  7671  7672 D goldfish-address-space: allocate: Ask for block of size 0x100
+12-19 14:30:19.694  7671  7672 D goldfish-address-space: allocate: ioctl allocate returned offset 0x3f5ffc000 size 0x2000
+12-19 14:30:19.712   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(4)
+12-19 14:30:19.716  7671  7672 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_vulkan_queue_submit_with_commands ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-19 14:30:19.891   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(3)
+12-19 14:30:19.933   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(18)
+12-19 14:30:20.230  7232  7258 D EGL_emulation: app_time_stats: avg=105.61ms min=23.57ms max=172.78ms count=10
+12-19 14:30:20.420   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(5)
+12-19 14:30:20.730   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(16)
+12-19 14:30:21.133   511   553 I DropBoxManagerService: add tag=system_server_strictmode isTagEnabled=true flags=0x2
+12-19 14:30:21.134   511   553 I DropBoxManagerService: add tag=system_server_strictmode isTagEnabled=true flags=0x2
+12-19 14:30:21.134   511   553 I DropBoxManagerService: add tag=system_server_strictmode isTagEnabled=true flags=0x2
+12-19 14:30:21.135   511   553 I DropBoxManagerService: add tag=system_server_strictmode isTagEnabled=true flags=0x2
+12-19 14:30:21.265  7232  7258 D EGL_emulation: app_time_stats: avg=103.04ms min=69.99ms max=135.06ms count=10
+12-19 14:30:21.409   484  7377 D BufferPoolAccessor2.0: bufferpool2 0x77496289b318 : 6(24576 size) total buffers - 1(4096 size) used buffers - 3031/3037 (recycle/alloc) - 14/3036 (fetch/transfer)
+12-19 14:30:21.948   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(4)
+12-19 14:30:22.102  7232  7375 D BufferPoolAccessor2.0: bufferpool2 0x7b141d858c68 : 5(40960 size) total buffers - 1(8192 size) used buffers - 3073/3078 (recycle/alloc) - 17/3075 (fetch/transfer)
+12-19 14:30:22.304  7232  7258 D EGL_emulation: app_time_stats: avg=103.84ms min=82.66ms max=121.55ms count=10
+12-19 14:30:22.591  7232  7259 I StremioOrigin: [player] focus: bar
+12-19 14:30:22.681  7232  7356 D BufferPoolAccessor2.0: bufferpool2 0x7b141d883b38 : 5(10485760 size) total buffers - 4(8388608 size) used buffers - 1876/1882 (recycle/alloc) - 11/1879 (fetch/transfer)
+12-19 14:30:22.965   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(4)
+12-19 14:30:23.133  7232  7259 I StremioOrigin: [home] the TV's home screen: 1 titles
+12-19 14:30:23.138   511   562 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.DROPBOX_ENTRY_ADDED flg=0x10 (has extras) } to com.google.android.gms/.stats.service.DropBoxEntryAddedReceiver
+12-19 14:30:23.138   511   562 W BroadcastQueue: Background execution not allowed: receiving Intent { act=android.intent.action.DROPBOX_ENTRY_ADDED flg=0x10 (has extras) } to com.google.android.gms/.chimera.GmsIntentOperationService$PersistentTrustedReceiver
+12-19 14:30:23.319  7232  7258 D EGL_emulation: app_time_stats: avg=62.17ms min=17.75ms max=119.45ms count=15
+12-19 14:30:23.341   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(11)
+12-19 14:30:23.458   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(13)
+12-19 14:30:23.651   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(5)
+12-19 14:30:23.808   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(12)
+12-19 14:30:23.871   362   433 D goldfish-address-space: claimShared: Ask to claim region [0x3fd7bb000 0x3fdfa4000]
+12-19 14:30:23.885   176   176 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-19 14:30:23.885  7690  7691 I Gralloc4: mapper 4.x is not supported
+12-19 14:30:23.895  7690  7691 D HostConnection: createUnique: call
+12-19 14:30:23.895  7690  7691 D HostConnection: HostConnection::get() New Host Connection established 0x7a6690eecd50, tid 7691
+12-19 14:30:23.896  7690  7691 D goldfish-address-space: allocate: Ask for block of size 0x100
+12-19 14:30:23.896  7690  7691 D goldfish-address-space: allocate: ioctl allocate returned offset 0x3f5ffc000 size 0x2000
+12-19 14:30:23.932  7690  7691 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_vulkan_queue_submit_with_commands ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-19 14:30:23.944   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(7)
+12-19 14:30:24.277  7232  7259 I StremioOrigin: [mem] app 282 MB (swap 14) · TV free 645 MB · pictures 15 of 128 MB · textures 20 MB in 45 (kept for reuse 0 MB) · home · player
+12-19 14:30:24.282  7232  7259 I StremioOrigin: [img] fetches 9 (new connections 8) · decoded from net 7, kept original 2, kept thumbnail 64 · failures skipped 0 · let go 44, asked again within 10 s 1 · on-screen wait p50 638 ms p95 2245 ms (40)
+12-19 14:30:24.371  7232  7258 D EGL_emulation: app_time_stats: avg=105.19ms min=89.09ms max=126.02ms count=10
+12-19 14:30:24.714   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(12)
+12-19 14:30:24.896   334  7431 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+12-19 14:30:24.896   334  7431 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+12-19 14:30:24.935   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(18)
+12-19 14:30:25.387  7232  7258 D EGL_emulation: app_time_stats: avg=101.50ms min=83.04ms max=118.19ms count=10
+12-19 14:30:25.708  7232  7259 I StremioOrigin: [frame] pictures: 0 queued, 0 to upload
+12-19 14:30:25.708  7232  7259 I StremioOrigin: [frame] 3900 drawn, 50 fps, 15 MB of pictures, cpu 1.1 ms (pumps 0.1 tick 0.4 draw 0.5 flush 0.2 evict 0.0), swap 5.6 ms, 19 calls 195 quads
+12-19 14:30:25.709  7232  7259 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 20.8 p50 16.7 p95 39.5 worst 106.1 | late 50 (longest run 7) | steps down 0 up 0 | 300 frames
+12-19 14:30:25.709  7232  7259 I StremioOrigin: [frame] gl flushes 0.0 ms per frame; text: lines 0.1 ms, widths 0.0 ms, 14 rasterised, 16 shaped, 3193 lookups (per frame over 300)
+12-19 14:30:26.387  7232  7258 D EGL_emulation: app_time_stats: avg=100.00ms min=74.43ms max=123.32ms count=10
+12-19 14:30:26.541   484  7377 D BufferPoolAccessor2.0: bufferpool2 0x77496289b318 : 6(24576 size) total buffers - 1(4096 size) used buffers - 3252/3258 (recycle/alloc) - 14/3257 (fetch/transfer)
+12-19 14:30:26.577  7232  7259 I StremioOrigin: [player] focus: buttons
+12-19 14:30:27.415  7232  7258 D EGL_emulation: app_time_stats: avg=57.79ms min=15.99ms max=113.25ms count=16
+12-19 14:30:27.422  7232  7375 D BufferPoolAccessor2.0: bufferpool2 0x7b141d858c68 : 5(40960 size) total buffers - 1(8192 size) used buffers - 3301/3306 (recycle/alloc) - 17/3303 (fetch/transfer)
+12-19 14:30:27.828  7232  7357 D BufferPoolAccessor2.0: bufferpool2 0x7b141d883b38 : 5(10485760 size) total buffers - 4(8388608 size) used buffers - 2000/2006 (recycle/alloc) - 11/2005 (fetch/transfer)
+12-19 14:30:27.857   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(11)
+12-19 14:30:27.886   362   433 D goldfish-address-space: claimShared: Ask to claim region [0x3fb4c6000 0x3fbcaf000]
+12-19 14:30:27.907   176   176 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-19 14:30:27.908  7704  7705 I Gralloc4: mapper 4.x is not supported
+12-19 14:30:27.914  7704  7705 D HostConnection: createUnique: call
+12-19 14:30:27.915  7704  7705 D HostConnection: HostConnection::get() New Host Connection established 0x7be2d5e28e50, tid 7705
+12-19 14:30:27.915  7704  7705 D goldfish-address-space: allocate: Ask for block of size 0x100
+12-19 14:30:27.916  7704  7705 D goldfish-address-space: allocate: ioctl allocate returned offset 0x3f5ffc000 size 0x2000
+12-19 14:30:27.949  7704  7705 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_vulkan_queue_submit_with_commands ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-19 14:30:28.166   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(4)
+12-19 14:30:28.432   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(7)
+12-19 14:30:28.438  7232  7258 D EGL_emulation: app_time_stats: avg=102.26ms min=72.20ms max=133.11ms count=10
+12-19 14:30:29.031   405   506 D AudioFlinger: mixer(0x782ae7749a70) throttle end: throttle time(2)
+12-19 14:30:29.454  7232  7258 D EGL_emulation: app_time_stats: avg=101.52ms min=90.15ms max=119.95ms count=10
+--------- beginning of kernel
+12-19 14:30:30.230     0     0 I logd    : logdr: UID=2000 GID=2000 PID=7706 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+12-19 14:30:30.486     0     0 I logd    : logdr: UID=2000 GID=2000 PID=7711 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
