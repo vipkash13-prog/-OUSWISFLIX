@@ -1,6 +1,7 @@
 #include "core/xtream.h"
 #include "core/taste.h"
 #include "screens/player.h"
+#include "screens/dualview.h"
 #include "core/traktwatch.h"
 #include "screens/board.h"
 #include "core/scrobble.h"
@@ -1324,6 +1325,7 @@ static void build_btns(void) {
   if (!P.isTrailer && !live_title()) B("src", "p_src", T("Sources"), 0); /* (a channel: the working stream is found for it) */
   if (P.isTrailer) { if (trSubsN) B("cc", "p_subs", T("Subtitles"), 0); } /* a trailer's captions: one press on, one off */
   else if (!live_title()) B("subs", "p_subs", T("Subtitles"), 0); /* (a live channel: none to choose) OUSWISFLIX: Subtitles and Audio apart again, as the original */
+  if (!P.isTrailer && live_title() && !strncmp(P.id, "xtl:", 4)) B("two", "p_two", T("Two channels"), 0); /* OUSWISFLIX: a Live TV channel: a second one beside it (screens/dualview.c) */
   if (!P.isTrailer) B("aud", "p_aud", T("Audio"), 0);
   if (!P.isTrailer && !live_title()) B("spd", "", T("Speed"), 0); /* (its face: the speed, as a number) */
   const char *am = !strcmp(P.aspect, "fill") ? "Fill the screen" : !strcmp(P.aspect, "zoom") ? "Zoom" : "Original"; B("asp", "p_asp", T(am), 0);
@@ -1419,6 +1421,7 @@ void player_reapply_window(void);
 static void apply_aspect(void) {
   int vw = video_width(), vh = video_height(); float W = SB_W, H = SB_H; P.lastVw = vw; P.lastVh = vh;
   if (growPending || growAt > 0 || shrinkAt > 0) return; /* a preview growing or shrinking places the picture itself every frame (its framing comes as it ends): never a full-screen jump in the middle */
+  { float dx, dy, dw, dh; if (dual_main_box(&dx, &dy, &dw, &dh)) { video_set_window(dx, dy, dw, dh); return; } } /* OUSWISFLIX: two channels split: the main one in its half (whole, its shape kept) */
   if (!vw || !vh) { video_set_window(0, 0, W, H); return; }
   float fit = fminf(W / vw, H / vh), fill = fmaxf(W / vw, H / vh), k = fit; int wide = fabsf((float)vw / vh - W / H) < 0.03f;
   if (!strcmp(P.aspect, "fill")) k = wide ? fit * 1.12f : fill; else if (!strcmp(P.aspect, "zoom")) k = wide ? fit * 2.39f / (W / H) : fill * 1.15f;
@@ -2122,6 +2125,7 @@ static void hub_from_player(void) { close_tray(); P.osd = 0; P.mode = 6; hub_ope
 static void act(const char *id) {
   if (!strcmp(id, "pp")) toggle(); else if (!strcmp(id, "beg")) from_start(); else if (!strcmp(id, "asp")) next_aspect(); else if (!strcmp(id, "spd")) next_speed(); else if (!strcmp(id, "nxt")) next_auto(); else if (!strcmp(id, "cc")) cc_toggle();
   else if (!strcmp(id, "chn")) { hub_from_player(); return; }
+  else if (!strcmp(id, "two")) { if (dual_on()) { dual_stop("its button"); hide_osd(); return; } hide_osd(); dual_pick_open(P.id); return; } /* OUSWISFLIX: two channels at once: the picker of every category (screens/dualview.c) */
   else if (!strcmp(id, "inf")) { info_set(!P.infoOn, "open"); arm_hide(); return; } /* OUSWISFLIX: the title's card over the controls */
   else { if (P.infoOn) info_set(0, NULL); int aud = !strcmp(id, "aud"); nfxPart = aud ? 2 : 1; if (!strcmp(id, "aud") || !strcmp(id, "subs")) fprintf(stderr, "[player] cards: %s\n", aud ? "audio" : "subtitles"); open_tray(!strcmp(id, "eps") ? 1 : !strcmp(id, "src") ? 2 : aud && live_title() ? 3 : aud ? 4 : 4); } /* OUSWISFLIX: Audio: the audio languages' card alone; Subtitles: the subtitles and their look (a channel's audio: its own list, as before) */
   arm_hide();
@@ -2159,6 +2163,9 @@ void player_key(int k, int down) {
   if (k == K_STOP || k == K_EXIT) { close_player(0, 0); return; }
   if (k == K_REW) { seek_by(-1); return; } if (k == K_FF) { seek_by(1); return; }
   P.keyAt = now_();
+  if (dual_picking()) { dual_pick_key(k); return; } /* OUSWISFLIX: the second channel's picker has the keys */
+  if (P.mode == 0 && P.seekT < 0 && dual_on() && dual_key(k)) return; /* OUSWISFLIX: two channels at once: the sound, the layout, the second one's channel, Back to one (screens/dualview.c) */
+  if (k == K_BLUE && P.mode == 0 && P.seekT < 0 && live_title() && !strncmp(P.id, "xtl:", 4)) { dual_pick_open(P.id); return; } /* (the blue key: a second channel) */
   if (k == K_BACK) { back(); return; }
   if (P.mode == 2) { tray_key(k); return; }
   if (P.mode == 4) { dly_key(k); return; }
@@ -2861,7 +2868,7 @@ void player_tick(float dt) {
   hub_tick(dt);
   hand_tick(dt);
   subs_pump(); /* subtitle files and lists, fetched on their own threads */
-  if (!P.open) return; video_pump(); sync_tick();
+  if (!P.open) { dual_tick(0, ""); return; } video_pump(); dual_tick(!P.closing && live_title() && !strncmp(P.id, "xtl:", 4), P.id); /* OUSWISFLIX: two channels at once */ sync_tick();
   css();
   Mo *mo[] = { &P.pgA, &P.pgY, &P.in, &P.artA, &P.ttlA, &P.ttlX, &P.ttlY, &P.barA, &P.barY, &P.btnA, &P.btnY, &P.topR, &P.topY, &P.dim, &P.dimT, &P.vig, &P.pzA, &P.bufA, &P.lnA, &P.pwA, &P.pwF, &P.skA, &P.skS, &P.knA,
     &P.prA, &P.prY, &P.prB, &P.subB, &P.ccS, &P.dlyA, &P.dlyR, &P.posA, &P.p2pA, &P.srcA, &P.focX, &P.focY, &P.focW, &P.focH, &P.focA, &P.tipA, &P.hvA, &P.tray.open, &P.tray.openA, &P.tray.rowX, &P.tray.tabsX, &P.tray.ringX, &P.tray.ringY, &P.tray.ringA, &RL.t };
@@ -4036,6 +4043,7 @@ void player_draw(void) {
       if (lpk_take_back(P.id)) { keepVideo = 1; finish_close(); return; } close_player(0, 0); }
     return; }
   zap_shade();
+  dual_draw(); /* OUSWISFLIX: two channels at once: the second picture, the frame round the one heard (under the controls) */
   if (P.live && P.artA.v < 0.999f && P.mode == 7) { draw_subs(); draw_tray(); pstudio_draw(); } /* the Player studio: the paused film and its own lines, the tray leaving, then the studio (no controls under it) */
   else if (P.live && P.artA.v < 0.999f) { prev_shade(); draw_osd(); if (stripT >= 0 && seekK.v > 0.01f && !live_bcast()) prev_strip(stripT, stripFrom, 1); draw_tray(); if (pstudio_showing()) pstudio_draw(); } /* (the previews over the controls, under a tray) */ /* (the studio just closed: its rail and card leaving over the controls coming back) */
   else if (P.quiet && P.mode != 6) live_card_draw(); /* switching channels, nothing running yet: the corner pill alone */

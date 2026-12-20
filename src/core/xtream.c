@@ -73,6 +73,8 @@ static void host_of(const char *server, char *out, size_t cap) { const char *h =
 static void media_url(const char *kind, int id, const char *ext, char *out, size_t cap) {
   if (active < 0) { out[0] = 0; return; } const Acc *a = &acc[active]; char u[400], p[400]; enc(a->user, u, sizeof u); enc(a->pass, p, sizeof p);
   snprintf(out, cap, "%s/%s/%s/%s/%d.%s", a->server, kind, u, p, id, ext && *ext ? ext : "mp4"); }
+/* OUSWISFLIX: a channel's own address ("ts" or "m3u8"), for the second channel of two at once (screens/dualview.c) */
+int xt_live_url(int sid, const char *ext, char *out, size_t cap) { if (!out || !cap) return 0; out[0] = 0; if (sid <= 0) return 0; media_url("live", sid, ext, out, cap); return out[0] != 0; }
 
 /* ---- small readers (a field may come as a number or a string) ---- */
 static const char *jstr(const cJSON *o, const char *k, char *buf, size_t cap) {

@@ -102,7 +102,7 @@ static jclass cls_of(JNIEnv *e, const char *name, jclass *slot) {
   if (!*slot) fprintf(stderr, "[jni] no class %s\n", name);
   return *slot;
 }
-jclass atv_class(JNIEnv *e, int which) { static jclass c[2]; return cls_of(e, which ? ATV_PKG "/VideoPlane" : ATV_PKG "/MainActivity", &c[which ? 1 : 0]); }
+jclass atv_class(JNIEnv *e, int which) { static jclass c[3]; if (which == 2) return cls_of(e, ATV_PKG "/VideoPlane2", &c[2]); /* (OUSWISFLIX: the second channel's player) */ return cls_of(e, which ? ATV_PKG "/VideoPlane" : ATV_PKG "/MainActivity", &c[which ? 1 : 0]); }
 jmethodID atv_method(JNIEnv *e, int which, const char *name, const char *sig) {
   jclass c = atv_class(e, which); if (!c) return NULL;
   jmethodID m = (*e)->GetStaticMethodID(e, c, name, sig); if (!m) { (*e)->ExceptionClear(e); fprintf(stderr, "[jni] no %s%s\n", name, sig); }

@@ -297,6 +297,53 @@ lstart() { # tag
   [ -n "$ch" ] && [ -n "$rd" ] && [ "$ch" -lt "$rd" ] && { echo "error: $t: the account's lists were read before Home was ready"; fail=1; }
   if alive; then echo "$t: the app is running after opening again"; else echo "error: $t: the app is not running after opening again"; fail=1; fi
 }
+# two channels at once (screens/dualview.c): a channel of a real category full screen, the blue key picks a second one
+# (the first of its line-up but the one playing), its picture over the main one; the sound to it (the remote's key toward
+# it), the layout split in two (OK), its channel changed (Down, as it is heard), the sound back, then Back: one channel
+dwalk() { # tag
+  local t="$1" far=DPAD_LEFT near=DPAD_RIGHT toCats=DPAD_RIGHT
+  [ "$t" = en ] && { far=DPAD_RIGHT; near=DPAD_LEFT; toCats=DPAD_LEFT; }
+  adb shell am force-stop "$PKG"; local env="SB_SKIP_LOGIN=1;SB_OPEN=live"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" || echo "warning: could not write the test settings"
+  adb logcat -c; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 25
+  key DPAD_CENTER 8; key $toCats 1.5; key DPAD_DOWN 1.2; key DPAD_DOWN 1.5; key DPAD_CENTER 2; key DPAD_CENTER 14   # Channels, the categories, Sports (past Favourites and Recent), its first channel full screen
+  adb logcat -d | grep "\[xlive\] a channel full screen" | tail -1
+  adb logcat -d | grep -qE "\[xlive\] a channel full screen \([2-9][0-9]* in its line-up\)" || { echo "error: $t: no channel of a category opened full screen for the two channels"; fail=1; }
+  key 186 3; shot "$t-110-dual-pick"                         # the blue key: the picker (the cards of the main one's category)
+  adb logcat -d | grep -q "\[dual\] picking the second channel" || { echo "error: $t: the blue key did not open the second channel's picker"; fail=1; }
+  key DPAD_UP 1.5; key $far 1.5; shot "$t-110b-dual-pick-category"; key DPAD_CENTER 2   # Up to the categories' row, the next one (News): its cards below; OK on it
+  adb logcat -d | grep -qE "\[dual\] picker: a category opened \([1-9][0-9]* channels\)" || { echo "error: $t: another category could not be opened in the picker"; fail=1; }
+  key DPAD_CENTER 3                                           # its first channel: the second one
+  adb logcat -d | grep -q "\[dual\] two channels: the second one picked" || { echo "error: $t: no second channel was picked"; fail=1; }
+  adb logcat -d | grep -q "says 1 connections: tried all the same" || { echo "error: $t: a source whose answer says 1 connection was not tried (the stand-in server says 1, as the owner's)"; fail=1; }
+  local i; for i in $(seq 1 25); do adb logcat -d | grep -q "\[dual\] second channel showing" && break; sleep 1; done; sleep 2; shot "$t-111-dual-pip"
+  adb logcat -d | grep -q "\[dual\] second channel showing" || { echo "error: $t: the second channel's picture did not show"; fail=1; }
+  key $far 2; shot "$t-112-dual-sound-second"                # the sound to the second one
+  adb logcat -d | grep -q "\[dual\] sound: second" || { echo "error: $t: the remote's key did not take the sound to the second channel"; fail=1; }
+  adb logcat -d | grep -q "main picture's sound off" || { echo "error: $t: the main picture's sound was not turned off"; fail=1; }
+  adb logcat -c; key DPAD_CENTER 3                          # OK on the small one picked: it becomes the big one
+  for i in $(seq 1 30); do adb logcat -d | grep -q "\[dual\] second channel showing" && break; sleep 1; done; sleep 2; shot "$t-113-dual-made-big"
+  adb logcat -d | grep -q "\[dual\] the small one made big" || { echo "error: $t: OK on the small one did not make it big"; fail=1; }
+  adb logcat -d | grep -q "\[dual\] the big one plays: the other one loads small" || { echo "error: $t: the old big one did not load small after the swap"; fail=1; }
+  adb logcat -d | grep -q "\[dual\] second channel showing" || { echo "error: $t: the old big one did not show small after the swap"; fail=1; }
+  key DPAD_CENTER 4; shot "$t-113b-dual-split"               # OK on the big one (picked, heard): split in two
+  adb logcat -d | grep -q "\[dual\] layout: split in two" || { echo "error: $t: OK on the big one did not split the screen in two"; fail=1; }
+  key $far 2                                                  # the small one picked again
+  adb logcat -c; key DPAD_DOWN 2                              # Down: the second one's next channel
+  for i in $(seq 1 25); do adb logcat -d | grep -q "\[dual\] second channel showing" && break; sleep 1; done; sleep 2; shot "$t-114-dual-second-next"
+  adb logcat -d | grep -q "\[dual\] second channel: the next one" || { echo "error: $t: Down did not change the second channel"; fail=1; }
+  adb logcat -d | grep -q "\[dual\] second channel showing" || { echo "error: $t: the second channel's next channel did not show"; fail=1; }
+  key $near 2                                                 # the sound back to the main one
+  adb logcat -d | grep -q "\[dual\] sound: main" || { echo "error: $t: the remote's key did not take the sound back to the main channel"; fail=1; }
+  adb logcat -d | grep -q "main picture's sound on" || { echo "error: $t: the main picture's sound did not come back"; fail=1; }
+  key BACK 5; shot "$t-115-dual-one-again"                    # Back: one channel again
+  adb logcat -d | grep -q "\[dual\] back to one channel (Back, the main one heard)" || { echo "error: $t: Back did not go back to one channel"; fail=1; }
+  adb logcat -d | grep -q "\[video2\] released" || { echo "error: $t: the second channel's player was not released"; fail=1; }
+  if adb logcat -d | grep -E "\[dual\] (second channel: no picture|back to one channel \(no picture|back to one channel \(stopped)"; then echo "error: $t: the two channels did not play together (above)"; fail=1; fi
+  echo "---- $t: two channels' log ----"; adb logcat -d | grep -E "\[(dual|video2)\]" | tail -30
+  key BACK 3; key BACK 3
+  if alive; then echo "$t: the app is running after two channels"; else echo "error: $t: the app is not running after two channels"; fail=1; fi
+}
 
 adb wait-for-device
 adb shell getprop ro.product.cpu.abilist
@@ -312,6 +359,6 @@ adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_S
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar
+start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar
 
 exit $fail

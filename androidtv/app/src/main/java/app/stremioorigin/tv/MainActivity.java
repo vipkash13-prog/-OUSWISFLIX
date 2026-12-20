@@ -120,7 +120,7 @@ public class MainActivity extends SDLActivity {
 
     @Override
     protected void onPause() { inFront = false; VideoPlane.onPause(); super.onPause(); }
-    @Override protected void onStop() { VideoPlane.onStop(); super.onStop(); }
+    @Override protected void onStop() { VideoPlane2.onStop(); VideoPlane.onStop(); super.onStop(); }
     @Override protected void onStart() { super.onStart(); VideoPlane.onStart(); }
     static volatile boolean inFront;
     /* back in front after the system's install screen with no answer from it (cancelled, or Android 5's "Install blocked"

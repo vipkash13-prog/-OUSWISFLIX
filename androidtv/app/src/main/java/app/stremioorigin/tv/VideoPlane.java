@@ -294,6 +294,14 @@ public final class VideoPlane {
                 player.setVolume(from + (to - from) * k); if (k < 1f) ui.postDelayed(this, 16); } };
             ui.post(step); });
     }
+    /* OUSWISFLIX: two channels at once (VideoPlane2): the main picture's sound off while the second channel is the one
+       heard (its sound track not taken at all, so a sound passed through to the TV or receiver goes quiet too), on again
+       after; kept over a release in the background */
+    public static void audioOff(final int off) { run(() -> { boolean d = off != 0;
+        if (keptParams != null) keptParams = keptParams.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, d).build();
+        if (selector != null) selector.setParameters(selector.buildUponParameters().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, d));
+        MainActivity.log("[video] main picture's sound " + (d ? "off (the second channel is heard)" : "on")); }); }
+    static int boxIndex() { ViewGroup root = MainActivity.layout(); return root != null && box != null ? root.indexOfChild(box) : -1; } /* (OUSWISFLIX: the second channel's log) */
     public static String tracks(int type) { return type == 1 ? audioLines : textLines; }
     public static int current(int type) { return type == 1 ? audioCur : -1; }
     public static void select(final int type, final int idx) {
