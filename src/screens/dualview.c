@@ -1,0 +1,160 @@
+/* OUSWISFLIX: two Live TV channels at once (the user's own Xtream account). From the player on a channel (its «Two
+   channels» button, or the blue key) a second channel of the same category is picked; it plays in a small picture over
+   the main one, or the screen splits in two, and one of them is heard at a time.
+   - The remote, while both play: Left / Right the sound (and the white frame) to the picture on that side; OK switches
+     the layout (small picture over the main one / split in two); Up / Down change the channel of the one heard; Back
+     goes back to one channel: the one heard (the second one heard: it becomes the main channel).
+   - Its own light player (core/video2.h): 720p at most, a small buffer, its sound not even decoded unless heard. The
+     main picture is never touched but for its sound and, split, its place.
+   - Many accounts allow one connection at a time: one that says so is told at once (nothing tried); a second channel
+     that sends no picture, or a main picture that stops as the second one starts, closes the second one and says why
+     in a clear message. Never a frozen screen: nothing here waits. */
+#include "screens/dualview.h"
+#include "core/video2.h"
+#include "core/xtream.h"
+#include "core/live.h"
+#include "core/app.h"
+#include "core/keys.h"
+#include "core/i18n.h"
+#include "ui/gfx.h"
+#include "ui/text.h"
+#include "ui/img.h"
+#include "ui/icon.h"
+#include "ui/sound.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+
+/* where the platform has no second player (the Mac preview, webOS): none, said plainly */
+__attribute__((weak)) int video2_available(void) { return 0; }
+__attribute__((weak)) void video2_load(const char *url) { (void)url; }
+__attribute__((weak)) void video2_stop(void) {}
+__attribute__((weak)) void video2_sound(int on) { (void)on; }
+__attribute__((weak)) void video2_place(float x, float y, float w, float h) { (void)x; (void)y; (void)w; (void)h; }
+__attribute__((weak)) void video2_pump(void) {}
+__attribute__((weak)) VidState video2_state(void) { return VID_IDLE; }
+__attribute__((weak)) int video2_first(void) { return 0; }
+__attribute__((weak)) int video2_height(void) { return 0; }
+__attribute__((weak)) const char *video2_error(void) { return ""; }
+__attribute__((weak)) void video_main_audio(int on) { (void)on; }
+
+#define GIVEUP 15.0   /* loading this long with no picture: the other address, then none */
+#define WATCH 30.0    /* the main picture stopping this soon after the second one starts: the account allows one connection */
+
+static struct {
+  int on, split, snd, sid, mainSid, ext, shown, started, reloads; /* snd: 1 the second one heard; ext: 0 .ts, 1 .m3u8; reloads: a stream that stopped, loaded again (twice at most) */
+  double t0, watchUntil, hintAt; int mainWasPlaying;
+} D;
+
+int dual_on(void) { return D.on; }
+int dual_split(void) { return D.on && D.split; }
+
+static int rtl(void) { return app_rtl(); }
+/* the boxes, in layout units: split, the main one on the reading side and the second on the far side, side by side; the
+   small picture at the far side's top */
+static void second_box(float *r) {
+  if (D.split) { r[0] = rtl() ? 0 : SB_W / 2; r[1] = SB_H / 4; r[2] = SB_W / 2; r[3] = SB_H / 2; return; }
+  float w = 576, h = 324, m = 56; r[0] = rtl() ? m : SB_W - m - w; r[1] = m; r[2] = w; r[3] = h; }
+static void main_box(float *r) {
+  if (D.split) { r[0] = rtl() ? SB_W / 2 : 0; r[1] = SB_H / 4; r[2] = SB_W / 2; r[3] = SB_H / 2; return; }
+  r[0] = 0; r[1] = 0; r[2] = SB_W; r[3] = SB_H; }
+int dual_main_box(float *x, float *y, float *w, float *h) { if (!dual_split()) return 0; float r[4]; main_box(r); *x = r[0]; *y = r[1]; *w = r[2]; *h = r[3]; return 1; }
+
+static const XtCh *ch_of(int sid) { int i = sid ? xt_ch_by_sid(sid) : -1; return i >= 0 ? xt_ch(i) : NULL; }
+static void place_all(void) {
+  float r[4]; second_box(r); video2_place(r[0], r[1], r[2], r[3]);
+  extern void player_reapply_window(void); player_reapply_window(); /* (the main picture: its half, or the whole screen again) */ }
+static void load_second(void) {
+  char url[1400]; if (!xt_live_url(D.sid, D.ext ? "m3u8" : "ts", url, sizeof url)) { url[0] = 0; }
+  D.t0 = app_now(); D.shown = 0; D.watchUntil = D.t0 + WATCH; D.mainWasPlaying = video_state() == VID_PLAYING;
+  fprintf(stderr, "[dual] second channel loading (%s)\n", D.ext ? "HLS" : "TS"); /* (never the address: it carries the account) */
+  video2_load(url); video2_sound(D.snd); }
+static void set_sound(int second) {
+  if (D.snd == second) return;
+  D.snd = second; video2_sound(second); video_main_audio(!second); sound_play(SND_TOGGLE);
+  fprintf(stderr, "[dual] sound: %s\n", second ? "second" : "main"); }
+
+void dual_stop(const char *why) {
+  if (!D.on) return; video2_stop(); if (D.snd) video_main_audio(1);
+  int split = D.split; memset(&D, 0, sizeof D);
+  fprintf(stderr, "[dual] back to one channel (%s)\n", why ? why : "");
+  if (split) { extern void player_reapply_window(void); player_reapply_window(); } }
+static void fail(const char *msg, const char *why) { dual_stop(why); toast(msg, 6500, LIVE_TOAST); }
+
+void dual_start(int sid, int mainSid) {
+  if (D.on) dual_stop("another second channel");
+  if (!video2_available()) { toast(T("This TV can't play two channels together"), 4000, NULL); return; }
+  XtInfo in; xt_info(&in);
+  if (in.has && in.maxc == 1) { fprintf(stderr, "[dual] refused: the account allows 1 connection\n"); toast(T("Your subscription allows one connection only, so two channels can't play together"), 6500, LIVE_TOAST); return; }
+  if (!sid || sid == mainSid || !ch_of(sid)) return;
+  memset(&D, 0, sizeof D); D.on = 1; D.sid = sid; D.mainSid = mainSid; D.hintAt = app_now();
+  fprintf(stderr, "[dual] two channels: the second one picked (the account allows %d)\n", in.maxc);
+  place_all(); load_second(); sound_play(SND_PLAY); }
+
+/* Up / Down on the second one heard: the next or the one before in the main channel's line-up (the main one skipped) */
+static void second_zap(int dir) {
+  int n = live_lineup_n(); if (n < 2) return; char cur[24]; snprintf(cur, sizeof cur, "xtl:%d", D.sid); int at = -1;
+  for (int i = 0; i < n; i++) { const LiveCh *c = live_lineup_item(i); if (c && !strcmp(c->id, cur)) { at = i; break; } }
+  for (int k = 1; k < n; k++) { int i = ((at < 0 ? 0 : at) + dir * k + n * 4) % n; const LiveCh *c = live_lineup_item(i); int s = c ? xt_sid_of(c->id) : 0;
+    if (s && s != D.mainSid && s != D.sid) { video2_stop(); D.sid = s; D.ext = 0; D.reloads = 0; D.started = 0; fprintf(stderr, "[dual] second channel: the %s one\n", dir > 0 ? "next" : "previous"); place_all(); load_second(); sound_focus(); return; } } }
+
+int dual_key(int k) {
+  if (!D.on) return 0;
+  int far = rtl() ? K_LEFT : K_RIGHT; /* (the player has the remote's own keys: Right is the right of the screen) */
+  if (k == K_BACK || k == K_BLUE) { /* one channel again: the one heard */
+    int s = D.snd ? D.sid : 0; dual_stop(k == K_BLUE ? "the blue key" : s ? "Back, the second one heard" : "Back, the main one heard"); sound_play(SND_TAB);
+    if (s) { extern void xlive_play_sid(int, int); xlive_play_sid(s, 1); } return 1; }
+  if (k == K_LEFT || k == K_RIGHT) { set_sound(k == far); return 1; }
+  if (k == K_OK) { D.split = !D.split; D.hintAt = app_now(); fprintf(stderr, "[dual] layout: %s\n", D.split ? "split in two" : "a small picture over the main one"); place_all(); sound_play(SND_TAB); return 1; }
+  if ((k == K_UP || k == K_DOWN || k == K_CH_UP || k == K_CH_DOWN) && D.snd) { second_zap(k == K_DOWN || k == K_CH_DOWN ? 1 : -1); return 1; }
+  return 0; /* (Up / Down with the main one heard: the player switches it, as always) */ }
+
+void dual_tick(int playerOk, const char *mainId) {
+  if (!D.on) return;
+  if (!playerOk) { dual_stop("the player closed"); return; }
+  int ms = mainId ? xt_sid_of(mainId) : 0; if (ms && ms != D.mainSid) { D.mainSid = ms; D.watchUntil = 0; D.mainWasPlaying = 0; /* (the main one switched by the viewer: a channel off air is no sign of the account) */ if (ms == D.sid) { dual_stop("the main channel is the second one now"); return; } }
+  video2_pump(); VidState vs = video2_state(); double now = app_now();
+  if (D.started && vs == VID_IDLE) { dual_stop("the app was behind another one"); return; } /* (released in the background: the main one gets its sound back) */
+  if (vs != VID_IDLE) D.started = 1;
+  if (!D.shown) {
+    if (video2_first()) { D.shown = 1; fprintf(stderr, "[dual] second channel showing (%dp)\n", video2_height()); }
+    else if (vs == VID_ERROR || now - D.t0 > GIVEUP) {
+      fprintf(stderr, "[dual] second channel: no picture (%s)\n", vs == VID_ERROR ? video2_error() : "too long");
+      if (!D.ext) { D.ext = 1; video2_stop(); D.started = 0; load_second(); return; } /* (the account's other address for it) */
+      fail(T("The second channel didn't play. Your subscription may allow only one connection at a time"), "no picture"); return; } }
+  else if (vs == VID_ERROR || vs == VID_ENDED) { fprintf(stderr, "[dual] second channel stopped (%s)\n", video2_error());
+    if (D.reloads < 2) { D.reloads++; video2_stop(); D.started = 0; fprintf(stderr, "[dual] second channel: loaded again (%d/2)\n", D.reloads); load_second(); return; } /* (a live stream that stops: again at its edge, as the main one) */
+    fail(T("The second channel stopped. Your subscription may allow only one connection at a time"), "stopped"); return; }
+  /* the main picture stopping as the second one starts: the server let one connection go for the other */
+  VidState mv = video_state(); if (mv == VID_PLAYING) D.mainWasPlaying = 1;
+  if (now < D.watchUntil && D.mainWasPlaying && (mv == VID_ERROR || mv == VID_ENDED)) {
+    fprintf(stderr, "[dual] the main channel stopped as the second one started: closed\n");
+    fail(T("The first channel stopped when the second one started, so the second one was closed. Your subscription may allow only one connection"), "the main one stopped"); return; }
+}
+
+static void name_pill(const char *name, int heard, float x, float y, int alignFar) {
+  if (!name || !*name) return; int px = 24; float tw = text_width(name, px, 700, 0); if (tw > 420) tw = 420; float w = tw + 40 + (heard ? 40 : 0), h = 46;
+  float X0 = alignFar ? x - w : x; gfx_rrect(X0, y, w, h, h / 2, heard ? WHITE_A(240) : BLACK_A(170)); uint32_t fg = heard ? RGB(18, 18, 18) : WHITE_A(235);
+  float tx = rtl() ? X0 + w - 20 : X0 + 20; if (heard) { icon_draw("p_spk", rtl() ? X0 + w - 20 - 28 : X0 + 16, y + 9, 28, fg); tx += rtl() ? -38 : 38; }
+  text_draw(name, tx, y + h / 2 - text_line_height(px) / 2.0f, px, 700, fg, 0, 420, rtl() ? ALIGN_RIGHT : ALIGN_LEFT); }
+void dual_draw(void) {
+  if (!D.on) return; float s[4], m[4]; second_box(s); main_box(m); double now = app_now();
+  if (D.split) { gfx_rect(0, 0, SB_W, SB_H, RGB(0, 0, 0)); gfx_hole(m[0], m[1], m[2], m[3], 0, 1); } /* (the bands round the halves: black) */
+  if (D.shown) gfx_hole(s[0], s[1], s[2], s[3], 0, 1); /* the second picture shows through (also under a black switch of the main one) */
+  else { gfx_rect(s[0], s[1], s[2], s[3], RGB(14, 15, 20)); const XtCh *c = ch_of(D.sid); float a = 0.55f + 0.35f * sinf((float)(now * 2.6));
+    if (c && c->icon && c->icon[0]) { float asp = 0; GLuint t = img_get(c->icon, 160, 160, &asp); if (t && asp > 0) { float lh = s[3] * 0.32f, lw = lh * asp; gfx_image(t, s[0] + (s[2] - lw) / 2, s[1] + s[3] * 0.24f, lw, lh, 0, WHITE_A((int)(255 * a)), 0, 0, 1, 1); } }
+    text_draw(T("Starting the second channel\xe2\x80\xa6"), s[0] + s[2] / 2, s[1] + s[3] * 0.68f, 24, 600, WHITE_A(200), 0, s[2] - 40, ALIGN_CENTER); }
+  /* the one heard: a white frame round it and its name with the speaker; the other one's name, quiet */
+  const XtCh *mc = ch_of(D.mainSid), *sc = ch_of(D.sid);
+  if (D.split) { gfx_ring(D.snd ? s[0] : m[0], s[1], s[2], s[3], 0, 5, WHITE_A(240));
+    name_pill(mc ? mc->name : "", !D.snd, rtl() ? m[0] + m[2] - 20 : m[0] + 20, m[1] + 20, rtl());
+    name_pill(sc ? sc->name : "", D.snd, rtl() ? s[0] + s[2] - 20 : s[0] + 20, s[1] + 20, rtl()); }
+  else { gfx_ring(s[0] - 3, s[1] - 3, s[2] + 6, s[3] + 6, 0, D.snd ? 5 : 2, D.snd ? WHITE_A(240) : WHITE_A(90));
+    name_pill(sc ? sc->name : "", D.snd, rtl() ? s[0] + s[2] : s[0], s[1] + s[3] + 14, rtl());
+    if (!D.snd) name_pill(mc ? mc->name : "", 1, rtl() ? SB_W - 56 : 56, 56, rtl()); }
+  /* the keys, a few seconds after it starts and after each switch of the layout */
+  float hk = (float)(now - D.hintAt); if (hk < 7) { float a = hk < 6 ? 1 : 7 - hk; const char *t = T("Left / Right: sound  \xc2\xb7  OK: layout  \xc2\xb7  Up / Down: channel  \xc2\xb7  Back: one channel");
+    float w = text_width(t, 24, 600, 0) + 56, h = 58, x = (SB_W - w) / 2, y = SB_H - 56 - h; gfx_opacity_push(a); gfx_rrect(x, y, w, h, h / 2, BLACK_A(190));
+    text_draw(t, SB_W / 2, y + h / 2 - text_line_height(24) / 2.0f, 24, 600, WHITE_A(235), 0, 0, ALIGN_CENTER); gfx_opacity_pop(); }
+}

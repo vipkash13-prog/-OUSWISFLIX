@@ -63,6 +63,7 @@ int  xt_ch_in_cat(const char *cat, int *out, int max); /* indices; cat "" all, "
 void xt_ch_item(const XtCh *c, Item *it);
 void xt_ch_livech(const XtCh *c, LiveCh *lc);
 int  xt_sid_of(const char *id);      /* "xtl:123" → 123, else 0 */
+int  xt_live_url(int sid, const char *ext, char *out, size_t cap); /* a channel's address ("ts" or "m3u8"): 0 none (no account in use) */
 
 /* favourites and recent (per account, on this TV) */
 int  xt_fav(int sid);
