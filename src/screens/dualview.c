@@ -42,11 +42,10 @@ __attribute__((weak)) const char *video2_error(void) { return ""; }
 __attribute__((weak)) void video_main_audio(int on) { (void)on; }
 
 #define GIVEUP 15.0   /* loading this long with no picture: the other address, then none */
-#define WATCH 30.0    /* the main picture stopping this soon after the second one starts: the account allows one connection */
 
 static struct {
   int on, split, snd, sid, mainSid, ext, shown, started, reloads, swapping; /* swapping: the second one made big, the main player switching to it; the old main one loads in the small picture once it plays */ /* snd: 1 the second one heard; ext: 0 .ts, 1 .m3u8; reloads: a stream that stopped, loaded again (twice at most) */
-  double t0, watchUntil, hintAt, swapAt; int mainWasPlaying; char cat[24]; /* cat: the category the second one was picked in (its Up / Down go along it) */
+  double t0, hintAt, swapAt; char cat[24]; /* cat: the category the second one was picked in (its Up / Down go along it) */
 } D;
 
 int dual_on(void) { return D.on; }
@@ -73,7 +72,7 @@ static void place_all(void) {
   extern void player_reapply_window(void); player_reapply_window(); /* (the main picture: its half, or the whole screen again) */ }
 static void load_second(void) {
   char url[1400]; if (!xt_live_url(D.sid, D.ext ? "m3u8" : "ts", url, sizeof url)) { url[0] = 0; }
-  D.t0 = app_now(); D.shown = 0; D.watchUntil = D.t0 + WATCH; D.mainWasPlaying = video_state() == VID_PLAYING;
+  D.t0 = app_now(); D.shown = 0;
   fprintf(stderr, "[dual] second channel loading (%s)\n", D.ext ? "HLS" : "TS"); /* (never the address: it carries the account) */
   video2_load(url); video2_sound(D.snd); }
 static void set_sound(int second) {
@@ -221,7 +220,7 @@ void dual_tick(int playerOk, const char *mainId) {
   if (D.swapping) { /* the main one switching to the one made big: the old big one loads small once it plays (or after 20 s) */
     if ((ms == D.mainSid && video_state() == VID_PLAYING && video_live()) || app_now() - D.swapAt > 20) { D.swapping = 0; fprintf(stderr, "[dual] the big one plays: the other one loads small\n"); load_second(); }
     return; }
-  if (ms && ms != D.mainSid) { D.mainSid = ms; D.watchUntil = 0; D.mainWasPlaying = 0; /* (the main one switched by the viewer: a channel off air is no sign of the account) */ if (ms == D.sid) { dual_stop("the main channel is the second one now"); return; } }
+  if (ms && ms != D.mainSid) { D.mainSid = ms; if (ms == D.sid) { dual_stop("the main channel is the second one now"); return; } }
   video2_pump(); VidState vs = video2_state(); double now = app_now();
   if (D.started && vs == VID_IDLE) { dual_stop("the app was behind another one"); return; } /* (released in the background: the main one gets its sound back) */
   if (vs != VID_IDLE) D.started = 1;
