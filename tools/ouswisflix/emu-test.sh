@@ -319,8 +319,14 @@ dwalk() { # tag
   key $far 2; shot "$t-112-dual-sound-second"                # the sound to the second one
   adb logcat -d | grep -q "\[dual\] sound: second" || { echo "error: $t: the remote's key did not take the sound to the second channel"; fail=1; }
   adb logcat -d | grep -q "main picture's sound off" || { echo "error: $t: the main picture's sound was not turned off"; fail=1; }
-  key DPAD_CENTER 4; shot "$t-113-dual-split"                # OK: split in two
-  adb logcat -d | grep -q "\[dual\] layout: split in two" || { echo "error: $t: OK did not split the screen in two"; fail=1; }
+  adb logcat -c; key DPAD_CENTER 3                          # OK on the small one picked: it becomes the big one
+  for i in $(seq 1 30); do adb logcat -d | grep -q "\[dual\] second channel showing" && break; sleep 1; done; sleep 2; shot "$t-113-dual-made-big"
+  adb logcat -d | grep -q "\[dual\] the small one made big" || { echo "error: $t: OK on the small one did not make it big"; fail=1; }
+  adb logcat -d | grep -q "\[dual\] the big one plays: the other one loads small" || { echo "error: $t: the old big one did not load small after the swap"; fail=1; }
+  adb logcat -d | grep -q "\[dual\] second channel showing" || { echo "error: $t: the old big one did not show small after the swap"; fail=1; }
+  key DPAD_CENTER 4; shot "$t-113b-dual-split"               # OK on the big one (picked, heard): split in two
+  adb logcat -d | grep -q "\[dual\] layout: split in two" || { echo "error: $t: OK on the big one did not split the screen in two"; fail=1; }
+  key $far 2                                                  # the small one picked again
   adb logcat -c; key DPAD_DOWN 2                              # Down: the second one's next channel
   for i in $(seq 1 25); do adb logcat -d | grep -q "\[dual\] second channel showing" && break; sleep 1; done; sleep 2; shot "$t-114-dual-second-next"
   adb logcat -d | grep -q "\[dual\] second channel: the next one" || { echo "error: $t: Down did not change the second channel"; fail=1; }
@@ -331,7 +337,7 @@ dwalk() { # tag
   key BACK 5; shot "$t-115-dual-one-again"                    # Back: one channel again
   adb logcat -d | grep -q "\[dual\] back to one channel (Back, the main one heard)" || { echo "error: $t: Back did not go back to one channel"; fail=1; }
   adb logcat -d | grep -q "\[video2\] released" || { echo "error: $t: the second channel's player was not released"; fail=1; }
-  if adb logcat -d | grep -E "\[dual\] (the main channel stopped|second channel: no picture)"; then echo "error: $t: the two channels did not play together (above)"; fail=1; fi
+  if adb logcat -d | grep -E "\[dual\] (second channel: no picture|back to one channel \(no picture|back to one channel \(stopped)"; then echo "error: $t: the two channels did not play together (above)"; fail=1; fi
   echo "---- $t: two channels' log ----"; adb logcat -d | grep -E "\[(dual|video2)\]" | tail -30
   key BACK 3; key BACK 3
   if alive; then echo "$t: the app is running after two channels"; else echo "error: $t: the app is not running after two channels"; fail=1; fi

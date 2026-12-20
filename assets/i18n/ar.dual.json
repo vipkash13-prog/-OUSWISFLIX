@@ -3,8 +3,7 @@
  "Pick the second channel": "اختر القناة الثانية",
  "This TV can't play two channels together": "هذا الجهاز ما يقدر يشغّل قناتين مع بعض",
  "Starting the second channel…": "جاري تشغيل القناة الثانية…",
- "Left / Right: sound  ·  OK: layout  ·  Up / Down: channel  ·  Back: one channel": "يمين ويسار: الصوت  ·  موافق: تبديل الشكل  ·  فوق وتحت: تغيير القناة  ·  رجوع: قناة وحدة",
  "The second channel didn't play. The channels' source may not allow two at the same time": "القناة الثانية ما اشتغلت. يمكن مصدر القنوات ما يسمح بتشغيل قناتين في نفس الوقت",
  "The second channel stopped. The channels' source may not allow two at the same time": "القناة الثانية وقفت. يمكن مصدر القنوات ما يسمح بتشغيل قناتين في نفس الوقت",
- "The first channel stopped when the second one started, so the second one was closed. The channels' source may not allow two at the same time": "القناة الأولى وقفت لما اشتغلت الثانية، فقفلنا الثانية. يمكن مصدر القنوات ما يسمح بتشغيل قناتين في نفس الوقت"
+ "Left / Right: pick (its sound)  ·  OK: make it big, or split  ·  Up / Down: channel  ·  Back: one channel": "يمين ويسار: اختيار القناة (وصوتها)  ·  موافق: تكبيرها أو تقسيم الشاشة  ·  فوق وتحت: تغيير القناة  ·  رجوع: قناة وحدة"
 }

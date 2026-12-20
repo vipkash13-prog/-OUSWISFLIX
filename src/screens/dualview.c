@@ -1,14 +1,16 @@
 /* OUSWISFLIX: two Live TV channels at once (the user's own Xtream account). From the player on a channel (its «Two
    channels» button, or the blue key) a second channel of the same category is picked; it plays in a small picture over
    the main one, or the screen splits in two, and one of them is heard at a time.
-   - The remote, while both play: Left / Right the sound (and the white frame) to the picture on that side; OK switches
-     the layout (small picture over the main one / split in two); Up / Down change the channel of the one heard; Back
-     goes back to one channel: the one heard (the second one heard: it becomes the main channel).
+   - The remote, while both play: Left / Right pick the picture on that side (its sound and the white frame go to it);
+     OK on the small one picked makes it the big one (the big one goes small), OK on the big one picked splits the
+     screen in two (or back); Up / Down change the channel of the one picked; Back goes back to one channel: the one
+     picked (the small one picked: it becomes the main channel).
    - Its own light player (core/video2.h): 720p at most, a small buffer, its sound not even decoded unless heard. The
      main picture is never touched but for its sound and, split, its place.
-   - Many accounts allow one connection at a time: one that says so is told at once (nothing tried); a second channel
-     that sends no picture, or a main picture that stops as the second one starts, closes the second one and says why
-     in a clear message. Never a frozen screen: nothing here waits. */
+   - The number of connections a source writes in its account answer is not trusted (many say 1 and play two): the
+     second one is always tried. A second channel that sends no picture, or stops again and again, closes with a
+     clear message; the main one stopping a moment is the player's to load again, and the second one stays. Never a
+     frozen screen: nothing here waits. */
 #include "screens/dualview.h"
 #include "core/video2.h"
 #include "core/xtream.h"
@@ -43,8 +45,8 @@ __attribute__((weak)) void video_main_audio(int on) { (void)on; }
 #define WATCH 30.0    /* the main picture stopping this soon after the second one starts: the account allows one connection */
 
 static struct {
-  int on, split, snd, sid, mainSid, ext, shown, started, reloads; /* snd: 1 the second one heard; ext: 0 .ts, 1 .m3u8; reloads: a stream that stopped, loaded again (twice at most) */
-  double t0, watchUntil, hintAt; int mainWasPlaying;
+  int on, split, snd, sid, mainSid, ext, shown, started, reloads, swapping; /* swapping: the second one made big, the main player switching to it; the old main one loads in the small picture once it plays */ /* snd: 1 the second one heard; ext: 0 .ts, 1 .m3u8; reloads: a stream that stopped, loaded again (twice at most) */
+  double t0, watchUntil, hintAt, swapAt; int mainWasPlaying;
 } D;
 
 int dual_on(void) { return D.on; }
@@ -104,6 +106,17 @@ static void second_zap(int dir) {
   for (int k = 1; k < n; k++) { int i = ((at < 0 ? 0 : at) + dir * k + n * 4) % n; const LiveCh *c = live_lineup_item(i); int s = c ? xt_sid_of(c->id) : 0;
     if (s && s != D.mainSid && s != D.sid) { video2_stop(); D.sid = s; D.ext = 0; D.reloads = 0; D.started = 0; fprintf(stderr, "[dual] second channel: the %s one\n", dir > 0 ? "next" : "previous"); place_all(); load_second(); sound_focus(); return; } } }
 
+/* OK on the small one (it is the one picked: heard, framed): it becomes the big one and the big one goes small. The main
+   player switches to it (as a channel switched to), the second player lets go of it first (never three streams of the
+   source at once), and loads the old big one once the main one plays its new channel */
+static void make_big(void) {
+  int a = D.mainSid, b = D.sid; if (!a || !b) return;
+  video2_stop(); D.started = 0; D.shown = 0; D.ext = 0; D.reloads = 0;
+  if (D.snd) { D.snd = 0; video2_sound(0); video_main_audio(1); }
+  D.sid = a; D.mainSid = b; D.split = 0; D.swapping = 1; D.swapAt = app_now(); D.hintAt = app_now();
+  fprintf(stderr, "[dual] the small one made big (the big one goes small)\n"); place_all(); sound_play(SND_TAB);
+  extern void xlive_play_sid(int, int); xlive_play_sid(b, 1); }
+
 int dual_key(int k) {
   if (!D.on) return 0;
   int far = rtl() ? K_LEFT : K_RIGHT; /* (the player has the remote's own keys: Right is the right of the screen) */
@@ -111,14 +124,22 @@ int dual_key(int k) {
     int s = D.snd ? D.sid : 0; dual_stop(k == K_BLUE ? "the blue key" : s ? "Back, the second one heard" : "Back, the main one heard"); sound_play(SND_TAB);
     if (s) { extern void xlive_play_sid(int, int); xlive_play_sid(s, 1); } return 1; }
   if (k == K_LEFT || k == K_RIGHT) { set_sound(k == far); return 1; }
-  if (k == K_OK) { D.split = !D.split; D.hintAt = app_now(); fprintf(stderr, "[dual] layout: %s\n", D.split ? "split in two" : "a small picture over the main one"); place_all(); sound_play(SND_TAB); return 1; }
+  if (k == K_OK) { /* the one picked made big; the big one picked: split in two, or back to the small picture */
+    if (D.swapping) return 1;
+    if (D.snd) { make_big(); return 1; }
+    D.split = !D.split; D.hintAt = app_now(); fprintf(stderr, "[dual] layout: %s\n", D.split ? "split in two" : "a small picture over the main one"); place_all(); sound_play(SND_TAB); return 1; }
+  if ((k == K_UP || k == K_DOWN || k == K_CH_UP || k == K_CH_DOWN) && D.swapping) return 1;
   if ((k == K_UP || k == K_DOWN || k == K_CH_UP || k == K_CH_DOWN) && D.snd) { second_zap(k == K_DOWN || k == K_CH_DOWN ? 1 : -1); return 1; }
   return 0; /* (Up / Down with the main one heard: the player switches it, as always) */ }
 
 void dual_tick(int playerOk, const char *mainId) {
   if (!D.on) return;
   if (!playerOk) { dual_stop("the player closed"); return; }
-  int ms = mainId ? xt_sid_of(mainId) : 0; if (ms && ms != D.mainSid) { D.mainSid = ms; D.watchUntil = 0; D.mainWasPlaying = 0; /* (the main one switched by the viewer: a channel off air is no sign of the account) */ if (ms == D.sid) { dual_stop("the main channel is the second one now"); return; } }
+  int ms = mainId ? xt_sid_of(mainId) : 0;
+  if (D.swapping) { /* the main one switching to the one made big: the old big one loads small once it plays (or after 20 s) */
+    if ((ms == D.mainSid && video_state() == VID_PLAYING && video_live()) || app_now() - D.swapAt > 20) { D.swapping = 0; fprintf(stderr, "[dual] the big one plays: the other one loads small\n"); load_second(); }
+    return; }
+  if (ms && ms != D.mainSid) { D.mainSid = ms; D.watchUntil = 0; D.mainWasPlaying = 0; /* (the main one switched by the viewer: a channel off air is no sign of the account) */ if (ms == D.sid) { dual_stop("the main channel is the second one now"); return; } }
   video2_pump(); VidState vs = video2_state(); double now = app_now();
   if (D.started && vs == VID_IDLE) { dual_stop("the app was behind another one"); return; } /* (released in the background: the main one gets its sound back) */
   if (vs != VID_IDLE) D.started = 1;
@@ -131,11 +152,9 @@ void dual_tick(int playerOk, const char *mainId) {
   else if (vs == VID_ERROR || vs == VID_ENDED) { fprintf(stderr, "[dual] second channel stopped (%s)\n", video2_error());
     if (D.reloads < 2) { D.reloads++; video2_stop(); D.started = 0; fprintf(stderr, "[dual] second channel: loaded again (%d/2)\n", D.reloads); load_second(); return; } /* (a live stream that stops: again at its edge, as the main one) */
     fail(T("The second channel stopped. The channels' source may not allow two at the same time"), "stopped"); return; }
-  /* the main picture stopping as the second one starts: the server let one connection go for the other */
-  VidState mv = video_state(); if (mv == VID_PLAYING) D.mainWasPlaying = 1;
-  if (now < D.watchUntil && D.mainWasPlaying && (mv == VID_ERROR || mv == VID_ENDED)) {
-    fprintf(stderr, "[dual] the main channel stopped as the second one started: closed\n");
-    fail(T("The first channel stopped when the second one started, so the second one was closed. The channels' source may not allow two at the same time"), "the main one stopped"); return; }
+  /* the main picture stopping (a moment's stop, a resize on some boxes): the player loads it again by itself, as always;
+     the second one stays (a source that truly lets one go for the other shows in the second one's own failures) */
+  { VidState mv = video_state(); static int was; int bad = mv == VID_ERROR || mv == VID_ENDED; if (bad && !was) fprintf(stderr, "[dual] the main channel stopped a moment: the player loads it again, the second one stays\n"); was = bad; }
 }
 
 static void name_pill(const char *name, int heard, float x, float y, int alignFar) {
@@ -159,7 +178,7 @@ void dual_draw(void) {
     name_pill(sc ? sc->name : "", D.snd, rtl() ? s[0] + s[2] : s[0], s[1] + s[3] + 18, rtl());
     if (!D.snd) name_pill(mc ? mc->name : "", 1, rtl() ? SB_W - 56 : 56, 56, rtl()); }
   /* the keys, a few seconds after it starts and after each switch of the layout */
-  float hk = (float)(now - D.hintAt); if (hk < 7) { float a = hk < 6 ? 1 : 7 - hk; const char *t = T("Left / Right: sound  \xc2\xb7  OK: layout  \xc2\xb7  Up / Down: channel  \xc2\xb7  Back: one channel");
+  float hk = (float)(now - D.hintAt); if (hk < 7) { float a = hk < 6 ? 1 : 7 - hk; const char *t = T("Left / Right: pick (its sound)  \xc2\xb7  OK: make it big, or split  \xc2\xb7  Up / Down: channel  \xc2\xb7  Back: one channel");
     float w = text_width(t, 24, 600, 0) + 56, h = 58, x = (SB_W - w) / 2, y = SB_H - 56 - h; gfx_opacity_push(a); gfx_rrect(x, y, w, h, h / 2, BLACK_A(190));
     text_draw(t, SB_W / 2, y + h / 2 - text_line_height(24) / 2.0f, 24, 600, WHITE_A(235), 0, 0, ALIGN_CENTER); gfx_opacity_pop(); }
 }
