@@ -309,9 +309,11 @@ dwalk() { # tag
   key DPAD_CENTER 8; key $toCats 1.5; key DPAD_DOWN 1.2; key DPAD_DOWN 1.5; key DPAD_CENTER 2; key DPAD_CENTER 14   # Channels, the categories, Sports (past Favourites and Recent), its first channel full screen
   adb logcat -d | grep "\[xlive\] a channel full screen" | tail -1
   adb logcat -d | grep -qE "\[xlive\] a channel full screen \([2-9][0-9]* in its line-up\)" || { echo "error: $t: no channel of a category opened full screen for the two channels"; fail=1; }
-  key 186 3; shot "$t-110-dual-pick"                         # the blue key: the line-up, to pick the second channel
+  key 186 3; shot "$t-110-dual-pick"                         # the blue key: the picker, on the main one's category
   adb logcat -d | grep -q "\[dual\] picking the second channel" || { echo "error: $t: the blue key did not open the second channel's picker"; fail=1; }
-  key DPAD_CENTER 3
+  key $toCats 1.5; key DPAD_DOWN 1.5; key DPAD_CENTER 2; shot "$t-110b-dual-pick-category"   # to the categories, the next one (News), opened
+  adb logcat -d | grep -qE "\[dual\] picker: a category opened \([1-9][0-9]* channels\)" || { echo "error: $t: another category could not be opened in the picker"; fail=1; }
+  key DPAD_CENTER 3                                           # its first channel: the second one
   adb logcat -d | grep -q "\[dual\] two channels: the second one picked" || { echo "error: $t: no second channel was picked"; fail=1; }
   adb logcat -d | grep -q "says 1 connections: tried all the same" || { echo "error: $t: a source whose answer says 1 connection was not tried (the stand-in server says 1, as the owner's)"; fail=1; }
   local i; for i in $(seq 1 25); do adb logcat -d | grep -q "\[dual\] second channel showing" && break; sleep 1; done; sleep 2; shot "$t-111-dual-pip"

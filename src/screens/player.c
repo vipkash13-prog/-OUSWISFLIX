@@ -1312,9 +1312,6 @@ void player_chapters(const char *url, const PlayerChapter *list, int n) {
   sk_done();
 }
 
-/* OUSWISFLIX: the line-up's tray opened to pick a second channel (two channels at once, screens/dualview.c): armed just
-   before it opens, kept until the next tray opens (its closing motion goes back to its own button) */
-static int dualPick, dualPickArm;
 /* ---- buttons ---- */
 static void build_btns(void) {
   const char *fid = P.nbtn && P.bIdx < P.nbtn ? P.btns[P.bIdx].id : NULL; /* the focus stays on the same button when the row changes */
@@ -1909,8 +1906,8 @@ static void tray_data(void) {
       if (*ln) snprintf(x->lb, 200, "%s", ln); else if (ts[i].lang[0] && strcmp(ts[i].lang, "und")) snprintf(x->lb, 200, "%s", ts[i].lang); else { char k[8]; snprintf(k, sizeof k, "%d", i + 1); snprintf(x->lb, 200, "%s %s", T("Audio"), k); }
       if (ts[i].name[0] && strcmp(ts[i].name, x->lb)) snprintf(x->sub, 120, "%s", ts[i].name); x->i = ts[i].idx; x->on = ts[i].idx == sel; }
     if (!n) { TItem *x = add_item(P.tray.row, &P.tray.n, MAXROW, 0); snprintf(x->lb, 200, "%s", T("None")); }
-  } else if (t.kind == 6) { snprintf(P.tray.title, 300, "%s", dualPick ? T("Pick the second channel") : T("Channels")); /* the line-up: a card each, the one playing marked (OUSWISFLIX: picking a second channel: the one playing left out) */
-    for (int i = 0; i < live_lineup_n() && P.tray.n < MAXROW; i++) { const LiveCh *c = live_lineup_item(i); if (dualPick && !strcmp(c->id, P.id)) continue; TItem *x = add_item(P.tray.row, &P.tray.n, MAXROW, 2);
+  } else if (t.kind == 6) { snprintf(P.tray.title, 300, "%s", T("Channels")); /* the line-up: a card each, the one playing marked */
+    for (int i = 0; i < live_lineup_n() && P.tray.n < MAXROW; i++) { const LiveCh *c = live_lineup_item(i); TItem *x = add_item(P.tray.row, &P.tray.n, MAXROW, 2);
       snprintf(x->lb, 200, "%s", c->name); snprintf(x->th, 512, "%s", c->poster); x->i = i; x->on = !strcmp(c->id, P.id); }
   } else if (t.kind == 1) { /* episodes: seasons on top, episode cards in a row */
     int ss[40], ns = 0; const cJSON *v; cJSON_ArrayForEach(v, P.videos) { int sn = cJSON_GetObjectItem(v, "season") ? (int)js_num(v, "season", 1) : 1; int f = 0; for (int i = 0; i < ns; i++) if (ss[i] == sn) f = 1; if (!f && ns < 40) ss[ns++] = sn; }
@@ -1958,7 +1955,6 @@ static void render_tray(int fresh) {
 }
 static int subTab; /* the subtitle tab last used (kept while the app runs) */
 static void open_tray(int kind) {
-  dualPick = kind == 6 && dualPickArm; dualPickArm = 0; /* OUSWISFLIX */
   if (kind != 2 && kind != 5) srcs_free(); else { mo_set(&SR.y, 0); mo_set(&SR.plA, 0); P.tray.tab = 0; SR.moved = 0; }
   P.mode = 2; memset(&P.tray.row, 0, sizeof P.tray.row); P.tray.kind = kind; P.tray.idx = -1; P.tray.zone = 0; P.tray.onBtn = 0; P.tray.n = 0; P.tray.ntabs = 0;
   if (kind == 1) P.tray.season = season_of(P.vid);
@@ -1968,7 +1964,7 @@ static void open_tray(int kind) {
   /* it starts small at its button and grows (the closing motion is set by the classes, see css()) */
   mo_set(&P.tray.open, 0.12f); mo_set(&P.tray.openA, 0); mo_set(&P.tray.rowX, 0); mo_set(&P.tray.tabsX, 0); for (int i = 0; i < 4; i++) mo_set(&P.tray.colY[i], 0); mo_set(&P.tray.ringA, 0); P.tray.ringW = 0; for (int i = 0; i < 4; i++) mo_set(&P.tray.plA[i], 0);
 }
-static void tray_origin(void) { int ak = P.tray.kind < 0 ? -P.tray.kind : P.tray.kind; int b = btn_index(ak == 1 || ak == 5 ? "eps" : ak == 6 ? (dualPick ? "two" : "chn") : ak == 2 ? "src" : ak == 3 || (ak == 4 && nfxPart == 2) ? "aud" : "subs");
+static void tray_origin(void) { int ak = P.tray.kind < 0 ? -P.tray.kind : P.tray.kind; int b = btn_index(ak == 1 || ak == 5 ? "eps" : ak == 6 ? "chn" : ak == 2 ? "src" : ak == 3 || (ak == 4 && nfxPart == 2) ? "aud" : "subs");
   P.tray.ox = b >= 0 ? P.btns[b].x0 + P.btns[b].w / 2 : SB_W - 72 - 39; P.tray.oy = SB_H - 54 - 47; } /* its button's centre, measured again on close: the tray may have grown since */
 static void dly_open(void);
 static void pos_open(void);
@@ -2019,7 +2015,6 @@ static void choose(TItem *it) {
   else if (it->k == 4 && P.tray.kind == 3 && it->i == (P.curAud >= 0 ? P.curAud : video_audio_current())) { /* the track that already plays (the only one, often): nothing to switch, the tray closes; still the show's choice from now on (from Android TV's 10c87a66) */
     P.autoAudDone = 1; { VidTrack ts[16]; int n = video_audio_tracks(ts, 16); for (int i = 0; i < n; i++) if (ts[i].idx == it->i) show_pref_aud(ts[i].lang, ts[i].name); } fprintf(stderr, "[audio] the track playing chosen again: the tray closes\n"); close_tray(); }
   else if (it->k == 4 && P.tray.kind == 3) { P.autoAudDone = 1; set_audio(it->i); { VidTrack ts[16]; int n = video_audio_tracks(ts, 16); for (int i = 0; i < n; i++) if (ts[i].idx == it->i) show_pref_aud(ts[i].lang, ts[i].name); } render_tray(0); }
-  else if (it->k == 2 && P.tray.kind == 6 && dualPick) { const LiveCh *c = live_lineup_item(it->i); close_tray(); hide_osd(); if (c) { fprintf(stderr, "[dual] picked from the line-up\n"); dual_start(xt_sid_of(c->id), xt_sid_of(P.id)); } } /* OUSWISFLIX: the second channel of two */
   else if (it->k == 2 && P.tray.kind == 6) { const LiveCh *c = live_lineup_item(it->i); if (c && strcmp(c->id, P.id)) { close_tray(); Item t; live_item(c, &t); live_start(&t, NULL, 0, 1); } else close_tray(); } /* a channel: switched to (the picture stays until it is found) */
   else if (it->k == 2 && it->hid) { spoil_reveal(js_str(it->v, "id", "")); it->hid = 0; sound_play(SND_TOGGLE); } /* a hidden episode: OK shows it first (its blur fading off) */
   else if (it->k == 2) { /* an episode: its sources, right here */
@@ -2130,7 +2125,7 @@ static void hub_from_player(void) { close_tray(); P.osd = 0; P.mode = 6; hub_ope
 static void act(const char *id) {
   if (!strcmp(id, "pp")) toggle(); else if (!strcmp(id, "beg")) from_start(); else if (!strcmp(id, "asp")) next_aspect(); else if (!strcmp(id, "spd")) next_speed(); else if (!strcmp(id, "nxt")) next_auto(); else if (!strcmp(id, "cc")) cc_toggle();
   else if (!strcmp(id, "chn")) { hub_from_player(); return; }
-  else if (!strcmp(id, "two")) { if (dual_on()) { dual_stop("its button"); hide_osd(); return; } fprintf(stderr, "[dual] picking the second channel\n"); dualPickArm = 1; open_tray(6); return; } /* OUSWISFLIX: two channels at once */
+  else if (!strcmp(id, "two")) { if (dual_on()) { dual_stop("its button"); hide_osd(); return; } hide_osd(); dual_pick_open(P.id); return; } /* OUSWISFLIX: two channels at once: the picker of every category (screens/dualview.c) */
   else if (!strcmp(id, "inf")) { info_set(!P.infoOn, "open"); arm_hide(); return; } /* OUSWISFLIX: the title's card over the controls */
   else { if (P.infoOn) info_set(0, NULL); int aud = !strcmp(id, "aud"); nfxPart = aud ? 2 : 1; if (!strcmp(id, "aud") || !strcmp(id, "subs")) fprintf(stderr, "[player] cards: %s\n", aud ? "audio" : "subtitles"); open_tray(!strcmp(id, "eps") ? 1 : !strcmp(id, "src") ? 2 : aud && live_title() ? 3 : aud ? 4 : 4); } /* OUSWISFLIX: Audio: the audio languages' card alone; Subtitles: the subtitles and their look (a channel's audio: its own list, as before) */
   arm_hide();
@@ -2168,8 +2163,9 @@ void player_key(int k, int down) {
   if (k == K_STOP || k == K_EXIT) { close_player(0, 0); return; }
   if (k == K_REW) { seek_by(-1); return; } if (k == K_FF) { seek_by(1); return; }
   P.keyAt = now_();
+  if (dual_picking()) { dual_pick_key(k); return; } /* OUSWISFLIX: the second channel's picker has the keys */
   if (P.mode == 0 && P.seekT < 0 && dual_on() && dual_key(k)) return; /* OUSWISFLIX: two channels at once: the sound, the layout, the second one's channel, Back to one (screens/dualview.c) */
-  if (k == K_BLUE && P.mode == 0 && P.seekT < 0 && live_title() && !strncmp(P.id, "xtl:", 4)) { show_osd(0); fprintf(stderr, "[dual] picking the second channel\n"); dualPickArm = 1; open_tray(6); return; } /* (the blue key: a second channel) */
+  if (k == K_BLUE && P.mode == 0 && P.seekT < 0 && live_title() && !strncmp(P.id, "xtl:", 4)) { dual_pick_open(P.id); return; } /* (the blue key: a second channel) */
   if (k == K_BACK) { back(); return; }
   if (P.mode == 2) { tray_key(k); return; }
   if (P.mode == 4) { dly_key(k); return; }
@@ -2803,7 +2799,7 @@ static void css(void) {
   else { mo_to(&P.tray.open, .12f, .26f, C_TROUT, 0); mo_to(&P.tray.openA, 0, .2f, C_EASE, .04f); }
 }
 static void foc_update(void) {
-  int fi = P.bIdx; if (P.mode == 2 && P.tray.kind) { int ak = P.tray.kind < 0 ? -P.tray.kind : P.tray.kind; int b = btn_index(ak == 1 || ak == 5 ? "eps" : ak == 6 ? (dualPick ? "two" : "chn") : ak == 2 ? "src" : ak == 3 || (ak == 4 && nfxPart == 2) ? "aud" : "subs"); if (b >= 0) fi = b; }
+  int fi = P.bIdx; if (P.mode == 2 && P.tray.kind) { int ak = P.tray.kind < 0 ? -P.tray.kind : P.tray.kind; int b = btn_index(ak == 1 || ak == 5 ? "eps" : ak == 6 ? "chn" : ak == 2 ? "src" : ak == 3 || (ak == 4 && nfxPart == 2) ? "aud" : "subs"); if (b >= 0) fi = b; }
   if (fi >= P.nbtn) fi = P.nbtn - 1; if (fi < 0) return;
   /* the focused button opens into a pill with its name: the others slide aside, the pill and the name follow (0.32 s) */
   int show = P.live && ((P.mode == 1 && P.row == 0) || P.mode == 2); float lw = show && P.btns[fi].lb[0] ? P.btns[fi].lw : 0;
@@ -3506,7 +3502,7 @@ static void draw_osd(void) {
     bar_draw(&b); } /* (the bar itself: bar_draw, above) */
   /* the buttons: one accent pill slides under the focused one and its name fades in */
   if (P.btnA.v > 0.001f) { gfx_opacity_push(P.btnA.v); gfx_offset_push(nudge_x(&P.nudge) * (P.mode == 1 && P.row == 0), P.btnY.v);
-    int fi = P.mode == 1 && P.row == 0 ? P.bIdx : -1; if (P.mode == 2 && P.tray.kind) { int ak = P.tray.kind < 0 ? -P.tray.kind : P.tray.kind; fi = btn_index(ak == 1 || ak == 5 ? "eps" : ak == 6 ? (dualPick ? "two" : "chn") : ak == 2 ? "src" : ak == 3 || (ak == 4 && nfxPart == 2) ? "aud" : "subs"); }
+    int fi = P.mode == 1 && P.row == 0 ? P.bIdx : -1; if (P.mode == 2 && P.tray.kind) { int ak = P.tray.kind < 0 ? -P.tray.kind : P.tray.kind; fi = btn_index(ak == 1 || ak == 5 ? "eps" : ak == 6 ? "chn" : ak == 2 ? "src" : ak == 3 || (ak == 4 && nfxPart == 2) ? "aud" : "subs"); }
     float fa = P.focA.v * fminf(1, kf(P.focFadeAt, .24f, C_EASE, 0));
     /* OUSWISFLIX: as the original: the focused button opens into a red pill with its name, the others round with their icons */
     int rtlB = app_rtl(); float ka = 1 - ik; /* (under the More info card: all but More info itself go) */
@@ -4105,7 +4101,7 @@ void player_ptr(int type, float x, float y) {
     return; }
   if (P.mode == 2) {
     if (PG.tray && in_box(x, y, PG.x, PG.y, PG.w, PG.h)) { ptr_tray(x, y, down); return; }
-    if (down) { int ak = P.tray.kind < 0 ? -P.tray.kind : P.tray.kind, ob = btn_index(ak == 1 || ak == 5 ? "eps" : ak == 6 ? (dualPick ? "two" : "chn") : ak == 2 ? "src" : ak == 3 || (ak == 4 && nfxPart == 2) ? "aud" : "subs"); close_tray();
+    if (down) { int ak = P.tray.kind < 0 ? -P.tray.kind : P.tray.kind, ob = btn_index(ak == 1 || ak == 5 ? "eps" : ak == 6 ? "chn" : ak == 2 ? "src" : ak == 3 || (ak == 4 && nfxPart == 2) ? "aud" : "subs"); close_tray();
       if (onBtns) for (int i = 0; i < P.nbtn; i++) if (i != ob && x >= P.btns[i].x && x <= P.btns[i].x + P.btns[i].w) { P.row = 0; P.bIdx = i; act(P.btns[i].id); break; } }
     return; }
   if (P.prompt.k == 3 && MK.n && y >= MK.y + P.prY.v && y <= MK.y + P.prY.v + MK.h) for (int k = 0; k < 3; k++) if (fabsf(x - MK.cx[k]) <= MK.d / 2 + 4) { if (P.mode == 0) show_osd(1); P.mode = 3; MK.focus = 1; MK.sel = k; if (down) mk_pick(k); return; } /* (the marks, pointed at: focused; a click marks) */
