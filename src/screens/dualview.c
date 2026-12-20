@@ -123,11 +123,12 @@ static void make_big(void) {
   fprintf(stderr, "[dual] the small one made big (the big one goes small)\n"); place_all(); sound_play(SND_TAB);
   extern void xlive_play_sid(int, int); xlive_play_sid(b, 1); }
 
-/* ---- the second channel's picker: every category of the account (Favourites, Recent, then its own), the channels of
-   the one opened (read from the lists already in memory, a category at a time: nothing waits), the main one left out.
-   Opened on the main channel's own category ---- */
+/* ---- the second channel's picker, as the player's own cards: a row of the channels' cards (logo, name; the one
+   focused lit, a red line under it) under a row of the categories (Favourites, Recent, then every category of the
+   account). The channels of a category are read from the lists already in memory when it is focused (nothing waits);
+   the main one left out. Opens on the main channel's own category, on its cards ---- */
 #define PKMAX 4000
-static struct { int on, zone, cat, ch, n; int list[PKMAX]; char listCat[24]; unsigned gen; } K; /* zone 0 the categories, 1 the channels */
+static struct { int on, zone, cat, ch, n, catFirst, chFirst; int list[PKMAX]; char listCat[24]; unsigned gen; } K; /* zone 0 the categories, 1 the cards */
 int dual_picking(void) { return K.on; }
 static int pk_ncats(void) { return 2 + xt_ncat(XT_LIVE); }
 static const char *pk_cat(int i, const char **name, int *count, int *locked) {
@@ -138,7 +139,7 @@ static const char *pk_cat(int i, const char **name, int *count, int *locked) {
 static int cat_list(const char *cid, int *out, int max) { int lk = strcmp(cid, "__fav") && strcmp(cid, "__rec") && xt_cat_locked(XT_LIVE, cid); return lk ? 0 : xt_ch_in_cat(cid, out, max); }
 static void pk_list(void) {
   const char *cid = pk_cat(K.cat, NULL, NULL, NULL); if (!cid) cid = ""; if (!strcmp(K.listCat, cid) && K.gen == xt_gen()) return;
-  snprintf(K.listCat, sizeof K.listCat, "%s", cid); K.gen = xt_gen(); int all[PKMAX], n = cat_list(cid, all, PKMAX); K.n = 0;
+  snprintf(K.listCat, sizeof K.listCat, "%s", cid); K.gen = xt_gen(); static int all[PKMAX]; int n = cat_list(cid, all, PKMAX); K.n = 0;
   for (int i = 0; i < n; i++) if (xt_ch(all[i])->sid != D.mainSid || !D.mainSid) K.list[K.n++] = all[i]; /* (the one playing left out) */
   if (K.ch >= K.n) K.ch = K.n ? K.n - 1 : 0; }
 void dual_pick_open(const char *mainId) {
@@ -146,45 +147,55 @@ void dual_pick_open(const char *mainId) {
   memset(&K, 0, sizeof K); K.on = 1; K.cat = 2; K.zone = 1; int i = xt_ch_by_sid(ms);
   if (i >= 0) for (int c = 2; c < pk_ncats(); c++) { const char *id = pk_cat(c, NULL, NULL, NULL); if (id && !strcmp(id, xt_ch(i)->cat)) { K.cat = c; break; } }
   if (K.cat >= pk_ncats()) K.cat = 0; pk_list(); if (!K.n) K.zone = 0;
-  { const char *nm = ""; pk_cat(K.cat, &nm, NULL, NULL); fprintf(stderr, "[dual] picking the second channel (on the main one's category, %d channels; %d categories)\n", K.n, pk_ncats()); }
+  fprintf(stderr, "[dual] picking the second channel (on the main one's category, %d channels; %d categories)\n", K.n, pk_ncats());
   sound_play(SND_TAB); }
 void dual_pick_key(int k) {
-  if (!K.on) return; int toCats = rtl() ? K_RIGHT : K_LEFT, toChs = rtl() ? K_LEFT : K_RIGHT; /* (the categories on the reading side; the player has the remote's own keys) */
-  if (k == K_BACK || k == K_BLUE) { if (K.zone == 1 && k == K_BACK) { K.zone = 0; sound_focus(); return; } K.on = 0; fprintf(stderr, "[dual] picker closed\n"); sound_play(SND_TAB); return; }
-  if (k == toCats) { if (K.zone) { K.zone = 0; sound_focus(); } return; }
-  if (k == toChs) { if (!K.zone && K.n) { K.zone = 1; sound_focus(); } return; }
-  if (k == K_UP || k == K_DOWN) { int d = k == K_DOWN ? 1 : -1;
-    if (!K.zone) { int c = K.cat + d; if (c >= 0 && c < pk_ncats()) { K.cat = c; K.ch = 0; pk_list(); sound_focus(); } }
+  if (!K.on) return; int next = rtl() ? K_LEFT : K_RIGHT, prev = rtl() ? K_RIGHT : K_LEFT; /* (the rows read from the reading side; the player has the remote's own keys) */
+  if (k == K_BACK || k == K_BLUE) { if (K.zone == 0 && k == K_BACK && K.n) { K.zone = 1; sound_focus(); return; } K.on = 0; fprintf(stderr, "[dual] picker closed\n"); sound_play(SND_TAB); return; }
+  if (k == K_UP) { if (K.zone) { K.zone = 0; sound_focus(); } return; }
+  if (k == K_DOWN) { if (!K.zone && K.n) { K.zone = 1; sound_focus(); } return; }
+  if (k == next || k == prev) { int d = k == next ? 1 : -1;
+    if (!K.zone) { int c = K.cat + d; if (c >= 0 && c < pk_ncats()) { K.cat = c; K.ch = 0; K.chFirst = 0; pk_list(); sound_focus(); } } /* (its cards below at once) */
     else { int c = K.ch + d; if (c >= 0 && c < K.n) { K.ch = c; sound_focus(); } } return; }
   if (k == K_OK) {
     if (!K.zone) { int lk = 0; pk_cat(K.cat, NULL, NULL, &lk); if (lk) { toast(T("Open the adult categories from the Channels page first"), 3000, NULL); return; }
-      pk_list(); fprintf(stderr, "[dual] picker: a category opened (%d channels)\n", K.n); if (K.n) { K.zone = 1; K.ch = 0; sound_focus(); } else toast(T("No channels here yet"), 2000, NULL); return; }
+      pk_list(); fprintf(stderr, "[dual] picker: a category opened (%d channels)\n", K.n); if (K.n) { K.zone = 1; K.ch = 0; K.chFirst = 0; sound_focus(); } else toast(T("No channels here yet"), 2000, NULL); return; }
     if (K.ch < K.n) { int sid = xt_ch(K.list[K.ch])->sid; char cat[24]; snprintf(cat, sizeof cat, "%s", K.listCat); K.on = 0; fprintf(stderr, "[dual] picked from the picker\n");
       dual_start(sid, D.mainSid); if (D.on) snprintf(D.cat, sizeof D.cat, "%s", cat); } return; }
 }
 static void pk_draw(void) {
   if (!K.on) return; pk_list(); int al = rtl() ? ALIGN_RIGHT : ALIGN_LEFT;
-  gfx_rect(0, 0, SB_W, SB_H, BLACK_A(200));
-  float px = 120, py = 90, pw = SB_W - 240, ph = SB_H - 180; gfx_rrect(px, py, pw, ph, 28, RGBA(22, 22, 28, 250)); gfx_ring(px, py, pw, ph, 28, 1.5f, WHITE_A(30));
-  text_draw(T("Pick the second channel"), rtl() ? px + pw - 56 : px + 56, py + 36, 44, 800, WHITE_A(255), 0, pw - 112, al);
-  float top = py + 130, rowH = 76, bottom = py + ph - 40; int rows = (int)((bottom - top) / rowH);
-  float cw = 560, cx = rtl() ? px + pw - 40 - cw : px + 40, lw = pw - cw - 120, lx = rtl() ? px + 40 : px + 40 + cw + 40;
-  /* the categories */
-  int nc = pk_ncats(), c0 = K.cat - rows / 2; if (c0 > nc - rows) c0 = nc - rows; if (c0 < 0) c0 = 0;
-  for (int i = c0; i < nc && i < c0 + rows; i++) { float y = top + (i - c0) * rowH; const char *nm = ""; int cnt = 0, lk = 0; pk_cat(i, &nm, &cnt, &lk); int f = i == K.cat;
-    if (f) gfx_rrect(cx, y, cw, rowH - 8, 16, K.zone == 0 ? WHITE_A(255) : RGBA(255, 255, 255, 30)); uint32_t fg = f && K.zone == 0 ? RGB(18, 18, 18) : WHITE_A(f ? 255 : 210);
-    float tx = rtl() ? cx + cw - 24 : cx + 24; if (lk) { icon_draw("pf_lock", rtl() ? tx - 32 : tx, y + 18, 32, fg); tx += rtl() ? -44 : 44; }
-    text_draw(nm, tx, y + (rowH - 8) / 2 - text_line_height(28) / 2.0f, 28, 700, fg, 0, cw - 130, al);
-    char n1[16]; snprintf(n1, sizeof n1, "%d", cnt < 0 ? 0 : cnt); text_draw(n1, rtl() ? cx + 24 : cx + cw - 24, y + (rowH - 8) / 2 - text_line_height(22) / 2.0f, 22, 500, f && K.zone == 0 ? RGB(110, 110, 110) : WHITE_A(120), 0, 0, rtl() ? ALIGN_LEFT : ALIGN_RIGHT); }
-  /* the channels of the one opened */
-  if (!K.n) text_draw(T("No channels here yet"), lx + lw / 2, top + 60, 28, 600, WHITE_A(170), 0, lw, ALIGN_CENTER);
-  int h0 = K.ch - rows / 2; if (h0 > K.n - rows) h0 = K.n - rows; if (h0 < 0) h0 = 0;
-  for (int i = h0; i < K.n && i < h0 + rows; i++) { float y = top + (i - h0) * rowH; const XtCh *c = xt_ch(K.list[i]); int f = i == K.ch && K.zone == 1;
-    gfx_rrect(lx, y, lw, rowH - 8, 16, f ? WHITE_A(255) : RGBA(255, 255, 255, 12)); uint32_t fg = f ? RGB(18, 18, 18) : WHITE_A(240), sg = f ? RGB(90, 90, 90) : WHITE_A(130);
-    char n1[16]; snprintf(n1, sizeof n1, "%d", c->num); text_draw(n1, rtl() ? lx + lw - 24 : lx + 24, y + (rowH - 8) / 2 - text_line_height(22) / 2.0f, 22, 600, sg, 0, 0, al);
-    float asp = 0; GLuint t = c->icon && c->icon[0] ? img_get(c->icon, 96, 96, &asp) : 0; float ls = rowH - 24, lgx = rtl() ? lx + lw - 110 - ls : lx + 110;
-    if (t && asp > 0) { float lw2 = asp >= 1 ? ls : ls * asp, lh2 = asp >= 1 ? ls / asp : ls; gfx_image(t, lgx + (ls - lw2) / 2, y + 8 + (ls - lh2) / 2, lw2, lh2, 0, WHITE_A(255), 0, 0, 1, 1); }
-    text_draw(c->name, rtl() ? lgx - 20 : lgx + ls + 20, y + (rowH - 8) / 2 - text_line_height(28) / 2.0f, 28, 700, fg, 0, lw - 110 - ls - 60, al); }
+  gfx_rect(0, 0, SB_W, SB_H, BLACK_A(90));
+  float pw = 1320, ph = 476, px = rtl() ? SB_W - 72 - pw : 72, py = SB_H - 120 - ph, pad = 28;
+  gfx_rrect(px, py, pw, ph, 22, RGBA(28, 28, 34, 236)); gfx_ring(px, py, pw, ph, 22, 1.5f, WHITE_A(40));
+  text_draw(T("Pick the second channel"), rtl() ? px + pw - pad : px + pad, py + 22, 32, 800, WHITE_A(255), 0, pw - 2 * pad, al);
+  /* the categories: a row of names, the one focused (or opened) marked; it scrolls to keep it in view */
+  float cy = py + 80, ch = 50, rowW = pw - 2 * pad, gap = 12; int nc = pk_ncats();
+  if (K.cat < K.catFirst) K.catFirst = K.cat;
+  for (;;) { float w = 0; for (int i = K.catFirst; i <= K.cat && i < nc; i++) { const char *nm = ""; pk_cat(i, &nm, NULL, NULL); w += text_width(nm, 24, 700, 0) + 44 + gap; } if (w <= rowW || K.catFirst >= K.cat) break; K.catFirst++; }
+  { float x = 0; gfx_clip_push(px + pad, cy, rowW, ch);
+    for (int i = K.catFirst; i < nc && x < rowW; i++) { const char *nm = ""; int lk = 0; pk_cat(i, &nm, NULL, &lk); float w = text_width(nm, 24, 700, 0) + 44 + (lk ? 34 : 0);
+      float bx = rtl() ? px + pw - pad - x - w : px + pad + x; int f = i == K.cat;
+      gfx_rrect(bx, cy, w, ch, ch / 2, f ? (K.zone == 0 ? WHITE_A(255) : RGBA(255, 255, 255, 46)) : RGBA(255, 255, 255, 14)); uint32_t fg = f && K.zone == 0 ? RGB(18, 18, 18) : WHITE_A(f ? 255 : 190);
+      if (lk) icon_draw("pf_lock", rtl() ? bx + w - 22 - 24 : bx + 18, cy + 13, 24, fg);
+      text_draw(nm, rtl() ? bx + w - 22 - (lk ? 34 : 0) : bx + 22 + (lk ? 34 : 0), cy + ch / 2 - text_line_height(24) / 2.0f, 24, 700, fg, 0, 0, al); x += w + gap; }
+    gfx_clip_pop(); }
+  /* the cards of the category focused: the channel's logo over a dark ground, its name under it; the one focused lit,
+     with a red line under it */
+  float ky = cy + ch + 26, cw = 300, khh = 250, lh = 182, kg = 18; int vis = (int)((rowW + kg) / (cw + kg)); if (vis < 1) vis = 1;
+  if (!K.n) { text_draw(T("No channels here yet"), px + pw / 2, ky + 90, 28, 600, WHITE_A(170), 0, rowW, ALIGN_CENTER); return; }
+  if (K.ch < K.chFirst) K.chFirst = K.ch; if (K.ch >= K.chFirst + vis) K.chFirst = K.ch - vis + 1;
+  gfx_clip_push(px + pad, ky - 6, rowW, khh + 30);
+  for (int s = 0; s <= vis && K.chFirst + s < K.n; s++) { int i = K.chFirst + s; const XtCh *c = xt_ch(K.list[i]); int f = i == K.ch && K.zone == 1;
+    float x = rtl() ? px + pw - pad - (s + 1) * cw - s * kg : px + pad + s * (cw + kg), y = ky;
+    gfx_rrect(x, y, cw, khh, 14, f ? RGBA(90, 90, 96, 255) : RGBA(44, 44, 50, 255));
+    gfx_rrect(x + 6, y + 6, cw - 12, lh, 10, RGB(10, 10, 12));
+    float asp = 0; GLuint t = c->icon && c->icon[0] ? img_get(c->icon, 200, 200, &asp) : 0;
+    if (t && asp > 0) { float bw = cw - 60, bh = lh - 40, lw = asp >= bw / bh ? bw : bh * asp, lhh = asp >= bw / bh ? bw / asp : bh; gfx_image(t, x + (cw - lw) / 2, y + 6 + (lh - lhh) / 2, lw, lhh, 0, WHITE_A(255), 0, 0, 1, 1); }
+    else { char n1[16]; snprintf(n1, sizeof n1, "%d", c->num); text_draw(n1, x + cw / 2, y + 6 + lh / 2 - text_line_height(44) / 2.0f, 44, 800, WHITE_A(200), 0, cw - 40, ALIGN_CENTER); }
+    text_draw(c->name, rtl() ? x + cw - 16 : x + 16, y + lh + 6 + (khh - lh - 6) / 2 - text_line_height(24) / 2.0f, 24, 700, WHITE_A(f ? 255 : 215), 0, cw - 32, al);
+    if (f) gfx_rrect(x + cw * 0.2f, y + khh + 10, cw * 0.6f, 5, 2.5f, RGB(229, 9, 20)); }
+  gfx_clip_pop();
 }
 
 int dual_key(int k) {
