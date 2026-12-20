@@ -50,8 +50,8 @@ public final class VideoPlane2 {
         box = new FrameLayout(a); box.setClipChildren(true); box.setBackgroundColor(android.graphics.Color.BLACK);
         view = new TextureView(a);
         box.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
-        int at = Math.min(1, root.getChildCount());   /* over the main picture's box (index 0), under SDL's surface */
-        root.addView(box, at, new ViewGroup.LayoutParams(1, 1));
+        view.setOpaque(true);
+        root.addView(box, new ViewGroup.LayoutParams(1, 1));   /* the last of the window's views: drawn after (over) the main picture's box; SDL's surface is over the whole window anyway */
         box.setVisibility(android.view.View.INVISIBLE);
         selector = new DefaultTrackSelector(a);
         selector.setParameters(selector.buildUponParameters().setMaxVideoSize(1280, 720).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
@@ -71,7 +71,7 @@ public final class VideoPlane2 {
             @Override public void onPlayerError(PlaybackException e) {
                 error = e.getErrorCodeName() + (e.getCause() != null ? ": " + e.getCause().getClass().getSimpleName() : ""); state = 6;
                 MainActivity.log("[video2] error " + error); }
-            @Override public void onRenderedFirstFrame() { if (firstFrame == 0) MainActivity.log("[video2] first picture"); firstFrame = 1; }
+            @Override public void onRenderedFirstFrame() { if (firstFrame == 0) { MainActivity.log("[video2] first picture"); ui.postDelayed(VideoPlane2::report, 400); } firstFrame = 1; }
             @Override public void onVideoSizeChanged(VideoSize s) { vw = s.width; vh = s.height; applyPlace(); }
         });
     }
@@ -125,6 +125,16 @@ public final class VideoPlane2 {
         FrameLayout.LayoutParams vl = (FrameLayout.LayoutParams) view.getLayoutParams();
         if (vl.width != fw || vl.height != fh) { vl.width = fw; vl.height = fh; view.setLayoutParams(vl); }
         if (box.getVisibility() != android.view.View.VISIBLE) box.setVisibility(android.view.View.VISIBLE);
+        /* the window's see-through part (where the main picture's SurfaceView shows) worked out again with this box in its
+           new place: a moved view does not ask for it by itself, and a stale one leaves the box unseen over the main picture */
+        if (box.getParent() != null) box.getParent().requestTransparentRegion(box); root.requestLayout(); box.invalidate();
+        MainActivity.log("[video2] place box " + bx + "," + by + " " + bw + "x" + bh + " frame " + fw + "x" + fh + " (root " + W + "x" + H + ")");
+    }
+    /* what the window holds once the first picture is in (the log: the test reads it) */
+    private static void report() {
+        ViewGroup root = MainActivity.layout(); if (box == null || view == null || root == null) return;
+        MainActivity.log("[video2] in the window: view " + root.indexOfChild(box) + " of " + root.getChildCount() + ", shown " + box.isShown() + ", texture " + view.isAvailable()
+            + ", at " + Math.round(box.getX()) + "," + Math.round(box.getY()) + " " + box.getWidth() + "x" + box.getHeight() + ", main picture's box view " + VideoPlane.boxIndex());
     }
     /* poll: state, first picture shown, width, height, the load it is (changes with each load or stop) */
     public static long[] poll() { return new long[] { state, firstFrame, vw, vh, gen }; }

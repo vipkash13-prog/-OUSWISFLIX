@@ -301,6 +301,7 @@ public final class VideoPlane {
         if (keptParams != null) keptParams = keptParams.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, d).build();
         if (selector != null) selector.setParameters(selector.buildUponParameters().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, d));
         MainActivity.log("[video] main picture's sound " + (d ? "off (the second channel is heard)" : "on")); }); }
+    static int boxIndex() { ViewGroup root = MainActivity.layout(); return root != null && box != null ? root.indexOfChild(box) : -1; } /* (OUSWISFLIX: the second channel's log) */
     public static String tracks(int type) { return type == 1 ? audioLines : textLines; }
     public static int current(int type) { return type == 1 ? audioCur : -1; }
     public static void select(final int type, final int idx) {
