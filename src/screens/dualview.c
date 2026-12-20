@@ -51,13 +51,17 @@ int dual_on(void) { return D.on; }
 int dual_split(void) { return D.on && D.split; }
 
 static int rtl(void) { return app_rtl(); }
-/* the boxes, in layout units: split, the main one on the reading side and the second on the far side, side by side; the
-   small picture at the far side's top */
+/* the boxes, in layout units: split, the main one on the reading side and the second on the far side, side by side with
+   a gap (the frames go round them, outside); the small picture at the far side's top. The second picture is a view of
+   the window, over everything the app draws: nothing of the app's is drawn on it, the frame and the names go round it */
+#define SPW 924.0f
+#define SPH 520.0f
+#define SPM 24.0f
 static void second_box(float *r) {
-  if (D.split) { r[0] = rtl() ? 0 : SB_W / 2; r[1] = SB_H / 4; r[2] = SB_W / 2; r[3] = SB_H / 2; return; }
+  if (D.split) { r[0] = rtl() ? SPM : SB_W - SPM - SPW; r[1] = (SB_H - SPH) / 2; r[2] = SPW; r[3] = SPH; return; }
   float w = 576, h = 324, m = 56; r[0] = rtl() ? m : SB_W - m - w; r[1] = m; r[2] = w; r[3] = h; }
 static void main_box(float *r) {
-  if (D.split) { r[0] = rtl() ? SB_W / 2 : 0; r[1] = SB_H / 4; r[2] = SB_W / 2; r[3] = SB_H / 2; return; }
+  if (D.split) { r[0] = rtl() ? SB_W - SPM - SPW : SPM; r[1] = (SB_H - SPH) / 2; r[2] = SPW; r[3] = SPH; return; }
   r[0] = 0; r[1] = 0; r[2] = SB_W; r[3] = SB_H; }
 int dual_main_box(float *x, float *y, float *w, float *h) { if (!dual_split()) return 0; float r[4]; main_box(r); *x = r[0]; *y = r[1]; *w = r[2]; *h = r[3]; return 1; }
 
@@ -146,12 +150,12 @@ void dual_draw(void) {
     if (c && c->icon && c->icon[0]) { float asp = 0; GLuint t = img_get(c->icon, 160, 160, &asp); if (t && asp > 0) { float lh = s[3] * 0.32f, lw = lh * asp; gfx_image(t, s[0] + (s[2] - lw) / 2, s[1] + s[3] * 0.24f, lw, lh, 0, WHITE_A((int)(255 * a)), 0, 0, 1, 1); } }
     text_draw(T("Starting the second channel\xe2\x80\xa6"), s[0] + s[2] / 2, s[1] + s[3] * 0.68f, 24, 600, WHITE_A(200), 0, s[2] - 40, ALIGN_CENTER); }
   /* the one heard: a white frame round it and its name with the speaker; the other one's name, quiet */
-  const XtCh *mc = ch_of(D.mainSid), *sc = ch_of(D.sid);
-  if (D.split) { gfx_ring(D.snd ? s[0] : m[0], s[1], s[2], s[3], 0, 5, WHITE_A(240));
-    name_pill(mc ? mc->name : "", !D.snd, rtl() ? m[0] + m[2] - 20 : m[0] + 20, m[1] + 20, rtl());
-    name_pill(sc ? sc->name : "", D.snd, rtl() ? s[0] + s[2] - 20 : s[0] + 20, s[1] + 20, rtl()); }
-  else { gfx_ring(s[0] - 3, s[1] - 3, s[2] + 6, s[3] + 6, 0, D.snd ? 5 : 2, D.snd ? WHITE_A(240) : WHITE_A(90));
-    name_pill(sc ? sc->name : "", D.snd, rtl() ? s[0] + s[2] : s[0], s[1] + s[3] + 14, rtl());
+  const XtCh *mc = ch_of(D.mainSid), *sc = ch_of(D.sid); const float *h = D.snd ? s : m;
+  if (D.split) { gfx_ring(h[0] - 7, h[1] - 7, h[2] + 14, h[3] + 14, 0, 5, WHITE_A(240)); /* (round the one heard, outside it) */
+    name_pill(mc ? mc->name : "", !D.snd, rtl() ? m[0] + m[2] : m[0], m[1] - 72, rtl());
+    name_pill(sc ? sc->name : "", D.snd, rtl() ? s[0] + s[2] : s[0], s[1] - 72, rtl()); }
+  else { gfx_ring(s[0] - 7, s[1] - 7, s[2] + 14, s[3] + 14, 0, D.snd ? 5 : 2, D.snd ? WHITE_A(240) : WHITE_A(90));
+    name_pill(sc ? sc->name : "", D.snd, rtl() ? s[0] + s[2] : s[0], s[1] + s[3] + 18, rtl());
     if (!D.snd) name_pill(mc ? mc->name : "", 1, rtl() ? SB_W - 56 : 56, 56, rtl()); }
   /* the keys, a few seconds after it starts and after each switch of the layout */
   float hk = (float)(now - D.hintAt); if (hk < 7) { float a = hk < 6 ? 1 : 7 - hk; const char *t = T("Left / Right: sound  \xc2\xb7  OK: layout  \xc2\xb7  Up / Down: channel  \xc2\xb7  Back: one channel");

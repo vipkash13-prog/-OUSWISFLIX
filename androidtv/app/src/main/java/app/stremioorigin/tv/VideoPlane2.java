@@ -25,8 +25,10 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 
 /* OUSWISFLIX: the second channel of Live TV's two channels at once (src/screens/dualview.c). A small player of its own,
    apart from VideoPlane (the main picture, which it never touches): its picture on a TextureView, drawn in the app's
-   window, so it sits over the main picture (a SurfaceView under the window) and under the app's own drawing (SDL's
-   surface over the window). Kept light for a TV box: the picture at 720p at most, a small buffer, its sound off (not
+   window. The window is over both surfaces (the main picture's, and SDL's with the app's drawing, both under it), so
+   the box is the last of its views (SDL's own clears the window where it is) and sits over everything the app draws:
+   the app draws its frame and names round it, never on it. Until its first picture the box is kept a speck (its
+   texture still made, so the player has somewhere to draw), and the app's "starting" card shows in its place. Kept light for a TV box: the picture at 720p at most, a small buffer, its sound off (not
    even decoded) unless it is the one heard, and it never takes the sound's focus from the main picture. Released whole
    when it closes, so its decoder and its connection to the server go at once. */
 @OptIn(markerClass = UnstableApi.class)
@@ -71,7 +73,7 @@ public final class VideoPlane2 {
             @Override public void onPlayerError(PlaybackException e) {
                 error = e.getErrorCodeName() + (e.getCause() != null ? ": " + e.getCause().getClass().getSimpleName() : ""); state = 6;
                 MainActivity.log("[video2] error " + error); }
-            @Override public void onRenderedFirstFrame() { if (firstFrame == 0) { MainActivity.log("[video2] first picture"); ui.postDelayed(VideoPlane2::report, 400); } firstFrame = 1; }
+            @Override public void onRenderedFirstFrame() { boolean first = firstFrame == 0; firstFrame = 1; if (first) { MainActivity.log("[video2] first picture"); applyPlace(); ui.postDelayed(VideoPlane2::report, 400); } }
             @Override public void onVideoSizeChanged(VideoSize s) { vw = s.width; vh = s.height; applyPlace(); }
         });
     }
@@ -118,6 +120,7 @@ public final class VideoPlane2 {
         float[] p = place;
         if (p[2] <= 0 || p[3] <= 0) { box.setVisibility(android.view.View.INVISIBLE); return; }
         int bx = Math.round(p[0] * W), by = Math.round(p[1] * H), bw = Math.max(1, Math.round(p[2] * W)), bh = Math.max(1, Math.round(p[3] * H));
+        if (firstFrame == 0) { bw = 2; bh = 2; }   /* (a speck until its first picture: the app's "starting" card shows there) */
         float ar = vw > 0 && vh > 0 ? (float) vw / vh : 16f / 9f; int fw, fh;   /* the whole picture inside the box, its shape kept */
         if ((float) bw / bh > ar) { fh = bh; fw = Math.round(bh * ar); } else { fw = bw; fh = Math.round(bw / ar); }
         ViewGroup.LayoutParams bl = box.getLayoutParams();
