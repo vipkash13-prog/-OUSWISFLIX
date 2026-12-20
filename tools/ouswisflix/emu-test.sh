@@ -313,6 +313,7 @@ dwalk() { # tag
   adb logcat -d | grep -q "\[dual\] picking the second channel" || { echo "error: $t: the blue key did not open the second channel's picker"; fail=1; }
   key DPAD_CENTER 3
   adb logcat -d | grep -q "\[dual\] two channels: the second one picked" || { echo "error: $t: no second channel was picked"; fail=1; }
+  adb logcat -d | grep -q "says 1 connections: tried all the same" || { echo "error: $t: a source whose answer says 1 connection was not tried (the stand-in server says 1, as the owner's)"; fail=1; }
   local i; for i in $(seq 1 25); do adb logcat -d | grep -q "\[dual\] second channel showing" && break; sleep 1; done; sleep 2; shot "$t-111-dual-pip"
   adb logcat -d | grep -q "\[dual\] second channel showing" || { echo "error: $t: the second channel's picture did not show"; fail=1; }
   key $far 2; shot "$t-112-dual-sound-second"                # the sound to the second one
@@ -330,7 +331,7 @@ dwalk() { # tag
   key BACK 5; shot "$t-115-dual-one-again"                    # Back: one channel again
   adb logcat -d | grep -q "\[dual\] back to one channel (Back, the main one heard)" || { echo "error: $t: Back did not go back to one channel"; fail=1; }
   adb logcat -d | grep -q "\[video2\] released" || { echo "error: $t: the second channel's player was not released"; fail=1; }
-  if adb logcat -d | grep -E "\[dual\] (refused|the main channel stopped|second channel: no picture)"; then echo "error: $t: the two channels did not play together (above)"; fail=1; fi
+  if adb logcat -d | grep -E "\[dual\] (the main channel stopped|second channel: no picture)"; then echo "error: $t: the two channels did not play together (above)"; fail=1; fi
   echo "---- $t: two channels' log ----"; adb logcat -d | grep -E "\[(dual|video2)\]" | tail -30
   key BACK 3; key BACK 3
   if alive; then echo "$t: the app is running after two channels"; else echo "error: $t: the app is not running after two channels"; fail=1; fi

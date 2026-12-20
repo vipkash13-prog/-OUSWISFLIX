@@ -94,7 +94,7 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json({"user_info": {"auth": 0}})
             a = q.get("action", "")
             if not a:
-                return self.send_json({"user_info": {"username": USER, "auth": 1, "status": "Active", "exp_date": str(int(time.time()) + 23 * 86400), "active_cons": "1", "max_connections": "2"}, "server_info": {"url": "mock"}})
+                return self.send_json({"user_info": {"username": USER, "auth": 1, "status": "Active", "exp_date": str(int(time.time()) + 23 * 86400), "active_cons": "1", "max_connections": "1"}, "server_info": {"url": "mock"}})
             cid = q.get("category_id")
             if a == "get_live_categories": return self.send_json([{"category_id": c, "category_name": n, "parent_id": 0} for c, n, _ in CATS] + [{"category_id": c, "category_name": n, "parent_id": 0} for c, n in LCATS])
             if a == "get_live_streams": return self.send_json(by_cat("live", cid) if cid else LIVE_ALL)

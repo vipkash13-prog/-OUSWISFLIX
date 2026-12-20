@@ -90,10 +90,11 @@ void dual_start(int sid, int mainSid) {
   if (D.on) dual_stop("another second channel");
   if (!video2_available()) { toast(T("This TV can't play two channels together"), 4000, NULL); return; }
   XtInfo in; xt_info(&in);
-  if (in.has && in.maxc == 1) { fprintf(stderr, "[dual] refused: the account allows 1 connection\n"); toast(T("Your subscription allows one connection only, so two channels can't play together"), 6500, LIVE_TOAST); return; }
+  /* (the number the server writes in its account answer is not trusted: many sources say 1 and play two; the second one is
+     tried, and only a real failure, its own or the main one's, says so) */
   if (!sid || sid == mainSid || !ch_of(sid)) return;
   memset(&D, 0, sizeof D); D.on = 1; D.sid = sid; D.mainSid = mainSid; D.hintAt = app_now();
-  fprintf(stderr, "[dual] two channels: the second one picked (the account allows %d)\n", in.maxc);
+  fprintf(stderr, "[dual] two channels: the second one picked (the server's answer says %d connections: tried all the same)\n", in.maxc);
   place_all(); load_second(); sound_play(SND_PLAY); }
 
 /* Up / Down on the second one heard: the next or the one before in the main channel's line-up (the main one skipped) */
@@ -126,15 +127,15 @@ void dual_tick(int playerOk, const char *mainId) {
     else if (vs == VID_ERROR || now - D.t0 > GIVEUP) {
       fprintf(stderr, "[dual] second channel: no picture (%s)\n", vs == VID_ERROR ? video2_error() : "too long");
       if (!D.ext) { D.ext = 1; video2_stop(); D.started = 0; load_second(); return; } /* (the account's other address for it) */
-      fail(T("The second channel didn't play. Your subscription may allow only one connection at a time"), "no picture"); return; } }
+      fail(T("The second channel didn't play. The channels' source may not allow two at the same time"), "no picture"); return; } }
   else if (vs == VID_ERROR || vs == VID_ENDED) { fprintf(stderr, "[dual] second channel stopped (%s)\n", video2_error());
     if (D.reloads < 2) { D.reloads++; video2_stop(); D.started = 0; fprintf(stderr, "[dual] second channel: loaded again (%d/2)\n", D.reloads); load_second(); return; } /* (a live stream that stops: again at its edge, as the main one) */
-    fail(T("The second channel stopped. Your subscription may allow only one connection at a time"), "stopped"); return; }
+    fail(T("The second channel stopped. The channels' source may not allow two at the same time"), "stopped"); return; }
   /* the main picture stopping as the second one starts: the server let one connection go for the other */
   VidState mv = video_state(); if (mv == VID_PLAYING) D.mainWasPlaying = 1;
   if (now < D.watchUntil && D.mainWasPlaying && (mv == VID_ERROR || mv == VID_ENDED)) {
     fprintf(stderr, "[dual] the main channel stopped as the second one started: closed\n");
-    fail(T("The first channel stopped when the second one started, so the second one was closed. Your subscription may allow only one connection"), "the main one stopped"); return; }
+    fail(T("The first channel stopped when the second one started, so the second one was closed. The channels' source may not allow two at the same time"), "the main one stopped"); return; }
 }
 
 static void name_pill(const char *name, int heard, float x, float y, int alignFar) {
