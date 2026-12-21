@@ -345,12 +345,12 @@ dwalk() { # tag
   if alive; then echo "$t: the app is running after two channels"; else echo "error: $t: the app is not running after two channels"; fail=1; fi
 }
 
-# each Home row back on the card it was left on (as the streaming service's TV rows): along the first row, down a row and
+# each Home row back on the card it was left on (as the streaming service's TV rows): along the third row, down a row and
 # up again; then its title opened, added to My List, Back home: the same card; My List taken back off after
 kwalk() { # tag
   local t="$1" fw=DPAD_RIGHT; [ "$t" = ar ] && fw=DPAD_LEFT
   start
-  key DPAD_DOWN 2.5; for i in 1 2 3 4 5; do key "$fw" 1.2; done
+  key DPAD_DOWN 2.5; key DPAD_DOWN 2.5; key DPAD_DOWN 2.5; for i in 1 2 3 4 5; do key "$fw" 1.2; done   # (the third row: past Continue watching, which can hold only a title or two here)
   adb logcat -c; key DPAD_DOWN 2.5; key DPAD_UP 2.5; shot "$t-120-row-kept-after-down-up"
   local c; c=$(adb logcat -d | grep -o '\[home\] row [0-9]*, card [0-9]*' | tail -1 | sed 's/.*card //'); echo "$t: down and up again: card $c"
   [ "$c" = 5 ] || { echo "error: $t: after a row down and up again the row should be on its sixth card (card 5), got: $c"; fail=1; }
@@ -365,7 +365,7 @@ kwalk() { # tag
     local bt; bt=$(adb logcat -d | grep -o '\[home\] back from a title: [a-z]* (row [0-9]*, card [0-9]*)' | tail -1); echo "$t: $bt"
     echo "$bt" | grep -q 'rows (row [0-9]*, card 5)' || { echo "error: $t: Back from a title added to My List should come back to the same row and card 5 (got: $bt)"; fail=1; }
     adb logcat -c; key DPAD_CENTER 6; m=$(mylist); [ "$m" = 1 ] || echo "warning: $t: My List not taken back off"; key BACK 4
-  else echo "error: $t: the title's page did not open from the first row"; fail=1; fi
+  else echo "error: $t: the title's page did not open from the third row"; fail=1; fi
   if alive; then echo "$t: the app is running after the rows walk"; else echo "error: $t: the app is not running after the rows walk"; fail=1; fi
 }
 
