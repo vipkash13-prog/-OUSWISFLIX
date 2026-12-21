@@ -66,6 +66,7 @@ int mtrans_has_key(void) { mtrans_init(); pthread_mutex_lock(&mu); int h = key[0
 int mtrans_builtin(void) { mtrans_init(); return builtin[0] != 0; }
 int mtrans_own_key(void) { mtrans_init(); pthread_mutex_lock(&mu); int o = key[0] && strcmp(key, builtin) != 0; pthread_mutex_unlock(&mu); return o; }
 unsigned mtrans_generation(void) { pthread_mutex_lock(&mu); unsigned g = gen; pthread_mutex_unlock(&mu); return g; }
+int mtrans_key_get(char *out, unsigned cap) { mtrans_init(); if (!out || !cap) return 0; pthread_mutex_lock(&mu); snprintf(out, cap, "%s", key); pthread_mutex_unlock(&mu); return out[0] != 0; }
 void mtrans_key_clear(void) { mtrans_init(); remove(keyPath); pthread_mutex_lock(&mu); snprintf(key, sizeof key, "%s", builtin); gen++; pthread_mutex_unlock(&mu); gemRest = 0; }
 
 /* ---- the store on the device ---- */
