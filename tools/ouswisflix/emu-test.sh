@@ -353,7 +353,7 @@ adb shell dumpsys package "$PKG" | grep -E "versionName|versionCode|primaryCpuAb
 for i in $(seq 1 30); do adb shell ping -c1 -W2 v3-cinemeta.strem.io >/dev/null 2>&1 && break; sleep 2; done; echo "network: $(adb shell ping -c1 -W2 v3-cinemeta.strem.io >/dev/null 2>&1 && echo up || echo down)"
 start; walk en; pwalk en
 # machine Arabic subtitles (core/subtr.c): a film with English subtitles only (tools/ouswisflix/fixtures/sample-en.srt, this
-# commit's copy): «Arabic (machine translation)» in the subtitles' card, chosen (or on by itself when Arabic is the
+# commit's copy: 25 lines of 24 s each, over the whole film, wherever it resumes): «Arabic (machine translation)» in the subtitles' card, chosen (or on by itself when Arabic is the
 # subtitles' language), and its lines on the film in Arabic once Gemini answers. Fails when the row isn't there or the
 # app stops; a translation that doesn't come (no key in this build, the free allowance spent) is said, not failed:
 # the original lines show then, as they should
@@ -370,6 +370,7 @@ mwalk() { # tag
   else echo "$t: machine Arabic on by itself (Arabic is the subtitles' language)"; key DPAD_DOWN 1.5; wake; key "$fw" 0.8; key "$fw" 0.8; key "$fw" 1.2; wake; key DPAD_CENTER 2.5; shot "$t-41-mt-chosen"; key BACK 2; fi
   sleep 20; shot "$t-42-mt-lines"; sleep 6; shot "$t-43-mt-lines"
   adb logcat -d > "$OUT/$t-mt-logcat.txt" 2>/dev/null; grep -E "\[subtr\]|\[subs\]" "$OUT/$t-mt-logcat.txt" | tail -12 | cut -c1-200
+  echo "$t: machine Arabic on screen: $(grep -o 'first line on screen.*' "$OUT/$t-mt-logcat.txt" | tail -1 | cut -c1-120)"
   if grep -q '\[subs\] machine Arabic on' "$OUT/$t-mt-logcat.txt"; then echo "$t: machine Arabic chosen"; else echo "error: $t: «Arabic (machine translation)» should be in the subtitles' card and turn on"; fail=1; fi
   if grep -q '\[subtr\] first lines in Arabic' "$OUT/$t-mt-logcat.txt"; then echo "$t: subtitles translated into Arabic: $(grep -o '\[subtr\] [0-9]* of [0-9]* lines in Arabic' "$OUT/$t-mt-logcat.txt" | tail -1)"
   else echo "warning: $t: no Arabic lines came (no key in this build, or Gemini's allowance): the English lines showed"; fi

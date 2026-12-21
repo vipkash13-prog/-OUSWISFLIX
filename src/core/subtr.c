@@ -84,11 +84,11 @@ static void on_answer(int st, const unsigned char *body, size_t len, void *ud) {
     fprintf(stderr, "[subtr] %s: an answer that doesn't match the %d lines sent\n", MODELS[cm], bN);
     if (bN > 4) { batchMax = bN / 2 > 4 ? bN / 2 : 4; unask(); return; } /* (smaller batches from now on) */
     for (int i = 0; i < bN; i++) { Ln *l = &L[bIdx[i]]; if (l->st != 1) continue; l->tries++; l->st = l->tries >= 2 ? 3 : 0; } bN = 0; return; } /* (twice: left as it is) */
-  fprintf(stderr, "[subtr] gemini %s: %d\n", MODELS[cm], st); unask();
+  fprintf(stderr, "[subtr] gemini %s: %d\n", MODELS[cm], st); unask(); nextAt = now + 0.5; /* (the next model at once: each has its own allowance) */
   if (st == 404 || st == 400) { modGone[cm] = 1; model = (cm + 1) % NMOD; double s; if (pick_model(now, &s) == -2) stop(3, "no model answers"); return; } /* (that model is gone, or doesn't take this request: the next) */
   if (st == 401 || st == 403) { stop(2, "the key refused"); return; }
   if (st == 429) { int day = body && len && memmem(body, len, "PerDay", 6) != NULL; modRest[cm] = now + (day ? 3600 : 65); model = (cm + 1) % NMOD; return; } /* (its allowance spent: it rests, the next model meanwhile) */
-  modRest[cm] = now + 15; model = (cm + 1) % NMOD; if (++failStreak >= 8) stop(3, "no answers"); } /* (busy, or no network: a while, then again) */
+  modRest[cm] = now + 15; model = (cm + 1) % NMOD; nextAt = now + 3; if (++failStreak >= 8) stop(3, "no answers"); } /* (busy, or no network: a while, then again) */
 
 void subtr_tick(double t) {
   if (!on || state != 1 || busy) return; double now = app_now(); if (now < nextAt) return;
