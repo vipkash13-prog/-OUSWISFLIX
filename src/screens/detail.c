@@ -607,7 +607,7 @@ static int key_in(int k) {
       else { fpill_press(&D.pill); if (D.btnIdx < D.nbtn) btn_act(D.btn[D.btnIdx].kind); } }
     else if (k == K_LEFT || k == K_RIGHT) { nudge_btn(k); return 1; }
     else if (k == K_BACK) return 0;
-    if ((k == K_UP || k == K_DOWN) && D.btnIdx == b0 && D.zone == 0) nudge_btn(k); else if (D.btnIdx != b0) { sound_focus(); if (D.btnIdx < D.nbtn && D.btn[D.btnIdx].kind == B_REVIEWS) fprintf(stderr, "[detail] button: reviews\n"); }
+    if ((k == K_UP || k == K_DOWN) && D.btnIdx == b0 && D.zone == 0) nudge_btn(k); else if (D.btnIdx != b0) { sound_focus(); if (D.btnIdx < D.nbtn && D.btn[D.btnIdx].kind == B_REVIEWS) fprintf(stderr, "[detail] button: reviews\n"); if (D.btnIdx < D.nbtn && D.btn[D.btnIdx].kind == B_LIB) fprintf(stderr, "[detail] button: my list\n"); }
     paint(); return 1; }
   if (D.zone == 5) { int m0 = D.mkSel; /* the three marks: Not for me, Like, Love (Left / Right, OK sets or takes it away) */
     if (k == K_RIGHT && D.mkSel < 3) D.mkSel++; else if (k == K_LEFT && D.mkSel > 1) D.mkSel--;
