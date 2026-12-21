@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/brand.png" width="520" alt="OUSWISFLIX"></p>
+<p align="center"><img src="assets/splash.jpg" width="640" alt="OUSWISFLIX"></p>
 
 <h1 align="center">OUSWISFLIX</h1>
 
