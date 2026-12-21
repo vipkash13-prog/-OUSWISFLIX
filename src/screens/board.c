@@ -288,7 +288,7 @@ static void filt_live(Board *b);
    (keepItems) a catalog row also keeps what it had loaded, its later pages and where it was in them */
 typedef struct { char title[96], fid[SB_ID]; CatalogDef def; int hasDef; ItemList items; int col, skipAt, more; char (*ids)[SB_ID]; int nids; float off; Item *was; int nwas; } KeptRow; /* ids: a row without a catalog's titles in order (its cards glide to their new places) */ /* fid: the item focused in it */
 static int ovNoTitle; /* Arrange rows draws a row small with its own name over it: the row's title left out */
-static int keepItems, editAll; /* editAll: Arrange rows is open: every row made, the hidden ones too (dimmed: Row.dim) */
+static int keepItems, editAll; static int libOnly; /* editAll: Arrange rows is open: every row made, the hidden ones too (dimmed: Row.dim) */
 static int same_row(const KeptRow *k, const char *title, const CatalogDef *d, int hasDef) {
   if (strcmp(k->title, title) || k->hasDef != hasDef) return 0; if (!hasDef) return 1;
   return !strcmp(k->def.type, d->type) && !strcmp(k->def.url, d->url) && !strcmp(k->def.path, d->path) && !strcmp(k->def.extra, d->extra); }
@@ -1277,7 +1277,7 @@ static void board_enter_k(Board *b) {
   if (b->kind == 0) { char sig[80]; snprintf(sig, sizeof sig, "%s|%s", homeType, homeGenre); if (strcmp(sig, homeSig)) { int was = homeSig[0] != 0; snprintf(homeSig, sizeof homeSig, "%s", sig); if (was || b->built) { b->built = 0; b->rowIdx = 0; for (int i = 0; i < b->n; i++) row_clear(&b->rows[i]); b->n = 0; HB.id[0] = 0; } } } /* (another page of Home's board: its rows made afresh, nothing kept from the last) */
   int adCh = b->built && b->adSig != sb_addons_sig(); if (adCh && b->kind == 1) b->nfeat = 0; /* (made with other addons on: another profile's, or one switched since: its rows asked again, nothing kept) */
   int fresh = !b->built || adCh || (b->kind == 0 && b->libVer != lib_version()), keep = b->n > 0 && !adCh;
-  if (fresh) { keepItems = b->built && keep && !adCh; b->built = 1; b->libVer = lib_version(); b->adSig = sb_addons_sig(); load_catalog_rows(b, b->kind == 1, keep); keepItems = 0; int rc = 0; for (int i = 0; i < b->n; i++) rc += b->rows[i].hasDef; fprintf(stderr, "[board] %s made: %d catalog rows (addons %08x%s)\n", b->kind ? "Discover" : "Home", rc, b->adSig, adCh ? ", changed" : ""); } /* (built before: only the library moved) */
+  if (fresh) { keepItems = (b->built || (b->kind == 0 && libOnly && b->adSig == sb_addons_sig())) && keep && !adCh; if (b->kind == 0) libOnly = 0; b->built = 1; b->libVer = lib_version(); b->adSig = sb_addons_sig(); load_catalog_rows(b, b->kind == 1, keep); keepItems = 0; int rc = 0; for (int i = 0; i < b->n; i++) rc += b->rows[i].hasDef; fprintf(stderr, "[board] %s made: %d catalog rows (addons %08x%s)\n", b->kind ? "Discover" : "Home", rc, b->adSig, adCh ? ", changed" : ""); } /* (built before: only the library moved) */
   if (b->kind == 1) { feat_fill(b); feat_arm(b); fy_enter(b); /* (the rows are where they stay: nothing lowered or dimmed on arrival) */ } /* arriving on the spotlight: the rows start where they will rest (no slide down after) */
   if (app_splash_done) timer_start(&b->fade, 0.5f); /* every switch to this tab: the rows rise in one after another (row_in) */
   for (int i = 0; i < b->n; i++) { slide_row(&b->rows[i]); tween_set(&b->rows[i].off, b->rows[i].off.to); }
@@ -1285,7 +1285,7 @@ static void board_enter_k(Board *b) {
   if (b->kind == 0) LS.snap = 1; /* (the layouts' pages where they stand, never gliding from where they were) */
   if (b->kind == 0) hb_fresh(); /* (OUSWISFLIX: a new title in the banner each time Home shows) */
   if (b->kind == 0 && hb_layout() && !app_came_back()) { HB.on = 1; HB.btn = 0; tween_set(&HB.k, 1); } /* OUSWISFLIX: Home opens on its banner (Back from a title's page: where it was left, the same row and title) */
-  if (b->kind == 0 && app_came_back()) fprintf(stderr, "[home] back from a title: %s (row %d)\n", HB.on ? "banner" : "rows", b->rowIdx);
+  if (b->kind == 0 && app_came_back()) fprintf(stderr, "[home] back from a title: %s (row %d, card %d)\n", HB.on ? "banner" : "rows", b->rowIdx, b->rowIdx < b->n ? b->rows[b->rowIdx].col : -1);
 }
 static void board_leave(void) {
   for (int i = 0; i < 2; i++) { Board *b = &boards[i]; if (cur() == b) continue; /* another board: the last title leaves at once (its own will fade in) */
@@ -1324,9 +1324,8 @@ static void move_h(Board *b, int dir) {
 }
 /* Unfold, a row up or down: the card that opens is the one nearest where the unit stood, across the screen (in view as the
    row is: nothing scrolls, the focus goes straight up or down) */
-static int uf_carry_col(Board *b, int from, int to) { Row *f = &b->rows[from], *t = &b->rows[to]; if (!t->items.n) return t->col;
-  float x = f->col * step_of(f) - f->off.to, wt = step_of(t); int k0 = (int)(t->off.to / wt + 0.5f), sm = uf_slots(t), lo = k0 > 0 && sm > 0, s = (int)floorf(x / wt + 0.5f);
-  if (s > sm) s = sm; if (s < lo) s = lo; int c = k0 + s; return c > t->items.n - 1 ? t->items.n - 1 : c < 0 ? 0 : c; }
+static int uf_carry_col(Board *b, int from, int to) { (void)from; Row *t = &b->rows[to]; if (!t->items.n) return t->col; /* OUSWISFLIX: as the streaming service's TV rows: each row comes back on the very card it was left on (its focused card is always its first one in view) */
+  int c = t->col; return c > t->items.n - 1 ? t->items.n - 1 : c < 0 ? 0 : c; }
 static void uf_carry(Board *b, int from, int to) { if (b->kind != 0 || style_shown() != LY_UNFOLD || from == to || from < 0 || to < 0 || from >= b->n || to >= b->n) return;
   Row *t = &b->rows[to]; if (!t->items.n || t->col >= t->items.n) return; t->col = uf_carry_col(b, from, to); slide_row(t); }
 static void spot_leave(Board *b) { b->featOn = 0; b->featAt = 0; if (b->scoped[0]) { b->scoped[0] = 0; accent_scope(NULL, NULL, NULL); } }
@@ -1354,6 +1353,7 @@ static int board_key(Board *b, int k) {
   else if (k == K_BACK && b->kind == 0) { int n = first_visible_row(b, 0, 1); if ((n < 0 || n >= b->rowIdx) && !homeType[0] && homeGenre[0]) { board_home_set_genre(""); return 1; } /* OUSWISFLIX: a genre's page: Back to Home */ if (n < 0 || n >= b->rowIdx) return 0; /* Home scrolled down: Back goes to its top row first (Back there: the bar), as Discover's grid does */
     grid_carry(b, b->rowIdx, n); uf_carry(b, b->rowIdx, n); b->rowIdx = n; hero_soon(b, hs_ms(b)); }
   else if (k == K_BACK) return 0;
+  if (b->kind == 0 && (k == K_UP || k == K_DOWN) && !HB.on && b->rowIdx < b->n) fprintf(stderr, "[home] row %d, card %d\n", b->rowIdx, b->rows[b->rowIdx].col); /* (the emulator walk: each row back on the card it was left on) */
   return 1;
 }
 static int edit_key(Board *b, int k);
@@ -2370,12 +2370,14 @@ void tabs_warm_tick(void) {
   int done = step == 0 ? board_warm(&boards[1]) : step == 1 ? board_warm(&boards[0]) : lib_warm();
   if (done || now - tabAt > 10) { static const char *const nm[3] = { "Discover", "Home", "Library" }; fprintf(stderr, "[warm] %s %s in %.1f s\n", nm[step], done ? "ready" : "gave up", now - tabAt); step++; tabAt = 0; }
 }
-void board_invalidate(void) { boards[0].built = 0; }
+/* OUSWISFLIX (libOnly): Home made before, and since then only its library changed (My List, a mark, watched): its catalogs' rows keep what they had and where they were, as when the change comes with Home on screen */
+void board_invalidate(void) { boards[0].built = 0; libOnly = 0; }
+void board_invalidate_lib(void) { if (boards[0].built) libOnly = 1; boards[0].built = 0; }
 /* Home's rows of one source asked again where they are (their items stay until the answer replaces them): Trakt's
    watchlist changed elsewhere. A Home not made yet asks them anyway when it is */
 void board_reask_url_prefix(const char *pfx) { Board *b = &boards[0]; if (!b->built) return; size_t n = strlen(pfx);
   for (int i = 0; i < b->n; i++) { Row *r = &b->rows[i]; if (r->hasDef && !r->closing && !strncmp(r->def.url, pfx, n)) sb_catalog(&r->def, on_catalog, tok(b, i)); } }
-void board_addons_changed(void) { boards[0].built = 0; boards[1].built = 0; boards[1].nfeat = 0; } /* (an addon on or off, or another profile's: Home and Discover made again, their catalogs as they are now) */
+void board_addons_changed(void) { boards[0].built = 0; libOnly = 0; boards[1].built = 0; boards[1].nfeat = 0; } /* (an addon on or off, or another profile's: Home and Discover made again, their catalogs as they are now) */
 /* the bar hands the focus down: the first row (Discover: its spotlight) */
 void board_from_bar(void) { Board *b = cur(); if (!b) return; int n = first_visible_row(b, 0, 1); b->rowIdx = n >= 0 ? n : 0;
   if (b->kind == 0 && hb_layout()) { HB.on = 1; HB.btn = 0; } /* OUSWISFLIX: Down from the bar: the banner first, as a streaming service's */
@@ -2432,7 +2434,7 @@ void board_rebuild(void) { /* (a sync or a change of the library or the addons) 
   b->built = 1; b->libVer = lib_version(); b->adSig = sb_addons_sig(); keepItems = 1; load_catalog_rows(b, b->kind == 1, b->n > 0); keepItems = 0;
   hero_soon(b, 70);
 }
-void board_refresh_current(void) { Board *b = cur(); if (b) { b->built = 0; board_enter_k(b); } }
+void board_refresh_current(void) { Board *b = cur(); if (b) { b->built = 0; if (b->kind == 0) libOnly = 0; board_enter_k(b); } }
 /* the library changed under the page (watched, added, removed): its rows take the change in place, nothing replays (the
    card that changed says so itself) */
 void board_refresh_quiet(void) { Board *b = cur(); if (!b) return; if (b->kind == 1) { b->libVer = lib_version(); if (b->adSig != sb_addons_sig()) { b->nfeat = 0; b->built = 1; b->adSig = sb_addons_sig(); load_catalog_rows(b, 1, 0); feat_fill(b); fy_enter(b); } return; } /* (on screen when the addons changed, another profile's from a phone: its catalogs asked again) */ /* Discover: its catalog does not change with the library (each poster shows its own saved / watched badge); nothing is asked again, nothing moves */
