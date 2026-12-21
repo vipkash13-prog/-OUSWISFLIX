@@ -1,0 +1,6 @@
+{
+ "Arabic (machine translation)": "عربي (ترجمة آلية)",
+ "From {lang}": "من {lang}",
+ "Machine translation needs a Gemini key: the original subtitles show": "الترجمة الآلية تحتاج مفتاح جيميناي، وتظهر الترجمة الأصلية",
+ "Machine translation stopped: the original subtitles show": "توقفت الترجمة الآلية، وتظهر الترجمة الأصلية"
+}
