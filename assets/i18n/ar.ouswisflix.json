@@ -337,5 +337,16 @@
  "The code must be 4 to 8 digits.": "الرقم السري يجب أن يكون من ٤ إلى ٨ أرقام.",
  "{n} channels • {c} categories": "{n} قناة • {c} فئة",
  "{n} films • updated today": "{n} فيلم • محدّثة اليوم",
- "{n} categories": "{n} فئة"
+ "{n} categories": "{n} فئة",
+ "Story World": "عالم القصة",
+ "Arrows move between characters · OK opens a card · Back closes": "الأسهم للتنقل بين الشخصيات · موافق لفتح البطاقة · رجوع للخروج",
+ "Gathering the characters…": "جاري جمع الشخصيات…",
+ "The characters need a TMDB key under Keys": "الشخصيات تحتاج مفتاح قاعدة بيانات الأفلام في صفحة المفاتيح",
+ "No characters for this title yet": "لا تتوفر شخصيات لهذا العمل بعد",
+ "Writing the names in Arabic…": "جاري كتابة الأسماء بالعربي…",
+ "Played by {name}": "يؤدي الدور: {name}",
+ "In {n} episodes": "ظهر في {n} حلقة",
+ "Introduction written by machine, with nothing that comes later": "نبذة بتقدير آلي، بدون أحداث لاحقة",
+ "Writing the introduction…": "جاري كتابة النبذة…",
+ "The actor's other works": "أعمال أخرى للممثل"
 }

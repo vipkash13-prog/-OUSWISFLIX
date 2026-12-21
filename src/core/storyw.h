@@ -1,0 +1,22 @@
+#ifndef SB_STORYW_H
+#define SB_STORYW_H
+/* OUSWISFLIX: the Story World's data (screens/storyw.c draws it). One title at a time: its TMDB id from its IMDb id,
+   its characters from TMDB's credits (a series: every season's, with the episodes each part is in), then one request
+   to Gemini (the free key the app already has, no other) for their names in Arabic letters and a short introduction
+   that gives nothing away. Each answer is kept on the device, so a title is asked once. An actor's other works come
+   from TMDB when their card opens. Main thread only; nothing blocks. */
+#include "core/storyfmt.h"
+
+enum { SW_IDLE, SW_LOADING, SW_READY, SW_NONE, SW_NOKEY };   /* the characters: being asked, here, none, no TMDB key */
+enum { SWA_WAIT, SWA_DONE, SWA_FAILED };                     /* Gemini's names and introductions: asked, in, not to be had now */
+void storyw_load(const char *type, const char *imdbId, const char *title, const char *year);
+int  storyw_state(void);
+int  storyw_ai(void);
+int  storyw_count(void);
+StoryChar *storyw_char(int i);
+int  storyw_series(void);
+unsigned storyw_gen(void);   /* moves when something comes in */
+void storyw_tick(void);      /* per frame while the page is open: Gemini's turn and its retries */
+/* the actor's other works (the character's card): their count, -1 while asked */
+int  storyw_works(int tid, const StoryWork **out);
+#endif

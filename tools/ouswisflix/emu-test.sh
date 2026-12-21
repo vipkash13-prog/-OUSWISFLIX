@@ -369,6 +369,38 @@ kwalk() { # tag
   if alive; then echo "$t: the app is running after the rows walk"; else echo "error: $t: the app is not running after the rows walk"; fail=1; fi
 }
 
+# the Story World (screens/storyw.c): its button in a series' title page (Game of Thrones), OK opens the characters' map
+# (TMDB's characters, their names in Arabic once Gemini answers), the arrows move between the faces, OK opens a card,
+# Back closes the card and then the map. Fails when the button or the characters aren't there, or the app stops; names
+# that don't come in Arabic (no key in this build, the free allowance spent) are said, not failed
+ywalk() { # tag
+  local t="$1" fw=DPAD_RIGHT; [ "$t" = ar ] && fw=DPAD_LEFT
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_OPEN=detail:series:tt0944947'"
+  sleep 40; shot "$t-130-story-title"
+  local i b=0; for i in 1 2 3 4 5 6 7 8 9 10; do adb logcat -d | grep -q '\[detail\] button: story world' && { b=1; break; }; key DPAD_DOWN 1.3; done
+  shot "$t-131-story-button"
+  [ "$b" = 1 ] || { echo "error: $t: the title page has no Story World button"; fail=1; return; }
+  key DPAD_CENTER 8; shot "$t-132-story-map"
+  for i in $(seq 1 20); do adb logcat -d | grep -qE '\[storyw\] ([0-9]+ of [0-9]+ names in Arabic|no names from Gemini|no Gemini key|names and introductions from the device)' && break; sleep 2; done
+  sleep 3; shot "$t-133-story-names"
+  key "$fw" 1.5; key DPAD_UP 1.5; shot "$t-134-story-focus"
+  key DPAD_CENTER 6; shot "$t-135-story-card"; sleep 4; shot "$t-136-story-card-works"
+  key BACK 2; shot "$t-137-story-card-closed"; key BACK 2; shot "$t-138-story-closed"
+  local lg; lg=$(adb logcat -d); echo "$lg" > "$OUT/$t-story-logcat.txt"
+  echo "$lg" | grep -oE '\[storyw\] .*' | head -14 | cut -c1-160
+  echo "$lg" | grep -q '\[storyw\] open: tt0944947' || { echo "error: $t: OK on the Story World button did not open the map"; fail=1; }
+  local nc; nc=$(echo "$lg" | grep -oE '\[storyw\] [0-9]+ characters' | tail -1 | grep -oE '[0-9]+'); echo "$t: story world characters: ${nc:-none}"
+  [ "${nc:-0}" -ge 5 ] || { echo "error: $t: the Story World should show the series' characters (got: ${nc:-none})"; fail=1; }
+  echo "$lg" | grep -q '\[storyw\] focus: ' || { echo "error: $t: the arrows did not move between the characters"; fail=1; }
+  echo "$lg" | grep -q '\[storyw\] card: ' || { echo "error: $t: OK on a character did not open its card"; fail=1; }
+  echo "$lg" | grep -q '\[storyw\] closed' || { echo "error: $t: Back did not close the Story World"; fail=1; }
+  if echo "$lg" | grep -qE '\[storyw\] [0-9]+ of [0-9]+ names in Arabic|\[storyw\] names and introductions from the device'; then echo "$t: story world names in Arabic: $(echo "$lg" | grep -oE '[0-9]+ of [0-9]+ names in Arabic, [0-9]+ introductions' | tail -1)"
+  else echo "warning: $t: no Arabic names came (no key in this build, or Gemini's allowance): the names wait, never shown in English"; fi
+  if echo "$lg" | grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash in the Story World"; fail=1; fi
+  if alive; then echo "$t: the app is running after the Story World"; else echo "error: $t: the app is not running after the Story World"; fail=1; fi
+}
+
 adb wait-for-device
 adb shell getprop ro.product.cpu.abilist
 adb install -r -g "$APK" || { echo "error: install failed"; exit 1; }
@@ -409,6 +441,6 @@ adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_S
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; kwalk ar
+start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; kwalk ar; ywalk ar
 
 exit $fail
