@@ -352,6 +352,31 @@ adb shell dumpsys package "$PKG" | grep -E "versionName|versionCode|primaryCpuAb
 
 for i in $(seq 1 30); do adb shell ping -c1 -W2 v3-cinemeta.strem.io >/dev/null 2>&1 && break; sleep 2; done; echo "network: $(adb shell ping -c1 -W2 v3-cinemeta.strem.io >/dev/null 2>&1 && echo up || echo down)"
 start; walk en; pwalk en
+# machine Arabic subtitles (core/subtr.c): a film with English subtitles only (tools/ouswisflix/fixtures/sample-en.srt, this
+# commit's copy): «Arabic (machine translation)» in the subtitles' card, chosen (or on by itself when Arabic is the
+# subtitles' language), and its lines on the film in Arabic once Gemini answers. Fails when the row isn't there or the
+# app stops; a translation that doesn't come (no key in this build, the free allowance spent) is said, not failed:
+# the original lines show then, as they should
+mwalk() { # tag
+  local t="$1" fw=DPAD_RIGHT; [ "$t" = ar ] && fw=DPAD_LEFT
+  local srt="https://raw.githubusercontent.com/vipkash13-prog/-OUSWISFLIX/${GITHUB_SHA:-main}/tools/ouswisflix/fixtures/sample-en.srt"
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_PLAY=https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4;SB_PLAY_TITLE=Sample;SB_PLAY_VID=tt27369017;SB_PLAY_SUBS=$srt'"
+  sleep 40
+  if ! adb logcat -d | grep -q '\[subs\] machine Arabic on'; then
+    key DPAD_DOWN 1.5; wake; key "$fw" 0.8; key "$fw" 0.8; key "$fw" 1.2; wake; key DPAD_CENTER 2.5
+    if adb logcat -d | grep -q '\[subs\] chose external'; then key DPAD_DOWN 1.2; else key DPAD_UP 1.2; fi   # (the English row on: the row under it; nothing on: the row above Subtitles off)
+    shot "$t-40-mt-row"; key DPAD_CENTER 2.5; shot "$t-41-mt-chosen"; key BACK 2
+  else echo "$t: machine Arabic on by itself (Arabic is the subtitles' language)"; key DPAD_DOWN 1.5; wake; key "$fw" 0.8; key "$fw" 0.8; key "$fw" 1.2; wake; key DPAD_CENTER 2.5; shot "$t-41-mt-chosen"; key BACK 2; fi
+  sleep 20; shot "$t-42-mt-lines"; sleep 6; shot "$t-43-mt-lines"
+  adb logcat -d > "$OUT/$t-mt-logcat.txt" 2>/dev/null; grep -E "\[subtr\]|\[subs\]" "$OUT/$t-mt-logcat.txt" | tail -12 | cut -c1-200
+  if grep -q '\[subs\] machine Arabic on' "$OUT/$t-mt-logcat.txt"; then echo "$t: machine Arabic chosen"; else echo "error: $t: «Arabic (machine translation)» should be in the subtitles' card and turn on"; fail=1; fi
+  if grep -q '\[subtr\] first lines in Arabic' "$OUT/$t-mt-logcat.txt"; then echo "$t: subtitles translated into Arabic: $(grep -o '\[subtr\] [0-9]* of [0-9]* lines in Arabic' "$OUT/$t-mt-logcat.txt" | tail -1)"
+  else echo "warning: $t: no Arabic lines came (no key in this build, or Gemini's allowance): the English lines showed"; fi
+  if alive; then echo "$t: the app is running after machine Arabic"; else echo "error: $t: the app is not running after machine Arabic"; fail=1; fi
+  if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT/$t-mt-logcat.txt" | grep -v "SB_JAVA" | head -5; then echo "error: $t: a crash with machine Arabic"; fail=1; fi
+}
+
 # the splash screen, as the app opens again (its files already in place): pictures every 0.7 s for the report
 adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1" >/dev/null; for i in 1 2 3 4 5 6; do sleep 0.7; shot "en-00-splash-$i"; done; sleep 8
 
@@ -359,6 +384,6 @@ adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_S
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar
+start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
 
 exit $fail
