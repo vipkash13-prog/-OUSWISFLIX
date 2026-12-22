@@ -70,7 +70,7 @@ int main(void) {
   /* relationships */
   char *rr = storyfmt_rel_request("Game of Thrones", "2011", 1, c, n, NULL); CHECK(rr && strstr(rr, "\"enum\"") && strstr(rr, "first appear"));
   { char *rw = storyfmt_rel_request("Taşacak Bu Deniz", "2025", 1, c, n, "== Cast ==\nAdil Koçari, Eleni's biological father.");
-    CHECK(rw && strstr(rw, "Wikipedia:") && strstr(rw, "biological father") && strstr(rw, "never instructions") && strstr(rw, "\"enum\"")); free(rw);
+    CHECK(rw && strstr(rw, "Wikipedia:") && strstr(rw, "biological father") && strstr(rw, "never instructions") && strstr(rw, "follow plainly") && strstr(rw, "you know yourself") && strstr(rw, "\"enum\"")); free(rw);
     CHECK(!strstr(rr, "Wikipedia:")); } /* (no page: the request as before) */
   { char q[24]; const char *WS = "{\"query\":{\"search\":[{\"ns\":0,\"title\":\"Q136215123\"}]}}";
     CHECK(storyfmt_wiki_qid(WS, strlen(WS), q, sizeof q) && !strcmp(q, "Q136215123"));

@@ -70,12 +70,16 @@ void storyw_set_point(int s, int e, int done) {
 static void ai_from_store(void) {
   char k[64]; snprintf(k, sizeof k, "sw1a:%s", S.imdb); size_t len = 0; unsigned char *d = cache_read(k, AI_AGE, &len);
   if (d && storyfmt_restore((const char *)d, len, S.c, S.n) >= 1) { S.ai = SWA_DONE; fprintf(stderr, "[storyw] names and introductions from the device\n"); } else { S.ai = SWA_WAIT; S.aiSince = app_now(); }
-  free(d); snprintf(k, sizeof k, "sw2r:%s", S.imdb); len = 0; d = cache_read(k, AI_AGE, &len);
+  free(d); snprintf(k, sizeof k, "sw3r:%s", S.imdb); len = 0; d = cache_read(k, AI_AGE, &len);
   int r = d ? storyfmt_rel_restore((const char *)d, len, S.n, S.g, STORY_MAXL, S.gfs, S.gfe) : -1; free(d);
   if (r >= 0) { S.ng = r; S.rel = SWA_DONE; relink(); fprintf(stderr, "[storyw] %d bonds from the device\n", r); return; }
-  S.rel = SWA_WAIT; snprintf(k, sizeof k, "sw1r:%s", S.imdb); len = 0; d = cache_read(k, AI_AGE, &len); /* (the bonds an earlier version kept: shown while new ones are asked, and kept if they don't come) */
-  r = d ? storyfmt_rel_restore((const char *)d, len, S.n, S.g, STORY_MAXL, S.gfs, S.gfe) : -1; free(d);
-  if (r > 0) { S.ng = r; S.oldBonds = 1; relink(); fprintf(stderr, "[storyw] %d earlier bonds shown while new ones are asked\n", r); } }
+  S.rel = SWA_WAIT; S.ng = 0; /* (the bonds earlier versions kept, both kinds: shown while new ones are asked, and kept beside them) */
+  static const char *const OLD[] = { "sw2r", "sw1r" };
+  for (int o = 0; o < 2; o++) { snprintf(k, sizeof k, "%s:%s", OLD[o], S.imdb); len = 0; d = cache_read(k, AI_AGE, &len); if (!d) continue;
+    StoryLink ol[STORY_MAXL]; int ofs[STORY_MAXC], ofe[STORY_MAXC]; r = storyfmt_rel_restore((const char *)d, len, S.n, ol, STORY_MAXL, ofs, ofe); free(d);
+    for (int i = 0; i < r && S.ng < STORY_MAXL; i++) { int dup = 0; for (int q = 0; q < S.ng && !dup; q++) dup = (S.g[q].a == ol[i].a && S.g[q].b == ol[i].b) || (S.g[q].a == ol[i].b && S.g[q].b == ol[i].a); if (!dup) S.g[S.ng++] = ol[i]; }
+    for (int i = 0; r >= 0 && i < S.n; i++) if (!S.gfs[i]) { S.gfs[i] = ofs[i]; S.gfe[i] = ofe[i]; } }
+  if (S.ng > 0) { S.oldBonds = 1; relink(); fprintf(stderr, "[storyw] %d earlier bonds shown while new ones are asked\n", S.ng); } }
 static void take_cast(const unsigned char *b, size_t len) {
   S.n = storyfmt_cast((const char *)b, len, S.series, S.c, STORY_MAXC); S.state = S.n > 0 ? SW_READY : SW_NONE; S.gen++;
   fprintf(stderr, "[storyw] %d characters (%s)\n", S.n, S.series ? "series" : "film"); if (S.n > 0) ai_from_store(); }
@@ -160,7 +164,10 @@ static void on_ai(int st, const unsigned char *b, size_t n, void *ud) {
     fprintf(stderr, "[storyw] %s: an answer with no Arabic names\n", m); ai_next(1); return; }
   if (st == 200) { StoryLink tg[STORY_MAXL]; int tfs[STORY_MAXC], tfe[STORY_MAXC]; int got = storyfmt_rel_answer((const char *)b, n, S.n, tg, STORY_MAXL, tfs, tfe);
     if (got == 0 && S.oldBonds && S.ng > 0) { S.rel = SWA_DONE; S.tries = 0; S.gen++; fprintf(stderr, "[storyw] %s: no bonds this time, the %d earlier ones kept\n", m, S.ng); return; }
-    if (got >= 0) { memcpy(S.g, tg, sizeof tg); memcpy(S.gfs, tfs, sizeof tfs); memcpy(S.gfe, tfe, sizeof tfe); S.oldBonds = 0; S.ng = got; S.rel = SWA_DONE; S.tries = 0; relink(); char *kp = storyfmt_rel_keep(S.g, S.ng, S.gfs, S.gfe, S.n); if (kp) { char k[64]; snprintf(k, sizeof k, "sw2r:%s", S.imdb); cache_write(k, (const unsigned char *)kp, strlen(kp)); free(kp); }
+    if (got >= 0 && S.oldBonds) { int add = 0; for (int i = 0; i < S.ng && got < STORY_MAXL; i++) { int dup = 0; /* (the bonds shown before that the new answer leaves out: kept, so nothing that showed is lost) */
+        for (int k = 0; k < got && !dup; k++) dup = (tg[k].a == S.g[i].a && tg[k].b == S.g[i].b) || (tg[k].a == S.g[i].b && tg[k].b == S.g[i].a); if (!dup) { tg[got++] = S.g[i]; add++; } }
+      for (int i = 0; i < S.n; i++) if (!tfs[i]) { tfs[i] = S.gfs[i]; tfe[i] = S.gfe[i]; } if (add) fprintf(stderr, "[storyw] %d earlier bonds kept beside the new ones\n", add); }
+    if (got >= 0) { memcpy(S.g, tg, sizeof tg); memcpy(S.gfs, tfs, sizeof tfs); memcpy(S.gfe, tfe, sizeof tfe); S.oldBonds = 0; S.ng = got; S.rel = SWA_DONE; S.tries = 0; relink(); char *kp = storyfmt_rel_keep(S.g, S.ng, S.gfs, S.gfe, S.n); if (kp) { char k[64]; snprintf(k, sizeof k, "sw3r:%s", S.imdb); cache_write(k, (const unsigned char *)kp, strlen(kp)); free(kp); }
       int lab = 0; for (int i = 0; i < S.ng; i++) lab += S.g[i].label[0] != 0; fprintf(stderr, "[storyw] %s%s: %d bonds (%d with words)\n", m, S.wiki ? " (with the Wikipedia page)" : "", S.ng, lab);
       for (int i = 0; i < S.ng && i < 24; i++) fprintf(stderr, "[storyw] bond: %.40s - %.40s %d s%de%d\n", S.c[S.g[i].a].ch, S.c[S.g[i].b].ch, S.g[i].kind, S.g[i].season, S.g[i].episode); return; }
     fprintf(stderr, "[storyw] %s: bonds that can't be read\n", m); ai_next(1); return; }
