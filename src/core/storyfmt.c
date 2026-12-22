@@ -199,13 +199,20 @@ int storyfmt_wiki_pick(const char *json, size_t len, const char *lang, char *sit
   cJSON_Delete(j); return ok; }
 char *storyfmt_wiki_text(const char *json, size_t len, size_t max) {
   if (!json || max < 200) return NULL; cJSON *j = cJSON_ParseWithLength(json, len); if (!j) return NULL;
-  const cJSON *pg = cJSON_GetObjectItem(cJSON_GetObjectItem(j, "query"), "pages"); const char *t = cJSON_GetStringValue(cJSON_GetObjectItem(pg ? pg->child : NULL, "extract"));
-  if (!t || strlen(t) < 200) { cJSON_Delete(j); return NULL; }
+  const cJSON *pg = cJSON_GetObjectItem(cJSON_GetObjectItem(j, "query"), "pages"), *p0 = pg ? pg->child : NULL; const char *t = cJSON_GetStringValue(cJSON_GetObjectItem(p0, "extract"));
+  char *src = NULL; /* (the article's own wikitext: its tables kept, where the cast often is; its references and notes left out) */
+  if (!t) { const char *w = cJSON_GetStringValue(cJSON_GetObjectItem(cJSON_GetObjectItem(cJSON_GetObjectItem(cJSON_GetArrayItem(cJSON_GetObjectItem(p0, "revisions"), 0), "slots"), "main"), "content"));
+    if (w && (src = malloc(strlen(w) + 1))) { size_t o = 0; for (const char *q = w; *q; ) {
+        if (!strncmp(q, "<!--", 4)) { const char *e = strstr(q, "-->"); q = e ? e + 3 : q + strlen(q); continue; }
+        if (!strncmp(q, "<ref", 4) && (q[4] == '>' || q[4] == ' ')) { const char *gt = strchr(q, '>'); if (gt && gt[-1] == '/') { q = gt + 1; continue; }
+          const char *e = strstr(q, "</ref>"); q = e ? e + 6 : q + strlen(q); continue; }
+        src[o++] = *q++; } src[o] = 0; t = src; } }
+  if (!t || strlen(t) < 200) { free(src); cJSON_Delete(j); return NULL; }
   /* the part that names the characters, when the page is long: from its first heading about the cast or the characters */
   static const char *const H[] = { "== Cast", "== Characters", "== Plot", "== Oyuncular", "== Karakterler", "== Konu", "== Reparto", "== Personajes", "== Distribution", "== Personnages", "== Besetzung", "== الشخصيات", "== طاقم", "== القصة" };
   const char *from = t; if (strlen(t) > max) for (size_t k = 0; k < sizeof H / sizeof *H; k++) { const char *h = strstr(t, H[k]); if (h && (from == t || h < from)) from = h; }
   size_t n = strlen(from); if (n > max) { n = max; while (n > 0 && ((unsigned char)from[n] & 0xC0) == 0x80) n--; } /* (cut on a whole letter) */
-  char *out = malloc(n + 1); if (out) { memcpy(out, from, n); out[n] = 0; } cJSON_Delete(j); return out; }
+  char *out = malloc(n + 1); if (out) { memcpy(out, from, n); out[n] = 0; } free(src); cJSON_Delete(j); return out; }
 
 static int same_pair(const StoryLink *x, int a, int b) { return (x->a == a && x->b == b) || (x->a == b && x->b == a); }
 static int take_rel(const cJSON *o, int n, StoryLink *out, int max, int *fs, int *fe) {

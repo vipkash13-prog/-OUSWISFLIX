@@ -160,25 +160,25 @@ static void on_ai(int st, const unsigned char *b, size_t n, void *ud) {
    the item's article, the article's text. Free, no key; kept on the device. wikiState: 0 not asked, 1-3 asking, 9 done ---- */
 #define WIKI_AGE (14 * 86400)
 #define WIKI_WAIT 15.0          /* the bonds wait this long for the page at most, in seconds */
-#define WIKI_MAX 14000          /* the most of the article given to Gemini, in bytes */
+#define WIKI_MAX 16000          /* the most of the article given to Gemini, in bytes (its wikitext: the cast's tables in it) */
 static void wiki_done(const char *why) { S.wikiState = 9; fprintf(stderr, "[storyw] wikipedia: %s\n", why); }
 static void wiki_get(const char *url, NetCb cb) { if (!net_get(url, cb, tok_ud())) wiki_done("not asked"); }
 static void enc(const char *src, char *out, size_t cap) { size_t o = 0; for (const unsigned char *p = (const unsigned char *)src; *p && o + 4 < cap; p++) { if (isalnum(*p) || *p == '-' || *p == '.' || *p == '_' || *p == '~') out[o++] = (char)*p; else o += (size_t)snprintf(out + o, cap - o, "%%%02X", *p); } out[o] = 0; }
 static void on_wiki_text(int st, const unsigned char *b, size_t n, void *ud) {
   if (stale(ud)) return; char *t = st == 200 && b ? storyfmt_wiki_text((const char *)b, n, WIKI_MAX) : NULL;
-  if (!t) { wiki_done("no text"); return; } free(S.wiki); S.wiki = t; char k[64]; snprintf(k, sizeof k, "sw1k:%s", S.imdb); cache_write(k, (const unsigned char *)t, strlen(t));
+  if (!t) { wiki_done("no text"); return; } free(S.wiki); S.wiki = t; char k[64]; snprintf(k, sizeof k, "sw2k:%s", S.imdb); cache_write(k, (const unsigned char *)t, strlen(t));
   char why[48]; snprintf(why, sizeof why, "%d letters of the article", (int)strlen(t)); wiki_done(why); }
 static void on_wiki_links(int st, const unsigned char *b, size_t n, void *ud) {
   if (stale(ud)) return; char site[16], title[300], q[700], u[900];
   if (st != 200 || !b || !storyfmt_wiki_pick((const char *)b, n, i18n_lang(), site, sizeof site, title, sizeof title)) { wiki_done("no article"); return; }
   fprintf(stderr, "[storyw] wikipedia: %s: %s\n", site, title); enc(title, q, sizeof q); S.wikiState = 3;
-  snprintf(u, sizeof u, "https://%s.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exsectionformat=wiki&redirects=1&format=json&titles=%s", site, q); wiki_get(u, on_wiki_text); }
+  snprintf(u, sizeof u, "https://%s.wikipedia.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main&formatversion=2&redirects=1&format=json&titles=%s", site, q); wiki_get(u, on_wiki_text); }
 static void on_wiki_item(int st, const unsigned char *b, size_t n, void *ud) {
   if (stale(ud)) return; char qid[24], u[300];
   if (st != 200 || !b || !storyfmt_wiki_qid((const char *)b, n, qid, sizeof qid)) { wiki_done("no item"); return; }
   S.wikiState = 2; snprintf(u, sizeof u, "https://www.wikidata.org/w/api.php?action=wbgetentities&props=sitelinks&format=json&ids=%s", qid); wiki_get(u, on_wiki_links); }
 static void wiki_pump(void) {
-  if (S.wikiState || S.rel != SWA_WAIT) return; S.wikiAt = app_now(); char k[64]; snprintf(k, sizeof k, "sw1k:%s", S.imdb); size_t len = 0; unsigned char *d = cache_read(k, WIKI_AGE, &len);
+  if (S.wikiState || S.rel != SWA_WAIT) return; S.wikiAt = app_now(); char k[64]; snprintf(k, sizeof k, "sw2k:%s", S.imdb); size_t len = 0; unsigned char *d = cache_read(k, WIKI_AGE, &len);
   if (d && len) { S.wiki = malloc(len + 1); if (S.wiki) { memcpy(S.wiki, d, len); S.wiki[len] = 0; } free(d); wiki_done("from the device"); return; } free(d);
   S.wikiState = 1; char u[300]; snprintf(u, sizeof u, "https://www.wikidata.org/w/api.php?action=query&list=search&srlimit=1&format=json&srsearch=haswbstatement%%3AP345%%3D%s", S.imdb); wiki_get(u, on_wiki_item); }
 

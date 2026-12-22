@@ -82,7 +82,9 @@ int main(void) {
     char big[3000]; snprintf(big, sizeof big, "{\"query\":{\"pages\":{\"7\":{\"extract\":\"%0400d\\n== Cast ==\\nAdil Koçari is Eleni's father. %0900d\"}}}}", 0, 0);
     char *t1 = storyfmt_wiki_text(big, strlen(big), 5000); CHECK(t1 && t1[0] == '0' && strstr(t1, "Eleni")); free(t1); /* (short enough: all of it) */
     char *t2 = storyfmt_wiki_text(big, strlen(big), 600); CHECK(t2 && !strncmp(t2, "== Cast ==", 10) && strlen(t2) <= 600); free(t2); /* (too long: from the cast) */
-    CHECK(storyfmt_wiki_text("{\"query\":{\"pages\":{\"-1\":{\"missing\":\"\"}}}}", 40, 5000) == NULL); }
+    CHECK(storyfmt_wiki_text("{\"query\":{\"pages\":{\"-1\":{\"missing\":\"\"}}}}", 40, 5000) == NULL);
+    char wt[3000]; snprintf(wt, sizeof wt, "{\"query\":{\"pages\":[{\"title\":\"T\",\"revisions\":[{\"slots\":{\"main\":{\"content\":\"%0300d\\n== Cast ==\\n{| class=wikitable\\n| Adil Koçari<ref name=a>cite</ref> || Eleni's father<ref name=b /><!-- note -->\\n|}\"}}}]}]}}", 0);
+    char *t3 = storyfmt_wiki_text(wt, strlen(wt), 5000); CHECK(t3 && strstr(t3, "Adil Koçari || Eleni's father\n|}") && !strstr(t3, "ref") && !strstr(t3, "note")); free(t3); } /* (wikitext: tables kept, references out) */
   free(rr);
   const char *REL = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"{\\\"first\\\":[{\\\"i\\\":0,\\\"season\\\":1,\\\"episode\\\":1},{\\\"i\\\":2,\\\"season\\\":3,\\\"episode\\\":4},{\\\"i\\\":7,\\\"season\\\":1,\\\"episode\\\":1}],"
     "\\\"links\\\":[{\\\"a\\\":0,\\\"b\\\":1,\\\"kind\\\":\\\"family\\\",\\\"label\\\":\\\"ابن غير شرعي\\\",\\\"season\\\":1,\\\"episode\\\":1,\\\"early\\\":false},"

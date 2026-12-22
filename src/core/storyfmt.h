@@ -48,7 +48,7 @@ typedef struct {
 /* the second request: who is bound to whom, and where each character first appears (a series) */
 char *storyfmt_rel_request(const char *title, const char *year, int series, const StoryChar *c, int n, const char *wiki); /* wiki: the work's Wikipedia text, or NULL */
 /* the work's Wikipedia page, for works newer than Gemini knows: Wikidata's search answer → its item (Q...); the item's
-   sitelinks → the article (English first, then the app's language, then any); the article's extract → its text, at most max */
+   sitelinks → the article (English first, then the app's language, then any); the article's wikitext (or extract) → its text, at most max, without its references */
 int   storyfmt_wiki_qid(const char *json, size_t len, char *out, size_t cap);
 int   storyfmt_wiki_pick(const char *json, size_t len, const char *lang, char *site, size_t sc, char *title, size_t tc);
 char *storyfmt_wiki_text(const char *json, size_t len, size_t max);
