@@ -297,6 +297,22 @@ lstart() { # tag
   [ -n "$ch" ] && [ -n "$rd" ] && [ "$ch" -lt "$rd" ] && { echo "error: $t: the account's lists were read before Home was ready"; fail=1; }
   if alive; then echo "$t: the app is running after opening again"; else echo "error: $t: the app is not running after opening again"; fail=1; fi
 }
+# What's new (screens/welcome.c), the way a person opens it: Settings, About, Up to its button, OK; GitHub's code alone
+# there (no support code in this app). (SB_WHATSNEW can't open it here: the test's skipped sign-in marks the guide checked)
+wwalk() { # tag
+  local t="$1" fw=DPAD_RIGHT bk=DPAD_LEFT i; [ "$t" = ar ] && { fw=DPAD_LEFT; bk=DPAD_RIGHT; }
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "run-as $PKG sh -c 'echo SB_SKIP_LOGIN=1 > files/test.env'" || echo "warning: could not write the test settings"
+  adb shell am start -W -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1" >/dev/null; sleep 25
+  for i in 1 2 3 4 5 6; do key DPAD_UP 0.5; done; for i in 1 2 3 4 5 6 7; do key "$bk" 0.5; done
+  key "$fw"; key "$fw"; key DPAD_CENTER 4                          # Settings
+  for i in $(seq 1 14); do key DPAD_DOWN 0.5; done; key DPAD_UP 1   # the last category is Log out: About is the one above it
+  key DPAD_CENTER 1.5; key DPAD_UP 1; key DPAD_CENTER 6            # About's rows, Up to What's new, OK
+  shot "$t-120-whatsnew"
+  adb logcat -d | grep -E "\[guide\]" | tail -3
+  key BACK 2; key BACK 2
+  if alive; then echo "$t: the app is running after What's new"; else echo "error: $t: the app is not running after What's new"; fail=1; fi
+}
 # two channels at once (screens/dualview.c): a channel of a real category full screen, the blue key picks a second one
 # (the first of its line-up but the one playing), its picture over the main one; the sound to it (the remote's key toward
 # it), the layout split in two (OK), its channel changed (Down, as it is heard), the sound back, then Back: one channel
@@ -409,6 +425,6 @@ adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_S
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; kwalk ar
+start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; kwalk ar; wwalk ar
 
 exit $fail

@@ -27,17 +27,18 @@ static GLuint glassTex; static int glassUp; void support_glass(unsigned int tex)
 float support_h(float Q) { return pill_h(Q) + Q * 0.06f + Q + 14 + text_line_height(lab_px(Q) - 4); }
 float support_draw(float x, float y, float Q, float sel, int f, const char *coffee, const char *coffeeShown, const char *gh, const char *ghShown) {
   if (sel < 0) sel = 0; if (sel > 1) sel = 1;
-  const char *I[2] = { "g_heart", "g_star" }; float PW = support_w(Q), hw = PW / 2, PH = pill_h(Q); int px = lab_px(Q); float is = px * IK;
+  int one = !(coffee && coffee[0]); if (one) sel = 1; /* OUSWISFLIX: no support link in this app: GitHub alone, the pill whole and its code */
+  const char *I[2] = { "g_heart", "g_star" }; float PW = support_w(Q), hw = one ? PW : PW / 2, PH = pill_h(Q); int px = lab_px(Q); float is = px * IK;
   /* the pill: two halves, the light under the one showing */
   if (!glassTex) lglass_shell(x, y, PW, PH, PH / 2, WHITE_A(f ? 40 : 22), f ? 1.15f : 0.9f); /* over a row (Settings): clear glass, the row's colour through it */
   else { float v0 = y / SB_H, v1 = (y + PH) / SB_H; if (!glassUp) { v0 = 1 - v0; v1 = 1 - v1; } lglass_soft(0.45f); lglass_liquid(glassTex, x, y, PW, PH, PH / 2, x / SB_W, v0, (x + PW) / SB_W, v1, f ? 1.15f : 0.85f, 0, 7, 0); } lglass_light(0); glassTex = 0; /* the bar's glass */
-  float lx = x + 6 + sel * (hw - 6), lw = hw - 6, lh = PH - 12; /* the half showing: the accent's glass, the bar's focus */
+  float lx = one ? x + 6 : x + 6 + sel * (hw - 6), lw = one ? PW - 12 : hw - 6, lh = PH - 12; /* the half showing: the accent's glass, the bar's focus */
   gfx_rrect_v(lx, y + 6, lw, lh, lh / 2, col_alpha(ACC2 | 0xff000000u, f ? 0.95f : 0.62f), col_alpha(ACC | 0xff000000u, f ? 0.9f : 0.52f)); gfx_rrect_v(lx, y + 6, lw, lh, lh / 2, WHITE_A(40), WHITE_A(0)); gfx_ring(lx, y + 6, lw, lh, lh / 2, 1.2f, WHITE_A(70));
-  for (int k = 0; k < 2; k++) { float on = 1 - fabsf(k - sel), cx = x + hw * k + hw / 2; on = on < 0 ? 0 : on; uint32_t c = col_mix(WHITE_A(200), WHITE_A(255), on);
+  for (int k = one; k < 2; k++) { float on = 1 - fabsf(k - sel), cx = one ? x + PW / 2 : x + hw * k + hw / 2; on = on < 0 ? 0 : on; uint32_t c = col_mix(WHITE_A(200), WHITE_A(255), on);
     float tw = text_width(lab(k), px, 800, 0), w = is + 12 + tw, sx = cx - w / 2;
     icon_draw(I[k], sx, y + PH / 2 - is / 2, is, k && on < 0.5f ? RGB(0xff, 0xd4, 0x5a) : c); text_draw(lab(k), sx + is + 12, y + PH / 2 - text_line_height(px) / 2.0f, px, 800, c, 0, 0, ALIGN_LEFT); }
   /* the code, under the pill's middle, turning over between the two */
-  float qx = x + PW / 2 - Q / 2, qy = y + PH + Q * 0.06f, turn = fabsf(cosf(3.14159265f * sel)), sx = turn < 0.02f ? 0.02f : turn; int which = sel < 0.5f ? 0 : 1;
+  float qx = x + PW / 2 - Q / 2, qy = y + PH + Q * 0.06f, turn = one ? 1 : fabsf(cosf(3.14159265f * sel)), sx = turn < 0.02f ? 0.02f : turn; int which = sel < 0.5f ? 0 : 1;
   const char *u = which ? gh : coffee, *a = which ? ghShown : coffeeShown;
   gfx_scale_push(sx, 1, qx + Q / 2, qy + Q / 2);
   gfx_shadow(qx, qy + 8, Q, Q, Q * 0.09f, 24, BLACK_A(110)); if (!(u && u[0] && qr_draw(u, qx, qy, Q, Q * 0.09f, Q * 0.065f))) gfx_rrect(qx, qy, Q, Q, Q * 0.09f, WHITE_A(24));

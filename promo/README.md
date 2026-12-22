@@ -29,7 +29,8 @@ OUSWISFLIX TV — تجربة مشاهدة بواجهة تلفزيونية عرب
 ## طريقة التثبيت
 
 1. على جهاز Android TV افتح تطبيق Downloader.
-2. أدخل الرمز **2557412** ثم اختر Go.
+2. اكتب رابط التحميل المباشر ثم اختر Go:
+   https://github.com/vipkash13-prog/-OUSWISFLIX/releases/latest/download/ouswisflix-androidtv.apk
 3. اتبع تعليمات التثبيت على الشاشة.
 4. افتح التطبيق وسجّل الدخول بحساب Stremio، أو أضف بيانات Xtream في القسم المخصص.
 
