@@ -49,6 +49,7 @@ typedef struct {
 char *storyfmt_rel_request(const char *title, const char *year, int series, const StoryChar *c, int n);
 /* its answer: the links (at most max, each pair once, both ends among the n) and each character's first season and
    episode as Gemini gives them (fs, fe: 0 not known); the links' count, -1 when it can't be read */
+char *storyfmt_search_body(const char *body); /* a request with Google Search on (the bonds of works newer than Gemini knows) */
 int   storyfmt_rel_answer(const char *body, size_t len, int n, StoryLink *out, int max, int *fs, int *fe);
 char *storyfmt_rel_keep(const StoryLink *l, int nl, const int *fs, const int *fe, int n);
 int   storyfmt_rel_restore(const char *kept, size_t len, int n, StoryLink *out, int max, int *fs, int *fe);

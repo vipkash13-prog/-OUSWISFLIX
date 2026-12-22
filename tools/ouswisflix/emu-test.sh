@@ -436,6 +436,25 @@ ywalk() { # tag
   if alive; then echo "$t: the app is running after the Story World"; else echo "error: $t: the app is not running after the Story World"; fail=1; fi
 }
 
+# the Story World of a series newer than Gemini knows («Taşacak Bu Deniz», October 2025): its bonds asked with a web
+# search. What Gemini finds is said, not failed (it varies); the map has to open and the app keep running
+ynew() { # tag
+  lgq() { adb logcat -d > "$OUT/.storylog2" 2>/dev/null; grep -qE "$1" "$OUT/.storylog2"; }
+  local t="$1" i b=0; adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_OPEN=detail:series:tt38647499'"
+  sleep 40; for i in 1 2 3 4 5 6 7 8 9 10; do lgq '\[detail\] button: story world' && { b=1; break; }; key DPAD_DOWN 1.3; done
+  [ "$b" = 1 ] || { echo "warning: $t: no Story World button on «Taşacak Bu Deniz» (TMDB may not know it)"; return; }
+  key DPAD_CENTER 8; for i in $(seq 1 60); do lgq '\[storyw\] (.*[0-9]+ bonds|no bonds from Gemini|no Gemini key|[0-9]+ bonds from the device)' && break; sleep 2; done
+  sleep 3; shot "$t-143-story-new-series"
+  local lf="$OUT/$t-story-new-logcat.txt"; adb logcat -d > "$lf" 2>/dev/null
+  grep -oE '\[storyw\] (asking .*bonds.*|gemini .*|.*bonds.*|bond: .*)' "$lf" | head -30 | cut -c1-160
+  if grep -q 'bonds (searched the web)\|bonds ([0-9]* with words)' "$lf"; then echo "$t: story world, a new series: $(grep -oE '\[storyw\] [^ ]+( \(searched the web\))?: [0-9]+ bonds' "$lf" | tail -1)"
+  else echo "warning: $t: no bonds came for the new series (no key in this build, or Gemini's allowance)"; fi
+  key BACK 2; key BACK 2
+  if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$lf" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash in the Story World of a new series"; fail=1; fi
+  if alive; then echo "$t: the app is running after the new series' Story World"; else echo "error: $t: the app is not running after the new series' Story World"; fail=1; fi
+}
+
 adb wait-for-device
 adb shell getprop ro.product.cpu.abilist
 adb install -r -g "$APK" || { echo "error: install failed"; exit 1; }
@@ -476,6 +495,6 @@ adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_S
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; kwalk ar; ywalk ar; wwalk ar
+start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; kwalk ar; ywalk ar; ynew ar; wwalk ar
 
 exit $fail

@@ -67,7 +67,11 @@ int main(void) {
   CHECK(storyfmt_quick_names(1, 14.9) == 0 && storyfmt_quick_names(1, STORY_QUICK_SECS) == 1 && storyfmt_quick_names(0, 99) == 0); /* (the app's own names after a while, only while Gemini's are asked) */
 
   /* relationships */
-  char *rr = storyfmt_rel_request("Game of Thrones", "2011", 1, c, n); CHECK(rr && strstr(rr, "\"enum\"") && strstr(rr, "first appear")); free(rr);
+  char *rr = storyfmt_rel_request("Game of Thrones", "2011", 1, c, n); CHECK(rr && strstr(rr, "\"enum\"") && strstr(rr, "first appear"));
+  { char *sb = storyfmt_search_body(rr); /* (with a web search: no schema, the shape in words, the same characters and the same temperature) */
+    CHECK(sb && strstr(sb, "\"tools\":[{\"google_search\":{}}]") && !strstr(sb, "responseSchema") && !strstr(sb, "responseMimeType") && strstr(sb, "search the web") && strstr(sb, "first appear") && strstr(sb, "\"temperature\""));
+    free(sb); CHECK(storyfmt_search_body(NULL) == NULL && storyfmt_search_body("{}") == NULL); }
+  free(rr);
   const char *REL = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"{\\\"first\\\":[{\\\"i\\\":0,\\\"season\\\":1,\\\"episode\\\":1},{\\\"i\\\":2,\\\"season\\\":3,\\\"episode\\\":4},{\\\"i\\\":7,\\\"season\\\":1,\\\"episode\\\":1}],"
     "\\\"links\\\":[{\\\"a\\\":0,\\\"b\\\":1,\\\"kind\\\":\\\"family\\\",\\\"label\\\":\\\"ابن غير شرعي\\\",\\\"season\\\":1,\\\"episode\\\":1,\\\"early\\\":false},"
     "{\\\"a\\\":1,\\\"b\\\":0,\\\"kind\\\":\\\"friend\\\",\\\"label\\\":\\\"x\\\",\\\"season\\\":1,\\\"episode\\\":1,\\\"early\\\":false},"
@@ -77,6 +81,11 @@ int main(void) {
   StoryLink L[STORY_MAXL]; int fs[STORY_MAXC], fe[STORY_MAXC];
   int nl = storyfmt_rel_answer(REL, strlen(REL), n, L, STORY_MAXL, fs, fe);
   CHECK(nl == 2); /* the same pair again, a link to itself and a kind it doesn't know left out */
+  { /* a searched answer: words around the object, in two parts, with a fence; the same reader takes it */
+    const char *SR = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Here it is:\\n```json\\n{\\\"first\\\":[],\\\"links\\\":[{\\\"a\\\":0,\\\"b\\\":2,\\\"kind\\\":\\\"enemy\\\",\"},"
+      "{\"text\":\"\\\"label\\\":\\\"عداوة\\\",\\\"season\\\":2,\\\"episode\\\":3,\\\"early\\\":false}]}\\n```\"}]}}]}";
+    StoryLink L2[4]; int f2[STORY_MAXC], e2[STORY_MAXC]; int n2 = storyfmt_rel_answer(SR, strlen(SR), n, L2, 4, f2, e2);
+    CHECK(n2 == 1 && L2[0].kind == SL_ENEMY && L2[0].a == 0 && L2[0].b == 2 && L2[0].season == 2 && L2[0].episode == 3 && !strcmp(L2[0].label, "عداوة")); }
   CHECK(L[0].kind == SL_FAMILY && !strcmp(L[0].label, "ابن غير شرعي") && L[0].season == 1 && L[0].episode == 1);
   CHECK(L[1].kind == SL_ENEMY && L[1].label[0] == 0 && L[1].season == 5 && L[1].episode == 9); /* (English words left out) */
   CHECK(fs[0] == 1 && fe[0] == 1 && fs[2] == 3 && fe[2] == 4 && fs[1] == 0);
