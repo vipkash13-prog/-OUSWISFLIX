@@ -151,7 +151,9 @@ static void on_ai(int st, const unsigned char *b, size_t n, void *ud) {
       int lab = 0; for (int i = 0; i < S.ng; i++) lab += S.g[i].label[0] != 0; fprintf(stderr, "[storyw] %s%s: %d bonds (%d with words)\n", m, S.search ? " (searched the web)" : "", S.ng, lab);
       for (int i = 0; i < S.ng && i < 24; i++) fprintf(stderr, "[storyw] bond: %.40s - %.40s %d s%de%d\n", S.c[S.g[i].a].ch, S.c[S.g[i].b].ch, S.g[i].kind, S.g[i].season, S.g[i].episode); return; }
     fprintf(stderr, "[storyw] %s: bonds that can't be read\n", m); ai_next(1); return; }
-  fprintf(stderr, "[storyw] gemini %s: %d\n", m, st);
+  { char why[200] = ""; cJSON *e = b && n ? cJSON_ParseWithLength((const char *)b, n) : NULL; const char *msg = cJSON_GetStringValue(cJSON_GetObjectItem(cJSON_GetObjectItem(e, "error"), "message"));
+    if (msg) snprintf(why, sizeof why, "%s", msg); for (char *q = why; *q; q++) if (*q == '\n') *q = ' '; cJSON_Delete(e); /* (Google's own reason, which names no key) */
+    fprintf(stderr, "[storyw] gemini %s%s: %d %s\n", m, S.search ? " (with a web search)" : "", st, why); }
   if (st == 401 || st == 403) { if (S.ai == SWA_WAIT) S.ai = SWA_FAILED; S.rel = SWA_FAILED; S.gen++; return; } /* (a key it refuses) */
   ai_next(st == 429 ? 3 : 1); } /* (a model whose allowance is spent, that is busy or gone: the next one) */
 void storyw_tick(void) {
