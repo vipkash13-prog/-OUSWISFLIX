@@ -16,6 +16,9 @@ typedef struct {
 typedef struct { int id, tv; double votes; char title[200], poster[300]; } StoryWork; /* a work of the actor's: TMDB's id, a series or not, its votes (the order), its name (TMDB's in Arabic when it has one), its poster */
 
 int   storyfmt_has_arabic(const char *s);
+int   storyfmt_pure_arabic(const char *s); /* a name in Arabic letters alone (spaces, hyphens, marks too): no other letters, digits or punctuation */
+#define STORY_QUICK_SECS 15     /* how long the map waits for Gemini's names before it shows the app's own translation */
+int   storyfmt_quick_names(int waiting, double waited); /* 1: names still asked, and asked that long */
 /* the characters of a credits answer (a film's /credits, a series' /aggregate_credits): parts with a name only (no
    "Himself"), each once, a series' by the episodes they are in, a film's in billing order; at most max. Their count */
 int   storyfmt_cast(const char *json, size_t len, int series, StoryChar *out, int max);
@@ -44,7 +47,13 @@ typedef struct {
   char label[160];          /* a few words in Arabic ("" none) */
 } StoryLink;
 /* the second request: who is bound to whom, and where each character first appears (a series) */
-char *storyfmt_rel_request(const char *title, const char *year, int series, const StoryChar *c, int n);
+char *storyfmt_rel_request(const char *title, const char *year, int series, const StoryChar *c, int n, const char *wiki); /* wiki: the work's Wikipedia text, or NULL */
+/* the work's Wikipedia page, for works newer than Gemini knows: Wikidata's search answer → its item (Q...); the item's
+   sitelinks → the article (English first, then the app's language, then any); the article's wikitext (or extract) → its text, at most max, without its references */
+int   storyfmt_wiki_qid(const char *json, size_t len, char *out, size_t cap);
+int   storyfmt_wiki_pick(const char *json, size_t len, const char *lang, char *site, size_t sc, char *title, size_t tc);
+char *storyfmt_wiki_text(const char *json, size_t len, size_t max);
+int   storyfmt_wiki_site(const char *json, size_t len, const char *lang, char *title, size_t tc); /* the article in that language (tr: trwiki), if the item has one */
 /* its answer: the links (at most max, each pair once, both ends among the n) and each character's first season and
    episode as Gemini gives them (fs, fe: 0 not known); the links' count, -1 when it can't be read */
 int   storyfmt_rel_answer(const char *body, size_t len, int n, StoryLink *out, int max, int *fs, int *fe);
