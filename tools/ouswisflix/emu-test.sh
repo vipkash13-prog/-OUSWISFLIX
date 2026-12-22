@@ -387,17 +387,17 @@ ywalk() { # tag
   key "$fw" 1.5; key DPAD_UP 1.5; shot "$t-134-story-focus"
   key DPAD_CENTER 6; shot "$t-135-story-card"; sleep 4; shot "$t-136-story-card-works"
   key BACK 2; shot "$t-137-story-card-closed"; key BACK 2; shot "$t-138-story-closed"
-  local lg; lg=$(adb logcat -d); echo "$lg" > "$OUT/$t-story-logcat.txt"
-  echo "$lg" | grep -oE '\[storyw\] .*' | head -14 | cut -c1-160
-  echo "$lg" | grep -q '\[storyw\] open: tt0944947' || { echo "error: $t: OK on the Story World button did not open the map"; fail=1; }
-  local nc; nc=$(echo "$lg" | grep -oE '\[storyw\] [0-9]+ characters' | tail -1 | grep -oE '[0-9]+'); echo "$t: story world characters: ${nc:-none}"
+  local lf="$OUT/$t-story-logcat.txt"; adb logcat -d > "$lf" 2>/dev/null   # (read from the file: a grep -q that stops early never fails the pipe it reads)
+  grep -oE '\[storyw\] .*' "$lf" | head -14 | cut -c1-160
+  grep -q '\[storyw\] open: tt0944947' "$lf" || { echo "error: $t: OK on the Story World button did not open the map"; fail=1; }
+  local nc; nc=$(grep -oE '\[storyw\] [0-9]+ characters' "$lf" | tail -1 | grep -oE '[0-9]+'); echo "$t: story world characters: ${nc:-none}"
   [ "${nc:-0}" -ge 5 ] || { echo "error: $t: the Story World should show the series' characters (got: ${nc:-none})"; fail=1; }
-  echo "$lg" | grep -q '\[storyw\] focus: ' || { echo "error: $t: the arrows did not move between the characters"; fail=1; }
-  echo "$lg" | grep -q '\[storyw\] card: ' || { echo "error: $t: OK on a character did not open its card"; fail=1; }
-  echo "$lg" | grep -q '\[storyw\] closed' || { echo "error: $t: Back did not close the Story World"; fail=1; }
-  if echo "$lg" | grep -qE '\[storyw\] [0-9]+ of [0-9]+ names in Arabic|\[storyw\] names and introductions from the device'; then echo "$t: story world names in Arabic: $(echo "$lg" | grep -oE '[0-9]+ of [0-9]+ names in Arabic, [0-9]+ introductions' | tail -1)"
+  grep -q '\[storyw\] focus: ' "$lf" || { echo "error: $t: the arrows did not move between the characters"; fail=1; }
+  grep -q '\[storyw\] card: ' "$lf" || { echo "error: $t: OK on a character did not open its card"; fail=1; }
+  grep -q '\[storyw\] closed' "$lf" || { echo "error: $t: Back did not close the Story World"; fail=1; }
+  if grep -qE '\[storyw\] [0-9]+ of [0-9]+ names in Arabic|\[storyw\] names and introductions from the device' "$lf"; then echo "$t: story world names in Arabic: $(grep -oE '[0-9]+ of [0-9]+ names in Arabic, [0-9]+ introductions' "$lf" | tail -1)"
   else echo "warning: $t: no Arabic names came (no key in this build, or Gemini's allowance): the names wait, never shown in English"; fi
-  if echo "$lg" | grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash in the Story World"; fail=1; fi
+  if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$lf" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash in the Story World"; fail=1; fi
   if alive; then echo "$t: the app is running after the Story World"; else echo "error: $t: the app is not running after the Story World"; fail=1; fi
 }
 

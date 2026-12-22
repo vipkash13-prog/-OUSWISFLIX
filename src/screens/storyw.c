@@ -111,12 +111,13 @@ static void draw_card(float a) {
   gfx_opacity_pop(); }
 static void draw(void) {
   float a = M.a.v; if (a <= 0.003f) return; gfx_opacity_push(a); hit_shield(0, 0, SB_W, SB_H);
-  gfx_rect(0, 0, SB_W, SB_H, RGBA(12, 12, 12, 246));
+  gfx_rect(0, 0, SB_W, SB_H, RGB(12, 12, 12));
   draw_map(); gfx_opacity_pop();
   if (M.ca.v > 0.003f) draw_card(M.ca.v * a); }
 static Screen scr = { NULL, NULL, key, tick, draw, NULL, NULL, NULL, NULL, NULL };
 
 int storyw_is_open(void) { return M.open; }
+int storyw_covers(void) { return M.open && app_overlay == &scr && M.a.v >= 0.999f; } /* (the page under it is not drawn: core/app.c) */
 void storyw_open(const char *type, const char *imdbId, const char *title, const char *origTitle, const char *year) {
   if (!imdbId || !*imdbId) return; snprintf(M.title, sizeof M.title, "%s", title ? title : "");
   storyw_load(type, imdbId, origTitle && *origTitle ? origTitle : title, year); M.sel = 0; M.card = 0; tween_set(&M.ca, 0); for (int i = 0; i < STORY_MAXC; i++) tween_set(&M.fk[i], 0);
