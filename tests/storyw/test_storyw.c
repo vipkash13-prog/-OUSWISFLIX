@@ -1,0 +1,105 @@
+/* the Story World's plain parts (core/storyfmt.c): tests/storyw/run.sh */
+#include "core/storyfmt.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int fails;
+#define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
+
+static const char *SERIES =
+  "{\"cast\":["
+  "{\"id\":1,\"name\":\"Actor A\",\"profile_path\":\"/a.jpg\",\"order\":0,\"total_episode_count\":10,\"roles\":[{\"character\":\"Ned  Stark\",\"episode_count\":10}]},"
+  "{\"id\":2,\"name\":\"Actor B\",\"profile_path\":null,\"order\":1,\"total_episode_count\":60,\"roles\":[{\"character\":\"Jon Snow\",\"episode_count\":60}]},"
+  "{\"id\":3,\"name\":\"Actor C\",\"order\":2,\"total_episode_count\":3,\"roles\":[{\"character\":\"Himself\",\"episode_count\":3}]},"
+  "{\"id\":4,\"name\":\"Actor D\",\"order\":3,\"total_episode_count\":1,\"roles\":[{\"character\":\"\",\"episode_count\":1}]},"
+  "{\"id\":5,\"name\":\"Actor E\",\"order\":4,\"total_episode_count\":5,\"roles\":[{\"character\":\"jon snow\",\"episode_count\":5}]},"
+  "{\"id\":6,\"name\":\"Actor F\",\"order\":5,\"total_episode_count\":1,\"roles\":[{\"character\":\"Guard\",\"episode_count\":1}]}"
+  "]}";
+static const char *FILM =
+  "{\"cast\":[{\"id\":9,\"name\":\"Second\",\"character\":\"B\",\"order\":1},{\"id\":8,\"name\":\"First\",\"character\":\"A\",\"order\":0,\"profile_path\":\"/f.jpg\"},{\"id\":7,\"name\":\"Self\",\"character\":\"Self - Host\",\"order\":2}]}";
+
+int main(void) {
+  StoryChar c[STORY_MAXC]; memset(c, 0, sizeof c);
+  int n = storyfmt_cast(SERIES, strlen(SERIES), 1, c, STORY_MAXC);
+  CHECK(n == 3); /* Himself and the nameless part left out, "jon snow" a second time too */
+  CHECK(!strcmp(c[0].ch, "Jon Snow") && c[0].eps == 60 && c[0].tid == 2 && c[0].img[0] == 0);
+  CHECK(!strcmp(c[1].ch, "Ned Stark") && !strcmp(c[1].img, "https://image.tmdb.org/t/p/w185/a.jpg"));
+  CHECK(!strcmp(c[2].ch, "Guard"));
+  StoryChar c2[2]; int n2 = storyfmt_cast(SERIES, strlen(SERIES), 1, c2, 2); CHECK(n2 == 2 && !strcmp(c2[1].ch, "Ned Stark"));
+  StoryChar f[4]; int nf = storyfmt_cast(FILM, strlen(FILM), 0, f, 4); CHECK(nf == 2 && !strcmp(f[0].ch, "A") && f[0].eps == 0 && !strcmp(f[1].ch, "B"));
+  CHECK(storyfmt_cast("not json", 8, 0, f, 4) == 0);
+
+  char *rq = storyfmt_request("Game of Thrones", "2011", 1, c, n); CHECK(rq && strstr(rq, "responseSchema") && strstr(rq, "Jon Snow") && strstr(rq, "\\\"Game of Thrones\\\" (2011)")); free(rq);
+
+  const char *ANS = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"```json\\n{\\\"characters\\\":[{\\\"i\\\":0,\\\"name\\\":\\\"جون سنو\\\",\\\"actor\\\":\\\"كيت هارينغتون\\\",\\\"bio\\\":\\\"ابن إدارد ستارك غير الشرعي.\\\",\\\"tier\\\":1},{\\\"i\\\":1,\\\"name\\\":\\\"Ned Stark\\\",\\\"actor\\\":\\\"شون بين\\\",\\\"bio\\\":\\\"\\\",\\\"tier\\\":7},{\\\"i\\\":9,\\\"name\\\":\\\"س\\\",\\\"actor\\\":\\\"س\\\",\\\"bio\\\":\\\"\\\",\\\"tier\\\":2}]}\\n```\"}]}}]}";
+  int g = storyfmt_answer(ANS, strlen(ANS), c, n);
+  CHECK(g == 1);
+  CHECK(!strcmp(c[0].arName, "جون سنو") && !strcmp(c[0].arActor, "كيت هارينغتون") && c[0].tier == 1 && strstr(c[0].bio, "ستارك"));
+  CHECK(c[1].arName[0] == 0 && !strcmp(c[1].arActor, "شون بين") && c[1].tier == 3); /* English left out, a strange tier made 3 */
+  CHECK(storyfmt_answer("{}", 2, c, n) == -1);
+
+  char *k = storyfmt_keep(c, n); CHECK(k != NULL);
+  StoryChar r[STORY_MAXC]; memcpy(r, c, sizeof c); for (int i = 0; i < n; i++) { r[i].arName[0] = r[i].arActor[0] = r[i].bio[0] = 0; r[i].tier = 0; }
+  CHECK(storyfmt_restore(k, strlen(k), r, n) == 1 && !strcmp(r[0].arName, "جون سنو") && r[0].tier == 1);
+  snprintf(r[2].ch, sizeof r[2].ch, "Someone else"); CHECK(storyfmt_restore(k, strlen(k), r, n) == -1); free(k);
+
+  float x[STORY_MAXC], y[STORY_MAXC], d[STORY_MAXC]; storyfmt_layout(STORY_MAXC, 960, 610, x, y, d);
+  CHECK(x[0] == 960 && y[0] == 610 && d[0] == 200);
+  for (int i = 0; i < STORY_MAXC; i++) { CHECK(x[i] - d[i] / 2 >= 0 && x[i] + d[i] / 2 <= 1920 && y[i] - d[i] / 2 >= 180 && y[i] + d[i] / 2 <= 1000); }
+  for (int i = 0; i < STORY_MAXC; i++) for (int j = i + 1; j < STORY_MAXC; j++) { float dx = x[i] - x[j], dy = y[i] - y[j]; CHECK(dx * dx + dy * dy > (d[i] / 2 + d[j] / 2) * (d[i] / 2 + d[j] / 2)); }
+  CHECK(storyfmt_nav(x, y, STORY_MAXC, 0, 0, -1) == 1);   /* up from the middle: the face above it */
+  int rt = storyfmt_nav(x, y, STORY_MAXC, 0, 1, 0); CHECK(rt != 0 && x[rt] > 960);
+  int lf = storyfmt_nav(x, y, STORY_MAXC, 0, -1, 0); CHECK(lf != 0 && x[lf] < 960);
+  { int far = 0; for (int i = 1; i < STORY_MAXC; i++) if (x[i] > x[far]) far = i; CHECK(storyfmt_nav(x, y, STORY_MAXC, far, 1, 0) == far); } /* the right edge: nowhere further */
+  for (int nn = 1; nn <= STORY_MAXC; nn++) { float xx[STORY_MAXC], yy[STORY_MAXC], dd[STORY_MAXC]; storyfmt_layout(nn, 960, 610, xx, yy, dd); /* every count of faces: none touches another */
+    for (int i = 0; i < nn; i++) { CHECK(yy[i] - dd[i] / 2 >= 180 && yy[i] + dd[i] / 2 <= 1012); /* (its names end above the page's foot) */ for (int j = i + 1; j < nn; j++) { float dx = xx[i] - xx[j], dy = yy[i] - yy[j]; if (!(dx * dx + dy * dy > (dd[i] / 2 + dd[j] / 2 + 8) * (dd[i] / 2 + dd[j] / 2 + 8))) { fprintf(stderr, "n=%d: %d and %d touch\n", nn, i, j); fails++; } } } }
+  float x3[3], y3[3], d3[3]; storyfmt_layout(3, 960, 610, x3, y3, d3); CHECK(d3[1] == 136 && y3[1] < 610 && y3[2] > 610);
+
+  const char *WK = "{\"cast\":[{\"id\":10,\"media_type\":\"movie\",\"title\":\"Film X\",\"poster_path\":\"/x.jpg\",\"vote_count\":50,\"character\":\"Bob\"},"
+    "{\"id\":11,\"media_type\":\"tv\",\"name\":\"مسلسل\",\"poster_path\":\"/y.jpg\",\"vote_count\":900,\"character\":\"Ali\"},"
+    "{\"id\":12,\"media_type\":\"tv\",\"name\":\"Talk\",\"poster_path\":\"/z.jpg\",\"vote_count\":9999,\"character\":\"Himself\"},"
+    "{\"id\":1399,\"media_type\":\"tv\",\"name\":\"Same\",\"poster_path\":\"/s.jpg\",\"vote_count\":99999,\"character\":\"Jon\"},"
+    "{\"id\":13,\"media_type\":\"movie\",\"title\":\"No poster\",\"vote_count\":5000,\"character\":\"Al\"}]}";
+  StoryWork w[STORY_MAXW]; int nw = storyfmt_works(WK, strlen(WK), 1399, 1, w, STORY_MAXW);
+  CHECK(nw == 2 && w[0].id == 11 && w[0].tv && !strcmp(w[0].title, "مسلسل") && w[1].id == 10 && !strcmp(w[1].poster, "https://image.tmdb.org/t/p/w185/x.jpg"));
+  CHECK(storyfmt_has_arabic("abc") == 0 && storyfmt_has_arabic("أ") == 1);
+
+  /* relationships */
+  char *rr = storyfmt_rel_request("Game of Thrones", "2011", 1, c, n); CHECK(rr && strstr(rr, "\"enum\"") && strstr(rr, "first appear")); free(rr);
+  const char *REL = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"{\\\"first\\\":[{\\\"i\\\":0,\\\"season\\\":1,\\\"episode\\\":1},{\\\"i\\\":2,\\\"season\\\":3,\\\"episode\\\":4},{\\\"i\\\":7,\\\"season\\\":1,\\\"episode\\\":1}],"
+    "\\\"links\\\":[{\\\"a\\\":0,\\\"b\\\":1,\\\"kind\\\":\\\"family\\\",\\\"label\\\":\\\"ابن غير شرعي\\\",\\\"season\\\":1,\\\"episode\\\":1,\\\"early\\\":false},"
+    "{\\\"a\\\":1,\\\"b\\\":0,\\\"kind\\\":\\\"friend\\\",\\\"label\\\":\\\"x\\\",\\\"season\\\":1,\\\"episode\\\":1,\\\"early\\\":false},"
+    "{\\\"a\\\":2,\\\"b\\\":0,\\\"kind\\\":\\\"enemy\\\",\\\"label\\\":\\\"Enemies\\\",\\\"season\\\":5,\\\"episode\\\":9,\\\"early\\\":false},"
+    "{\\\"a\\\":2,\\\"b\\\":2,\\\"kind\\\":\\\"key\\\",\\\"label\\\":\\\"\\\",\\\"season\\\":1,\\\"episode\\\":1,\\\"early\\\":false},"
+    "{\\\"a\\\":1,\\\"b\\\":2,\\\"kind\\\":\\\"lover\\\",\\\"label\\\":\\\"\\\",\\\"season\\\":1,\\\"episode\\\":1,\\\"early\\\":false}]}\"}]}}]}";
+  StoryLink L[STORY_MAXL]; int fs[STORY_MAXC], fe[STORY_MAXC];
+  int nl = storyfmt_rel_answer(REL, strlen(REL), n, L, STORY_MAXL, fs, fe);
+  CHECK(nl == 2); /* the same pair again, a link to itself and a kind it doesn't know left out */
+  CHECK(L[0].kind == SL_FAMILY && !strcmp(L[0].label, "ابن غير شرعي") && L[0].season == 1 && L[0].episode == 1);
+  CHECK(L[1].kind == SL_ENEMY && L[1].label[0] == 0 && L[1].season == 5 && L[1].episode == 9); /* (English words left out) */
+  CHECK(fs[0] == 1 && fe[0] == 1 && fs[2] == 3 && fe[2] == 4 && fs[1] == 0);
+  char *rk = storyfmt_rel_keep(L, nl, fs, fe, n); StoryLink L2[STORY_MAXL]; int fs2[STORY_MAXC], fe2[STORY_MAXC];
+  CHECK(rk && storyfmt_rel_restore(rk, strlen(rk), n, L2, STORY_MAXL, fs2, fe2) == 2 && L2[1].season == 5 && fs2[2] == 3);
+  CHECK(storyfmt_rel_restore(rk, strlen(rk), n + 1, L2, STORY_MAXL, fs2, fe2) == -1); free(rk);
+  /* spoilers: at season 3 episode 3 the third character (first seen 3x4) and the enmity (5x9) are not shown yet */
+  CHECK(storyfmt_char_shown(1, fs[2], fe[2], 3, 3, 0) == 0 && storyfmt_char_shown(1, fs[2], fe[2], 3, 4, 0) == 1 && storyfmt_char_shown(1, fs[2], fe[2], 1, 1, 1) == 1);
+  CHECK(storyfmt_char_shown(1, 0, 0, 1, 1, 0) == 1 && storyfmt_char_shown(0, 3, 3, 0, 0, 0) == 1);
+  CHECK(storyfmt_link_shown(1, &L[1], 1, 1, 5, 8, 0) == 0 && storyfmt_link_shown(1, &L[1], 1, 1, 5, 9, 0) == 1 && storyfmt_link_shown(1, &L[1], 1, 0, 8, 1, 0) == 0);
+  { StoryLink fl = { 0 }; fl.early = 1; CHECK(storyfmt_link_shown(0, &fl, 1, 1, 0, 0, 0) == 1); fl.early = 0; CHECK(storyfmt_link_shown(0, &fl, 1, 1, 0, 0, 0) == 0 && storyfmt_link_shown(0, &fl, 1, 1, 0, 0, 1) == 1); }
+  /* Wikidata */
+  char q[2000]; CHECK(storyfmt_wd_query(1399, 1, q, sizeof q) && strstr(q, "P4983 \"1399\"") && strstr(q, "pq:P453 ?o"));
+  CHECK(storyfmt_wd_query(603, 0, q, sizeof q) && strstr(q, "P4947 \"603\""));
+  const char *WD = "{\"results\":{\"bindings\":["
+    "{\"ct\":{\"value\":\"2\"},\"p\":{\"value\":\"http://www.wikidata.org/prop/direct/P22\"},\"ot\":{\"value\":\"1\"}},"
+    "{\"ct\":{\"value\":\"1\"},\"p\":{\"value\":\"http://www.wikidata.org/prop/direct/P40\"},\"ot\":{\"value\":\"2\"}},"
+    "{\"ct\":{\"value\":\"6\"},\"p\":{\"value\":\"http://www.wikidata.org/prop/direct/P3373\"},\"ot\":{\"value\":\"1\"}},"
+    "{\"ct\":{\"value\":\"99\"},\"p\":{\"value\":\"http://www.wikidata.org/prop/direct/P26\"},\"ot\":{\"value\":\"1\"}}]}}";
+  StoryLink W2[8]; int nw2 = storyfmt_wd_links(WD, strlen(WD), c, n, W2, 8);
+  CHECK(nw2 == 2 && W2[0].doc == 1 && W2[0].kind == SL_FAMILY && !strcmp(W2[0].label, "أبوّة") && W2[1].a == 2 && W2[1].b == 1);
+  int nm2 = storyfmt_merge(L, nl, W2, nw2, STORY_MAXL);
+  CHECK(nm2 == 3 && L[0].doc == 1 && L[0].season == 1 && L[2].doc == 1 && L[2].season == 0 && !strcmp(L[2].label, "أخوّة"));
+  CHECK(storyfmt_link_shown(1, &L[2], 1, 1, 8, 10, 0) == 0 && storyfmt_link_shown(1, &L[2], 1, 1, 8, 10, 1) == 1); /* (no time: only to one who finished) */
+
+  if (fails) { fprintf(stderr, "%d failed\n", fails); return 1; }
+  printf("storyw: all passed\n"); return 0; }
