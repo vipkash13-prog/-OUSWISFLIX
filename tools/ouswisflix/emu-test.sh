@@ -383,7 +383,7 @@ ywalk() { # tag
   shot "$t-131-story-button"
   [ "$b" = 1 ] || { echo "error: $t: the title page has no Story World button"; fail=1; return; }
   key DPAD_CENTER 8; shot "$t-132-story-map"
-  for i in $(seq 1 20); do lgq '\[storyw\] ([0-9]+ of [0-9]+ names in Arabic|no names from Gemini|no Gemini key|names and introductions from the device)' && break; sleep 2; done
+  for i in $(seq 1 20); do lgq '\[storyw\] (.*[0-9]+ of [0-9]+ names in Arabic|no names from Gemini|no Gemini key|names and introductions from the device)' && break; sleep 2; done
   for i in $(seq 1 30); do lgq '\[storyw\] (.*[0-9]+ bonds|no bonds from Gemini|no Gemini key)' && break; sleep 2; done
   sleep 3; shot "$t-133-story-names"
   key "$fw" 1.5; key DPAD_UP 1.5; shot "$t-134-story-focus"
@@ -405,7 +405,7 @@ ywalk() { # tag
   [ "$np" -ge 2 ] || { echo "error: $t: the arrows and OK did not move the point reached"; fail=1; }
   if grep -qE '\[storyw\] .*[0-9]+ bonds' "$lf"; then echo "$t: story world bonds: $(grep -oE '[0-9]+ bonds( \([0-9]+ with words\)| from the device)' "$lf" | tail -1), wikidata: $(grep -oE 'wikidata: [0-9a-z ]+' "$lf" | tail -1)"
   else echo "warning: $t: no bonds came (no key in this build, or Gemini's allowance): the map shows the faces alone"; fi
-  if grep -qE '\[storyw\] [0-9]+ of [0-9]+ names in Arabic|\[storyw\] names and introductions from the device' "$lf"; then echo "$t: story world names in Arabic: $(grep -oE '[0-9]+ of [0-9]+ names in Arabic, [0-9]+ introductions' "$lf" | tail -1)"
+  if grep -qE '\[storyw\] .*[0-9]+ of [0-9]+ names in Arabic|\[storyw\] names and introductions from the device' "$lf"; then echo "$t: story world names in Arabic: $(grep -oE '[0-9]+ of [0-9]+ names in Arabic, [0-9]+ introductions' "$lf" | tail -1)"
   else echo "warning: $t: no Arabic names came (no key in this build, or Gemini's allowance): the names wait, never shown in English"; fi
   if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$lf" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash in the Story World"; fail=1; fi
   if alive; then echo "$t: the app is running after the Story World"; else echo "error: $t: the app is not running after the Story World"; fail=1; fi

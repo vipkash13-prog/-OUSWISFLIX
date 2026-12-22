@@ -100,12 +100,27 @@ int storyfmt_restore(const char *kept, size_t len, StoryChar *c, int n) {
   int same = cJSON_GetArraySize(l) == n; int i = 0; cJSON_ArrayForEach(x, l) { if (i >= n || strcmp(jstr(x, "ch"), c[i].ch)) { same = 0; break; } i++; } /* (the cast changed since: asked again) */
   int r = same ? take_list(l, c, n) : -1; cJSON_Delete(o); return r; }
 
+/* how far apart two faces are, their names under them counted (a box 230 wide, 60 high under each): < 0 when they touch */
+static float gap2(float x1, float y1, float d1, float x2, float y2, float d2) {
+  float cdx = x1 - x2, cdy = y1 - y2, g = sqrtf(cdx * cdx + cdy * cdy) - d1 / 2 - d2 / 2; /* face and face */
+  for (int k = 0; k < 2; k++) { float fx = k ? x2 : x1, fy = k ? y2 : y1, fd = k ? d2 : d1, bx = k ? x1 : x2, by = (k ? y1 + d1 / 2 : y2 + d2 / 2) + 8; /* a face and the other's names */
+    float nx = fx < bx - 115 ? bx - 115 : fx > bx + 115 ? bx + 115 : fx, ny = fy < by ? by : fy > by + 60 ? by + 60 : fy, ex = fx - nx, ey = fy - ny, gb = sqrtf(ex * ex + ey * ey) - fd / 2; if (gb < g) g = gb; }
+  float ay = y1 + d1 / 2 + 8, by2 = y2 + d2 / 2 + 8; float ox = 230 - fabsf(x1 - x2), oy = 60 - fabsf(ay - by2); if (ox > 0 && oy > 0) { float o = -(ox < oy ? ox : oy); if (o < g) g = o; } /* names and names */
+  return g; }
 void storyfmt_layout(int n, float cx, float cy, float *x, float *y, float *d) {
   if (n <= 0) return; x[0] = cx; y[0] = cy; d[0] = 200;
   int r1 = n - 1 < 6 ? n - 1 : 6, r2 = n - 1 - r1; if (r2 > 10) r2 = 10;
   float rx1 = r2 ? 430 : 470, ry1 = r2 ? 255 : 300;
   for (int k = 0; k < r1; k++) { double a = -M_PI / 2 + 2 * M_PI * k / r1; x[1 + k] = cx + (float)(rx1 * cos(a)); y[1 + k] = cy + (float)(ry1 * sin(a)); d[1 + k] = 136; }
-  for (int k = 0; k < r2; k++) { double a = -M_PI / 2 + M_PI / r2 + 2 * M_PI * k / r2; x[1 + r1 + k] = cx + (float)(790 * cos(a)); y[1 + r1 + k] = cy + (float)(350 * sin(a)); d[1 + r1 + k] = 104; } }
+  if (!r2) return;
+  /* the outer ring turned to where it keeps furthest from the inner faces and their names (each count of faces its own turn) */
+  double best = -1e9, bestOff = M_PI / r2; float tx[10], ty[10];
+  for (int t = 0; t < 48; t++) { double off = 2 * M_PI / r2 * t / 48, worst = 1e9;
+    for (int k = 0; k < r2; k++) { double a = -M_PI / 2 + off + 2 * M_PI * k / r2; tx[k] = cx + (float)(790 * cos(a)); ty[k] = cy + (float)(350 * sin(a)); }
+    for (int k = 0; k < r2; k++) { float gb = 1000 - (ty[k] + 52); if (gb < worst) worst = gb; /* (the page's foot: the legend) */ for (int j = 0; j <= r1; j++) { float g = gap2(tx[k], ty[k], 104, x[j], y[j], d[j]); if (g < worst) worst = g; }
+      for (int j = k + 1; j < r2; j++) { float g = gap2(tx[k], ty[k], 104, tx[j], ty[j], 104); if (g < worst) worst = g; } }
+    if (worst > best + 0.5) { best = worst; bestOff = off; } }
+  for (int k = 0; k < r2; k++) { double a = -M_PI / 2 + bestOff + 2 * M_PI * k / r2; x[1 + r1 + k] = cx + (float)(790 * cos(a)); y[1 + r1 + k] = cy + (float)(350 * sin(a)); d[1 + r1 + k] = 104; } }
 
 int storyfmt_nav(const float *x, const float *y, int n, int cur, int dx, int dy) {
   if (cur < 0 || cur >= n) return cur; int best = cur; double bs = 1e18;

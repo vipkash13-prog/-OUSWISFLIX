@@ -52,6 +52,8 @@ int main(void) {
   int rt = storyfmt_nav(x, y, STORY_MAXC, 0, 1, 0); CHECK(rt != 0 && x[rt] > 960);
   int lf = storyfmt_nav(x, y, STORY_MAXC, 0, -1, 0); CHECK(lf != 0 && x[lf] < 960);
   { int far = 0; for (int i = 1; i < STORY_MAXC; i++) if (x[i] > x[far]) far = i; CHECK(storyfmt_nav(x, y, STORY_MAXC, far, 1, 0) == far); } /* the right edge: nowhere further */
+  for (int nn = 1; nn <= STORY_MAXC; nn++) { float xx[STORY_MAXC], yy[STORY_MAXC], dd[STORY_MAXC]; storyfmt_layout(nn, 960, 610, xx, yy, dd); /* every count of faces: none touches another */
+    for (int i = 0; i < nn; i++) { CHECK(yy[i] - dd[i] / 2 >= 180 && yy[i] + dd[i] / 2 <= 1012); /* (its names end above the page's foot) */ for (int j = i + 1; j < nn; j++) { float dx = xx[i] - xx[j], dy = yy[i] - yy[j]; if (!(dx * dx + dy * dy > (dd[i] / 2 + dd[j] / 2 + 8) * (dd[i] / 2 + dd[j] / 2 + 8))) { fprintf(stderr, "n=%d: %d and %d touch\n", nn, i, j); fails++; } } } }
   float x3[3], y3[3], d3[3]; storyfmt_layout(3, 960, 610, x3, y3, d3); CHECK(d3[1] == 136 && y3[1] < 610 && y3[2] > 610);
 
   const char *WK = "{\"cast\":[{\"id\":10,\"media_type\":\"movie\",\"title\":\"Film X\",\"poster_path\":\"/x.jpg\",\"vote_count\":50,\"character\":\"Bob\"},"

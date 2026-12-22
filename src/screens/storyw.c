@@ -65,16 +65,16 @@ static void next_season(void) {
 static int key(int k) {
   if (M.card) {
     if (k == K_BACK || k == K_OK) { close_card(); return 1; }
-    if ((k == K_LEFT || k == K_RIGHT) && M.nv > 1) { int fw = (k == K_LEFT) == (app_rtl() != 0); int c = M.slot[M.cardFor]; if (c < 0) c = 0; int i = (c + (fw ? 1 : M.nv - 1)) % M.nv; M.sel = i; open_card(i); } /* (along the characters, in the reading direction) */
+    if ((k == K_LEFT || k == K_RIGHT) && M.nv > 1) { int fw = k == K_RIGHT; /* (the keys come mirrored in Arabic: Right is the reading direction's forward, core/app.c) */ int c = M.slot[M.cardFor]; if (c < 0) c = 0; int i = (c + (fw ? 1 : M.nv - 1)) % M.nv; M.sel = i; open_card(i); } /* (along the characters, in the reading direction) */
     return 1; }
   if (k == K_BACK) { if (M.zone == 1) { M.zone = 0; sound_focus(); return 1; } close_all(); return 1; }
   if (M.zone == 1) { /* the point reached */
     if (k == K_DOWN) { if (M.nv) { M.zone = 0; sound_focus(); } return 1; }
     if (k == K_OK) { next_season(); return 1; }
-    if (k == K_LEFT || k == K_RIGHT) { int fw = (k == K_LEFT) == (app_rtl() != 0); step_point(fw ? 1 : -1); }
+    if (k == K_LEFT || k == K_RIGHT) { int fw = k == K_RIGHT; /* (the keys come mirrored in Arabic: Right is the reading direction's forward, core/app.c) */ step_point(fw ? 1 : -1); }
     return 1; }
   if (k == K_OK) { if (M.nv) open_card(M.sel); return 1; }
-  int dx = k == K_RIGHT ? 1 : k == K_LEFT ? -1 : 0, dy = k == K_DOWN ? 1 : k == K_UP ? -1 : 0;
+  int pk = app_mirror_key(k), dx = pk == K_RIGHT ? 1 : pk == K_LEFT ? -1 : 0, dy = k == K_DOWN ? 1 : k == K_UP ? -1 : 0; /* (the faces lie on the screen: the arrow as pressed) */
   if (dx || dy) { int to = M.nv ? storyfmt_nav(M.x, M.y, M.nv, M.sel, dx, dy) : M.sel; if (to == M.sel && dy < 0 && storyw_state() == SW_READY) { M.zone = 1; sound_focus(); fprintf(stderr, "[storyw] the point reached\n"); } else focus_to(to); } /* (up from the top: the point reached) */
   return 1; }
 static void tick(float dt) {
