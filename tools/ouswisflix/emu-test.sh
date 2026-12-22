@@ -369,6 +369,57 @@ kwalk() { # tag
   if alive; then echo "$t: the app is running after the rows walk"; else echo "error: $t: the app is not running after the rows walk"; fail=1; fi
 }
 
+# the Story World (screens/storyw.c): its button in a series' title page (Game of Thrones), OK opens the characters' map
+# (TMDB's characters, their names in Arabic once Gemini answers), the arrows move between the faces, OK opens a card,
+# Back closes the card and then the map. Fails when the button or the characters aren't there, or the app stops; names
+# that don't come in Arabic (no key in this build, the free allowance spent) are said, not failed
+ywalk() { # tag
+  lgq() { adb logcat -d > "$OUT/.storylog" 2>/dev/null; grep -qE "$1" "$OUT/.storylog"; }   # (the log read whole, then searched)
+  local t="$1" fw=DPAD_RIGHT; [ "$t" = ar ] && fw=DPAD_LEFT
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_OPEN=detail:series:tt0944947'"
+  sleep 40; shot "$t-130-story-title"
+  local i b=0; for i in 1 2 3 4 5 6 7 8 9 10; do lgq '\[detail\] button: story world' && { b=1; break; }; key DPAD_DOWN 1.3; done
+  shot "$t-131-story-button"
+  [ "$b" = 1 ] || { echo "error: $t: the title page has no Story World button"; fail=1; return; }
+  key DPAD_CENTER 8; shot "$t-132-story-map"
+  for i in $(seq 1 20); do lgq '\[storyw\] (.*[0-9]+ of [0-9]+ names in Arabic|no names from Gemini|no Gemini key|names and introductions from the device)' && break; sleep 2; done
+  for i in $(seq 1 30); do lgq '\[storyw\] (.*[0-9]+ bonds|no bonds from Gemini|no Gemini key)' && break; sleep 2; done
+  sleep 3; shot "$t-133-story-names"
+  key "$fw" 1.5; key DPAD_UP 1.5; shot "$t-134-story-focus"
+  key DPAD_CENTER 6; shot "$t-135-story-card"; sleep 4; shot "$t-136-story-card-works"
+  key BACK 2; shot "$t-137-story-card-closed"
+  for i in 1 2 3 4 5; do lgq '\[storyw\] the point reached' && break; key DPAD_UP 1.3; done   # (up from the top face: the point reached)
+  key "$fw" 1.3; key "$fw" 1.3; shot "$t-139-story-point-moved"; key DPAD_CENTER 3; shot "$t-140-story-next-season"
+  key DPAD_DOWN 1.5
+  # the actor's other works on the card: Down into them, one on, OK opens that work's own page (the map closes)
+  key DPAD_CENTER 6; key DPAD_DOWN 1.5; key "$fw" 1.5; shot "$t-141-story-work-focus"; for i in 1 2 3 4 5 6; do key "$fw" 1.2; done; shot "$t-141b-story-works-scrolled"; key DPAD_CENTER 12; shot "$t-142-story-work-opened"   # (past the six that fit: the row scrolls)
+  if ! lgq '\[storyw\] open work: tt'; then key BACK 2; key BACK 2; fi; shot "$t-138-story-closed"
+  local lf="$OUT/$t-story-logcat.txt"; adb logcat -d > "$lf" 2>/dev/null   # (read from the file: a grep -q that stops early never fails the pipe it reads)
+  grep -oE '\[storyw\] .*' "$lf" | head -14 | cut -c1-160
+  grep -q '\[storyw\] open: tt0944947' "$lf" || { echo "error: $t: OK on the Story World button did not open the map"; fail=1; }
+  local nc; nc=$(grep -oE '\[storyw\] [0-9]+ characters' "$lf" | tail -1 | grep -oE '[0-9]+'); echo "$t: story world characters: ${nc:-none}"
+  [ "${nc:-0}" -ge 5 ] || { echo "error: $t: the Story World should show the series' characters (got: ${nc:-none})"; fail=1; }
+  grep -q '\[storyw\] focus: ' "$lf" || { echo "error: $t: the arrows did not move between the characters"; fail=1; }
+  grep -q '\[storyw\] card: ' "$lf" || { echo "error: $t: OK on a character did not open its card"; fail=1; }
+  grep -q '\[storyw\] closed' "$lf" || { echo "error: $t: Back did not close the Story World"; fail=1; }
+  local nwk lwf; nwk=$(grep -oE '\[storyw\] [0-9]+ works of the actor' "$lf" | tail -1 | grep -oE '[0-9]+' | head -1); lwf=$(grep -oE '\[storyw\] work focus: [0-9]+' "$lf" | tail -1 | grep -oE '[0-9]+$'); echo "$t: story world: the actor's works ${nwk:-none}, the last in focus ${lwf:-none}"
+  if [ "${nwk:-0}" -gt 6 ]; then [ "${lwf:-0}" -ge 6 ] || { echo "error: $t: the actor has ${nwk} works but the row stopped at ${lwf:-none} (it should go past the six that fit)"; fail=1; }; fi
+  grep -q '\[storyw\] work focus: 1' "$lf" || { echo "error: $t: Down and an arrow did not move along the actor's other works"; fail=1; }
+  if grep -q '\[storyw\] open work: tt' "$lf"; then echo "$t: story world: a work opened, $(grep -o 'open work: tt[0-9]*' "$lf" | tail -1)"
+    sed -n '/\[storyw\] open work: tt/,$p' "$lf" | grep -q '\[detail\] open' || { echo "error: $t: the chosen work's own page did not open"; fail=1; }
+  else echo "error: $t: OK on one of the actor's works did not open it ($(grep -oE '\[storyw\] (opening work|open work).*' "$lf" | tail -1))"; fail=1; fi
+  grep -q '\[storyw\] the point reached' "$lf" || { echo "error: $t: Up from the top face did not reach the point reached (no spoilers past it)"; fail=1; }
+  local np; np=$(grep -c '\[storyw\] point: tt0944947=' "$lf"); echo "$t: story world point changed $np times: $(grep -o 'point: tt0944947=[0-9:d]*' "$lf" | tr '\n' ' ')"
+  [ "$np" -ge 2 ] || { echo "error: $t: the arrows and OK did not move the point reached"; fail=1; }
+  if grep -qE '\[storyw\] .*[0-9]+ bonds' "$lf"; then echo "$t: story world bonds: $(grep -oE '[0-9]+ bonds( \([0-9]+ with words\)| from the device)' "$lf" | tail -1), wikidata: $(grep -oE 'wikidata: [0-9a-z ]+' "$lf" | tail -1)"
+  else echo "warning: $t: no bonds came (no key in this build, or Gemini's allowance): the map shows the faces alone"; fi
+  if grep -qE '\[storyw\] .*[0-9]+ of [0-9]+ names in Arabic|\[storyw\] names and introductions from the device' "$lf"; then echo "$t: story world names in Arabic: $(grep -oE '[0-9]+ of [0-9]+ names in Arabic, [0-9]+ introductions' "$lf" | tail -1)"
+  else echo "warning: $t: no Arabic names came (no key in this build, or Gemini's allowance): the names wait, never shown in English"; fi
+  if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$lf" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash in the Story World"; fail=1; fi
+  if alive; then echo "$t: the app is running after the Story World"; else echo "error: $t: the app is not running after the Story World"; fail=1; fi
+}
+
 adb wait-for-device
 adb shell getprop ro.product.cpu.abilist
 adb install -r -g "$APK" || { echo "error: install failed"; exit 1; }
@@ -409,6 +460,6 @@ adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_S
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; kwalk ar
+start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; kwalk ar; ywalk ar
 
 exit $fail

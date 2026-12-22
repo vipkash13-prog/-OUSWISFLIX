@@ -25,6 +25,7 @@
 #include "ui/sound.h"
 #include "core/store.h"
 #include "screens/revpanel.h"
+#include "screens/storyw.h"
 #include "core/parental.h"
 #include "core/rating.h"
 #include <stdio.h>
@@ -170,7 +171,7 @@ static void play_best(void) {
 }
 
 /* ---- buttons: Play (best stream on), Trailer, Similar, Library, Reviews, the watched eye ---- */
-enum { B_PLAY, B_TRAILER, B_SIMILAR, B_LIB, B_EYE, B_REVIEWS, B_COLL, B_MARK, B_EPISODES, B_AUDIO, B_INFO, B_KINDS }; /* (OUSWISFLIX: Episodes & more, Audio & subtitles, Cast & more info) */
+enum { B_PLAY, B_TRAILER, B_SIMILAR, B_LIB, B_EYE, B_REVIEWS, B_COLL, B_MARK, B_EPISODES, B_AUDIO, B_INFO, B_STORY, B_KINDS }; /* (OUSWISFLIX: Episodes & more, Audio & subtitles, Cast & more info, the Story World) */
 #define VROW 64.0f /* OUSWISFLIX: a row of the page's list of buttons */
 #define RATE_H 84.0f /* the three marks' row over it */
 static void btn_label_now(int kind, char *out, size_t cap, const char **icon) {
@@ -181,6 +182,7 @@ static void btn_label_now(int kind, char *out, size_t cap, const char **icon) {
     case B_EPISODES: *icon = "p_eps"; snprintf(out, cap, "%s", T("Episodes & More")); break;
     case B_AUDIO: *icon = "p_subs"; snprintf(out, cap, "%s", T("Audio & Subtitles")); break;
     case B_INFO: *icon = "info"; snprintf(out, cap, "%s", T("Cast & More Info")); break;
+    case B_STORY: *icon = "story_map"; snprintf(out, cap, "%s", T("Story World")); break; /* OUSWISFLIX: the characters' map (screens/storyw.c) */
     case B_TRAILER: *icon = "trailer"; snprintf(out, cap, "%s", T("Trailer")); break;
     case B_SIMILAR: *icon = "similar"; snprintf(out, cap, "%s", T("More Titles Like This")); break;
     case B_MARK: { int m = taste_mark(ID()); *icon = taste_mark_icon(m); snprintf(out, cap, "%s", taste_mark_name(m)); break; } /* Love, Like, Not for me, or none yet */
@@ -218,6 +220,7 @@ static void make_btns(void) {
   if (is_series()) kinds[n++] = B_EPISODES;
   if (imdb_of(im, sizeof im)[0]) kinds[n++] = B_REVIEWS; /* OUSWISFLIX: the ratings and reviews, every film and series: OK raises them into the page, apart from the rest */
   kinds[n++] = B_SIMILAR; kinds[n++] = B_AUDIO; kinds[n++] = B_LIB; kinds[n++] = B_INFO;
+  if (im[0] && tmdb_has_key()) kinds[n++] = B_STORY; /* OUSWISFLIX: the Story World, every film and series TMDB knows */
   if (trailer_available(D.meta, ID())) kinds[n++] = B_TRAILER; /* (kept: its trailer) */
   if (D.collKey[0] && D.collN >= 2) kinds[n++] = B_COLL; /* (kept: its collection) */
   kinds[n++] = B_EYE; /* (kept: Mark as watched) */
@@ -256,6 +259,7 @@ static void btn_act(int kind) {
   else if (kind == B_EPISODES) { if (D.nseasons) { D.zone = 1; sound_focus(); } else toast(T("No episodes yet"), 2000, NULL); }
   else if (kind == B_AUDIO) { extern void settings_open_audio(void); topNav.idx = NAV_SET; app_go(SCR_SET, NULL, 0); settings_open_audio(); }
   else if (kind == B_INFO) { extern void detail_info_open(void); detail_info_open(); }
+  else if (kind == B_STORY) { char im[32]; if (imdb_of(im, sizeof im)[0]) storyw_open(is_series() ? "series" : "movie", im, mname(), js_str(D.meta, "name", ""), js_str(D.meta, "releaseInfo", js_str(D.meta, "year", ""))); }
 }
 void detail_paint_lib(void) {}
 void detail_refresh_watched(void) { if (!D.meta) return; load_watched(); }
@@ -607,7 +611,7 @@ static int key_in(int k) {
       else { fpill_press(&D.pill); if (D.btnIdx < D.nbtn) btn_act(D.btn[D.btnIdx].kind); } }
     else if (k == K_LEFT || k == K_RIGHT) { nudge_btn(k); return 1; }
     else if (k == K_BACK) return 0;
-    if ((k == K_UP || k == K_DOWN) && D.btnIdx == b0 && D.zone == 0) nudge_btn(k); else if (D.btnIdx != b0) { sound_focus(); if (D.btnIdx < D.nbtn && D.btn[D.btnIdx].kind == B_REVIEWS) fprintf(stderr, "[detail] button: reviews\n"); if (D.btnIdx < D.nbtn && D.btn[D.btnIdx].kind == B_LIB) fprintf(stderr, "[detail] button: my list\n"); }
+    if ((k == K_UP || k == K_DOWN) && D.btnIdx == b0 && D.zone == 0) nudge_btn(k); else if (D.btnIdx != b0) { sound_focus(); if (D.btnIdx < D.nbtn && D.btn[D.btnIdx].kind == B_REVIEWS) fprintf(stderr, "[detail] button: reviews\n"); if (D.btnIdx < D.nbtn && D.btn[D.btnIdx].kind == B_LIB) fprintf(stderr, "[detail] button: my list\n"); if (D.btnIdx < D.nbtn && D.btn[D.btnIdx].kind == B_STORY) fprintf(stderr, "[detail] button: story world\n"); }
     paint(); return 1; }
   if (D.zone == 5) { int m0 = D.mkSel; /* the three marks: Not for me, Like, Love (Left / Right, OK sets or takes it away) */
     if (k == K_RIGHT && D.mkSel < 3) D.mkSel++; else if (k == K_LEFT && D.mkSel > 1) D.mkSel--;
