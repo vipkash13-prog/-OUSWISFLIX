@@ -365,5 +365,6 @@
  "Family bond": "قرابة",
  "Important bond": "علاقة مهمة",
  "Down to choose one of the works": "اضغط تحت لاختيار عمل",
- "This work can't be opened": "ما قدرنا نفتح هذا العمل"
+ "This work can't be opened": "ما قدرنا نفتح هذا العمل",
+ "{n} works by the actor": "{n} عمل"
 }

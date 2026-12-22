@@ -393,7 +393,7 @@ ywalk() { # tag
   key "$fw" 1.3; key "$fw" 1.3; shot "$t-139-story-point-moved"; key DPAD_CENTER 3; shot "$t-140-story-next-season"
   key DPAD_DOWN 1.5
   # the actor's other works on the card: Down into them, one on, OK opens that work's own page (the map closes)
-  key DPAD_CENTER 6; key DPAD_DOWN 1.5; key "$fw" 1.5; shot "$t-141-story-work-focus"; key DPAD_CENTER 12; shot "$t-142-story-work-opened"
+  key DPAD_CENTER 6; key DPAD_DOWN 1.5; key "$fw" 1.5; shot "$t-141-story-work-focus"; for i in 1 2 3 4 5 6; do key "$fw" 1.2; done; shot "$t-141b-story-works-scrolled"; key DPAD_CENTER 12; shot "$t-142-story-work-opened"   # (past the six that fit: the row scrolls)
   if ! lgq '\[storyw\] open work: tt'; then key BACK 2; key BACK 2; fi; shot "$t-138-story-closed"
   local lf="$OUT/$t-story-logcat.txt"; adb logcat -d > "$lf" 2>/dev/null   # (read from the file: a grep -q that stops early never fails the pipe it reads)
   grep -oE '\[storyw\] .*' "$lf" | head -14 | cut -c1-160
@@ -403,6 +403,8 @@ ywalk() { # tag
   grep -q '\[storyw\] focus: ' "$lf" || { echo "error: $t: the arrows did not move between the characters"; fail=1; }
   grep -q '\[storyw\] card: ' "$lf" || { echo "error: $t: OK on a character did not open its card"; fail=1; }
   grep -q '\[storyw\] closed' "$lf" || { echo "error: $t: Back did not close the Story World"; fail=1; }
+  local nwk lwf; nwk=$(grep -oE '\[storyw\] [0-9]+ works of the actor' "$lf" | tail -1 | grep -oE '[0-9]+' | head -1); lwf=$(grep -oE '\[storyw\] work focus: [0-9]+' "$lf" | tail -1 | grep -oE '[0-9]+$'); echo "$t: story world: the actor's works ${nwk:-none}, the last in focus ${lwf:-none}"
+  if [ "${nwk:-0}" -gt 6 ]; then [ "${lwf:-0}" -ge 6 ] || { echo "error: $t: the actor has ${nwk} works but the row stopped at ${lwf:-none} (it should go past the six that fit)"; fail=1; }; fi
   grep -q '\[storyw\] work focus: 1' "$lf" || { echo "error: $t: Down and an arrow did not move along the actor's other works"; fail=1; }
   if grep -q '\[storyw\] open work: tt' "$lf"; then echo "$t: story world: a work opened, $(grep -o 'open work: tt[0-9]*' "$lf" | tail -1)"
     sed -n '/\[storyw\] open work: tt/,$p' "$lf" | grep -q '\[detail\] open' || { echo "error: $t: the chosen work's own page did not open"; fail=1; }

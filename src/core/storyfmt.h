@@ -7,7 +7,7 @@
 #include <stddef.h>
 
 #define STORY_MAXC 17   /* the faces on the map: one in the middle, six round it, ten on the outer ring */
-#define STORY_MAXW 8    /* an actor's other works on the character's card */
+#define STORY_MAXW 80   /* an actor's other works on the character's card (a row that scrolls) */
 typedef struct {
   int tid, eps, order, tier;   /* tid: TMDB's person; eps: the episodes the part is in (a series; 0 a film); tier: 1 the hero, 2 main, 3 the rest (0 not known yet) */
   char ch[128], actor[128], img[300];      /* the part and the actor as TMDB writes them (not shown in Arabic), the photo's address ("" none) */

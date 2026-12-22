@@ -167,13 +167,13 @@ void storyw_tick(void) {
 static struct { int tid, state, n; unsigned use; StoryWork w[STORY_MAXW]; } W[NW]; static unsigned wUse;
 static void on_works(int st, const unsigned char *b, size_t n, void *ud) {
   int tid = (int)(intptr_t)ud; for (int i = 0; i < NW; i++) if (W[i].tid == tid && W[i].state == 0) {
-    W[i].state = 1; if (st == 200 && b) { char k[64]; snprintf(k, sizeof k, "sw1w:%d:%s", tid, i18n_lang()); cache_write(k, b, n); W[i].n = storyfmt_works((const char *)b, n, S.tmdb, S.series, W[i].w, STORY_MAXW); }
+    W[i].state = 1; if (st == 200 && b) { char k[64]; snprintf(k, sizeof k, "sw1w:%d:%s", tid, i18n_lang()); cache_write(k, b, n); W[i].n = storyfmt_works((const char *)b, n, S.tmdb, S.series, W[i].w, STORY_MAXW);  fprintf(stderr, "[storyw] %d works of the actor\n", W[i].n); }
     S.gen++; return; } }
 int storyw_works(int tid, const StoryWork **out) {
   *out = NULL; if (tid <= 0) return 0; for (int i = 0; i < NW; i++) if (W[i].tid == tid) { W[i].use = ++wUse; if (!W[i].state) return -1; *out = W[i].w; return W[i].n; }
   int s = 0; for (int i = 1; i < NW; i++) if (W[i].use < W[s].use) s = i; memset(&W[s], 0, sizeof W[s]); W[s].tid = tid; W[s].use = ++wUse;
   char k[64]; snprintf(k, sizeof k, "sw1w:%d:%s", tid, i18n_lang()); size_t len = 0; unsigned char *d = cache_read(k, WORK_AGE, &len);
-  if (d) { W[s].n = storyfmt_works((const char *)d, len, S.tmdb, S.series, W[s].w, STORY_MAXW); W[s].state = 1; free(d); *out = W[s].w; return W[s].n; }
+  if (d) { W[s].n = storyfmt_works((const char *)d, len, S.tmdb, S.series, W[s].w, STORY_MAXW); W[s].state = 1; fprintf(stderr, "[storyw] %d works of the actor\n", W[s].n); free(d); *out = W[s].w; return W[s].n; }
   char p[96]; snprintf(p, sizeof p, "/person/%d/combined_credits?language=%s", tid, !strcmp(i18n_lang(), "ar") ? "ar" : "en-US");
   if (!tmdb_request(p, on_works, (void *)(intptr_t)tid)) { W[s].state = 1; return 0; }
   return -1; }
