@@ -31,7 +31,7 @@ static int ar(void) { return !strcmp(i18n_lang(), "ar"); }
 static const char *nm(const StoryChar *c, int actor) {
   if (!ar()) return actor ? c->actor : c->ch;
   const char *a = actor ? c->arActor : c->arName; if (*a) return a;
-  if (storyw_ai() == SWA_FAILED || storyw_quick()) { const char *t = mtrans_ar(actor ? c->actor : c->ch); if (storyfmt_has_arabic(t)) return t; }
+  if (storyw_ai() == SWA_FAILED || storyw_quick()) { const char *t = mtrans_ar(actor ? c->actor : c->ch); if (storyfmt_pure_arabic(t)) return t; } /* (half translated: not shown) */
   return ""; }
 static const char *work_title(const StoryWork *w) { if (!ar() || storyfmt_has_arabic(w->title)) return w->title; const char *t = mtrans_ar(w->title); return storyfmt_has_arabic(t) ? t : ""; }
 static void point(int *s, int *e, int *done) { storyw_point(s, e, done); }

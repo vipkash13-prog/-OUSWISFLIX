@@ -16,6 +16,7 @@ typedef struct {
 typedef struct { int id, tv; double votes; char title[200], poster[300]; } StoryWork; /* a work of the actor's: TMDB's id, a series or not, its votes (the order), its name (TMDB's in Arabic when it has one), its poster */
 
 int   storyfmt_has_arabic(const char *s);
+int   storyfmt_pure_arabic(const char *s); /* a name in Arabic letters alone (spaces, hyphens, marks too): no other letters, digits or punctuation */
 #define STORY_QUICK_SECS 15     /* how long the map waits for Gemini's names before it shows the app's own translation */
 int   storyfmt_quick_names(int waiting, double waited); /* 1: names still asked, and asked that long */
 /* the characters of a credits answer (a film's /credits, a series' /aggregate_credits): parts with a name only (no

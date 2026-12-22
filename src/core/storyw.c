@@ -1,4 +1,5 @@
 /* OUSWISFLIX: the Story World's data (storyw.h) */
+#define _GNU_SOURCE /* memmem */
 #include "core/storyw.h"
 #include "core/tmdb.h"
 #include "core/mtrans.h"
@@ -26,7 +27,7 @@ static const char *const MODELS[] = { "gemini-2.5-flash", "gemini-2.5-flash-lite
 #define NMOD ((int)(sizeof MODELS / sizeof *MODELS))
 
 #define MAXS 40
-static struct { char imdb[24], title[200], year[16]; int series, state, ai, tmdb, n, model, tries, busy; StoryChar c[STORY_MAXC]; unsigned gen, tok; double nextAt, aiSince, wikiAt; int wikiState; char *wiki;
+static struct { char imdb[24], title[200], year[16]; int series, state, ai, tmdb, n, model, tries, busy; StoryChar c[STORY_MAXC]; unsigned gen, tok; double nextAt, aiSince, wikiAt; int wikiState, oldBonds; char *wiki;
   int rel, nl, ng, nw, gfs[STORY_MAXC], gfe[STORY_MAXC], tfs[STORY_MAXC]; StoryLink l[STORY_MAXL], g[STORY_MAXL], w[STORY_MAXL]; /* rel: Gemini's bonds (SWA_*); g its links, w Wikidata's, l both */
   int nseas, seasNo[MAXS], seasEps[MAXS], seasState, seasNext, seasBusy, wdState, ptS, ptE, ptDone; } S; /* seasState: 0 asked, 1 known; wdState: 0 not asked, 1 asked, 2 in */
 static void *tok_ud(void) { return (void *)(uintptr_t)S.tok; }
@@ -71,7 +72,10 @@ static void ai_from_store(void) {
   if (d && storyfmt_restore((const char *)d, len, S.c, S.n) >= 1) { S.ai = SWA_DONE; fprintf(stderr, "[storyw] names and introductions from the device\n"); } else { S.ai = SWA_WAIT; S.aiSince = app_now(); }
   free(d); snprintf(k, sizeof k, "sw2r:%s", S.imdb); len = 0; d = cache_read(k, AI_AGE, &len);
   int r = d ? storyfmt_rel_restore((const char *)d, len, S.n, S.g, STORY_MAXL, S.gfs, S.gfe) : -1; free(d);
-  if (r >= 0) { S.ng = r; S.rel = SWA_DONE; relink(); fprintf(stderr, "[storyw] %d bonds from the device\n", r); } else S.rel = SWA_WAIT; }
+  if (r >= 0) { S.ng = r; S.rel = SWA_DONE; relink(); fprintf(stderr, "[storyw] %d bonds from the device\n", r); return; }
+  S.rel = SWA_WAIT; snprintf(k, sizeof k, "sw1r:%s", S.imdb); len = 0; d = cache_read(k, AI_AGE, &len); /* (the bonds an earlier version kept: shown while new ones are asked, and kept if they don't come) */
+  r = d ? storyfmt_rel_restore((const char *)d, len, S.n, S.g, STORY_MAXL, S.gfs, S.gfe) : -1; free(d);
+  if (r > 0) { S.ng = r; S.oldBonds = 1; relink(); fprintf(stderr, "[storyw] %d earlier bonds shown while new ones are asked\n", r); } }
 static void take_cast(const unsigned char *b, size_t len) {
   S.n = storyfmt_cast((const char *)b, len, S.series, S.c, STORY_MAXC); S.state = S.n > 0 ? SW_READY : SW_NONE; S.gen++;
   fprintf(stderr, "[storyw] %d characters (%s)\n", S.n, S.series ? "series" : "film"); if (S.n > 0) ai_from_store(); }
@@ -138,16 +142,25 @@ static void wd_pump(void) {
 
 /* ---- Gemini: the names in Arabic letters and the introductions, then the bonds; one request each a title ---- */
 static int *phase(void) { return S.ai == SWA_WAIT ? &S.ai : &S.rel; } /* (the names first) */
-static void ai_next(int rest) { S.model = (S.model + 1) % NMOD; S.tries++; S.nextAt = app_now() + rest;
-  if (S.tries >= 2 * NMOD) { int *ph = phase(); *ph = SWA_FAILED; S.tries = 0; S.gen++; fprintf(stderr, "[storyw] no %s from Gemini now\n", ph == &S.ai ? "names" : "bonds"); } }
+/* each model of the free key rests after it answers busy (a while) or that its allowance is spent (an hour; the day's
+   allowance comes back at midnight Pacific time): the next try goes to one that isn't resting, so no try is spent on a
+   model that can't answer; when every model rests long, Gemini is left for now (what the device kept stays shown) */
+static double modRest[NMOD];
+static void give_up(void) { int *ph = phase(); *ph = SWA_FAILED; S.tries = 0; S.gen++; fprintf(stderr, "[storyw] no %s from Gemini now\n", ph == &S.ai ? "names" : "bonds"); }
+static int ready_model(void) { /* 1: S.model can be asked now; 0: S.nextAt set to when one can, or given up */
+  double now = app_now(), soon = 0; int best = -1;
+  for (int k = 0; k < NMOD; k++) { int m = (S.model + k) % NMOD; if (modRest[m] <= now) { S.model = m; return 1; } if (best < 0 || modRest[m] < soon) { best = m; soon = modRest[m]; } }
+  if (soon - now > 120) { give_up(); return 0; } S.model = best; S.nextAt = soon; return 0; }
+static void ai_next(int rest) { S.model = (S.model + 1) % NMOD; S.tries++; S.nextAt = app_now() + rest; if (S.tries >= 2 * NMOD) give_up(); }
 static void on_ai(int st, const unsigned char *b, size_t n, void *ud) {
   if (stale(ud)) return; S.busy = 0; const char *m = MODELS[S.model]; int names = S.ai == SWA_WAIT;
   if (st == 200 && names) { int got = storyfmt_answer((const char *)b, n, S.c, S.n);
     if (got >= 1) { S.ai = SWA_DONE; S.tries = 0; S.gen++; char *kp = storyfmt_keep(S.c, S.n); if (kp) { char k[64]; snprintf(k, sizeof k, "sw1a:%s", S.imdb); cache_write(k, (const unsigned char *)kp, strlen(kp)); free(kp); }
       int bios = 0; for (int i = 0; i < S.n; i++) bios += S.c[i].bio[0] != 0; fprintf(stderr, "[storyw] %s: %d of %d names in Arabic, %d introductions\n", m, got, S.n, bios); return; }
     fprintf(stderr, "[storyw] %s: an answer with no Arabic names\n", m); ai_next(1); return; }
-  if (st == 200) { int got = storyfmt_rel_answer((const char *)b, n, S.n, S.g, STORY_MAXL, S.gfs, S.gfe);
-    if (got >= 0) { S.ng = got; S.rel = SWA_DONE; S.tries = 0; relink(); char *kp = storyfmt_rel_keep(S.g, S.ng, S.gfs, S.gfe, S.n); if (kp) { char k[64]; snprintf(k, sizeof k, "sw2r:%s", S.imdb); cache_write(k, (const unsigned char *)kp, strlen(kp)); free(kp); }
+  if (st == 200) { StoryLink tg[STORY_MAXL]; int tfs[STORY_MAXC], tfe[STORY_MAXC]; int got = storyfmt_rel_answer((const char *)b, n, S.n, tg, STORY_MAXL, tfs, tfe);
+    if (got == 0 && S.oldBonds && S.ng > 0) { S.rel = SWA_DONE; S.tries = 0; S.gen++; fprintf(stderr, "[storyw] %s: no bonds this time, the %d earlier ones kept\n", m, S.ng); return; }
+    if (got >= 0) { memcpy(S.g, tg, sizeof tg); memcpy(S.gfs, tfs, sizeof tfs); memcpy(S.gfe, tfe, sizeof tfe); S.oldBonds = 0; S.ng = got; S.rel = SWA_DONE; S.tries = 0; relink(); char *kp = storyfmt_rel_keep(S.g, S.ng, S.gfs, S.gfe, S.n); if (kp) { char k[64]; snprintf(k, sizeof k, "sw2r:%s", S.imdb); cache_write(k, (const unsigned char *)kp, strlen(kp)); free(kp); }
       int lab = 0; for (int i = 0; i < S.ng; i++) lab += S.g[i].label[0] != 0; fprintf(stderr, "[storyw] %s%s: %d bonds (%d with words)\n", m, S.wiki ? " (with the Wikipedia page)" : "", S.ng, lab);
       for (int i = 0; i < S.ng && i < 24; i++) fprintf(stderr, "[storyw] bond: %.40s - %.40s %d s%de%d\n", S.c[S.g[i].a].ch, S.c[S.g[i].b].ch, S.g[i].kind, S.g[i].season, S.g[i].episode); return; }
     fprintf(stderr, "[storyw] %s: bonds that can't be read\n", m); ai_next(1); return; }
@@ -155,7 +168,9 @@ static void on_ai(int st, const unsigned char *b, size_t n, void *ud) {
     if (msg) snprintf(why, sizeof why, "%s", msg); for (char *q = why; *q; q++) if (*q == '\n') *q = ' '; cJSON_Delete(e); /* (Google's own reason, which names no key) */
     fprintf(stderr, "[storyw] gemini %s: %d %s\n", m, st, why); }
   if (st == 401 || st == 403) { if (S.ai == SWA_WAIT) S.ai = SWA_FAILED; S.rel = SWA_FAILED; S.gen++; return; } /* (a key it refuses) */
-  ai_next(st == 429 ? 3 : 1); } /* (a model whose allowance is spent, that is busy or gone: the next one) */
+  int day = st == 429 && b && n && (memmem(b, n, "quota", 5) || memmem(b, n, "PerDay", 6));
+  modRest[S.model] = app_now() + (day ? 3600 : st == 429 ? 65 : st == 503 || st == 0 ? 20 : 5);
+  ai_next(1); } /* (a model whose allowance is spent, that is busy or gone: it rests, the next one meanwhile) */
 /* ---- the work's Wikipedia page, read for Gemini's bonds (works newer than it knows): Wikidata's item by the IMDb id,
    the item's article, the article's text. Free, no key; kept on the device. wikiState: 0 not asked, 1-3 asking, 9 done ---- */
 #define WIKI_AGE (14 * 86400)
@@ -192,6 +207,7 @@ void storyw_tick(void) {
   char key[160]; if (!mtrans_key_get(key, sizeof key)) { if (S.ai == SWA_WAIT) S.ai = SWA_FAILED; S.rel = SWA_FAILED; S.gen++; fprintf(stderr, "[storyw] no Gemini key\n"); return; }
   int names = S.ai == SWA_WAIT; char *body = names ? storyfmt_request(S.title, S.year, S.series, S.c, S.n) : storyfmt_rel_request(S.title, S.year, S.series, S.c, S.n, S.wiki);
   if (!body) { *phase() = SWA_FAILED; return; }
+  if (!ready_model()) { free(body); return; }
   const char *m = MODELS[S.model];
   if (!strncmp(m, "gemini-2.5", 10)) { cJSON *j = cJSON_Parse(body); cJSON *gc = cJSON_GetObjectItem(j, "generationConfig"); /* (the 2.5 models: no thinking for the names, the TV waits; a little for the bonds) */
     if (gc) { cJSON_AddNumberToObject(cJSON_AddObjectToObject(gc, "thinkingConfig"), "thinkingBudget", names ? 0 : 1024); char *b2 = cJSON_PrintUnformatted(j); if (b2) { free(body); body = b2; } } cJSON_Delete(j); }

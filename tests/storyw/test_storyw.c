@@ -64,6 +64,7 @@ int main(void) {
   StoryWork w[STORY_MAXW]; int nw = storyfmt_works(WK, strlen(WK), 1399, 1, w, STORY_MAXW);
   CHECK(nw == 2 && w[0].id == 11 && w[0].tv && !strcmp(w[0].title, "مسلسل") && w[1].id == 10 && !strcmp(w[1].poster, "https://image.tmdb.org/t/p/w185/x.jpg"));
   CHECK(storyfmt_has_arabic("abc") == 0 && storyfmt_has_arabic("أ") == 1);
+  CHECK(storyfmt_pure_arabic("نتاري غوما مباهو") == 1 && storyfmt_pure_arabic("دكستر مورغان (الابن)") == 0 && storyfmt_pure_arabic("بيل باكستون (مواليد 1955)،...") == 0 && storyfmt_pure_arabic("كابتن (سميث).") == 0 && storyfmt_pure_arabic("فيكتور غاربر؟") == 0 && storyfmt_pure_arabic("جان-بيير") == 1 && storyfmt_pure_arabic("نتاري غوما mp") == 0 && storyfmt_pure_arabic("غوما ϭϭ") == 0 && storyfmt_pure_arabic("Dexter") == 0 && storyfmt_pure_arabic("") == 0);
   CHECK(storyfmt_quick_names(1, 14.9) == 0 && storyfmt_quick_names(1, STORY_QUICK_SECS) == 1 && storyfmt_quick_names(0, 99) == 0); /* (the app's own names after a while, only while Gemini's are asked) */
 
   /* relationships */
@@ -81,7 +82,10 @@ int main(void) {
     CHECK(!storyfmt_wiki_pick("{\"entities\":{\"Q1\":{\"sitelinks\":{}}}}", 35, "ar", site, sizeof site, ti, sizeof ti));
     char big[3000]; snprintf(big, sizeof big, "{\"query\":{\"pages\":{\"7\":{\"extract\":\"%0400d\\n== Cast ==\\nAdil Koçari is Eleni's father. %0900d\"}}}}", 0, 0);
     char *t1 = storyfmt_wiki_text(big, strlen(big), 5000); CHECK(t1 && t1[0] == '0' && strstr(t1, "Eleni")); free(t1); /* (short enough: all of it) */
-    char *t2 = storyfmt_wiki_text(big, strlen(big), 600); CHECK(t2 && !strncmp(t2, "== Cast ==", 10) && strlen(t2) <= 600); free(t2); /* (too long: from the cast) */
+    char *t2 = storyfmt_wiki_text(big, strlen(big), 600); CHECK(t2 && strlen(t2) <= 600 && strstr(t2, "== Cast ==")); free(t2); /* (too long: cut) */
+    char lp[4000]; snprintf(lp, sizeof lp, "{\"query\":{\"pages\":{\"7\":{\"extract\":\"Lead %0300d\\n== Reception ==\\nRatings %0900d\\n== Plot ==\\nEleni is the daughter of Esme.\\n=== Season 1 ===\\nMore.\\n== Cast and characters ==\\nSerif, Adil's enemy.\\n== Production ==\\nFilmed %0600d\"}}}}", 0, 0, 0);
+    char *t4 = storyfmt_wiki_text(lp, strlen(lp), 1500); /* (too long: the opening, the plot with its subsections and the characters; not the reception or the production) */
+    CHECK(t4 && !strncmp(t4, "Lead ", 5) && strstr(t4, "daughter of Esme") && strstr(t4, "=== Season 1") && strstr(t4, "Adil's enemy") && !strstr(t4, "Ratings") && !strstr(t4, "Filmed")); free(t4);
     CHECK(storyfmt_wiki_text("{\"query\":{\"pages\":{\"-1\":{\"missing\":\"\"}}}}", 40, 5000) == NULL);
     char wt[3000]; snprintf(wt, sizeof wt, "{\"query\":{\"pages\":[{\"title\":\"T\",\"revisions\":[{\"slots\":{\"main\":{\"content\":\"%0300d\\n== Cast ==\\n{| class=wikitable\\n| Adil Koçari<ref name=a>cite</ref> || Eleni's father<ref name=b /><!-- note -->\\n|}\"}}}]}]}}", 0);
     char *t3 = storyfmt_wiki_text(wt, strlen(wt), 5000); CHECK(t3 && strstr(t3, "Adil Koçari || Eleni's father\n|}") && !strstr(t3, "ref") && !strstr(t3, "note")); free(t3); } /* (wikitext: tables kept, references out) */

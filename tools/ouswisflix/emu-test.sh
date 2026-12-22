@@ -436,24 +436,31 @@ ywalk() { # tag
   if alive; then echo "$t: the app is running after the Story World"; else echo "error: $t: the app is not running after the Story World"; fail=1; fi
 }
 
-# the Story World of a series newer than Gemini knows («Taşacak Bu Deniz», October 2025): its bonds asked with the
-# work's Wikipedia page. What Gemini finds is said, not failed (it varies); the map has to open and the app keep running
-ynew() { # tag
+# the Story World of series newer than Gemini knows («Taşacak Bu Deniz», October 2025; «Dexter: Resurrection», July
+# 2025): their bonds asked with the work's Wikipedia page (its opening, plot and characters). The point reached is set
+# (S2E12, the whole series) so the lines up to it show in the picture. What Gemini finds is said, not failed (it varies);
+# the map has to open, its names be Arabic letters alone, and the app keep running
+ynew() { # tag type imdb name point(sNeM|done) shot
   lgq() { adb logcat -d > "$OUT/.storylog2" 2>/dev/null; grep -qE "$1" "$OUT/.storylog2"; }
-  local t="$1" i b=0; adb shell am force-stop "$PKG"; adb logcat -c
-  adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_OPEN=detail:series:tt38647499'"
+  local t="$1" ty="$2" im="$3" nm="$4" pt="$5" sh="$6" i b=0 fw=DPAD_RIGHT; [ "$t" = ar ] && fw=DPAD_LEFT
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_OPEN=detail:$ty:$im'"
   sleep 40; for i in 1 2 3 4 5 6 7 8 9 10; do lgq '\[detail\] button: story world' && { b=1; break; }; key DPAD_DOWN 1.3; done
-  [ "$b" = 1 ] || { echo "warning: $t: no Story World button on «Taşacak Bu Deniz» (TMDB may not know it)"; return; }
-  key DPAD_CENTER 8; for i in $(seq 1 60); do lgq '\[storyw\] (.*[0-9]+ bonds|no bonds from Gemini|no Gemini key|[0-9]+ bonds from the device)' && break; sleep 2; done
-  sleep 3; shot "$t-143-story-new-series"
-  local lf="$OUT/$t-story-new-logcat.txt"; adb logcat -d > "$lf" 2>/dev/null
-  grep -oE '\[storyw\] (wikipedia: .*|asking .*bonds.*|gemini .*|.*bonds.*|bond: .*)' "$lf" | head -34 | cut -c1-200
-  echo "$t: story world, a new series' Wikipedia page: $(grep -oE '\[storyw\] wikipedia: [0-9]+ letters.*|\[storyw\] wikipedia: (no|not) .*' "$lf" | tail -1)"
-  if grep -q 'bonds ([0-9]* with words)' "$lf"; then echo "$t: story world, a new series: $(grep -oE '\[storyw\] [^ ]+( \(with the Wikipedia page\))?: [0-9]+ bonds' "$lf" | tail -1)"
-  else echo "warning: $t: no bonds came for the new series (no key in this build, or Gemini's allowance)"; fi
+  [ "$b" = 1 ] || { echo "warning: $t: no Story World button on «$nm» (TMDB may not know it)"; return; }
+  key DPAD_CENTER 8; for i in $(seq 1 75); do lgq '\[storyw\] (.*[0-9]+ bonds|no bonds from Gemini|no Gemini key)' && break; sleep 2; done
+  for i in 1 2 3 4 5; do lgq '\[storyw\] the point reached' && break; key DPAD_UP 1.3; done   # (the point reached: up from the top face)
+  if [ "$pt" = done ]; then for i in 1 2 3 4 5 6 7 8 9 10; do lgq "\[storyw\] point: $im=d" && break; key DPAD_CENTER 1.5; done   # (OK: the next season, then the whole work; a film: seen)
+  else local ps="${pt#s}"; ps="${ps%e*}"; local pe="${pt#*e}"; for i in $(seq 2 "$ps"); do key DPAD_CENTER 1.5; done; for i in $(seq 2 "$pe"); do key "$fw" 0.9; done; fi
+  key DPAD_DOWN 2; sleep 3; shot "$t-$sh"
+  local lf="$OUT/$t-story-$im-logcat.txt"; adb logcat -d > "$lf" 2>/dev/null
+  grep -oE '\[storyw\] (wikipedia: .*|asking .*|gemini .*|.*names in Arabic.*|.*bonds.*|bond: .*|quick names.*)' "$lf" | head -40 | cut -c1-200
+  echo "$t: «$nm»: the point reached $(grep -oE "point: $im=[0-9:d]*" "$lf" | tail -1)"
+  echo "$t: «$nm»: the Wikipedia page: $(grep -oE '\[storyw\] wikipedia: [0-9]+ letters.*|\[storyw\] wikipedia: (no|not) .*' "$lf" | tail -1)"
+  if grep -q 'bonds ([0-9]* with words)' "$lf"; then echo "$t: «$nm»: $(grep -oE '\[storyw\] [^ ]+( \(with the Wikipedia page\))?: [0-9]+ bonds' "$lf" | tail -1)"
+  else echo "warning: $t: no bonds came for «$nm» (no key in this build, or Gemini's allowance)"; fi
   key BACK 2; key BACK 2
-  if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$lf" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash in the Story World of a new series"; fail=1; fi
-  if alive; then echo "$t: the app is running after the new series' Story World"; else echo "error: $t: the app is not running after the new series' Story World"; fail=1; fi
+  if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$lf" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash in the Story World of «$nm»"; fail=1; fi
+  if alive; then echo "$t: the app is running after the Story World of «$nm»"; else echo "error: $t: the app is not running after the Story World of «$nm»"; fail=1; fi
 }
 
 adb wait-for-device
@@ -496,6 +503,6 @@ adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_S
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; kwalk ar; ywalk ar; ynew ar; wwalk ar
+start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; kwalk ar; ywalk ar; ynew ar series tt38647499 'Taşacak Bu Deniz' s2e12 143-story-tasacak; ynew ar series tt33043892 'Dexter: Resurrection' done 144-story-dexter; ynew ar movie tt0120338 'Titanic' done 145-story-titanic; ynew ar series tt7035576 'Al Hayba' done 146-story-alhayba; wwalk ar
 
 exit $fail

@@ -11,6 +11,17 @@
 #define M_PI 3.14159265358979323846
 #endif
 
+/* a name in Arabic letters alone: Arabic letters, their marks, spaces and hyphens; no Latin or other letters, no digits or
+   punctuation (a machine translation can come back half translated, «نتاري غوما mp…», or with more than the name,
+   «بيل باكستون (مواليد 1955)،…», «كابتن (سميث).», «فيكتور غاربر؟») */
+int storyfmt_pure_arabic(const char *s) {
+  if (!s || !*s || !storyfmt_has_arabic(s)) return 0;
+  for (const unsigned char *p = (const unsigned char *)s; *p; ) {
+    unsigned c; int n; if (*p < 0x80) { c = *p; n = 1; } else if ((*p & 0xE0) == 0xC0 && p[1]) { c = ((p[0] & 0x1Fu) << 6) | (p[1] & 0x3Fu); n = 2; }
+    else if ((*p & 0xF0) == 0xE0 && p[1] && p[2]) { c = ((p[0] & 0x0Fu) << 12) | ((p[1] & 0x3Fu) << 6) | (p[2] & 0x3Fu); n = 3; } else return 0;
+    int ok = c == ' ' || c == '-' || (c >= 0x621 && c <= 0x65F) || (c >= 0x671 && c <= 0x6D3) || (c >= 0x6FA && c <= 0x6FF) || (c >= 0x750 && c <= 0x77F) || (c >= 0xFB50 && c <= 0xFDFF) || (c >= 0xFE70 && c <= 0xFEFF) || c == 0x200C;
+    if (!ok) return 0; p += n; }
+  return 1; }
 int storyfmt_quick_names(int waiting, double waited) { return waiting && waited >= STORY_QUICK_SECS; }
 int storyfmt_has_arabic(const char *s) { if (!s) return 0; for (const unsigned char *p = (const unsigned char *)s; *p; p++) if (*p >= 0xd8 && *p <= 0xdb) return 1; return 0; }
 static const char *jstr(const cJSON *o, const char *k) { const cJSON *v = o ? cJSON_GetObjectItemCaseSensitive(o, k) : NULL; return cJSON_IsString(v) && v->valuestring ? v->valuestring : ""; }
@@ -208,11 +219,23 @@ char *storyfmt_wiki_text(const char *json, size_t len, size_t max) {
           const char *e = strstr(q, "</ref>"); q = e ? e + 6 : q + strlen(q); continue; }
         src[o++] = *q++; } src[o] = 0; t = src; } }
   if (!t || strlen(t) < 200) { free(src); cJSON_Delete(j); return NULL; }
-  /* the part that names the characters, when the page is long: from its first heading about the cast or the characters */
-  static const char *const H[] = { "== Cast", "== Characters", "== Plot", "== Oyuncular", "== Karakterler", "== Konu", "== Reparto", "== Personajes", "== Distribution", "== Personnages", "== Besetzung", "== الشخصيات", "== طاقم", "== القصة" };
-  const char *from = t; if (strlen(t) > max) for (size_t k = 0; k < sizeof H / sizeof *H; k++) { const char *h = strstr(t, H[k]); if (h && (from == t || h < from)) from = h; }
-  size_t n = strlen(from); if (n > max) { n = max; while (n > 0 && ((unsigned char)from[n] & 0xC0) == 0x80) n--; } /* (cut on a whole letter) */
-  char *out = malloc(n + 1); if (out) { memcpy(out, from, n); out[n] = 0; } free(src); cJSON_Delete(j); return out; }
+  /* the parts that matter, when the page is long: its opening, then its sections about the story and the characters
+     (the plot, the premise, the cast and characters, with their own subsections and tables); the rest (reception, ratings,
+     production, episodes' air dates) left out. Then cut on a whole letter */
+  static const char *const H[] = { "plot", "premise", "synopsis", "story", "summary", "cast", "character",
+    "konu", "oyuncu", "karakter", "kadro", "trama", "reparto", "personaje", "argument", "intrigue", "synopsis", "distribution", "personnage", "handlung", "besetzung", "figuren",
+    "\xD8\xA7\xD9\x84\xD9\x82\xD8\xB5\xD8\xA9", "\xD8\xA7\xD9\x84\xD8\xB4\xD8\xAE\xD8\xB5\xD9\x8A\xD8\xA7\xD8\xAA", "\xD8\xB7\xD8\xA7\xD9\x82\xD9\x85" }; /* (القصة، الشخصيات، طاقم) */
+  char *pick = NULL; size_t tl = strlen(t);
+  if (tl > max && (pick = malloc(tl + 1))) { size_t o = 0; const char *q = t;
+    while (*q) { const char *nx = strstr(q + 1, "\n== "); if (!nx) nx = q + strlen(q); /* (one section: up to the next heading of the same level) */
+      int keep = q == t; if (!keep && !strncmp(q, "\n== ", 4)) { const char *he = strstr(q + 4, "=="); size_t hl = he && he < nx ? (size_t)(he - q - 4) : 0; char hd[120] = "";
+        for (size_t k = 0; k < hl && k + 1 < sizeof hd; k++) hd[k] = (char)tolower((unsigned char)q[4 + k]); hd[hl < sizeof hd ? hl : sizeof hd - 1] = 0;
+        for (size_t k = 0; k < sizeof H / sizeof *H && !keep; k++) keep = strstr(hd, H[k]) != NULL; }
+      if (keep) { memcpy(pick + o, q, (size_t)(nx - q)); o += (size_t)(nx - q); } q = nx; }
+    pick[o] = 0; }
+  const char *from = pick && strlen(pick) >= 200 ? pick : t;
+  size_t n = strlen(from); if (n > max) { n = max; while (n > 0 && ((unsigned char)from[n] & 0xC0) == 0x80) n--; }
+  char *out = malloc(n + 1); if (out) { memcpy(out, from, n); out[n] = 0; } free(pick); free(src); cJSON_Delete(j); return out; }
 
 static int same_pair(const StoryLink *x, int a, int b) { return (x->a == a && x->b == b) || (x->a == b && x->b == a); }
 static int take_rel(const cJSON *o, int n, StoryLink *out, int max, int *fs, int *fe) {
