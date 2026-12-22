@@ -23,7 +23,7 @@ if not os.path.exists(CLIP):
         print("mock: no ffmpeg clip (%s), streams redirect to the test film" % e, flush=True)
 
 CATS = [("1", "رياضة", 84), ("2", "أخبار", 46), ("3", "أفلام", 112), ("4", "مسلسلات", 90), ("5", "أطفال", 38), ("6", "دينية", 22), ("7", "منوعات", 54), ("9", "للكبار +18", 6)]
-FIRST = {"1": [("8K: beIN SP\u26bd\ufe0fRTS 1 HD Premium", "استوديو التحليل"), ("رياضة ٢ 4K", "الهلال × النصر · الشوط الثاني"), ("\U0001d412\U0001d40f\U0001d40e\U0001d411\U0001d413\U0001d412 3", "الدوري الإنجليزي"), ("كأس HD", "ملخص الجولة"),
+FIRST = {"1": [("8K: SP\u26bd\ufe0fRTS 1 HD Premium", "استوديو التحليل"), ("رياضة ٢ 4K", "الهلال × النصر · الشوط الثاني"), ("\U0001d412\U0001d40f\U0001d40e\U0001d411\U0001d413\U0001d412 3", "الدوري الإنجليزي"), ("كأس HD", "ملخص الجولة"),
                ("ملاعب", "تنس · نصف النهائي"), ("رياضة ٦", "سباق السيارات"), ("بطولات", "إعادة المباراة")],
          "2": [("أخبار ٢٤", "نشرة المساء")], "5": [("طيور الأطفال", "رسوم متحركة")], "4": [("دراما HD", "مسلسل الليل")], "3": [("سينما ١", "فيلم السهرة")]}
 channels, num = [], 101
@@ -40,7 +40,7 @@ LCATS = [(str(100 + k), "باقة %d" % (k + 1)) for k in range(292)]
 for k, (cid, cname) in enumerate(LCATS):
     left = N_LIVE - len(channels); n = left // (len(LCATS) - k)
     for i in range(n):
-        nm = ("8K: beIN SPORTS %d HD" % (i + 1)) if k == 0 else "Channel %d" % num
+        nm = ("8K: SPORTS %d HD" % (i + 1)) if k == 0 else "Channel %d" % num
         channels.append({"num": num, "name": nm, "stream_type": "live", "stream_id": 1000 + num, "stream_icon": "", "epg_channel_id": "c%d" % num,
                          "added": "1700000000", "category_id": cid, "custom_sid": "", "tv_archive": 0, "direct_source": "", "tv_archive_duration": 0, "_prog": "%s · بث مباشر" % cname})
         num += 1
