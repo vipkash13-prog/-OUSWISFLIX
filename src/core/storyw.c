@@ -26,7 +26,7 @@ static const char *const MODELS[] = { "gemini-2.5-flash", "gemini-2.5-flash-lite
 #define NMOD ((int)(sizeof MODELS / sizeof *MODELS))
 
 #define MAXS 40
-static struct { char imdb[24], title[200], year[16]; int series, state, ai, tmdb, n, model, tries, busy; StoryChar c[STORY_MAXC]; unsigned gen, tok; double nextAt, aiSince; int search;
+static struct { char imdb[24], title[200], year[16]; int series, state, ai, tmdb, n, model, tries, busy; StoryChar c[STORY_MAXC]; unsigned gen, tok; double nextAt, aiSince, wikiAt; int wikiState; char *wiki;
   int rel, nl, ng, nw, gfs[STORY_MAXC], gfe[STORY_MAXC], tfs[STORY_MAXC]; StoryLink l[STORY_MAXL], g[STORY_MAXL], w[STORY_MAXL]; /* rel: Gemini's bonds (SWA_*); g its links, w Wikidata's, l both */
   int nseas, seasNo[MAXS], seasEps[MAXS], seasState, seasNext, seasBusy, wdState, ptS, ptE, ptDone; } S; /* seasState: 0 asked, 1 known; wdState: 0 not asked, 1 asked, 2 in */
 static void *tok_ud(void) { return (void *)(uintptr_t)S.tok; }
@@ -90,7 +90,7 @@ static void on_find(int st, const unsigned char *b, size_t n, void *ud) {
 
 void storyw_load(const char *type, const char *imdbId, const char *title, const char *year) {
   if (!imdbId) return; if (!strcmp(S.imdb, imdbId) && S.state != SW_IDLE && S.state != SW_NOKEY) { point_load(); return; } /* (the same title: kept as it is) */
-  unsigned tok = S.tok + 1, gen = S.gen + 1; memset(&S, 0, sizeof S); S.tok = tok; S.gen = gen;
+  unsigned tok = S.tok + 1, gen = S.gen + 1; free(S.wiki); memset(&S, 0, sizeof S); S.tok = tok; S.gen = gen;
   snprintf(S.imdb, sizeof S.imdb, "%s", imdbId); snprintf(S.title, sizeof S.title, "%s", title ? title : ""); snprintf(S.year, sizeof S.year, "%.4s", year ? year : "");
   S.series = type && !strcmp(type, "series"); S.ai = S.rel = SWA_WAIT; point_load();
   if (!tmdb_has_key()) { S.state = SW_NOKEY; return; }
@@ -148,30 +148,56 @@ static void on_ai(int st, const unsigned char *b, size_t n, void *ud) {
     fprintf(stderr, "[storyw] %s: an answer with no Arabic names\n", m); ai_next(1); return; }
   if (st == 200) { int got = storyfmt_rel_answer((const char *)b, n, S.n, S.g, STORY_MAXL, S.gfs, S.gfe);
     if (got >= 0) { S.ng = got; S.rel = SWA_DONE; S.tries = 0; relink(); char *kp = storyfmt_rel_keep(S.g, S.ng, S.gfs, S.gfe, S.n); if (kp) { char k[64]; snprintf(k, sizeof k, "sw2r:%s", S.imdb); cache_write(k, (const unsigned char *)kp, strlen(kp)); free(kp); }
-      int lab = 0; for (int i = 0; i < S.ng; i++) lab += S.g[i].label[0] != 0; fprintf(stderr, "[storyw] %s%s: %d bonds (%d with words)\n", m, S.search ? " (searched the web)" : "", S.ng, lab);
+      int lab = 0; for (int i = 0; i < S.ng; i++) lab += S.g[i].label[0] != 0; fprintf(stderr, "[storyw] %s%s: %d bonds (%d with words)\n", m, S.wiki ? " (with the Wikipedia page)" : "", S.ng, lab);
       for (int i = 0; i < S.ng && i < 24; i++) fprintf(stderr, "[storyw] bond: %.40s - %.40s %d s%de%d\n", S.c[S.g[i].a].ch, S.c[S.g[i].b].ch, S.g[i].kind, S.g[i].season, S.g[i].episode); return; }
     fprintf(stderr, "[storyw] %s: bonds that can't be read\n", m); ai_next(1); return; }
   { char why[200] = ""; cJSON *e = b && n ? cJSON_ParseWithLength((const char *)b, n) : NULL; const char *msg = cJSON_GetStringValue(cJSON_GetObjectItem(cJSON_GetObjectItem(e, "error"), "message"));
     if (msg) snprintf(why, sizeof why, "%s", msg); for (char *q = why; *q; q++) if (*q == '\n') *q = ' '; cJSON_Delete(e); /* (Google's own reason, which names no key) */
-    fprintf(stderr, "[storyw] gemini %s%s: %d %s\n", m, S.search ? " (with a web search)" : "", st, why); }
+    fprintf(stderr, "[storyw] gemini %s: %d %s\n", m, st, why); }
   if (st == 401 || st == 403) { if (S.ai == SWA_WAIT) S.ai = SWA_FAILED; S.rel = SWA_FAILED; S.gen++; return; } /* (a key it refuses) */
   ai_next(st == 429 ? 3 : 1); } /* (a model whose allowance is spent, that is busy or gone: the next one) */
+/* ---- the work's Wikipedia page, read for Gemini's bonds (works newer than it knows): Wikidata's item by the IMDb id,
+   the item's article, the article's text. Free, no key; kept on the device. wikiState: 0 not asked, 1-3 asking, 9 done ---- */
+#define WIKI_AGE (14 * 86400)
+#define WIKI_WAIT 15.0          /* the bonds wait this long for the page at most, in seconds */
+#define WIKI_MAX 14000          /* the most of the article given to Gemini, in bytes */
+static void wiki_done(const char *why) { S.wikiState = 9; fprintf(stderr, "[storyw] wikipedia: %s\n", why); }
+static void wiki_get(const char *url, NetCb cb) { if (!net_get(url, cb, tok_ud())) wiki_done("not asked"); }
+static void enc(const char *src, char *out, size_t cap) { size_t o = 0; for (const unsigned char *p = (const unsigned char *)src; *p && o + 4 < cap; p++) { if (isalnum(*p) || *p == '-' || *p == '.' || *p == '_' || *p == '~') out[o++] = (char)*p; else o += (size_t)snprintf(out + o, cap - o, "%%%02X", *p); } out[o] = 0; }
+static void on_wiki_text(int st, const unsigned char *b, size_t n, void *ud) {
+  if (stale(ud)) return; char *t = st == 200 && b ? storyfmt_wiki_text((const char *)b, n, WIKI_MAX) : NULL;
+  if (!t) { wiki_done("no text"); return; } free(S.wiki); S.wiki = t; char k[64]; snprintf(k, sizeof k, "sw1k:%s", S.imdb); cache_write(k, (const unsigned char *)t, strlen(t));
+  char why[48]; snprintf(why, sizeof why, "%d letters of the article", (int)strlen(t)); wiki_done(why); }
+static void on_wiki_links(int st, const unsigned char *b, size_t n, void *ud) {
+  if (stale(ud)) return; char site[16], title[300], q[700], u[900];
+  if (st != 200 || !b || !storyfmt_wiki_pick((const char *)b, n, i18n_lang(), site, sizeof site, title, sizeof title)) { wiki_done("no article"); return; }
+  fprintf(stderr, "[storyw] wikipedia: %s: %s\n", site, title); enc(title, q, sizeof q); S.wikiState = 3;
+  snprintf(u, sizeof u, "https://%s.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exsectionformat=wiki&redirects=1&format=json&titles=%s", site, q); wiki_get(u, on_wiki_text); }
+static void on_wiki_item(int st, const unsigned char *b, size_t n, void *ud) {
+  if (stale(ud)) return; char qid[24], u[300];
+  if (st != 200 || !b || !storyfmt_wiki_qid((const char *)b, n, qid, sizeof qid)) { wiki_done("no item"); return; }
+  S.wikiState = 2; snprintf(u, sizeof u, "https://www.wikidata.org/w/api.php?action=wbgetentities&props=sitelinks&format=json&ids=%s", qid); wiki_get(u, on_wiki_links); }
+static void wiki_pump(void) {
+  if (S.wikiState || S.rel != SWA_WAIT) return; S.wikiAt = app_now(); char k[64]; snprintf(k, sizeof k, "sw1k:%s", S.imdb); size_t len = 0; unsigned char *d = cache_read(k, WIKI_AGE, &len);
+  if (d && len) { S.wiki = malloc(len + 1); if (S.wiki) { memcpy(S.wiki, d, len); S.wiki[len] = 0; } free(d); wiki_done("from the device"); return; } free(d);
+  S.wikiState = 1; char u[300]; snprintf(u, sizeof u, "https://www.wikidata.org/w/api.php?action=query&list=search&srlimit=1&format=json&srsearch=haswbstatement%%3AP345%%3D%s", S.imdb); wiki_get(u, on_wiki_item); }
+
 void storyw_tick(void) {
   if (S.state != SW_READY) return; seasons_pump(); wd_pump();
+  wiki_pump();
   if (S.busy || app_now() < S.nextAt || (S.ai != SWA_WAIT && S.rel != SWA_WAIT)) return;
+  if (S.ai != SWA_WAIT && S.wikiState < 9 && app_now() - S.wikiAt < WIKI_WAIT) return; /* (the bonds: once the Wikipedia page is in, or not to be had) */
   if (strcmp(i18n_lang(), "ar") && S.ai == SWA_WAIT) S.ai = SWA_FAILED; /* (the names are wanted in Arabic only; the bonds in any language) */
   if (S.ai != SWA_WAIT && S.rel != SWA_WAIT) return;
   char key[160]; if (!mtrans_key_get(key, sizeof key)) { if (S.ai == SWA_WAIT) S.ai = SWA_FAILED; S.rel = SWA_FAILED; S.gen++; fprintf(stderr, "[storyw] no Gemini key\n"); return; }
-  int names = S.ai == SWA_WAIT; char *body = names ? storyfmt_request(S.title, S.year, S.series, S.c, S.n) : storyfmt_rel_request(S.title, S.year, S.series, S.c, S.n);
+  int names = S.ai == SWA_WAIT; char *body = names ? storyfmt_request(S.title, S.year, S.series, S.c, S.n) : storyfmt_rel_request(S.title, S.year, S.series, S.c, S.n, S.wiki);
   if (!body) { *phase() = SWA_FAILED; return; }
-  S.search = !names && S.tries < NMOD; /* (the bonds: with Google Search first; when that fails on every model, without it as before) */
-  if (S.search) { char *sb = storyfmt_search_body(body); if (sb) { free(body); body = sb; } else S.search = 0; }
   const char *m = MODELS[S.model];
   if (!strncmp(m, "gemini-2.5", 10)) { cJSON *j = cJSON_Parse(body); cJSON *gc = cJSON_GetObjectItem(j, "generationConfig"); /* (the 2.5 models: no thinking for the names, the TV waits; a little for the bonds) */
     if (gc) { cJSON_AddNumberToObject(cJSON_AddObjectToObject(gc, "thinkingConfig"), "thinkingBudget", names ? 0 : 1024); char *b2 = cJSON_PrintUnformatted(j); if (b2) { free(body); body = b2; } } cJSON_Delete(j); }
   char url[300]; snprintf(url, sizeof url, "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", m);
   char hd[220]; snprintf(hd, sizeof hd, "x-goog-api-key: %s", key);
-  S.busy = 1; fprintf(stderr, "[storyw] asking %s for %s%s\n", m, names ? "the names" : "the bonds", S.search ? " (with a web search)" : ""); net_post_hdr_t(url, body, "application/json", hd, names ? NAMES_WAIT : BONDS_WAIT, on_ai, tok_ud()); free(body); }
+  S.busy = 1; fprintf(stderr, "[storyw] asking %s for %s%s\n", m, names ? "the names" : "the bonds", !names && S.wiki ? " (with the Wikipedia page)" : ""); net_post_hdr_t(url, body, "application/json", hd, names ? NAMES_WAIT : BONDS_WAIT, on_ai, tok_ud()); free(body); }
 
 /* ---- an actor's other works ---- */
 #define NW 4

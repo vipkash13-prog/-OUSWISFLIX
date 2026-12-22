@@ -436,8 +436,8 @@ ywalk() { # tag
   if alive; then echo "$t: the app is running after the Story World"; else echo "error: $t: the app is not running after the Story World"; fail=1; fi
 }
 
-# the Story World of a series newer than Gemini knows («Taşacak Bu Deniz», October 2025): its bonds asked with a web
-# search. What Gemini finds is said, not failed (it varies); the map has to open and the app keep running
+# the Story World of a series newer than Gemini knows («Taşacak Bu Deniz», October 2025): its bonds asked with the
+# work's Wikipedia page. What Gemini finds is said, not failed (it varies); the map has to open and the app keep running
 ynew() { # tag
   lgq() { adb logcat -d > "$OUT/.storylog2" 2>/dev/null; grep -qE "$1" "$OUT/.storylog2"; }
   local t="$1" i b=0; adb shell am force-stop "$PKG"; adb logcat -c
@@ -447,8 +447,9 @@ ynew() { # tag
   key DPAD_CENTER 8; for i in $(seq 1 60); do lgq '\[storyw\] (.*[0-9]+ bonds|no bonds from Gemini|no Gemini key|[0-9]+ bonds from the device)' && break; sleep 2; done
   sleep 3; shot "$t-143-story-new-series"
   local lf="$OUT/$t-story-new-logcat.txt"; adb logcat -d > "$lf" 2>/dev/null
-  grep -oE '\[storyw\] (asking .*bonds.*|gemini .*|.*bonds.*|bond: .*)' "$lf" | head -30 | cut -c1-160
-  if grep -q 'bonds (searched the web)\|bonds ([0-9]* with words)' "$lf"; then echo "$t: story world, a new series: $(grep -oE '\[storyw\] [^ ]+( \(searched the web\))?: [0-9]+ bonds' "$lf" | tail -1)"
+  grep -oE '\[storyw\] (wikipedia: .*|asking .*bonds.*|gemini .*|.*bonds.*|bond: .*)' "$lf" | head -34 | cut -c1-200
+  echo "$t: story world, a new series' Wikipedia page: $(grep -oE '\[storyw\] wikipedia: [0-9]+ letters.*|\[storyw\] wikipedia: (no|not) .*' "$lf" | tail -1)"
+  if grep -q 'bonds ([0-9]* with words)' "$lf"; then echo "$t: story world, a new series: $(grep -oE '\[storyw\] [^ ]+( \(with the Wikipedia page\))?: [0-9]+ bonds' "$lf" | tail -1)"
   else echo "warning: $t: no bonds came for the new series (no key in this build, or Gemini's allowance)"; fi
   key BACK 2; key BACK 2
   if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$lf" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash in the Story World of a new series"; fail=1; fi

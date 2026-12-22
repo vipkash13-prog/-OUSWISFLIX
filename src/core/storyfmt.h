@@ -46,10 +46,14 @@ typedef struct {
   char label[160];          /* a few words in Arabic ("" none) */
 } StoryLink;
 /* the second request: who is bound to whom, and where each character first appears (a series) */
-char *storyfmt_rel_request(const char *title, const char *year, int series, const StoryChar *c, int n);
+char *storyfmt_rel_request(const char *title, const char *year, int series, const StoryChar *c, int n, const char *wiki); /* wiki: the work's Wikipedia text, or NULL */
+/* the work's Wikipedia page, for works newer than Gemini knows: Wikidata's search answer → its item (Q...); the item's
+   sitelinks → the article (English first, then the app's language, then any); the article's extract → its text, at most max */
+int   storyfmt_wiki_qid(const char *json, size_t len, char *out, size_t cap);
+int   storyfmt_wiki_pick(const char *json, size_t len, const char *lang, char *site, size_t sc, char *title, size_t tc);
+char *storyfmt_wiki_text(const char *json, size_t len, size_t max);
 /* its answer: the links (at most max, each pair once, both ends among the n) and each character's first season and
    episode as Gemini gives them (fs, fe: 0 not known); the links' count, -1 when it can't be read */
-char *storyfmt_search_body(const char *body); /* a request with Google Search on (the bonds of works newer than Gemini knows) */
 int   storyfmt_rel_answer(const char *body, size_t len, int n, StoryLink *out, int max, int *fs, int *fe);
 char *storyfmt_rel_keep(const StoryLink *l, int nl, const int *fs, const int *fe, int n);
 int   storyfmt_rel_restore(const char *kept, size_t len, int n, StoryLink *out, int max, int *fs, int *fe);

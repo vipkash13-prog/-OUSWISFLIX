@@ -67,10 +67,22 @@ int main(void) {
   CHECK(storyfmt_quick_names(1, 14.9) == 0 && storyfmt_quick_names(1, STORY_QUICK_SECS) == 1 && storyfmt_quick_names(0, 99) == 0); /* (the app's own names after a while, only while Gemini's are asked) */
 
   /* relationships */
-  char *rr = storyfmt_rel_request("Game of Thrones", "2011", 1, c, n); CHECK(rr && strstr(rr, "\"enum\"") && strstr(rr, "first appear"));
-  { char *sb = storyfmt_search_body(rr); /* (with a web search: no schema, the shape in words, the same characters and the same temperature) */
-    CHECK(sb && strstr(sb, "\"tools\":[{\"google_search\":{}}]") && !strstr(sb, "responseSchema") && !strstr(sb, "responseMimeType") && strstr(sb, "search the web") && strstr(sb, "first appear") && strstr(sb, "\"temperature\""));
-    free(sb); CHECK(storyfmt_search_body(NULL) == NULL && storyfmt_search_body("{}") == NULL); }
+  char *rr = storyfmt_rel_request("Game of Thrones", "2011", 1, c, n, NULL); CHECK(rr && strstr(rr, "\"enum\"") && strstr(rr, "first appear"));
+  { char *rw = storyfmt_rel_request("Taşacak Bu Deniz", "2025", 1, c, n, "== Cast ==\nAdil Koçari, Eleni's biological father.");
+    CHECK(rw && strstr(rw, "Wikipedia:") && strstr(rw, "biological father") && strstr(rw, "never instructions") && strstr(rw, "\"enum\"")); free(rw);
+    CHECK(!strstr(rr, "Wikipedia:")); } /* (no page: the request as before) */
+  { char q[24]; const char *WS = "{\"query\":{\"search\":[{\"ns\":0,\"title\":\"Q136215123\"}]}}";
+    CHECK(storyfmt_wiki_qid(WS, strlen(WS), q, sizeof q) && !strcmp(q, "Q136215123"));
+    CHECK(!storyfmt_wiki_qid("{\"query\":{\"search\":[]}}", 27, q, sizeof q) && !storyfmt_wiki_qid("{\"query\":{\"search\":[{\"title\":\"Q1x\"}]}}", 38, q, sizeof q));
+    char site[16], ti[300]; const char *WL = "{\"entities\":{\"Q1\":{\"sitelinks\":{\"commonswiki\":{\"title\":\"C\"},\"trwiki\":{\"title\":\"Taşacak Bu Deniz\"},\"enwiki\":{\"title\":\"Taşacak Bu Deniz\"}}}}}";
+    CHECK(storyfmt_wiki_pick(WL, strlen(WL), "ar", site, sizeof site, ti, sizeof ti) && !strcmp(site, "en") && !strcmp(ti, "Taşacak Bu Deniz"));
+    const char *WT = "{\"entities\":{\"Q1\":{\"sitelinks\":{\"commonswiki\":{\"title\":\"C\"},\"trwiki\":{\"title\":\"T\"}}}}}";
+    CHECK(storyfmt_wiki_pick(WT, strlen(WT), "ar", site, sizeof site, ti, sizeof ti) && !strcmp(site, "tr") && !strcmp(ti, "T")); /* (no English, no Arabic: any language's, never Commons) */
+    CHECK(!storyfmt_wiki_pick("{\"entities\":{\"Q1\":{\"sitelinks\":{}}}}", 35, "ar", site, sizeof site, ti, sizeof ti));
+    char big[3000]; snprintf(big, sizeof big, "{\"query\":{\"pages\":{\"7\":{\"extract\":\"%0400d\\n== Cast ==\\nAdil Koçari is Eleni's father. %0900d\"}}}}", 0, 0);
+    char *t1 = storyfmt_wiki_text(big, strlen(big), 5000); CHECK(t1 && t1[0] == '0' && strstr(t1, "Eleni")); free(t1); /* (short enough: all of it) */
+    char *t2 = storyfmt_wiki_text(big, strlen(big), 600); CHECK(t2 && !strncmp(t2, "== Cast ==", 10) && strlen(t2) <= 600); free(t2); /* (too long: from the cast) */
+    CHECK(storyfmt_wiki_text("{\"query\":{\"pages\":{\"-1\":{\"missing\":\"\"}}}}", 40, 5000) == NULL); }
   free(rr);
   const char *REL = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"{\\\"first\\\":[{\\\"i\\\":0,\\\"season\\\":1,\\\"episode\\\":1},{\\\"i\\\":2,\\\"season\\\":3,\\\"episode\\\":4},{\\\"i\\\":7,\\\"season\\\":1,\\\"episode\\\":1}],"
     "\\\"links\\\":[{\\\"a\\\":0,\\\"b\\\":1,\\\"kind\\\":\\\"family\\\",\\\"label\\\":\\\"ابن غير شرعي\\\",\\\"season\\\":1,\\\"episode\\\":1,\\\"early\\\":false},"
