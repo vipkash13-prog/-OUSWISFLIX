@@ -30,4 +30,6 @@ void storyw_point(int *season, int *episode, int *done);
 void storyw_set_point(int season, int episode, int done);
 /* the actor's other works (the character's card): their count, -1 while asked */
 int  storyw_works(int tid, const StoryWork **out);
+/* an actor's work opened from the card: its IMDb id asked of TMDB (cb on the main thread, "" when it has none) */
+void storyw_work_imdb(int id, int tv, void (*cb)(const char *imdbId, void *ud), void *ud);
 #endif

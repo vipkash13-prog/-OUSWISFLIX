@@ -391,7 +391,10 @@ ywalk() { # tag
   key BACK 2; shot "$t-137-story-card-closed"
   for i in 1 2 3 4 5; do lgq '\[storyw\] the point reached' && break; key DPAD_UP 1.3; done   # (up from the top face: the point reached)
   key "$fw" 1.3; key "$fw" 1.3; shot "$t-139-story-point-moved"; key DPAD_CENTER 3; shot "$t-140-story-next-season"
-  key DPAD_DOWN 1.5; key BACK 2; shot "$t-138-story-closed"
+  key DPAD_DOWN 1.5
+  # the actor's other works on the card: Down into them, one on, OK opens that work's own page (the map closes)
+  key DPAD_CENTER 6; key DPAD_DOWN 1.5; key "$fw" 1.5; shot "$t-141-story-work-focus"; key DPAD_CENTER 12; shot "$t-142-story-work-opened"
+  if ! lgq '\[storyw\] open work: tt'; then key BACK 2; key BACK 2; fi; shot "$t-138-story-closed"
   local lf="$OUT/$t-story-logcat.txt"; adb logcat -d > "$lf" 2>/dev/null   # (read from the file: a grep -q that stops early never fails the pipe it reads)
   grep -oE '\[storyw\] .*' "$lf" | head -14 | cut -c1-160
   grep -q '\[storyw\] open: tt0944947' "$lf" || { echo "error: $t: OK on the Story World button did not open the map"; fail=1; }
@@ -400,6 +403,10 @@ ywalk() { # tag
   grep -q '\[storyw\] focus: ' "$lf" || { echo "error: $t: the arrows did not move between the characters"; fail=1; }
   grep -q '\[storyw\] card: ' "$lf" || { echo "error: $t: OK on a character did not open its card"; fail=1; }
   grep -q '\[storyw\] closed' "$lf" || { echo "error: $t: Back did not close the Story World"; fail=1; }
+  grep -q '\[storyw\] work focus: 1' "$lf" || { echo "error: $t: Down and an arrow did not move along the actor's other works"; fail=1; }
+  if grep -q '\[storyw\] open work: tt' "$lf"; then echo "$t: story world: a work opened, $(grep -o 'open work: tt[0-9]*' "$lf" | tail -1)"
+    sed -n '/\[storyw\] open work: tt/,$p' "$lf" | grep -q '\[detail\] open' || { echo "error: $t: the chosen work's own page did not open"; fail=1; }
+  else echo "error: $t: OK on one of the actor's works did not open it ($(grep -oE '\[storyw\] (opening work|open work).*' "$lf" | tail -1))"; fail=1; fi
   grep -q '\[storyw\] the point reached' "$lf" || { echo "error: $t: Up from the top face did not reach the point reached (no spoilers past it)"; fail=1; }
   local np; np=$(grep -c '\[storyw\] point: tt0944947=' "$lf"); echo "$t: story world point changed $np times: $(grep -o 'point: tt0944947=[0-9:d]*' "$lf" | tr '\n' ' ')"
   [ "$np" -ge 2 ] || { echo "error: $t: the arrows and OK did not move the point reached"; fail=1; }

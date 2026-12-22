@@ -21,8 +21,8 @@
 #define CY 610.0f
 #define PK_Y 128.0f   /* the point reached: its pill under the title */
 #define PK_H 52.0f
-static struct { int open, sel, card, cardFor, zone; Tween a, ca, fk[STORY_MAXC], pk; float x[STORY_MAXC], y[STORY_MAXC], d[STORY_MAXC]; int vis[STORY_MAXC], slot[STORY_MAXC], nv, hidden; unsigned gen; char title[200]; GLuint line; float pkX, pkW; } M;
-/* zone 0: the faces; 1: the point reached. vis[k]: the character on face k; slot[i]: character i's face, -1 hidden */
+static struct { int open, sel, card, cardFor, zone, cz, wsel, wn, wAsk; StoryWork wOpen; Tween wk[STORY_MAXW]; Tween a, ca, fk[STORY_MAXC], pk; float x[STORY_MAXC], y[STORY_MAXC], d[STORY_MAXC]; int vis[STORY_MAXC], slot[STORY_MAXC], nv, hidden; unsigned gen; char title[200]; GLuint line; float pkX, pkW; } M;
+/* cz: the card's own focus (0 its character, 1 the actor's works, wsel the one in focus of the wn shown); wAsk: a work being opened. zone 0: the faces; 1: the point reached. vis[k]: the character on face k; slot[i]: character i's face, -1 hidden */
 
 static const uint32_t KCOL[5] = { 0, RGB(76, 199, 112), RGB(234, 67, 61), RGB(74, 144, 245), RGB(250, 196, 40) }; /* friend green, enemy red, family blue, key gold */
 static int ar(void) { return !strcmp(i18n_lang(), "ar"); }
@@ -44,7 +44,7 @@ static void relayout(void) {
   for (int i = 0; i < n && i < STORY_MAXC; i++) { M.slot[i] = -1; if (char_shown(i)) { M.slot[i] = M.nv; M.vis[M.nv++] = i; } else M.hidden++; }
   storyfmt_layout(M.nv, CX, CY, M.x, M.y, M.d); M.sel = keep < n && M.slot[keep] >= 0 ? M.slot[keep] : 0; }
 static void close_card(void) { if (!M.card) return; M.card = 0; tween_to(&M.ca, 0, 0.16f, EASE_CSS_EASE); }
-static void open_card(int k) { if (k < 0 || k >= M.nv) return; StoryChar *c = storyw_char(M.vis[k]); if (!c) return; M.card = 1; M.cardFor = M.vis[k]; tween_to(&M.ca, 1, 0.2f, EASE_CSS_EASE); sound_play(SND_TAB); fprintf(stderr, "[storyw] card: %d\n", M.vis[k]); const StoryWork *w; storyw_works(c->tid, &w); }
+static void open_card(int k) { if (k < 0 || k >= M.nv) return; StoryChar *c = storyw_char(M.vis[k]); if (!c) return; M.card = 1; M.cz = 0; M.wsel = 0; M.cardFor = M.vis[k]; tween_to(&M.ca, 1, 0.2f, EASE_CSS_EASE); sound_play(SND_TAB); fprintf(stderr, "[storyw] card: %d\n", M.vis[k]); const StoryWork *w; storyw_works(c->tid, &w); }
 static void focus_to(int k) { if (k == M.sel || k < 0 || k >= M.nv) return; M.sel = k; sound_focus(); fprintf(stderr, "[storyw] focus: %d\n", M.vis[k]); }
 static void close_all(void) { M.open = 0; M.card = 0; tween_to(&M.a, 0, 0.18f, EASE_CSS_EASE); tween_to(&M.ca, 0, 0.12f, EASE_CSS_EASE); app_overlay = NULL; fprintf(stderr, "[storyw] closed\n"); }
 
@@ -62,8 +62,25 @@ static void next_season(void) {
   if (d) { storyw_set_point(no[0], 1, 0); sound_focus(); return; } int si = -1; for (int k = 0; k < ns; k++) if (no[k] > s) { si = k; break; }
   if (si < 0) storyw_set_point(s, e, 1); else storyw_set_point(no[si], 1, 0); sound_focus(); }
 
+/* an actor's work, opened: its title page (the Story World closes; Back comes back to the page it was opened over) */
+static void on_work_imdb(const char *imdb, void *ud) {
+  (void)ud; if (!M.wAsk) return; M.wAsk = 0;
+  if (!imdb || strncmp(imdb, "tt", 2)) { toast(T("This work can't be opened"), 2400, NULL); fprintf(stderr, "[storyw] open work: none\n"); return; }
+  if (!M.open || !M.card) return; fprintf(stderr, "[storyw] open work: %s\n", imdb);
+  DetailParams p; memset(&p, 0, sizeof p); snprintf(p.it.type, sizeof p.it.type, "%s", M.wOpen.tv ? "series" : "movie"); snprintf(p.it.id, sizeof p.it.id, "%s", imdb);
+  { const char *t = M.wOpen.title; snprintf(p.it.name, sizeof p.it.name, "%s", t); }
+  close_all(); app_go(SCR_DETAIL, &p, 0); }
+static void open_work(int i) {
+  StoryChar *c = storyw_char(M.cardFor); const StoryWork *w = NULL; if (!c || i < 0 || i >= M.wn || storyw_works(c->tid, &w) <= i || !w) return;
+  if (M.wAsk) return; M.wAsk = 1; M.wOpen = w[i]; sound_play(SND_TAB); fprintf(stderr, "[storyw] opening work %d (%d)\n", i, w[i].id); storyw_work_imdb(w[i].id, w[i].tv, on_work_imdb, NULL); }
 static int key(int k) {
   if (M.card) {
+    if (M.cz == 1) { /* the actor's works: Left and Right along them, OK opens one, Up or Back to the character */
+      if (k == K_UP || k == K_BACK) { M.cz = 0; sound_focus(); return 1; }
+      if (k == K_OK) { open_work(M.wsel); return 1; }
+      if (k == K_LEFT || k == K_RIGHT) { int to = M.wsel + (k == K_RIGHT ? 1 : -1); /* (mirrored in Arabic: Right is forward) */ if (to >= 0 && to < M.wn) { M.wsel = to; sound_focus(); fprintf(stderr, "[storyw] work focus: %d\n", to); } }
+      return 1; }
+    if (k == K_DOWN) { if (M.wn > 0) { M.cz = 1; if (M.wsel >= M.wn) M.wsel = 0; sound_focus(); fprintf(stderr, "[storyw] work focus: %d\n", M.wsel); } return 1; }
     if (k == K_BACK || k == K_OK) { close_card(); return 1; }
     if ((k == K_LEFT || k == K_RIGHT) && M.nv > 1) { int fw = k == K_RIGHT; /* (the keys come mirrored in Arabic: Right is the reading direction's forward, core/app.c) */ int c = M.slot[M.cardFor]; if (c < 0) c = 0; int i = (c + (fw ? 1 : M.nv - 1)) % M.nv; M.sel = i; open_card(i); } /* (along the characters, in the reading direction) */
     return 1; }
@@ -81,11 +98,14 @@ static void tick(float dt) {
   tween_tick(&M.a, dt); tween_tick(&M.ca, dt); tween_tick(&M.pk, dt); if (!M.open && M.a.v <= 0.001f) return;
   storyw_tick(); if (M.gen != storyw_gen()) { M.gen = storyw_gen(); relayout(); }
   { float want = M.zone == 1 && !M.card ? 1 : 0; if (M.pk.to != want) tween_to(&M.pk, want, 0.18f, EASE_CSS_EASE); }
+  for (int i = 0; i < STORY_MAXW; i++) { float want = M.card && M.cz == 1 && i == M.wsel ? 1 : 0; if (M.wk[i].to != want) tween_to(&M.wk[i], want, 0.16f, EASE_CSS_EASE); tween_tick(&M.wk[i], dt); }
   for (int i = 0; i < STORY_MAXC; i++) { float want = i == M.sel && M.zone == 0 && !M.card ? 1 : 0; if (M.fk[i].to != want) tween_to(&M.fk[i], want, 0.18f, EASE_CSS_EASE); tween_tick(&M.fk[i], dt); } }
 
 static void hit_focus(int a, int b) { (void)b; if (!M.card) { M.zone = 0; focus_to(a); } }
 static void hit_open(int a, int b) { (void)b; if (M.card) return; M.zone = 0; M.sel = a; open_card(a); }
 static void hit_close_card(int a, int b) { (void)a; (void)b; close_card(); }
+static void hit_work_focus(int a, int b) { (void)b; if (M.card && a < M.wn) { M.cz = 1; M.wsel = a; } }
+static void hit_work(int a, int b) { (void)b; if (M.card && a < M.wn) { M.cz = 1; M.wsel = a; open_work(a); } }
 static void hit_pk_focus(int a, int b) { (void)a; (void)b; if (!M.card) M.zone = 1; }
 static void hit_pk(int a, int b) { (void)b; if (M.card) return; M.zone = 1; if (a == 0) next_season(); else step_point(a); } /* (the pill's ends: an episode on or back; its middle: the next season) */
 
@@ -182,13 +202,18 @@ static void draw_card(float a) {
   if (ar()) { if (c->bio[0]) { int l = text_draw_wrapped(c->bio, tx, y, tw, 6, 28, 500, WHITE_A(230), 0, al, 44); y += (l > 0 ? l : 1) * 44 + 8; text_draw(T("Introduction written by machine, with nothing that comes later"), tx, y, 19, 500, WHITE_A(120), 0, tw, al); y += 34; }
     else if (storyw_ai() == SWA_WAIT) { text_draw(T("Writing the introduction…"), tx, y, 24, 500, WHITE_A(150), 0, tw, al); y += 40; } }
   float wy = y0 + H - 40 - 195 - 32 - 40; if (wy < y + 20) wy = y + 20;
-  const StoryWork *w = NULL; int nw = storyw_works(c->tid, &w);
+  const StoryWork *w = NULL; int nw = storyw_works(c->tid, &w); M.wn = 0;
   if (nw != 0) { text_draw(T("The actor's other works"), tx, wy, 26, 700, WHITE_A(230), 0, tw, al); wy += 44;
     if (nw < 0) text_draw("…", tx, wy, 26, 700, WHITE_A(150), 0, tw, al);
-    else { float pw = 130, ph = 195, gap = 22; int fit = (int)((tw + gap) / (pw + gap)); if (nw > fit) nw = fit;
+    else { float pw = 130, ph = 195, gap = 22; int fit = (int)((tw + gap) / (pw + gap)); if (nw > fit) nw = fit; if (nw > STORY_MAXW) nw = STORY_MAXW; M.wn = nw; if (M.wsel >= nw) M.wsel = nw - 1;
       for (int i = 0; i < nw; i++) { float wx = rtl ? tx - (i + 1) * pw - i * gap : tx + i * (pw + gap); GLuint t = img_get_shaped(w[i].poster, (int)pw, (int)ph, 10, 1);
+        float f = M.wk[i].v, sc = 1 + 0.07f * f; gfx_scale_push(sc, sc, wx + pw / 2, wy + ph / 2);
         gfx_rrect(wx, wy, pw, ph, 10, RGB(48, 48, 48)); if (t) gfx_image(t, wx, wy, pw, ph, 0, WHITE_A(255), 0, 0, 1, 1);
-        const char *tt = work_title(&w[i]); if (*tt) text_draw(tt, wx + pw / 2, wy + ph + 6, 18, 500, WHITE_A(180), 0, pw + 10, ALIGN_CENTER); } } }
+        if (f > 0.01f) gfx_ring_out(wx, wy, pw, ph, 10, 4, col_alpha(ACC, f)); /* (the work in focus: the accent round it) */
+        gfx_scale_pop();
+        const char *tt = work_title(&w[i]); if (*tt) text_draw(tt, wx + pw / 2, wy + ph + 6 + 8 * f, 18, f > 0.5f ? 700 : 500, WHITE_A(180 + (int)(75 * f)), 0, pw + 10, ALIGN_CENTER);
+        hit_add(wx, wy, pw, ph, hit_work_focus, hit_work, i, 0); }
+      if (M.cz == 0 && nw > 0) text_draw(T("Down to choose one of the works"), rtl ? tx - tw : tx + tw, wy - 44 + 4, 19, 500, WHITE_A(120), 0, tw / 2, rtl ? ALIGN_LEFT : ALIGN_RIGHT); /* (at the row's other end, across from its heading) */ } }
   gfx_opacity_pop(); }
 static void draw(void) {
   float a = M.a.v; if (a <= 0.003f) return; gfx_opacity_push(a); hit_shield(0, 0, SB_W, SB_H);
@@ -201,7 +226,7 @@ int storyw_is_open(void) { return M.open; }
 int storyw_covers(void) { return M.open && app_overlay == &scr && M.a.v >= 0.999f; } /* (the page under it is not drawn: core/app.c) */
 void storyw_open(const char *type, const char *imdbId, const char *title, const char *origTitle, const char *year) {
   if (!imdbId || !*imdbId) return; snprintf(M.title, sizeof M.title, "%s", title ? title : "");
-  storyw_load(type, imdbId, origTitle && *origTitle ? origTitle : title, year); M.sel = 0; M.zone = 0; M.card = 0; tween_set(&M.ca, 0); tween_set(&M.pk, 0); for (int i = 0; i < STORY_MAXC; i++) tween_set(&M.fk[i], 0);
+  storyw_load(type, imdbId, origTitle && *origTitle ? origTitle : title, year); M.sel = 0; M.zone = 0; M.card = 0; M.cz = 0; M.wAsk = 0; tween_set(&M.ca, 0); for (int i = 0; i < STORY_MAXW; i++) tween_set(&M.wk[i], 0); tween_set(&M.pk, 0); for (int i = 0; i < STORY_MAXC; i++) tween_set(&M.fk[i], 0);
   if (M.line) { gfx_tex_free(M.line); M.line = 0; } /* (made again: a texture from an earlier visit may be gone with the GPU's state) */
   M.gen = storyw_gen() - 1; relayout(); M.open = 1; tween_to(&M.a, 1, 0.22f, EASE_CSS_EASE); app_overlay_keep(&scr); app_overlay = &scr; sound_play(SND_TAB);
   { int s, e, d; storyw_point(&s, &e, &d); fprintf(stderr, "[storyw] open: %s (%s) at %d:%d%s\n", imdbId, type ? type : "", s, e, d ? " done" : ""); } }

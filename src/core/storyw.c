@@ -177,3 +177,11 @@ int storyw_works(int tid, const StoryWork **out) {
   char p[96]; snprintf(p, sizeof p, "/person/%d/combined_credits?language=%s", tid, !strcmp(i18n_lang(), "ar") ? "ar" : "en-US");
   if (!tmdb_request(p, on_works, (void *)(intptr_t)tid)) { W[s].state = 1; return 0; }
   return -1; }
+
+typedef struct { void (*cb)(const char *, void *); void *ud; } WAsk;
+static void on_wext(int st, const unsigned char *b, size_t n, void *ud) {
+  (void)n; WAsk *a = ud; cJSON *j = st == 200 ? net_json(b) : NULL; a->cb(js_str(j, "imdb_id", ""), a->ud); net_json_free(j); free(a); }
+void storyw_work_imdb(int id, int tv, void (*cb)(const char *, void *), void *ud) {
+  WAsk *a = malloc(sizeof *a); if (!a || id <= 0) { free(a); cb("", ud); return; } a->cb = cb; a->ud = ud;
+  char p[96]; snprintf(p, sizeof p, tv ? "/tv/%d/external_ids" : "/movie/%d/external_ids", id);
+  if (!tmdb_request(p, on_wext, a)) { free(a); cb("", ud); } }
