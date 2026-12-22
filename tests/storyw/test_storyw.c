@@ -80,6 +80,7 @@ int main(void) {
     const char *WT = "{\"entities\":{\"Q1\":{\"sitelinks\":{\"commonswiki\":{\"title\":\"C\"},\"trwiki\":{\"title\":\"T\"}}}}}";
     CHECK(storyfmt_wiki_pick(WT, strlen(WT), "ar", site, sizeof site, ti, sizeof ti) && !strcmp(site, "tr") && !strcmp(ti, "T")); /* (no English, no Arabic: any language's, never Commons) */
     CHECK(!storyfmt_wiki_pick("{\"entities\":{\"Q1\":{\"sitelinks\":{}}}}", 35, "ar", site, sizeof site, ti, sizeof ti));
+    CHECK(storyfmt_wiki_site(WL, strlen(WL), "tr", ti, sizeof ti) && !strcmp(ti, "Taşacak Bu Deniz") && !storyfmt_wiki_site(WL, strlen(WL), "ar", ti, sizeof ti) && !storyfmt_wiki_site(WL, strlen(WL), "tr\"x", ti, sizeof ti));
     char big[3000]; snprintf(big, sizeof big, "{\"query\":{\"pages\":{\"7\":{\"extract\":\"%0400d\\n== Cast ==\\nAdil Koçari is Eleni's father. %0900d\"}}}}", 0, 0);
     char *t1 = storyfmt_wiki_text(big, strlen(big), 5000); CHECK(t1 && t1[0] == '0' && strstr(t1, "Eleni")); free(t1); /* (short enough: all of it) */
     char *t2 = storyfmt_wiki_text(big, strlen(big), 600); CHECK(t2 && strlen(t2) <= 600 && strstr(t2, "== Cast ==")); free(t2); /* (too long: cut) */

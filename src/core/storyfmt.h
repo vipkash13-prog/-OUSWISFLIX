@@ -53,6 +53,7 @@ char *storyfmt_rel_request(const char *title, const char *year, int series, cons
 int   storyfmt_wiki_qid(const char *json, size_t len, char *out, size_t cap);
 int   storyfmt_wiki_pick(const char *json, size_t len, const char *lang, char *site, size_t sc, char *title, size_t tc);
 char *storyfmt_wiki_text(const char *json, size_t len, size_t max);
+int   storyfmt_wiki_site(const char *json, size_t len, const char *lang, char *title, size_t tc); /* the article in that language (tr: trwiki), if the item has one */
 /* its answer: the links (at most max, each pair once, both ends among the n) and each character's first season and
    episode as Gemini gives them (fs, fe: 0 not known); the links' count, -1 when it can't be read */
 int   storyfmt_rel_answer(const char *body, size_t len, int n, StoryLink *out, int max, int *fs, int *fe);

@@ -27,7 +27,7 @@ static const char *const MODELS[] = { "gemini-2.5-flash", "gemini-2.5-flash-lite
 #define NMOD ((int)(sizeof MODELS / sizeof *MODELS))
 
 #define MAXS 40
-static struct { char imdb[24], title[200], year[16]; int series, state, ai, tmdb, n, model, tries, busy; StoryChar c[STORY_MAXC]; unsigned gen, tok; double nextAt, aiSince, wikiAt; int wikiState, oldBonds; char *wiki;
+static struct { char imdb[24], title[200], year[16]; int series, state, ai, tmdb, n, model, tries, busy; StoryChar c[STORY_MAXC]; unsigned gen, tok; double nextAt, aiSince, wikiAt; int wikiState, oldBonds; char *wiki, olang[8], wiki1[16], wiki2[16], wiki2t[300];
   int rel, nl, ng, nw, gfs[STORY_MAXC], gfe[STORY_MAXC], tfs[STORY_MAXC]; StoryLink l[STORY_MAXL], g[STORY_MAXL], w[STORY_MAXL]; /* rel: Gemini's bonds (SWA_*); g its links, w Wikidata's, l both */
   int nseas, seasNo[MAXS], seasEps[MAXS], seasState, seasNext, seasBusy, wdState, ptS, ptE, ptDone; } S; /* seasState: 0 asked, 1 known; wdState: 0 not asked, 1 asked, 2 in */
 static void *tok_ud(void) { return (void *)(uintptr_t)S.tok; }
@@ -79,7 +79,7 @@ static void ai_from_store(void) {
 static void take_cast(const unsigned char *b, size_t len) {
   S.n = storyfmt_cast((const char *)b, len, S.series, S.c, STORY_MAXC); S.state = S.n > 0 ? SW_READY : SW_NONE; S.gen++;
   fprintf(stderr, "[storyw] %d characters (%s)\n", S.n, S.series ? "series" : "film"); if (S.n > 0) ai_from_store(); }
-static void keep_id(void) { char k[64], v[32]; snprintf(k, sizeof k, "sw1t:%s", S.imdb); snprintf(v, sizeof v, "%d %d", S.tmdb, S.series); cache_write(k, (const unsigned char *)v, strlen(v)); }
+static void keep_id(void) { char k[64], v[40]; snprintf(k, sizeof k, "sw1t:%s", S.imdb); snprintf(v, sizeof v, "%d %d %s", S.tmdb, S.series, S.olang[0] ? S.olang : "-"); cache_write(k, (const unsigned char *)v, strlen(v)); }
 static void on_credits(int st, const unsigned char *b, size_t n, void *ud) {
   if (stale(ud)) return; if (st != 200 || !b) { S.state = SW_NONE; S.gen++; fprintf(stderr, "[storyw] credits: %d\n", st); return; }
   char k[64]; snprintf(k, sizeof k, "sw1c:%s", S.imdb); cache_write(k, b, n); keep_id(); take_cast(b, n); }
@@ -87,7 +87,7 @@ static void on_find(int st, const unsigned char *b, size_t n, void *ud) {
   (void)n; if (stale(ud)) return; cJSON *j = st == 200 ? net_json(b) : NULL;
   const cJSON *r = cJSON_GetArrayItem(js_arr(j, S.series ? "tv_results" : "movie_results"), 0); int other = 0;
   if (!r) { r = cJSON_GetArrayItem(js_arr(j, S.series ? "movie_results" : "tv_results"), 0); other = r != NULL; }
-  S.tmdb = (int)js_num(r, "id", 0); net_json_free(j); if (other) { S.series = !S.series; point_load(); }
+  S.tmdb = (int)js_num(r, "id", 0); { const char *ol = js_str(r, "original_language", ""); if (strspn(ol, "abcdefghijklmnopqrstuvwxyz") == strlen(ol) && strlen(ol) < sizeof S.olang) snprintf(S.olang, sizeof S.olang, "%s", ol); } net_json_free(j); if (other) { S.series = !S.series; point_load(); }
   if (!S.tmdb) { S.state = SW_NONE; S.gen++; fprintf(stderr, "[storyw] not in TMDB\n"); return; }
   char p[96]; snprintf(p, sizeof p, S.series ? "/tv/%d/aggregate_credits" : "/movie/%d/credits", S.tmdb);
   if (!tmdb_request(p, on_credits, tok_ud())) { S.state = SW_NONE; S.gen++; } }
@@ -99,7 +99,7 @@ void storyw_load(const char *type, const char *imdbId, const char *title, const 
   S.series = type && !strcmp(type, "series"); S.ai = S.rel = SWA_WAIT; point_load();
   if (!tmdb_has_key()) { S.state = SW_NOKEY; return; }
   char k[64]; snprintf(k, sizeof k, "sw1t:%s", imdbId); size_t len = 0; unsigned char *d = cache_read(k, CRED_AGE, &len); int id = 0, ser = 0;
-  if (d && len < 31) { char t[32]; memcpy(t, d, len); t[len] = 0; if (sscanf(t, "%d %d", &id, &ser) != 2) id = 0; } free(d);
+  if (d && len < 39) { char t[40], ol[8] = ""; memcpy(t, d, len); t[len] = 0; if (sscanf(t, "%d %d %7s", &id, &ser, ol) < 2) id = 0; if (strcmp(ol, "-") && strspn(ol, "abcdefghijklmnopqrstuvwxyz") == strlen(ol)) snprintf(S.olang, sizeof S.olang, "%s", ol); } free(d);
   if (id > 0) { snprintf(k, sizeof k, "sw1c:%s", imdbId); len = 0; d = cache_read(k, CRED_AGE, &len); if (d) { S.tmdb = id; if (S.series != ser) { S.series = ser; point_load(); } take_cast(d, len); free(d); if (S.state == SW_READY) return; } }
   S.state = SW_LOADING; char p[96]; snprintf(p, sizeof p, "/find/%s?external_source=imdb_id", imdbId);
   if (!tmdb_request(p, on_find, tok_ud())) S.state = SW_NONE; }
@@ -174,26 +174,37 @@ static void on_ai(int st, const unsigned char *b, size_t n, void *ud) {
 /* ---- the work's Wikipedia page, read for Gemini's bonds (works newer than it knows): Wikidata's item by the IMDb id,
    the item's article, the article's text. Free, no key; kept on the device. wikiState: 0 not asked, 1-3 asking, 9 done ---- */
 #define WIKI_AGE (14 * 86400)
-#define WIKI_WAIT 15.0          /* the bonds wait this long for the page at most, in seconds */
-#define WIKI_MAX 16000          /* the most of the article given to Gemini, in bytes (its wikitext: the cast's tables in it) */
+#define WIKI_WAIT 20.0          /* the bonds wait this long for the pages at most, in seconds */
+#define WIKI_MAX 12000          /* the most of each article given to Gemini, in bytes (its wikitext: the cast's tables in it) */
 static void wiki_done(const char *why) { S.wikiState = 9; fprintf(stderr, "[storyw] wikipedia: %s\n", why); }
 static void wiki_get(const char *url, NetCb cb) { if (!net_get(url, cb, tok_ud())) wiki_done("not asked"); }
 static void enc(const char *src, char *out, size_t cap) { size_t o = 0; for (const unsigned char *p = (const unsigned char *)src; *p && o + 4 < cap; p++) { if (isalnum(*p) || *p == '-' || *p == '.' || *p == '_' || *p == '~') out[o++] = (char)*p; else o += (size_t)snprintf(out + o, cap - o, "%%%02X", *p); } out[o] = 0; }
+static void wiki_fetch(const char *site, const char *title, NetCb cb) { char q[700], u[900]; enc(title, q, sizeof q);
+  snprintf(u, sizeof u, "https://%s.wikipedia.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main&formatversion=2&redirects=1&format=json&titles=%s", site, q); wiki_get(u, cb); }
+static void wiki_add(const char *site, char *t) { /* (each article under its language's name, the next after the one before) */
+  size_t have = S.wiki ? strlen(S.wiki) : 0, add = strlen(t) + strlen(site) + 32; char *w = realloc(S.wiki, have + add); if (!w) return;
+  snprintf(w + have, add, "%s[%s Wikipedia]\n%s", have ? "\n\n" : "", site, t); S.wiki = w; }
+static void wiki_end(void) {
+  if (!S.wiki) { wiki_done("no text"); return; } char k[64]; snprintf(k, sizeof k, "sw3k:%s", S.imdb); cache_write(k, (const unsigned char *)S.wiki, strlen(S.wiki));
+  char why[64]; snprintf(why, sizeof why, "%d letters of the articles", (int)strlen(S.wiki)); wiki_done(why); }
+static void on_wiki_text2(int st, const unsigned char *b, size_t n, void *ud) {
+  if (stale(ud)) return; char *t = st == 200 && b ? storyfmt_wiki_text((const char *)b, n, WIKI_MAX) : NULL; if (t) { wiki_add(S.wiki2, t); free(t); } wiki_end(); }
 static void on_wiki_text(int st, const unsigned char *b, size_t n, void *ud) {
-  if (stale(ud)) return; char *t = st == 200 && b ? storyfmt_wiki_text((const char *)b, n, WIKI_MAX) : NULL;
-  if (!t) { wiki_done("no text"); return; } free(S.wiki); S.wiki = t; char k[64]; snprintf(k, sizeof k, "sw2k:%s", S.imdb); cache_write(k, (const unsigned char *)t, strlen(t));
-  char why[48]; snprintf(why, sizeof why, "%d letters of the article", (int)strlen(t)); wiki_done(why); }
+  if (stale(ud)) return; char *t = st == 200 && b ? storyfmt_wiki_text((const char *)b, n, WIKI_MAX) : NULL; if (t) { wiki_add(S.wiki1, t); free(t); }
+  if (S.wiki2t[0]) { S.wikiState = 4; wiki_fetch(S.wiki2, S.wiki2t, on_wiki_text2); return; } wiki_end(); }
 static void on_wiki_links(int st, const unsigned char *b, size_t n, void *ud) {
-  if (stale(ud)) return; char site[16], title[300], q[700], u[900];
+  if (stale(ud)) return; char site[16], title[300];
   if (st != 200 || !b || !storyfmt_wiki_pick((const char *)b, n, i18n_lang(), site, sizeof site, title, sizeof title)) { wiki_done("no article"); return; }
-  fprintf(stderr, "[storyw] wikipedia: %s: %s\n", site, title); enc(title, q, sizeof q); S.wikiState = 3;
-  snprintf(u, sizeof u, "https://%s.wikipedia.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main&formatversion=2&redirects=1&format=json&titles=%s", site, q); wiki_get(u, on_wiki_text); }
+  /* the work's own language's article too (a Turkish series' Turkish page, an Arabic series' Arabic page): often the fuller about its people */
+  if (S.olang[0] && strcmp(S.olang, site) && storyfmt_wiki_site((const char *)b, n, S.olang, S.wiki2t, sizeof S.wiki2t)) snprintf(S.wiki2, sizeof S.wiki2, "%s", S.olang); else S.wiki2t[0] = 0;
+  fprintf(stderr, "[storyw] wikipedia: %s: %s%s%s%s\n", site, title, S.wiki2t[0] ? ", and " : "", S.wiki2t[0] ? S.wiki2 : "", S.wiki2t[0] ? ": the work's own language's" : "");
+  S.wikiState = 3; snprintf(S.wiki1, sizeof S.wiki1, "%s", site); wiki_fetch(site, title, on_wiki_text); }
 static void on_wiki_item(int st, const unsigned char *b, size_t n, void *ud) {
   if (stale(ud)) return; char qid[24], u[300];
   if (st != 200 || !b || !storyfmt_wiki_qid((const char *)b, n, qid, sizeof qid)) { wiki_done("no item"); return; }
   S.wikiState = 2; snprintf(u, sizeof u, "https://www.wikidata.org/w/api.php?action=wbgetentities&props=sitelinks&format=json&ids=%s", qid); wiki_get(u, on_wiki_links); }
 static void wiki_pump(void) {
-  if (S.wikiState || S.rel != SWA_WAIT) return; S.wikiAt = app_now(); char k[64]; snprintf(k, sizeof k, "sw2k:%s", S.imdb); size_t len = 0; unsigned char *d = cache_read(k, WIKI_AGE, &len);
+  if (S.wikiState || S.rel != SWA_WAIT) return; S.wikiAt = app_now(); char k[64]; snprintf(k, sizeof k, "sw3k:%s", S.imdb); size_t len = 0; unsigned char *d = cache_read(k, WIKI_AGE, &len);
   if (d && len) { S.wiki = malloc(len + 1); if (S.wiki) { memcpy(S.wiki, d, len); S.wiki[len] = 0; } free(d); wiki_done("from the device"); return; } free(d);
   S.wikiState = 1; char u[300]; snprintf(u, sizeof u, "https://www.wikidata.org/w/api.php?action=query&list=search&srlimit=1&format=json&srsearch=haswbstatement%%3AP345%%3D%s", S.imdb); wiki_get(u, on_wiki_item); }
 
