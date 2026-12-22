@@ -63,5 +63,41 @@ int main(void) {
   CHECK(nw == 2 && w[0].id == 11 && w[0].tv && !strcmp(w[0].title, "مسلسل") && w[1].id == 10 && !strcmp(w[1].poster, "https://image.tmdb.org/t/p/w185/x.jpg"));
   CHECK(storyfmt_has_arabic("abc") == 0 && storyfmt_has_arabic("أ") == 1);
 
+  /* relationships */
+  char *rr = storyfmt_rel_request("Game of Thrones", "2011", 1, c, n); CHECK(rr && strstr(rr, "\"enum\"") && strstr(rr, "first appear")); free(rr);
+  const char *REL = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"{\\\"first\\\":[{\\\"i\\\":0,\\\"season\\\":1,\\\"episode\\\":1},{\\\"i\\\":2,\\\"season\\\":3,\\\"episode\\\":4},{\\\"i\\\":7,\\\"season\\\":1,\\\"episode\\\":1}],"
+    "\\\"links\\\":[{\\\"a\\\":0,\\\"b\\\":1,\\\"kind\\\":\\\"family\\\",\\\"label\\\":\\\"ابن غير شرعي\\\",\\\"season\\\":1,\\\"episode\\\":1,\\\"early\\\":false},"
+    "{\\\"a\\\":1,\\\"b\\\":0,\\\"kind\\\":\\\"friend\\\",\\\"label\\\":\\\"x\\\",\\\"season\\\":1,\\\"episode\\\":1,\\\"early\\\":false},"
+    "{\\\"a\\\":2,\\\"b\\\":0,\\\"kind\\\":\\\"enemy\\\",\\\"label\\\":\\\"Enemies\\\",\\\"season\\\":5,\\\"episode\\\":9,\\\"early\\\":false},"
+    "{\\\"a\\\":2,\\\"b\\\":2,\\\"kind\\\":\\\"key\\\",\\\"label\\\":\\\"\\\",\\\"season\\\":1,\\\"episode\\\":1,\\\"early\\\":false},"
+    "{\\\"a\\\":1,\\\"b\\\":2,\\\"kind\\\":\\\"lover\\\",\\\"label\\\":\\\"\\\",\\\"season\\\":1,\\\"episode\\\":1,\\\"early\\\":false}]}\"}]}}]}";
+  StoryLink L[STORY_MAXL]; int fs[STORY_MAXC], fe[STORY_MAXC];
+  int nl = storyfmt_rel_answer(REL, strlen(REL), n, L, STORY_MAXL, fs, fe);
+  CHECK(nl == 2); /* the same pair again, a link to itself and a kind it doesn't know left out */
+  CHECK(L[0].kind == SL_FAMILY && !strcmp(L[0].label, "ابن غير شرعي") && L[0].season == 1 && L[0].episode == 1);
+  CHECK(L[1].kind == SL_ENEMY && L[1].label[0] == 0 && L[1].season == 5 && L[1].episode == 9); /* (English words left out) */
+  CHECK(fs[0] == 1 && fe[0] == 1 && fs[2] == 3 && fe[2] == 4 && fs[1] == 0);
+  char *rk = storyfmt_rel_keep(L, nl, fs, fe, n); StoryLink L2[STORY_MAXL]; int fs2[STORY_MAXC], fe2[STORY_MAXC];
+  CHECK(rk && storyfmt_rel_restore(rk, strlen(rk), n, L2, STORY_MAXL, fs2, fe2) == 2 && L2[1].season == 5 && fs2[2] == 3);
+  CHECK(storyfmt_rel_restore(rk, strlen(rk), n + 1, L2, STORY_MAXL, fs2, fe2) == -1); free(rk);
+  /* spoilers: at season 3 episode 3 the third character (first seen 3x4) and the enmity (5x9) are not shown yet */
+  CHECK(storyfmt_char_shown(1, fs[2], fe[2], 3, 3, 0) == 0 && storyfmt_char_shown(1, fs[2], fe[2], 3, 4, 0) == 1 && storyfmt_char_shown(1, fs[2], fe[2], 1, 1, 1) == 1);
+  CHECK(storyfmt_char_shown(1, 0, 0, 1, 1, 0) == 1 && storyfmt_char_shown(0, 3, 3, 0, 0, 0) == 1);
+  CHECK(storyfmt_link_shown(1, &L[1], 1, 1, 5, 8, 0) == 0 && storyfmt_link_shown(1, &L[1], 1, 1, 5, 9, 0) == 1 && storyfmt_link_shown(1, &L[1], 1, 0, 8, 1, 0) == 0);
+  { StoryLink fl = { 0 }; fl.early = 1; CHECK(storyfmt_link_shown(0, &fl, 1, 1, 0, 0, 0) == 1); fl.early = 0; CHECK(storyfmt_link_shown(0, &fl, 1, 1, 0, 0, 0) == 0 && storyfmt_link_shown(0, &fl, 1, 1, 0, 0, 1) == 1); }
+  /* Wikidata */
+  char q[2000]; CHECK(storyfmt_wd_query(1399, 1, q, sizeof q) && strstr(q, "P4983 \"1399\"") && strstr(q, "pq:P453 ?o"));
+  CHECK(storyfmt_wd_query(603, 0, q, sizeof q) && strstr(q, "P4947 \"603\""));
+  const char *WD = "{\"results\":{\"bindings\":["
+    "{\"ct\":{\"value\":\"2\"},\"p\":{\"value\":\"http://www.wikidata.org/prop/direct/P22\"},\"ot\":{\"value\":\"1\"}},"
+    "{\"ct\":{\"value\":\"1\"},\"p\":{\"value\":\"http://www.wikidata.org/prop/direct/P40\"},\"ot\":{\"value\":\"2\"}},"
+    "{\"ct\":{\"value\":\"6\"},\"p\":{\"value\":\"http://www.wikidata.org/prop/direct/P3373\"},\"ot\":{\"value\":\"1\"}},"
+    "{\"ct\":{\"value\":\"99\"},\"p\":{\"value\":\"http://www.wikidata.org/prop/direct/P26\"},\"ot\":{\"value\":\"1\"}}]}}";
+  StoryLink W2[8]; int nw2 = storyfmt_wd_links(WD, strlen(WD), c, n, W2, 8);
+  CHECK(nw2 == 2 && W2[0].doc == 1 && W2[0].kind == SL_FAMILY && !strcmp(W2[0].label, "أبوّة") && W2[1].a == 2 && W2[1].b == 1);
+  int nm2 = storyfmt_merge(L, nl, W2, nw2, STORY_MAXL);
+  CHECK(nm2 == 3 && L[0].doc == 1 && L[0].season == 1 && L[2].doc == 1 && L[2].season == 0 && !strcmp(L[2].label, "أخوّة"));
+  CHECK(storyfmt_link_shown(1, &L[2], 1, 1, 8, 10, 0) == 0 && storyfmt_link_shown(1, &L[2], 1, 1, 8, 10, 1) == 1); /* (no time: only to one who finished) */
+
   if (fails) { fprintf(stderr, "%d failed\n", fails); return 1; }
   printf("storyw: all passed\n"); return 0; }

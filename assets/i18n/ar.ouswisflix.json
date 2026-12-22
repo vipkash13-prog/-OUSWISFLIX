@@ -348,5 +348,20 @@
  "In {n} episodes": "ظهر في {n} حلقة",
  "Introduction written by machine, with nothing that comes later": "نبذة بتقدير آلي، بدون أحداث لاحقة",
  "Writing the introduction…": "جاري كتابة النبذة…",
- "The actor's other works": "أعمال أخرى للممثل"
+ "The actor's other works": "أعمال أخرى للممثل",
+ "Broken line: machine estimate · whole line: documented": "خط متقطع: تقدير آلي · خط متصل: موثّق",
+ "I finished the series": "أكملت المسلسل",
+ "I finished the film": "شاهدت الفيلم كاملاً",
+ "I haven't finished the film": "لم أكمل الفيلم بعد",
+ "No bonds shown yet at this point": "لا علاقات ظاهرة لين هذه النقطة",
+ "No characters yet at this point": "لا شخصيات ظاهرة لين هذه النقطة",
+ "Reached: season {s} · episode {e}": "وصلت إلى: الموسم {s} · الحلقة {e}",
+ "Working out the bonds…": "جاري تجهيز العلاقات…",
+ "{n} more characters come later": "{n} شخصيات تظهر لاحقاً",
+ "Left and right move an episode · OK the next season": "يمين ويسار للحلقة · موافق للموسم التالي",
+ "Left and right or OK change it": "يمين ويسار أو موافق للتغيير",
+ "Friendship": "صداقة",
+ "Enmity": "عداوة",
+ "Family bond": "قرابة",
+ "Important bond": "علاقة مهمة"
 }

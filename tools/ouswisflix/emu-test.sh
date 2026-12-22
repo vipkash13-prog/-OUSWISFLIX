@@ -374,19 +374,24 @@ kwalk() { # tag
 # Back closes the card and then the map. Fails when the button or the characters aren't there, or the app stops; names
 # that don't come in Arabic (no key in this build, the free allowance spent) are said, not failed
 ywalk() { # tag
+  lgq() { adb logcat -d > "$OUT/.storylog" 2>/dev/null; grep -qE "$1" "$OUT/.storylog"; }   # (the log read whole, then searched)
   local t="$1" fw=DPAD_RIGHT; [ "$t" = ar ] && fw=DPAD_LEFT
   adb shell am force-stop "$PKG"; adb logcat -c
   adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_OPEN=detail:series:tt0944947'"
   sleep 40; shot "$t-130-story-title"
-  local i b=0; for i in 1 2 3 4 5 6 7 8 9 10; do adb logcat -d | grep -q '\[detail\] button: story world' && { b=1; break; }; key DPAD_DOWN 1.3; done
+  local i b=0; for i in 1 2 3 4 5 6 7 8 9 10; do lgq '\[detail\] button: story world' && { b=1; break; }; key DPAD_DOWN 1.3; done
   shot "$t-131-story-button"
   [ "$b" = 1 ] || { echo "error: $t: the title page has no Story World button"; fail=1; return; }
   key DPAD_CENTER 8; shot "$t-132-story-map"
-  for i in $(seq 1 20); do adb logcat -d | grep -qE '\[storyw\] ([0-9]+ of [0-9]+ names in Arabic|no names from Gemini|no Gemini key|names and introductions from the device)' && break; sleep 2; done
+  for i in $(seq 1 20); do lgq '\[storyw\] ([0-9]+ of [0-9]+ names in Arabic|no names from Gemini|no Gemini key|names and introductions from the device)' && break; sleep 2; done
+  for i in $(seq 1 30); do lgq '\[storyw\] (.*[0-9]+ bonds|no bonds from Gemini|no Gemini key)' && break; sleep 2; done
   sleep 3; shot "$t-133-story-names"
   key "$fw" 1.5; key DPAD_UP 1.5; shot "$t-134-story-focus"
   key DPAD_CENTER 6; shot "$t-135-story-card"; sleep 4; shot "$t-136-story-card-works"
-  key BACK 2; shot "$t-137-story-card-closed"; key BACK 2; shot "$t-138-story-closed"
+  key BACK 2; shot "$t-137-story-card-closed"
+  for i in 1 2 3 4 5; do lgq '\[storyw\] the point reached' && break; key DPAD_UP 1.3; done   # (up from the top face: the point reached)
+  key "$fw" 1.3; key "$fw" 1.3; shot "$t-139-story-point-moved"; key DPAD_CENTER 3; shot "$t-140-story-next-season"
+  key DPAD_DOWN 1.5; key BACK 2; shot "$t-138-story-closed"
   local lf="$OUT/$t-story-logcat.txt"; adb logcat -d > "$lf" 2>/dev/null   # (read from the file: a grep -q that stops early never fails the pipe it reads)
   grep -oE '\[storyw\] .*' "$lf" | head -14 | cut -c1-160
   grep -q '\[storyw\] open: tt0944947' "$lf" || { echo "error: $t: OK on the Story World button did not open the map"; fail=1; }
@@ -395,6 +400,11 @@ ywalk() { # tag
   grep -q '\[storyw\] focus: ' "$lf" || { echo "error: $t: the arrows did not move between the characters"; fail=1; }
   grep -q '\[storyw\] card: ' "$lf" || { echo "error: $t: OK on a character did not open its card"; fail=1; }
   grep -q '\[storyw\] closed' "$lf" || { echo "error: $t: Back did not close the Story World"; fail=1; }
+  grep -q '\[storyw\] the point reached' "$lf" || { echo "error: $t: Up from the top face did not reach the point reached (no spoilers past it)"; fail=1; }
+  local np; np=$(grep -c '\[storyw\] point: tt0944947=' "$lf"); echo "$t: story world point changed $np times: $(grep -o 'point: tt0944947=[0-9:d]*' "$lf" | tr '\n' ' ')"
+  [ "$np" -ge 2 ] || { echo "error: $t: the arrows and OK did not move the point reached"; fail=1; }
+  if grep -qE '\[storyw\] .*[0-9]+ bonds' "$lf"; then echo "$t: story world bonds: $(grep -oE '[0-9]+ bonds( \([0-9]+ with words\)| from the device)' "$lf" | tail -1), wikidata: $(grep -oE 'wikidata: [0-9a-z ]+' "$lf" | tail -1)"
+  else echo "warning: $t: no bonds came (no key in this build, or Gemini's allowance): the map shows the faces alone"; fi
   if grep -qE '\[storyw\] [0-9]+ of [0-9]+ names in Arabic|\[storyw\] names and introductions from the device' "$lf"; then echo "$t: story world names in Arabic: $(grep -oE '[0-9]+ of [0-9]+ names in Arabic, [0-9]+ introductions' "$lf" | tail -1)"
   else echo "warning: $t: no Arabic names came (no key in this build, or Gemini's allowance): the names wait, never shown in English"; fi
   if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$lf" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash in the Story World"; fail=1; fi

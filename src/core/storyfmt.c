@@ -124,3 +124,104 @@ int storyfmt_works(const char *json, size_t len, int skipId, int skipTv, StoryWo
     StoryWork *o = &w[n++]; o->id = id; o->tv = tv; o->votes = jnum(x, "vote_count"); snprintf(o->title, sizeof o->title, "%s", tv ? jstr(x, "name") : jstr(x, "title")); tidy(o->title);
     snprintf(o->poster, sizeof o->poster, "https://image.tmdb.org/t/p/w185%s", pp); }
   cJSON_Delete(j); qsort(w, (size_t)n, sizeof *w, by_votes); if (n > max) n = max; memcpy(out, w, (size_t)n * sizeof *w); free(w); return n; }
+
+/* ---- relationships ---- */
+static const char *const KINDS[] = { "", "friend", "enemy", "family", "key" };
+static cJSON *gem_body(const char *prompt, cJSON *schema) {
+  cJSON *rq = cJSON_CreateObject(), *cs = cJSON_AddArrayToObject(rq, "contents"), *ct = cJSON_CreateObject(), *ps = cJSON_AddArrayToObject(ct, "parts"), *p = cJSON_CreateObject();
+  cJSON_AddItemToArray(cs, ct); cJSON_AddItemToArray(ps, p); cJSON_AddStringToObject(p, "text", prompt);
+  cJSON *gc = cJSON_AddObjectToObject(rq, "generationConfig"); cJSON_AddNumberToObject(gc, "temperature", 0.2); cJSON_AddStringToObject(gc, "responseMimeType", "application/json");
+  cJSON_AddItemToObject(gc, "responseSchema", schema); return rq; }
+static cJSON *obj_schema(const char *const (*f)[2], int nf) { /* an OBJECT with these fields, all required */
+  cJSON *o = cJSON_CreateObject(); cJSON_AddStringToObject(o, "type", "OBJECT"); cJSON *pp = cJSON_AddObjectToObject(o, "properties"), *rq = cJSON_AddArrayToObject(o, "required");
+  for (int k = 0; k < nf; k++) { cJSON *x = cJSON_AddObjectToObject(pp, f[k][0]); cJSON_AddStringToObject(x, "type", f[k][1]); cJSON_AddItemToArray(rq, cJSON_CreateString(f[k][0])); }
+  return o; }
+char *storyfmt_rel_request(const char *title, const char *year, int series, const StoryChar *c, int n) {
+  if (!title || !c || n <= 0) return NULL;
+  cJSON *arr = cJSON_CreateArray(); if (!arr) return NULL;
+  for (int i = 0; i < n; i++) { cJSON *o = cJSON_CreateObject(); cJSON_AddNumberToObject(o, "i", i); cJSON_AddStringToObject(o, "character", c[i].ch); cJSON_AddStringToObject(o, "actor", c[i].actor); cJSON_AddItemToArray(arr, o); }
+  char *list = cJSON_PrintUnformatted(arr); cJSON_Delete(arr); if (!list) return NULL;
+  size_t cap = strlen(list) + strlen(title) + 3200; char *pr = malloc(cap); if (!pr) { free(list); return NULL; }
+  snprintf(pr, cap, "You know films and TV series well. The work is the %s \"%s\"%s%s%s. Below is a JSON list of its characters as TMDB lists them, each with its index i, the character and the actor. "
+    "Reply with two lists. first: %s. links: the bonds between these characters that matter to the story, only ones you are certain of for this work, the most important first, at most 40, each pair once: "
+    "a and b, the two indexes; kind: friend (friendship or alliance), enemy (enmity or rivalry), family (blood or marriage), or key (another bond that drives the story: love, a mentor, loyalty, a debt); "
+    "label: two to four words in Modern Standard Arabic naming the bond, in Arabic letters only; "
+    "%s Never invent a bond; leave out any you are unsure of.\n\n%s",
+    series ? "TV series" : "film", title, year && *year ? " (" : "", year && *year ? year : "", year && *year ? ")" : "",
+    series ? "for every character, the season and episode where they first appear (0 and 0 when you are not sure)" : "an empty list",
+    series ? "season and episode: where this bond is first shown or revealed, exactly; a bond revealed later than both characters appear (a hidden parent, a secret love, a betrayal) takes the episode of the reveal; early: false."
+           : "season and episode: 0; early: true when the bond is plain from the film's first half, false when it is revealed or formed later.",
+    list);
+  free(list);
+  static const char *const FF[3][2] = { { "i", "INTEGER" }, { "season", "INTEGER" }, { "episode", "INTEGER" } };
+  static const char *const LF[7][2] = { { "a", "INTEGER" }, { "b", "INTEGER" }, { "kind", "STRING" }, { "label", "STRING" }, { "season", "INTEGER" }, { "episode", "INTEGER" }, { "early", "BOOLEAN" } };
+  cJSON *sc = cJSON_CreateObject(); cJSON_AddStringToObject(sc, "type", "OBJECT"); cJSON *pp = cJSON_AddObjectToObject(sc, "properties");
+  cJSON *fa = cJSON_AddObjectToObject(pp, "first"); cJSON_AddStringToObject(fa, "type", "ARRAY"); cJSON_AddItemToObject(fa, "items", obj_schema(FF, 3));
+  cJSON *la = cJSON_AddObjectToObject(pp, "links"); cJSON_AddStringToObject(la, "type", "ARRAY"); cJSON *li = obj_schema(LF, 7); cJSON_AddItemToObject(la, "items", li);
+  { cJSON *k = cJSON_GetObjectItem(cJSON_GetObjectItem(li, "properties"), "kind"), *en = cJSON_AddArrayToObject(k, "enum"); for (int j = 1; j <= 4; j++) cJSON_AddItemToArray(en, cJSON_CreateString(KINDS[j])); }
+  cJSON *rq = cJSON_AddArrayToObject(sc, "required"); cJSON_AddItemToArray(rq, cJSON_CreateString("first")); cJSON_AddItemToArray(rq, cJSON_CreateString("links"));
+  cJSON *b = gem_body(pr, sc); free(pr); char *body = cJSON_PrintUnformatted(b); cJSON_Delete(b); return body; }
+
+static int same_pair(const StoryLink *x, int a, int b) { return (x->a == a && x->b == b) || (x->a == b && x->b == a); }
+static int take_rel(const cJSON *o, int n, StoryLink *out, int max, int *fs, int *fe) {
+  const cJSON *ls = cJSON_GetObjectItemCaseSensitive(o, "links"), *fl = cJSON_GetObjectItemCaseSensitive(o, "first"), *x; if (!cJSON_IsArray(ls)) return -1;
+  for (int i = 0; i < n; i++) { if (fs) fs[i] = 0; if (fe) fe[i] = 0; }
+  cJSON_ArrayForEach(x, fl) { int i = (int)jnum(x, "i"), s = (int)jnum(x, "season"), e = (int)jnum(x, "episode"); if (i < 0 || i >= n || s < 0 || s > 99 || e < 0 || e > 999) continue; if (fs) fs[i] = s; if (fe) fe[i] = s ? e : 0; }
+  int nl = 0; cJSON_ArrayForEach(x, ls) { if (nl >= max) break;
+    const cJSON *av = cJSON_GetObjectItemCaseSensitive(x, "a"), *bv = cJSON_GetObjectItemCaseSensitive(x, "b"); if (!cJSON_IsNumber(av) || !cJSON_IsNumber(bv)) continue;
+    int a = (int)av->valuedouble, b = (int)bv->valuedouble, kind = 0; if (a < 0 || b < 0 || a >= n || b >= n || a == b) continue;
+    for (int k = 1; k <= 4; k++) if (!strcmp(jstr(x, "kind"), KINDS[k])) kind = k; if (!kind) continue;
+    int dup = 0; for (int j = 0; j < nl && !dup; j++) dup = same_pair(&out[j], a, b); if (dup) continue;
+    StoryLink *l = &out[nl++]; memset(l, 0, sizeof *l); l->a = a; l->b = b; l->kind = kind;
+    int s = (int)jnum(x, "season"), e = (int)jnum(x, "episode"); l->season = s > 0 && s < 100 ? s : 0; l->episode = l->season && e > 0 && e < 1000 ? e : 0;
+    const cJSON *ev = cJSON_GetObjectItemCaseSensitive(x, "early"); l->early = cJSON_IsTrue(ev); l->doc = (int)jnum(x, "doc");
+    put_ar(l->label, sizeof l->label, jstr(x, "label")); }
+  return nl; }
+int storyfmt_rel_answer(const char *body, size_t len, int n, StoryLink *out, int max, int *fs, int *fe) {
+  if (!body || !len || n <= 0 || !out) return -1; cJSON *j = cJSON_ParseWithLength(body, len); if (!j) return -1;
+  const cJSON *cd = cJSON_GetArrayItem(cJSON_GetObjectItem(j, "candidates"), 0), *ps = cJSON_GetObjectItem(cJSON_GetObjectItem(cd, "content"), "parts");
+  size_t tl = 0; for (int i = 0; i < cJSON_GetArraySize(ps); i++) { const char *s = cJSON_GetStringValue(cJSON_GetObjectItem(cJSON_GetArrayItem(ps, i), "text")); if (s) tl += strlen(s); }
+  char *txt = malloc(tl + 1); if (!txt) { cJSON_Delete(j); return -1; } txt[0] = 0;
+  for (int i = 0; i < cJSON_GetArraySize(ps); i++) { const char *s = cJSON_GetStringValue(cJSON_GetObjectItem(cJSON_GetArrayItem(ps, i), "text")); if (s) strcat(txt, s); }
+  cJSON_Delete(j); char *a = txt; while (*a && *a != '{') a++; char *e = a + strlen(a); while (e > a && e[-1] != '}') e--;
+  cJSON *o = e > a ? cJSON_ParseWithLength(a, (size_t)(e - a)) : NULL; free(txt);
+  int r = o ? take_rel(o, n, out, max, fs, fe) : -1; cJSON_Delete(o); return r; }
+char *storyfmt_rel_keep(const StoryLink *l, int nl, const int *fs, const int *fe, int n) {
+  cJSON *o = cJSON_CreateObject(); cJSON_AddNumberToObject(o, "n", n); cJSON *f = cJSON_AddArrayToObject(o, "first"), *ls = cJSON_AddArrayToObject(o, "links");
+  for (int i = 0; i < n; i++) { cJSON *x = cJSON_CreateObject(); cJSON_AddNumberToObject(x, "i", i); cJSON_AddNumberToObject(x, "season", fs ? fs[i] : 0); cJSON_AddNumberToObject(x, "episode", fe ? fe[i] : 0); cJSON_AddItemToArray(f, x); }
+  for (int k = 0; k < nl; k++) { cJSON *x = cJSON_CreateObject(); cJSON_AddNumberToObject(x, "a", l[k].a); cJSON_AddNumberToObject(x, "b", l[k].b); cJSON_AddStringToObject(x, "kind", KINDS[l[k].kind >= 1 && l[k].kind <= 4 ? l[k].kind : 1]);
+    cJSON_AddStringToObject(x, "label", l[k].label); cJSON_AddNumberToObject(x, "season", l[k].season); cJSON_AddNumberToObject(x, "episode", l[k].episode); cJSON_AddBoolToObject(x, "early", l[k].early); cJSON_AddNumberToObject(x, "doc", l[k].doc); cJSON_AddItemToArray(ls, x); }
+  char *s = cJSON_PrintUnformatted(o); cJSON_Delete(o); return s; }
+int storyfmt_rel_restore(const char *kept, size_t len, int n, StoryLink *out, int max, int *fs, int *fe) {
+  if (!kept || !len) return -1; cJSON *o = cJSON_ParseWithLength(kept, len); if (!o) return -1;
+  int r = (int)jnum(o, "n") == n ? take_rel(o, n, out, max, fs, fe) : -1; cJSON_Delete(o); return r; }
+
+/* ---- Wikidata's family links ---- */
+int storyfmt_wd_query(int tmdbId, int series, char *out, size_t cap) {
+  if (tmdbId <= 0 || !out) return 0;
+  const char *ROLE = "{ ?w p:P161 ?s%d . ?s%d ps:P161 ?a%d ; pq:P453 ?%s . } UNION { ?%s wdt:P1441 ?w . ?%s wdt:P175 ?a%d . } UNION { ?w wdt:P674 ?%s . ?%s wdt:P175 ?a%d . }";
+  char r1[400], r2[400]; snprintf(r1, sizeof r1, ROLE, 1, 1, 1, "c", "c", "c", 1, "c", "c", 1); snprintf(r2, sizeof r2, ROLE, 2, 2, 2, "o", "o", "o", 2, "o", "o", 2);
+  int n = snprintf(out, cap, "SELECT DISTINCT ?ct ?p ?ot WHERE { ?w wdt:%s \"%d\" . %s ?a1 wdt:P4985 ?ct . ?c ?p ?o . VALUES ?p { wdt:P22 wdt:P25 wdt:P3373 wdt:P26 wdt:P40 wdt:P1038 } %s ?a2 wdt:P4985 ?ot . } LIMIT 400",
+    series ? "P4983" : "P4947", tmdbId, r1, r2);
+  return n > 0 && (size_t)n < cap; }
+int storyfmt_wd_links(const char *json, size_t len, const StoryChar *c, int n, StoryLink *out, int max) {
+  if (!json || !c || !out || max <= 0) return 0; cJSON *j = cJSON_ParseWithLength(json, len); if (!j) return 0;
+  const cJSON *bs = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(j, "results"), "bindings"), *x; int nl = 0;
+  static const struct { const char *p, *label; } PR[] = { { "P22", "أبوّة" }, { "P25", "أمومة" }, { "P3373", "أخوّة" }, { "P26", "زواج" }, { "P40", "بنوّة" }, { "P1038", "قرابة" } };
+  cJSON_ArrayForEach(x, bs) { if (nl >= max) break;
+    int ct = atoi(jstr(cJSON_GetObjectItemCaseSensitive(x, "ct"), "value")), ot = atoi(jstr(cJSON_GetObjectItemCaseSensitive(x, "ot"), "value")); const char *p = jstr(cJSON_GetObjectItemCaseSensitive(x, "p"), "value"); const char *pl = strrchr(p, '/'); pl = pl ? pl + 1 : p;
+    int a = -1, b = -1; for (int i = 0; i < n; i++) { if (c[i].tid == ct && a < 0) a = i; if (c[i].tid == ot && b < 0) b = i; } if (a < 0 || b < 0 || a == b || !ct || !ot) continue;
+    const char *lab = NULL; for (size_t k = 0; k < sizeof PR / sizeof *PR; k++) if (!strcmp(pl, PR[k].p)) lab = PR[k].label; if (!lab) continue;
+    int dup = 0; for (int k = 0; k < nl && !dup; k++) dup = same_pair(&out[k], a, b); if (dup) continue;
+    StoryLink *l = &out[nl++]; memset(l, 0, sizeof *l); l->a = a; l->b = b; l->kind = SL_FAMILY; l->doc = 1; snprintf(l->label, sizeof l->label, "%s", lab); }
+  cJSON_Delete(j); return nl; }
+int storyfmt_merge(StoryLink *g, int ng, const StoryLink *w, int nw, int max) {
+  for (int k = 0; k < nw; k++) { int hit = -1; for (int i = 0; i < ng && hit < 0; i++) if (same_pair(&g[i], w[k].a, w[k].b)) hit = i;
+    if (hit >= 0) { if (g[hit].kind == SL_FAMILY) g[hit].doc = 1; continue; } /* (Gemini names that pair: its time and words, documented when it is family) */
+    if (ng < max) { g[ng] = w[k]; g[ng].season = g[ng].episode = g[ng].early = 0; ng++; } } /* (no time known: only for one who finished the work) */
+  return ng; }
+int storyfmt_point_le(int s1, int e1, int s2, int e2) { return s1 < s2 || (s1 == s2 && e1 <= e2); }
+int storyfmt_char_shown(int series, int fs, int fe, int s, int e, int done) { if (done || !series || fs <= 0) return 1; return storyfmt_point_le(fs, fe > 0 ? fe : 1, s, e); }
+int storyfmt_link_shown(int series, const StoryLink *l, int aShown, int bShown, int s, int e, int done) {
+  if (!l || !aShown || !bShown) return 0; if (done) return 1;
+  if (!series) return l->early; return l->season > 0 && storyfmt_point_le(l->season, l->episode > 0 ? l->episode : 1, s, e); }

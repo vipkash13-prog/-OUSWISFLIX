@@ -17,6 +17,17 @@ StoryChar *storyw_char(int i);
 int  storyw_series(void);
 unsigned storyw_gen(void);   /* moves when something comes in */
 void storyw_tick(void);      /* per frame while the page is open: Gemini's turn and its retries */
+/* the bonds (the map's lines): Gemini's estimate, merged with Wikidata's documented family links; their state as storyw_ai's */
+int  storyw_rel(void);
+int  storyw_links(const StoryLink **out);
+/* where a character first appears (a series): TMDB's season (each season's own credits), Gemini's episode in it; 0 0 not known */
+void storyw_first(int i, int *season, int *episode);
+/* a series' seasons (their numbers and episodes): the count, -1 while asked */
+int  storyw_seasons(const int **num, const int **eps);
+/* the point the viewer reached (kept per title on the device): a series' season and episode, or done (the whole work
+   seen; a film: seen or not). At first: where the library says they stopped, else the first episode */
+void storyw_point(int *season, int *episode, int *done);
+void storyw_set_point(int season, int episode, int done);
 /* the actor's other works (the character's card): their count, -1 while asked */
 int  storyw_works(int tid, const StoryWork **out);
 #endif

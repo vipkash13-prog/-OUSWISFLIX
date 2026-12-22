@@ -33,4 +33,32 @@ void  storyfmt_layout(int n, float cx, float cy, float *x, float *y, float *d);
 int   storyfmt_nav(const float *x, const float *y, int n, int cur, int dx, int dy);
 /* an actor's other works from /person/{id}/combined_credits: with a poster, not the title itself (skipId), by votes */
 int   storyfmt_works(const char *json, size_t len, int skipId, int skipTv, StoryWork *out, int max);
+
+/* ---- relationships (the map's lines) and what is shown up to the point the viewer reached ---- */
+#define STORY_MAXL 48
+enum { SL_FRIEND = 1, SL_ENEMY, SL_FAMILY, SL_KEY };   /* green, red, blue, gold */
+typedef struct {
+  int a, b, kind;           /* the two characters (indexes) and what binds them */
+  int season, episode;      /* a series: where it is first shown or revealed (0: not known); a film: early 1 = known from its first part */
+  int early, doc;           /* doc: documented (Wikidata's family links); else Gemini's estimate */
+  char label[160];          /* a few words in Arabic ("" none) */
+} StoryLink;
+/* the second request: who is bound to whom, and where each character first appears (a series) */
+char *storyfmt_rel_request(const char *title, const char *year, int series, const StoryChar *c, int n);
+/* its answer: the links (at most max, each pair once, both ends among the n) and each character's first season and
+   episode as Gemini gives them (fs, fe: 0 not known); the links' count, -1 when it can't be read */
+int   storyfmt_rel_answer(const char *body, size_t len, int n, StoryLink *out, int max, int *fs, int *fe);
+char *storyfmt_rel_keep(const StoryLink *l, int nl, const int *fs, const int *fe, int n);
+int   storyfmt_rel_restore(const char *kept, size_t len, int n, StoryLink *out, int max, int *fs, int *fe);
+/* Wikidata: the family links between the work's characters (by the actors' TMDB ids): the query, and its answer as
+   links (doc 1, no time); the count */
+int   storyfmt_wd_query(int tmdbId, int series, char *out, size_t cap);
+int   storyfmt_wd_links(const char *json, size_t len, const StoryChar *c, int n, StoryLink *out, int max);
+/* the documented links merged with Gemini's: a family pair Gemini also names takes its time (and stays documented);
+   one it doesn't keeps no time (shown only to one who finished the work). The total */
+int   storyfmt_merge(StoryLink *g, int ng, const StoryLink *w, int nw, int max);
+/* what shows at the point reached (a series: season s, episode e; done: the whole work seen; a film: done or not) */
+int   storyfmt_point_le(int s1, int e1, int s2, int e2);     /* (s1, e1) at or before (s2, e2) */
+int   storyfmt_char_shown(int series, int fs, int fe, int s, int e, int done);
+int   storyfmt_link_shown(int series, const StoryLink *l, int aShown, int bShown, int s, int e, int done);
 #endif
