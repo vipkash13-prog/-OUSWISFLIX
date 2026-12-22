@@ -11,6 +11,7 @@
 #define M_PI 3.14159265358979323846
 #endif
 
+int storyfmt_quick_names(int waiting, double waited) { return waiting && waited >= STORY_QUICK_SECS; }
 int storyfmt_has_arabic(const char *s) { if (!s) return 0; for (const unsigned char *p = (const unsigned char *)s; *p; p++) if (*p >= 0xd8 && *p <= 0xdb) return 1; return 0; }
 static const char *jstr(const cJSON *o, const char *k) { const cJSON *v = o ? cJSON_GetObjectItemCaseSensitive(o, k) : NULL; return cJSON_IsString(v) && v->valuestring ? v->valuestring : ""; }
 static double jnum(const cJSON *o, const char *k) { const cJSON *v = o ? cJSON_GetObjectItemCaseSensitive(o, k) : NULL; return cJSON_IsNumber(v) ? v->valuedouble : 0; }

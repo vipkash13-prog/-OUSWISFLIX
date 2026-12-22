@@ -64,6 +64,7 @@ int main(void) {
   StoryWork w[STORY_MAXW]; int nw = storyfmt_works(WK, strlen(WK), 1399, 1, w, STORY_MAXW);
   CHECK(nw == 2 && w[0].id == 11 && w[0].tv && !strcmp(w[0].title, "مسلسل") && w[1].id == 10 && !strcmp(w[1].poster, "https://image.tmdb.org/t/p/w185/x.jpg"));
   CHECK(storyfmt_has_arabic("abc") == 0 && storyfmt_has_arabic("أ") == 1);
+  CHECK(storyfmt_quick_names(1, 14.9) == 0 && storyfmt_quick_names(1, STORY_QUICK_SECS) == 1 && storyfmt_quick_names(0, 99) == 0); /* (the app's own names after a while, only while Gemini's are asked) */
 
   /* relationships */
   char *rr = storyfmt_rel_request("Game of Thrones", "2011", 1, c, n); CHECK(rr && strstr(rr, "\"enum\"") && strstr(rr, "first appear")); free(rr);

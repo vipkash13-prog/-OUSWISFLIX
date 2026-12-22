@@ -12,6 +12,7 @@ enum { SWA_WAIT, SWA_DONE, SWA_FAILED };                     /* Gemini's names a
 void storyw_load(const char *type, const char *imdbId, const char *title, const char *year);
 int  storyw_state(void);
 int  storyw_ai(void);
+int  storyw_quick(void);     /* 1 when Gemini's names have been asked a while: the app's own machine translation shows until they come */
 int  storyw_count(void);
 StoryChar *storyw_char(int i);
 int  storyw_series(void);

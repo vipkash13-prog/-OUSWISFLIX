@@ -18,12 +18,15 @@
 #define AI_AGE (60L * 86400)    /* Gemini's names, introductions and bonds: they don't change */
 #define WORK_AGE (7 * 86400)
 #define WD_AGE (14 * 86400)
-/* the models of the free key, the one that knows films best first; each has its own free allowance */
-static const char *const MODELS[] = { "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.0-flash" };
+/* the models of the free key, the one that knows films best first; each has its own free allowance (gemini-2.0-flash
+   is gone: Google answers 404 for it now) */
+static const char *const MODELS[] = { "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest" };
+#define NAMES_WAIT 25000        /* one try for the names, in ms: the TV waits on them; the bonds may take longer */
+#define BONDS_WAIT 90000
 #define NMOD ((int)(sizeof MODELS / sizeof *MODELS))
 
 #define MAXS 40
-static struct { char imdb[24], title[200], year[16]; int series, state, ai, tmdb, n, model, tries, busy; StoryChar c[STORY_MAXC]; unsigned gen, tok; double nextAt;
+static struct { char imdb[24], title[200], year[16]; int series, state, ai, tmdb, n, model, tries, busy; StoryChar c[STORY_MAXC]; unsigned gen, tok; double nextAt, aiSince;
   int rel, nl, ng, nw, gfs[STORY_MAXC], gfe[STORY_MAXC], tfs[STORY_MAXC]; StoryLink l[STORY_MAXL], g[STORY_MAXL], w[STORY_MAXL]; /* rel: Gemini's bonds (SWA_*); g its links, w Wikidata's, l both */
   int nseas, seasNo[MAXS], seasEps[MAXS], seasState, seasNext, seasBusy, wdState, ptS, ptE, ptDone; } S; /* seasState: 0 asked, 1 known; wdState: 0 not asked, 1 asked, 2 in */
 static void *tok_ud(void) { return (void *)(uintptr_t)S.tok; }
@@ -31,6 +34,9 @@ static int stale(void *ud) { return (unsigned)(uintptr_t)ud != S.tok; }
 unsigned storyw_gen(void) { return S.gen; }
 int storyw_state(void) { return S.state; }
 int storyw_ai(void) { return S.ai; }
+int storyw_quick(void) {
+  int q = storyfmt_quick_names(S.state == SW_READY && S.ai == SWA_WAIT, app_now() - S.aiSince); static unsigned said;
+  if (q && said != S.tok) { said = S.tok; fprintf(stderr, "[storyw] quick names while Gemini's are asked\n"); } return q; }
 int storyw_rel(void) { return S.rel; }
 int storyw_count(void) { return S.state == SW_READY ? S.n : 0; }
 int storyw_series(void) { return S.series; }
@@ -62,7 +68,7 @@ void storyw_set_point(int s, int e, int done) {
 /* ---- the characters ---- */
 static void ai_from_store(void) {
   char k[64]; snprintf(k, sizeof k, "sw1a:%s", S.imdb); size_t len = 0; unsigned char *d = cache_read(k, AI_AGE, &len);
-  if (d && storyfmt_restore((const char *)d, len, S.c, S.n) >= 1) { S.ai = SWA_DONE; fprintf(stderr, "[storyw] names and introductions from the device\n"); } else S.ai = SWA_WAIT;
+  if (d && storyfmt_restore((const char *)d, len, S.c, S.n) >= 1) { S.ai = SWA_DONE; fprintf(stderr, "[storyw] names and introductions from the device\n"); } else { S.ai = SWA_WAIT; S.aiSince = app_now(); }
   free(d); snprintf(k, sizeof k, "sw1r:%s", S.imdb); len = 0; d = cache_read(k, AI_AGE, &len);
   int r = d ? storyfmt_rel_restore((const char *)d, len, S.n, S.g, STORY_MAXL, S.gfs, S.gfe) : -1; free(d);
   if (r >= 0) { S.ng = r; S.rel = SWA_DONE; relink(); fprintf(stderr, "[storyw] %d bonds from the device\n", r); } else S.rel = SWA_WAIT; }
@@ -160,7 +166,7 @@ void storyw_tick(void) {
     if (gc) { cJSON_AddNumberToObject(cJSON_AddObjectToObject(gc, "thinkingConfig"), "thinkingBudget", names ? 0 : 1024); char *b2 = cJSON_PrintUnformatted(j); if (b2) { free(body); body = b2; } } cJSON_Delete(j); }
   char url[300]; snprintf(url, sizeof url, "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", m);
   char hd[220]; snprintf(hd, sizeof hd, "x-goog-api-key: %s", key);
-  S.busy = 1; fprintf(stderr, "[storyw] asking %s for %s\n", m, names ? "the names" : "the bonds"); net_post_hdr_t(url, body, "application/json", hd, 90000, on_ai, tok_ud()); free(body); }
+  S.busy = 1; fprintf(stderr, "[storyw] asking %s for %s\n", m, names ? "the names" : "the bonds"); net_post_hdr_t(url, body, "application/json", hd, names ? NAMES_WAIT : BONDS_WAIT, on_ai, tok_ud()); free(body); }
 
 /* ---- an actor's other works ---- */
 #define NW 4

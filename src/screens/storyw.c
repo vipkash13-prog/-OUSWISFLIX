@@ -26,12 +26,12 @@ static struct { int open, sel, card, cardFor, zone, cz, wsel, wn, wAsk, wfit; Tw
 
 static const uint32_t KCOL[5] = { 0, RGB(76, 199, 112), RGB(234, 67, 61), RGB(74, 144, 245), RGB(250, 196, 40) }; /* friend green, enemy red, family blue, key gold */
 static int ar(void) { return !strcmp(i18n_lang(), "ar"); }
-/* a character's name or actor's in the app's language: in Arabic, Gemini's; when Gemini can't be had now, the app's
-   own machine translation; never the English while it isn't there */
+/* a character's name or actor's in the app's language: in Arabic, Gemini's; when Gemini can't be had now or is slow to
+   answer, the app's own machine translation; never the English while it isn't there */
 static const char *nm(const StoryChar *c, int actor) {
   if (!ar()) return actor ? c->actor : c->ch;
   const char *a = actor ? c->arActor : c->arName; if (*a) return a;
-  if (storyw_ai() == SWA_FAILED) { const char *t = mtrans_ar(actor ? c->actor : c->ch); if (storyfmt_has_arabic(t)) return t; }
+  if (storyw_ai() == SWA_FAILED || storyw_quick()) { const char *t = mtrans_ar(actor ? c->actor : c->ch); if (storyfmt_has_arabic(t)) return t; }
   return ""; }
 static const char *work_title(const StoryWork *w) { if (!ar() || storyfmt_has_arabic(w->title)) return w->title; const char *t = mtrans_ar(w->title); return storyfmt_has_arabic(t) ? t : ""; }
 static void point(int *s, int *e, int *done) { storyw_point(s, e, done); }
