@@ -131,8 +131,6 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: التشغيل والريموت على المحاكي (عربي وإنجليزي)
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          TORRENT_PIN: ${{ secrets.TORRENT_PIN }} # (the torrent lock's test types it on the pad; never printed)
         with:
           api-level: 31
           target: google_apis

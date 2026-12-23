@@ -83,6 +83,9 @@ tsalt = hashlib.sha256(b'ouswisflix-torrent-pin-v1').digest()[:16]; titer = 1200
 if tp and not (len(tp) == 6 and tp.isdigit()): print('== warning: TORRENT_PIN is not 6 digits: no torrent lock in this build'); tp = ''
 th = hashlib.pbkdf2_hmac('sha256', tp.encode(), tsalt, titer) if tp else bytes(32)
 body += '#define SB_TPIN_ON %d\n#define SB_TPIN_ITER %du\nstatic const unsigned char SB_TPIN_SALT[16] = { %s }, SB_TPIN_HASH[32] = { %s };\n' % (1 if tp else 0, titer, ','.join(str(x) for x in tsalt), ','.join(str(x) for x in th))
+# the emulator test's own code (not the owner's: tools/ouswisflix/emu-test.sh types it), taken only when a test asks
+# for it (SB_TPIN_TEST, a test setting: only the debug APK reads test settings, never the release one people install)
+body += 'static const unsigned char SB_TPIN_TEST_HASH[32] = { %s };\n' % ','.join(str(x) for x in hashlib.pbkdf2_hmac('sha256', b'583027', tsalt, titer))
 print('== torrent lock: %s' % ('on (only its hash built in)' if tp else 'off (no TORRENT_PIN)'))
 body += '#define SB_RELEASE %d\n' % (1 if os.environ.get('SB_RELEASE') else 0) # (tools/release.sh: a build for people; development switches off)
 if not os.path.isfile(out) or open(out).read() != body: open(out, 'w').write(body)
