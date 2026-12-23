@@ -23,6 +23,27 @@ static Ln *L; static int nL, on, state, why, busy, doneN, batchMax = 30, failStr
 static unsigned tok, gen; static double nextAt, modRest[8]; static unsigned char modGone[8];
 static char path[700];
 static int bIdx[64], bN;
+/* OUSWISFLIX: a film's own track (lines that keep coming as the file is read): what is already in Arabic is kept by
+   line, per track, on the device, so the list can grow and be begun again without asking twice */
+typedef struct { char *src, *ar; } Memo;
+static Memo *M; static int nM, capM; static char memoKey[260], memoPath[700];
+static unsigned long long h64(const char *s) { unsigned long long h = 1469598103934665603ULL; for (; s && *s; s++) { h ^= (unsigned char)*s; h *= 1099511628211ULL; } return h; }
+static const char *memo_get(const char *src) { for (int i = 0; i < nM; i++) if (!strcmp(M[i].src, src)) return M[i].ar; return NULL; }
+static void memo_add(const char *src, const char *ar, int save) {
+  if (!memoKey[0] || !src || !*src || !ar || !*ar || memo_get(src)) return;
+  if (nM == capM) { int nc = capM ? capM * 2 : 256; Memo *nm = realloc(M, sizeof *M * (size_t)nc); if (!nm) return; M = nm; capM = nc; }
+  M[nM].src = strdup(src); M[nM].ar = strdup(ar); if (!M[nM].src || !M[nM].ar) { free(M[nM].src); free(M[nM].ar); return; } nM++;
+  if (!save) return; FILE *f = fopen(memoPath, "ab"); if (!f) return; /* a line each: source, a tab, Arabic (their line breaks as \n) */
+  for (int k = 0; k < 2; k++) { for (const char *p = k ? ar : src; *p; p++) { if (*p == '\n') fputs("\\n", f); else if (*p == '\\') fputs("\\\\", f); else if (*p == '\t') fputc(' ', f); else fputc(*p, f); } fputc(k ? '\n' : '\t', f); }
+  fclose(f); }
+static void unesc(char *s) { char *w = s; for (char *r = s; *r; r++) { if (*r == '\\' && r[1] == 'n') { *w++ = '\n'; r++; } else if (*r == '\\' && r[1] == '\\') { *w++ = '\\'; r++; } else *w++ = *r; } *w = 0; }
+static void memo_open(const char *key) {
+  if (key && !strcmp(key, memoKey)) return; for (int i = 0; i < nM; i++) { free(M[i].src); free(M[i].ar); } nM = 0; memoKey[0] = 0; if (!key || !*key) return;
+  snprintf(memoKey, sizeof memoKey, "%s", key); snprintf(memoPath, sizeof memoPath, "%s/cache/st/m_%016llx.txt", store_data_dir(), h64(key));
+  FILE *f = fopen(memoPath, "rb"); if (!f) return; char line[8192];
+  while (fgets(line, sizeof line, f)) { size_t L = strlen(line); if (L && line[L - 1] == '\n') line[--L] = 0; char *tab = strchr(line, '\t'); if (!tab) continue; *tab = 0; unesc(line); unesc(tab + 1); memo_add(line, tab + 1, 0); }
+  fclose(f); }
+int subtr_busy(void) { return on && busy; }
 static const char *const MODELS[] = { "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-flash-latest", "gemini-2.5-flash" };
 #define NMOD ((int)(sizeof MODELS / sizeof *MODELS))
 #define GAP 4.5
@@ -50,7 +71,10 @@ void subtr_end(void) {
   for (int i = 0; i < nL; i++) { free(L[i].src); free(L[i].ar); } free(L); L = NULL; nL = 0;
   on = 0; state = 0; why = 0; busy = 0; doneN = 0; bN = 0; failStreak = 0; firstSaid = 0; batchMax = 30; tok++; gen++; }
 
-void subtr_begin(const Cue *cues, int n) {
+static void begin(const Cue *cues, int n, const char *key);
+void subtr_begin(const Cue *cues, int n) { begin(cues, n, NULL); }
+void subtr_begin_keyed(const Cue *cues, int n, const char *key) { begin(cues, n, key); }
+static void begin(const Cue *cues, int n, const char *key) {
   subtr_end(); if (!cues || n <= 0) return;
   L = calloc((size_t)n, sizeof *L); if (!L) return; nL = n;
   unsigned long long h = 1469598103934665603ULL; int worth = 0;
@@ -60,8 +84,10 @@ void subtr_begin(const Cue *cues, int n) {
   on = 1; state = 1; why = 0; gen++;
   char dir[600]; snprintf(dir, sizeof dir, "%s/cache", store_data_dir()); mkdir(dir, 0700); snprintf(dir, sizeof dir, "%s/cache/st", store_data_dir()); mkdir(dir, 0700); prune(dir);
   snprintf(path, sizeof path, "%s/%016llx_%d.txt", dir, h, n);
+  memo_open(key); /* (a film's own track: its lines in Arabic so far, by line) */
   FILE *f = fopen(path, "rb"); int kept = 0;
   if (f) { fseek(f, 0, SEEK_END); long sz = ftell(f); fseek(f, 0, SEEK_SET); if (sz > 0 && sz < 4000000) { char *b = malloc((size_t)sz); if (b) { size_t r = fread(b, 1, (size_t)sz, f); kept = subtrfmt_parse(b, r, put, NULL); free(b); } } fclose(f); }
+  if (key) for (int i = 0; i < n; i++) if (!L[i].st) { const char *a = memo_get(L[i].src); if (a) { L[i].ar = strdup(a); if (L[i].ar) { L[i].st = 2; doneN++; kept++; } } }
   char k[128]; if (!mtrans_key_get(k, sizeof k)) { fprintf(stderr, "[subtr] on: %d lines, %d to translate, %d kept on the device\n", n, worth, kept); if (doneN < worth) stop(1, "no Gemini key"); return; }
   fprintf(stderr, "[subtr] on: %d lines, %d to translate, %d kept on the device\n", n, worth, kept);
   if (doneN >= worth) { state = 2; fprintf(stderr, "[subtr] every line in Arabic (from the device)\n"); } }
@@ -77,7 +103,7 @@ static void on_answer(int st, const unsigned char *body, size_t len, void *ud) {
     const char *src[64]; char *out[64]; for (int i = 0; i < bN; i++) src[i] = L[bIdx[i]].src;
     if (subtrfmt_answer((const char *)body, len, src, bN, out) == bN) {
       FILE *f = fopen(path, "ab");
-      for (int i = 0; i < bN; i++) { Ln *l = &L[bIdx[i]]; free(l->ar); l->ar = out[i]; l->st = 2; doneN++; if (f) { char *w = subtrfmt_line(bIdx[i], out[i]); if (w) { fputs(w, f); free(w); } } }
+      for (int i = 0; i < bN; i++) { Ln *l = &L[bIdx[i]]; free(l->ar); l->ar = out[i]; l->st = 2; doneN++; memo_add(l->src, l->ar, 1); if (f) { char *w = subtrfmt_line(bIdx[i], out[i]); if (w) { fputs(w, f); free(w); } } }
       if (f) fclose(f);
       gen++; failStreak = 0; if (!firstSaid) { firstSaid = 1; fprintf(stderr, "[subtr] first lines in Arabic (%s): \"%.60s\"\n", MODELS[cm], L[bIdx[0]].ar); }
       fprintf(stderr, "[subtr] %d of %d lines in Arabic\n", doneN, nL); bN = 0; return; }

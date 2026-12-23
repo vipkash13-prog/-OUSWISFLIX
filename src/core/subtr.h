@@ -7,6 +7,8 @@
    The main thread only. */
 #include "core/subs.h"
 void subtr_begin(const Cue *cues, int n);     /* the subtitle to translate (its texts copied: the times may move with a sync) */
+void subtr_begin_keyed(const Cue *cues, int n, const char *key); /* a film's own track, its lines still coming: key names the track (its lines kept in Arabic by line) */
+int  subtr_busy(void);                        /* a batch on its way (begun again now, its answer would be lost) */
 void subtr_end(void);
 int  subtr_on(void);
 void subtr_tick(double t);                    /* every frame while it is on: t the film's time (the next batch, when one is due) */

@@ -84,3 +84,37 @@ for lang in ("ar","en",None):
 ' "$1" "$2" "$3"
 }
 posters "You Can See Everything"
+# OUSWISFLIX: the built-in subtitle sources (SubDL, Subsource): whether the key answers, and the answer's shape (field
+# names and counts only; the keys never printed)
+shape() { python3 -c '
+import json,sys
+try: d=json.load(open(sys.argv[1]))
+except Exception as e: print("   not JSON"); sys.exit()
+def keys(o): return ",".join(sorted(o.keys())) if isinstance(o,dict) else type(o).__name__
+print("   top:", keys(d))
+for k in ("subtitles","data","results"):
+  v=d.get(k) if isinstance(d,dict) else None
+  if isinstance(v,list): print("   %s: %d, first: %s" % (k,len(v),keys(v[0]) if v else "-"));
+  if isinstance(v,list) and v and isinstance(v[0],dict):
+    f=v[0]; print("   sample:", {x:(f[x] if not isinstance(f[x],(dict,list)) else type(f[x]).__name__) for x in list(f)[:14] if x not in ("api_key",)})
+' "$1"; }
+if [ -n "${SUBDL_API_KEY:-}" ]; then
+  echo "مفتاح SubDL: موجود (طوله ${#SUBDL_API_KEY} حرف، لا يُطبع)"
+  st=$(curl -s -m 25 -o /tmp/sd.json -w '%{http_code}' "https://api.subdl.com/api/v1/subtitles?api_key=$SUBDL_API_KEY&imdb_id=tt0133093&type=movie&languages=AR,EN&subs_per_page=5"); echo "SubDL (فيلم): HTTP $st"; shape /tmp/sd.json
+  st=$(curl -s -m 25 -o /tmp/sd2.json -w '%{http_code}' "https://api.subdl.com/api/v1/subtitles?api_key=$SUBDL_API_KEY&imdb_id=tt0903747&type=tv&season_number=1&episode_number=2&languages=AR&subs_per_page=5"); echo "SubDL (حلقة): HTTP $st"; shape /tmp/sd2.json
+  u=$(python3 -c 'import json;d=json.load(open("/tmp/sd.json"));print(d["subtitles"][0]["url"])' 2>/dev/null); [ -n "$u" ] && { st=$(curl -s -m 25 -o /tmp/sd.zip -w '%{http_code}' "https://dl.subdl.com$u"); echo "SubDL تنزيل: HTTP $st, $(head -c 2 /tmp/sd.zip | od -An -c | tr -d ' ')"; }
+  rm -f /tmp/sd.json /tmp/sd2.json /tmp/sd.zip
+else echo "مفتاح SubDL: غير موجود"; fi
+if [ -n "${SUBSOURCE_API_KEY:-}" ]; then
+  echo "مفتاح Subsource: موجود (طوله ${#SUBSOURCE_API_KEY} حرف، لا يُطبع)"
+  H="X-API-Key: $SUBSOURCE_API_KEY"
+  st=$(curl -s -m 25 -o /tmp/ss.json -w '%{http_code}' -H "$H" "https://api.subsource.net/api/v1/movies/search?searchType=imdb&imdb=tt0133093"); echo "Subsource بحث (فيلم): HTTP $st"; shape /tmp/ss.json
+  mid=$(python3 -c 'import json;d=json.load(open("/tmp/ss.json"));print(d["data"][0]["movieId"])' 2>/dev/null)
+  if [ -n "$mid" ]; then st=$(curl -s -m 25 -o /tmp/ss2.json -w '%{http_code}' -H "$H" "https://api.subsource.net/api/v1/subtitles?movieId=$mid&language=arabic&limit=5"); echo "Subsource ترجمات: HTTP $st"; shape /tmp/ss2.json
+    sid=$(python3 -c 'import json;d=json.load(open("/tmp/ss2.json"));print(d["data"][0]["subtitleId"])' 2>/dev/null); [ -n "$sid" ] && { st=$(curl -s -m 25 -o /tmp/ss.zip -w '%{http_code}' -H "$H" "https://api.subsource.net/api/v1/subtitles/$sid/download"); echo "Subsource تنزيل: HTTP $st, $(head -c 2 /tmp/ss.zip | od -An -c | tr -d ' ')"; }; fi
+  st=$(curl -s -m 25 -o /tmp/ss3.json -w '%{http_code}' -H "$H" "https://api.subsource.net/api/v1/movies/search?searchType=imdb&imdb=tt0903747&season=1"); echo "Subsource بحث (مسلسل، موسم ١): HTTP $st"; shape /tmp/ss3.json
+  mid=$(python3 -c 'import json;d=json.load(open("/tmp/ss3.json"));print(d["data"][0]["movieId"])' 2>/dev/null)
+  [ -n "$mid" ] && { st=$(curl -s -m 25 -o /tmp/ss4.json -w '%{http_code}' -H "$H" "https://api.subsource.net/api/v1/subtitles?movieId=$mid&language=arabic&limit=5"); echo "Subsource ترجمات مسلسل: HTTP $st"; shape /tmp/ss4.json; }
+  rm -f /tmp/ss.json /tmp/ss2.json /tmp/ss3.json /tmp/ss4.json /tmp/ss.zip
+else echo "مفتاح Subsource: غير موجود"; fi
+true

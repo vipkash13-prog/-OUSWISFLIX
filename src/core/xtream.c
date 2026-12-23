@@ -687,7 +687,38 @@ static void series_streams(Job *j, int sid, int season, int ep) {
   cJSON_ArrayForEach(sn, eps) { const cJSON *e; cJSON_ArrayForEach(e, sn) { int s = (int)jnum(e, "season"); if (s <= 0) s = atoi(sn->string ? sn->string : "0"); if (s != season || (int)jnum(e, "episode_num") != ep) continue;
       int eid = (int)jnum(e, "id"); char url[1400]; media_url("series", eid, jstr(e, "container_extension", b, sizeof b), url, sizeof url); cJSON_AddItemToArray(a, stream_obj(url, T("Live TV"))); goto done; } }
   done: job_answer(j, 200, o); }
-static void answer_stream(Job *j, const char *id) {
+/* ---- OUSWISFLIX: a film's or series' IMDb number (the subtitle sources find titles by it): the TMDB number the
+   server gives in its info, then TMDB's own page for it (the drawing thread; a few dozen kept) ---- */
+#define NIM 64
+static struct { char key[24], tt[16]; int st, tmdb; double at; } IM[NIM]; static int imNext; /* st: 1 asking, 2 found, 3 none */
+static int im_find(const char *key) { for (int i = 0; i < NIM; i++) if (IM[i].st && !strcmp(IM[i].key, key)) return i; return -1; }
+static void im_none(int i, const char *why) { IM[i].st = 3; fprintf(stderr, "[xtream] no IMDb number for a %s (%s): the subtitles by its own number\n", IM[i].key[2] == 's' ? "series" : "film", why); }
+static void on_im_tmdb(int st, const unsigned char *b, size_t len, void *ud) {
+  (void)len; int i = (int)(intptr_t)ud; if (i < 0 || i >= NIM || IM[i].st != 1) return; cJSON *t = st == 200 ? net_json(b) : NULL;
+  const char *tt = js_str(t, "imdb_id", ""); if (!*tt) tt = js_str(js_obj(t, "external_ids"), "imdb_id", "");
+  if (!strncmp(tt, "tt", 2) && strlen(tt) < sizeof IM[i].tt) { snprintf(IM[i].tt, sizeof IM[i].tt, "%s", tt); IM[i].st = 2; fprintf(stderr, "[xtream] a %s's IMDb number, from its TMDB number (%.1f s)\n", IM[i].key[2] == 's' ? "series" : "film", now_s() - IM[i].at); }
+  else im_none(i, st == 200 ? "TMDB has none" : "TMDB didn't answer"); if (t) net_json_free(t); }
+static void on_im_info(int st, const unsigned char *b, size_t len, void *ud) {
+  (void)len; int i = (int)(intptr_t)ud; if (i < 0 || i >= NIM || IM[i].st != 1) return; cJSON *r = st == 200 ? net_json(b) : NULL; char bb[64];
+  const cJSON *in = js_obj(r, "info"); int series = IM[i].key[2] == 's';
+  char tm[32]; snprintf(tm, sizeof tm, "%s", jstr(in, series ? "tmdb" : "tmdb_id", bb, sizeof bb)); if (!*tm) snprintf(tm, sizeof tm, "%s", jstr(in, series ? "tmdb_id" : "tmdb", bb, sizeof bb));
+  const char *own = jstr(in, "imdb_id", bb, sizeof bb); /* (a server that gives it itself) */
+  if (!strncmp(own, "tt", 2) && strlen(own) < sizeof IM[i].tt) { snprintf(IM[i].tt, sizeof IM[i].tt, "%s", own); IM[i].st = 2; }
+  else if (atoi(tm) <= 0) im_none(i, "the server gives no TMDB number");
+  else if (!tmdb_has_key()) im_none(i, "no TMDB key");
+  else { char p[64]; snprintf(p, sizeof p, series ? "/tv/%d/external_ids" : "/movie/%d", atoi(tm)); IM[i].tmdb = atoi(tm); if (!tmdb_request(p, on_im_tmdb, (void *)(intptr_t)i)) im_none(i, "TMDB not asked"); }
+  if (r) net_json_free(r); }
+int xt_sub_id(const char *type, const char *vid, char *outType, size_t tcap, char *outVid, size_t vcap) {
+  if (!vid || (strncmp(vid, "xtv:", 4) && strncmp(vid, "xts:", 4))) return -1; int series = vid[2] == 's', id = atoi(vid + 4), se = 0, ep = 0;
+  if (series) { const char *c = strchr(vid + 4, ':'); if (c) sscanf(c + 1, "%d:%d", &se, &ep); }
+  char key[24]; snprintf(key, sizeof key, "%s:%d", series ? "xts" : "xtv", id); int i = im_find(key);
+  if (i >= 0 && IM[i].st == 2) { snprintf(outType, tcap, "%s", series ? "series" : "movie"); if (series && ep > 0) snprintf(outVid, vcap, "%s:%d:%d", IM[i].tt, se, ep); else snprintf(outVid, vcap, "%s", IM[i].tt); (void)type; return 1; }
+  if (i >= 0) return IM[i].st == 1 ? 0 : -1;
+  if (active < 0 || id <= 0) return -1; i = imNext; imNext = (imNext + 1) % NIM; memset(&IM[i], 0, sizeof IM[i]); snprintf(IM[i].key, sizeof IM[i].key, "%s", key); IM[i].st = 1; IM[i].at = now_s();
+  char more[48], url[1200]; snprintf(more, sizeof more, series ? "&series_id=%d" : "&vod_id=%d", id);
+  if (!api_url(&acc[active], series ? "get_series_info" : "get_vod_info", more, url, sizeof url) || !net_get_timeout(url, 15000, on_im_info, (void *)(intptr_t)i)) { im_none(i, "the server not asked"); return -1; }
+  return 0; }
+static void answer_stream(Job *j, const char *id) { { char t1[16], t2[64]; xt_sub_id(NULL, id, t1, sizeof t1, t2, sizeof t2); } /* (its IMDb number on its way before it plays: the subtitles ask by it) */
   cJSON *o = cJSON_CreateObject(), *a = cJSON_AddArrayToObject(o, "streams"); char url[1400];
   if (!strncmp(id, "xtl:", 4)) { int sid = atoi(id + 4); media_url("live", sid, "ts", url, sizeof url); cJSON_AddItemToArray(a, stream_obj(url, T("Live TV"))); media_url("live", sid, "m3u8", url, sizeof url); cJSON_AddItemToArray(a, stream_obj(url, "HLS")); job_answer(j, 200, o); return; }
   if (!strncmp(id, "xtv:", 4)) { int vid = atoi(id + 4); char e[8]; cJSON_Delete(o); if (ext_get(vid, e, sizeof e)) movie_stream(j, vid, e); else ask_info(j, vid, 0, NULL, 1); return; } /* (its file's extension: from its list, else from its page on the server) */

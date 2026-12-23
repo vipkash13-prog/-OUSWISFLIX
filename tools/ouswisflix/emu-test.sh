@@ -496,6 +496,35 @@ mwalk() { # tag
   if grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT/$t-mt-logcat.txt" | grep -v "SB_JAVA" | head -5; then echo "error: $t: a crash with machine Arabic"; fail=1; fi
 }
 
+# Arabic subtitles from the built-in sources (OpenSubtitles, SubDL, Subsource: the keys from the build's secrets): a film,
+# a series' episode and a Live TV film (its IMDb number from the TMDB number the stand-in server gives), each with
+# Arabic subtitles found and on, machine Arabic never on beside them; then a film with English subtitles inside the file
+# only: machine Arabic from those (Gemini's lines when its allowance lets: said, not failed)
+tplay() { # tag shot type id vid url
+  local t="$1" sh="$2"; adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_SUBS_LANG=ara;SB_PLAY=$6;SB_PLAY_TITLE=Sample;SB_PLAY_TYPE=$3;SB_PLAY_ID=$4;SB_PLAY_VID=$5'" >/dev/null
+  sleep 45; shot "$t-$sh"; adb logcat -d > "$OUT/$t-$sh-logcat.txt" 2>/dev/null
+  grep -E "\[subs\] (SubDL|Subsource|the built-in lists|chose external|machine Arabic|first line)|\[xtream\] (a film|a series|no IMDb)|\[subtr\] (on|first)" "$OUT/$t-$sh-logcat.txt" | head -12 | cut -c1-200; }
+twalk() { # tag
+  local t="$1" bbb="https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4" L
+  for c in "film:movie:tt0133093:tt0133093:150-subs-film" "series:series:tt0903747:tt0903747%3A1%3A2:151-subs-series" "xtream:movie:xtv%3A5000:xtv%3A5000:152-subs-xtream"; do
+    IFS=: read -r what ty id vid sh <<< "$c"; id="${id//%3A/:}"; vid="${vid//%3A/:}"
+    tplay "$t" "$sh" "$ty" "$id" "$vid" "$bbb"; L="$OUT/$t-$sh-logcat.txt"
+    if grep -qE "\[subs\] the built-in lists: [0-9]+ subtitles, [1-9][0-9]* Arabic" "$L"; then echo "$t: $what: Arabic subtitles found: $(grep -o 'the built-in lists:.*' "$L" | head -1)"; else echo "error: $t: $what: no Arabic subtitle from the built-in sources"; fail=1; fi
+    for src in SubDL Subsource; do grep -qE "\[subs\] $src: [1-9][0-9]* Arabic" "$L" && echo "$t: $what: $src gave Arabic" || echo "warning: $t: $what: $src gave no Arabic ($(grep -o "\[subs\] $src: .*" "$L" | head -1))"; done
+    if ! grep -qE "\[subs\] (SubDL|Subsource): [1-9][0-9]* Arabic" "$L"; then echo "error: $t: $what: neither SubDL nor Subsource gave an Arabic subtitle"; fail=1; fi
+    grep -qE "\[subs\] chose external .* \(ara," "$L" && echo "$t: $what: an Arabic subtitle on: $(grep -oE 'chose external .* \(ara, [^)]*\)' "$L" | head -1 | sed 's/.* (ara, /from /; s/)$//')" || { echo "error: $t: $what: no Arabic subtitle came on the film"; fail=1; }
+    if grep -q "\[subs\] machine Arabic on" "$L"; then echo "error: $t: $what: machine Arabic came on with Arabic subtitles there"; fail=1; fi
+    [ "$what" = xtream ] && { grep -q "\[xtream\] a film's IMDb number, from its TMDB number" "$L" && echo "$t: the Live TV film found by its IMDb number" || { echo "error: $t: the Live TV film's IMDb number wasn't found"; fail=1; }; }
+    grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: $what: a crash"; fail=1; }
+  done
+  tplay "$t" 153-mt-embedded movie mkvtest mkvtest "https://raw.githubusercontent.com/ietf-wg-cellar/matroska-test-files/master/test_files/test5.mkv"; L="$OUT/$t-153-mt-embedded-logcat.txt"
+  if grep -q "\[subs\] machine Arabic on (by itself), from .*(the file's own subtitles)" "$L"; then echo "$t: machine Arabic from the file's own English subtitles"; else echo "error: $t: machine Arabic didn't take the file's own English subtitles"; fail=1; fi
+  if grep -q "\[subtr\] first lines in Arabic" "$L"; then echo "$t: the file's own lines translated: $(grep -o '\[subtr\] [0-9]* of [0-9]* lines in Arabic' "$L" | tail -1)"; else echo "warning: $t: no Arabic lines came from Gemini (its allowance): the English lines showed"; fi
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with machine Arabic from the file"; fail=1; }
+  if alive; then echo "$t: the app is running after the subtitle sources"; else echo "error: $t: the app is not running after the subtitle sources"; fail=1; fi
+}
+
 # the splash screen, as the app opens again (its files already in place): pictures every 0.7 s for the report
 adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1" >/dev/null; for i in 1 2 3 4 5 6; do sleep 0.7; shot "en-00-splash-$i"; done; sleep 8
 
@@ -503,6 +532,6 @@ adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_S
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; kwalk ar; ywalk ar; ynew ar series tt38647499 'Taşacak Bu Deniz' s2e12 143-story-tasacak; ynew ar series tt33043892 'Dexter: Resurrection' done 144-story-dexter; ynew ar movie tt0120338 'Titanic' done 145-story-titanic; ynew ar series tt7035576 'Al Hayba' done 146-story-alhayba; wwalk ar
+start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; twalk ar; kwalk ar; ywalk ar; ynew ar series tt38647499 'Taşacak Bu Deniz' s2e12 143-story-tasacak; ynew ar series tt33043892 'Dexter: Resurrection' done 144-story-dexter; ynew ar movie tt0120338 'Titanic' done 145-story-titanic; ynew ar series tt7035576 'Al Hayba' done 146-story-alhayba; wwalk ar
 
 exit $fail
