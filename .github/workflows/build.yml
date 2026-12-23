@@ -50,6 +50,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SUBDL_API_KEY: ${{ secrets.SUBDL_API_KEY }}
           SUBSOURCE_API_KEY: ${{ secrets.SUBSOURCE_API_KEY }}
+          TORRENT_PIN: ${{ secrets.TORRENT_PIN }}
         run: bash tools/ouswisflix/tmdb-check.sh
 
       - name: البناء
@@ -64,6 +65,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SUBDL_API_KEY: ${{ secrets.SUBDL_API_KEY }}
           SUBSOURCE_API_KEY: ${{ secrets.SUBSOURCE_API_KEY }}
+          TORRENT_PIN: ${{ secrets.TORRENT_PIN }}
           SB_EXTRA_CFLAGS: -DSB_BUILD_NO=${{ github.run_number }}   # (the build's number in Settings > About)
         run: bash tools/ouswisflix/ci-build.sh
 
@@ -129,6 +131,8 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: التشغيل والريموت على المحاكي (عربي وإنجليزي)
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          TORRENT_PIN: ${{ secrets.TORRENT_PIN }} # (the torrent lock's test types it on the pad; never printed)
         with:
           api-level: 31
           target: google_apis

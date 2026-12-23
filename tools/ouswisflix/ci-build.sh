@@ -7,6 +7,7 @@
 # Environment: ANDROID_HOME (the machine's SDK), JAVA_HOME (JDK 17), and optionally
 #   RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASS, RELEASE_KEY_ALIAS, RELEASE_KEY_PASS   (the signing key)
 #   TMDB_API_KEY, TRAKT_CLIENT_ID, FANART_API_KEY, GEMINI_API_KEY, SUBDL_API_KEY, SUBSOURCE_API_KEY   (optional keys built into the app)
+#   TORRENT_PIN   (optional: the torrent lock's 6 digits; only its hash goes into the app)
 #   SB_ENGINE=0 / SB_FFMPEG=0       (skip the torrent engine / the sound converter and seek previews)
 # Crash and device reports stay off: no relay address is ever given to this build.
 set -euo pipefail
@@ -57,7 +58,7 @@ fi
 
 # ---- the keys files (never committed) ---------------------------------------------------------------
 # app keys: only the optional Trakt / TMDB ones; no CRASH_URL, no account secret
-{ [ -n "${TRAKT_CLIENT_ID:-}" ] && echo "TRAKT_CLIENT_ID=$TRAKT_CLIENT_ID"; [ -n "${TMDB_API_KEY:-}" ] && echo "TMDB_API_KEY=$TMDB_API_KEY"; [ -n "${FANART_API_KEY:-}" ] && echo "FANART_API_KEY=$FANART_API_KEY"; [ -n "${GEMINI_API_KEY:-}" ] && echo "GEMINI_API_KEY=$GEMINI_API_KEY"; [ -n "${SUBDL_API_KEY:-}" ] && echo "SUBDL_API_KEY=$SUBDL_API_KEY"; [ -n "${SUBSOURCE_API_KEY:-}" ] && echo "SUBSOURCE_API_KEY=$SUBSOURCE_API_KEY"; true; } > "$ORIGIN_BUILD/keys.env"
+{ [ -n "${TRAKT_CLIENT_ID:-}" ] && echo "TRAKT_CLIENT_ID=$TRAKT_CLIENT_ID"; [ -n "${TMDB_API_KEY:-}" ] && echo "TMDB_API_KEY=$TMDB_API_KEY"; [ -n "${FANART_API_KEY:-}" ] && echo "FANART_API_KEY=$FANART_API_KEY"; [ -n "${GEMINI_API_KEY:-}" ] && echo "GEMINI_API_KEY=$GEMINI_API_KEY"; [ -n "${SUBDL_API_KEY:-}" ] && echo "SUBDL_API_KEY=$SUBDL_API_KEY"; [ -n "${SUBSOURCE_API_KEY:-}" ] && echo "SUBSOURCE_API_KEY=$SUBSOURCE_API_KEY"; [ -n "${TORRENT_PIN:-}" ] && echo "TORRENT_PIN=$TORRENT_PIN"; true; } > "$ORIGIN_BUILD/keys.env"
 unset SB_CRASH_URL SB_CRASH_SEND
 MODE=debug
 if [ -n "${RELEASE_KEYSTORE_BASE64:-}" ] && [ -n "${RELEASE_KEYSTORE_PASS:-}" ]; then

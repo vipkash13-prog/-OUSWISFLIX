@@ -75,6 +75,15 @@ crash = os.environ['SB_CRASH_URL'] if 'SB_CRASH_URL' in os.environ else (kv.get(
 # (Android TV: the keys file's relay only with SB_CRASH_SEND=1, the owner's go; a plain build never sends)
 if crash and not ((crash.startswith('https://') or crash.startswith('http://127.0.0.1:')) and all(c.isalnum() or c in ':/.-_' for c in crash)): crash = ''
 body += '#define SB_CRASH_URL "%s"\n' % crash
+# OUSWISFLIX: the torrent lock's code (TORRENT_PIN, 6 digits): only its salted PBKDF2-HMAC-SHA256 hash goes in, never
+# the code (core/tpin.c checks against it). The salt is the app's own, the same every build, so a TV that was given the
+# code keeps it across updates; a new code is a new hash and is asked for again. No code (or not 6 digits): no lock.
+tp = kv.get('TORRENT_PIN', '')
+tsalt = hashlib.sha256(b'ouswisflix-torrent-pin-v1').digest()[:16]; titer = 120000
+if tp and not (len(tp) == 6 and tp.isdigit()): print('== warning: TORRENT_PIN is not 6 digits: no torrent lock in this build'); tp = ''
+th = hashlib.pbkdf2_hmac('sha256', tp.encode(), tsalt, titer) if tp else bytes(32)
+body += '#define SB_TPIN_ON %d\n#define SB_TPIN_ITER %du\nstatic const unsigned char SB_TPIN_SALT[16] = { %s }, SB_TPIN_HASH[32] = { %s };\n' % (1 if tp else 0, titer, ','.join(str(x) for x in tsalt), ','.join(str(x) for x in th))
+print('== torrent lock: %s' % ('on (only its hash built in)' if tp else 'off (no TORRENT_PIN)'))
 body += '#define SB_RELEASE %d\n' % (1 if os.environ.get('SB_RELEASE') else 0) # (tools/release.sh: a build for people; development switches off)
 if not os.path.isfile(out) or open(out).read() != body: open(out, 'w').write(body)
 print('== keys built in: %s' % (', '.join(n for n in ('TRAKT_CLIENT_ID', 'TMDB_API_KEY', 'FANART_API_KEY', 'GEMINI_API_KEY', 'SUBDL_API_KEY', 'SUBSOURCE_API_KEY') if kv.get(n)) or 'none (%s)' % src))

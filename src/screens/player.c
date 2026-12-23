@@ -1,3 +1,4 @@
+#include "core/tpin.h"
 #include "core/xtream.h"
 #include "core/taste.h"
 #include "screens/player.h"
@@ -2503,6 +2504,9 @@ void player_next_src(const char *label, int downloaded) { snprintf(nextSrc, size
 static void play_stream(const Stream *s, const char *vid, double startAt) {
   { extern int app_behind(void); if (app_behind()) awayHold = 0; } /* (a play started while behind, a phone's: it plays on) */
   if (!s->url[0]) { if (s->ext[0]) app_open_external(s->ext, s->name); return; } /* a page to open elsewhere: never played here */
+  if (tpin_url_locked(s->url, s->p2p)) { fprintf(stderr, "[tpin] a torrent asked to play from inside the player: locked, not played\n"); /* (OUSWISFLIX: only a choice from a list asks for the code: core/app.c app_play) */
+    if (P.open && P.started && !P.closing) toast(T("Torrents are locked. Choose it from the streams list to enter the code"), 3500, NULL); else fail(T("Torrents are locked. Choose it from the streams list to enter the code")); return; }
+  if (tpin_on() && strcmp(P.type, "other")) fprintf(stderr, "[tpin] %s\n", (s->p2p || !strncmp(s->url, "p2p://", 6)) ? "a torrent, the code given on this TV: it goes on to play" : "not a torrent: it plays without the code");
   if (!can_play(s)) { toast(T("Couldn’t start the torrent engine"), 2500, NULL); return; }
   if (P.open && P.started && !P.closing && !P.isTrailer) { fprintf(stderr, "[player] another stream: the last one's run closed for the reports\n"); film_ctx(); } /* (a stream switched to mid-film: each stream's own run, never two mixed) */
   int adopt = AD.on && !strcmp(AD.src, s->url) && !P.open; AD.on = 0;
