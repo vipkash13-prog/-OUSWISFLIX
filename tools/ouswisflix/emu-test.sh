@@ -529,8 +529,10 @@ twalk() { # tag
 # the pad, a wrong one plays nothing, five wrong close it a while, the right one plays it and the TV keeps it (asked no
 # more after a restart); a debrid link (an https address: a stand-in, as a debrid addon's own link is) plays with no code.
 # The code is typed on the pad with the arrows and never printed. No secret: torrents play as before, no pad.
-pin_type() { # digits lang (the pad in reading order: 1 2 3 / 4 5 6 / 7 8 9 / · 0 ⌫; the cursor on 1)
+pin_type() { # digits lang (the pad in reading order: 1 2 3 / 4 5 6 / 7 8 9 / · 0 ⌫; first the cursor taken back to 1,
+  # wherever the last presses left it: digits pressed while the pad is closed move it without a check that resets it)
   local d="$1" fw=DPAD_RIGHT bw=DPAD_LEFT cur=0 i ch tg r c; [ "$2" = ar ] && { fw=DPAD_LEFT; bw=DPAD_RIGHT; }
+  for i in 1 2 3; do key DPAD_UP 0.3; done; for i in 1 2; do key "$bw" 0.3; done
   for ((i = 0; i < ${#d}; i++)); do ch=${d:i:1}; [ "$ch" = 0 ] && tg=10 || tg=$((ch - 1))
     r=$((tg / 3 - cur / 3)); c=$((tg % 3 - cur % 3))
     while [ $r -gt 0 ]; do key DPAD_DOWN 0.35; r=$((r - 1)); done; while [ $r -lt 0 ]; do key DPAD_UP 0.35; r=$((r + 1)); done
