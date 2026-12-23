@@ -83,9 +83,13 @@ tsalt = hashlib.sha256(b'ouswisflix-torrent-pin-v1').digest()[:16]; titer = 1200
 if tp and not (len(tp) == 6 and tp.isdigit()): print('== warning: TORRENT_PIN is not 6 digits: no torrent lock in this build'); tp = ''
 th = hashlib.pbkdf2_hmac('sha256', tp.encode(), tsalt, titer) if tp else bytes(32)
 body += '#define SB_TPIN_ON %d\n#define SB_TPIN_ITER %du\nstatic const unsigned char SB_TPIN_SALT[16] = { %s }, SB_TPIN_HASH[32] = { %s };\n' % (1 if tp else 0, titer, ','.join(str(x) for x in tsalt), ','.join(str(x) for x in th))
-# the emulator test's own code (not the owner's: tools/ouswisflix/emu-test.sh types it), taken only when a test asks
-# for it (SB_TPIN_TEST, a test setting: only the debug APK reads test settings, never the release one people install)
-body += 'static const unsigned char SB_TPIN_TEST_HASH[32] = { %s };\n' % ','.join(str(x) for x in hashlib.pbkdf2_hmac('sha256', b'583027', tsalt, titer))
+# the emulator test's own code (not the owner's: tools/ouswisflix/emu-test.sh types it): its hash only in the
+# emulator's build (SB_TPIN_TESTBUILD=1, tools/ouswisflix/ci-build.sh after the release APK is packed), in a header of
+# its own that only core/tpin.c reads; every other build has none, and the test setting does nothing there
+out3 = os.path.join(os.path.dirname(out), 'sbtpin.h')
+body3 = '#define SB_TPIN_TESTBUILD 1\nstatic const unsigned char SB_TPIN_TEST_HASH[32] = { %s };\n' % ','.join(str(x) for x in hashlib.pbkdf2_hmac('sha256', b'583027', tsalt, titer)) if os.environ.get('SB_TPIN_TESTBUILD') == '1' else '#define SB_TPIN_TESTBUILD 0\n'
+if not os.path.isfile(out3) or open(out3).read() != body3: open(out3, 'w').write(body3)
+print('== the torrent lock test code: %s' % ('built in (the emulator build only)' if os.environ.get('SB_TPIN_TESTBUILD') == '1' else 'not in this build'))
 print('== torrent lock: %s' % ('on (only its hash built in)' if tp else 'off (no TORRENT_PIN)'))
 body += '#define SB_RELEASE %d\n' % (1 if os.environ.get('SB_RELEASE') else 0) # (tools/release.sh: a build for people; development switches off)
 if not os.path.isfile(out) or open(out).read() != body: open(out, 'w').write(body)
@@ -163,7 +167,7 @@ done
 for f in "$ROOT"/src/core/*.c "$ROOT"/src/ui/*.c "$ROOT"/src/screens/*.c "$ROOT"/src/platform/$PLAT/*.c "$ROOT"/src/platform/$PLAT/*.m "$ROOT"/src/main.c; do   # (*.m: the Mac preview's Objective-C, none elsewhere)
   [ -f "$f" ] || continue
   o="$B/obj/$(echo "${f#$ROOT/src/}" | tr / _).o"
-  if [ ! -f "$o" ] || [ "$f" -nt "$o" ] || [ -n "$(find "$ROOT/src" -name '*.h' -newer "$o" | head -1)" ] || [ "$B/sbkeys.h" -nt "$o" ] || [ "$B/sbxk.h" -nt "$o" ]; then
+  if [ ! -f "$o" ] || [ "$f" -nt "$o" ] || [ -n "$(find "$ROOT/src" -name '*.h' -newer "$o" | head -1)" ] || [ "$B/sbkeys.h" -nt "$o" ] || [ "$B/sbxk.h" -nt "$o" ] || { [ "${f##*/}" = tpin.c ] && [ "$B/sbtpin.h" -nt "$o" ]; }; then
     case "$f" in *.m) $CC $CFLAGS -fobjc-arc -c "$f" -o "$o" ;;
       */core/sbx.c) $CC $CFLAGS -fstack-protector-strong -fvisibility=hidden -c "$f" -o "$o" ;;   # (the account codec: the compiler's hardening on its own file, the rest of the app as it was)
       *) $CC $CFLAGS -c "$f" -o "$o" ;; esac

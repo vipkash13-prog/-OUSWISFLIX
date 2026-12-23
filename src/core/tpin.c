@@ -2,6 +2,7 @@
 #include "core/tpin.h"
 #include "platform/plat.h"
 #include "sbkeys.h"
+#include "sbtpin.h"
 #include "sha256.h"
 #include <stdio.h>
 #include <string.h>
@@ -9,10 +10,16 @@
 #include <stdlib.h>
 #include <sys/stat.h>
 
-/* the code's hash: the owner's (TORRENT_PIN), or the emulator test's own when a test asks (SB_TPIN_TEST: test settings
-   reach only the debug APK, the emulator's) */
+/* the code's hash: the owner's (TORRENT_PIN). The emulator test's own code has a hash only in the emulator's build
+   (sbtpin.h, tools/build.sh with SB_TPIN_TESTBUILD=1), taken there when the test asks (SB_TPIN_TEST); in every other
+   build it isn't there at all and the setting does nothing */
+#if SB_TPIN_TESTBUILD
 static int testCode(void) { static int t = -1; if (t < 0) { t = getenv("SB_TPIN_TEST") != NULL; if (t) fprintf(stderr, "[tpin] the emulator test's own code in use (not the owner's)\n"); } return t; }
 static const unsigned char *HASH(void) { return testCode() ? SB_TPIN_TEST_HASH : SB_TPIN_HASH; }
+#else
+static int testCode(void) { return 0; }
+static const unsigned char *HASH(void) { return SB_TPIN_HASH; }
+#endif
 int tpin_on(void) { return SB_TPIN_ON || testCode(); }
 
 /* PBKDF2-HMAC-SHA256, one block (32 bytes): as Python's hashlib.pbkdf2_hmac at the build */

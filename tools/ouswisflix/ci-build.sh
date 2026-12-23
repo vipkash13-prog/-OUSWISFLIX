@@ -95,5 +95,20 @@ fi
 # ---- the APK -------------------------------------------------------------------------------------
 say "APK ($MODE)"
 bash "$ROOT/tools/androidtv/apk.sh" "$MODE"
-if [ "$MODE" = release ]; then say "APK (debug, for the emulator test only)"; bash "$ROOT/tools/androidtv/apk.sh" debug; fi
+# the emulator's own APK: the app built again with the torrent lock test code's hash (core/tpin.c alone recompiled),
+# after the APK people install is packed, so that one never has it
+for T in atv-arm64 atv-armv7; do say "app $T (the emulator's, with the torrent lock test code)"; SB_TPIN_TESTBUILD=1 bash "$ROOT/tools/build.sh" "$T"; done
+say "APK (debug, for the emulator test only)"; bash "$ROOT/tools/androidtv/apk.sh" debug
+# checked: the torrent lock test code's hash is in the emulator's APK and in no other (the one people install, the test
+# pre-release's): a build that has it where it mustn't stops here
+python3 - "$ROOT"/dist/ouswisflix-androidtv-*-*.apk <<'PY'
+import hashlib, sys, zipfile
+h = hashlib.pbkdf2_hmac('sha256', b'583027', hashlib.sha256(b'ouswisflix-torrent-pin-v1').digest()[:16], 120000); bad = 0
+for apk in sys.argv[1:]:
+    z = zipfile.ZipFile(apk); libs = [n for n in z.namelist() if n.endswith('/libmain.so')]; has = [n for n in libs if h in z.read(n)]
+    dbg = apk.endswith('-debug.apk'); ok = (len(has) == len(libs) and libs) if dbg else not has
+    print('== torrent lock test code in %s: %s (%s)' % (apk.rsplit('/', 1)[-1], 'yes' if has else 'no', 'as it should be' if ok else 'WRONG'))
+    bad |= not ok
+sys.exit(1 if bad else 0)
+PY
 ls -l "$ROOT"/dist/*.apk
