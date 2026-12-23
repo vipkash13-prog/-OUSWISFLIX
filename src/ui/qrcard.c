@@ -150,6 +150,18 @@ void qrcard_show_gemini(void (*onClose)(int hasKey, void *ud), void *ud) {
   o.check = gemini_check; o.doneTitle = T("Key saved"); o.doneSub = T("Words with no Arabic anywhere are now translated by Gemini"); o.doneHold = 1.6f;
   o.onClose = gemini_closed; qrcard_show(&o); gm.cb = onClose; gm.ud = ud; gm.gen = mtrans_generation();
 }
+/* OUSWISFLIX: Settings > Keys > SubDL / Subsource: the subtitle source's key page */
+#include "core/subkeys.h"
+static struct { void (*cb)(int, void *); void *ud; unsigned gen; int w; } sk;
+static int subkey_check(void *ud) { (void)ud; return subkeys_generation() != sk.gen; }
+static void subkey_closed(void *ud) { (void)ud; void (*cb)(int, void *) = sk.cb; sk.cb = NULL; if (cb) cb(subkeys_own(sk.w), sk.ud); }
+void qrcard_show_subkey(int which, void (*onClose)(int hasOwnKey, void *ud), void *ud) {
+  subkeys_init(); char url[600]; httpd_url(which ? "/subsrc" : "/subdl", url, sizeof url);
+  QrCardOpts o; memset(&o, 0, sizeof o);
+  o.title = T(which ? "Subsource key" : "SubDL key"); o.sub = T(which ? "Scan with your phone and paste your Subsource API key" : "Scan with your phone and paste your SubDL API key"); o.url = url;
+  o.check = subkey_check; o.doneTitle = T("Key saved"); o.doneSub = T("Arabic subtitles from this source with your key"); o.doneHold = 1.6f;
+  o.onClose = subkey_closed; qrcard_show(&o); sk.cb = onClose; sk.ud = ud; sk.w = which; sk.gen = subkeys_generation();
+}
 /* Settings > Playback > Torrent server: its page; the card goes once the address is saved */
 #include "core/p2p.h"
 static unsigned tsGen0; static int ts_check(void *ud) { (void)ud; return p2p_server_gen() != tsGen0; }

@@ -105,12 +105,12 @@ class H(BaseHTTPRequestHandler):
             if a == "get_short_epg": return self.send_json(epg(int(q.get("stream_id", "0"))))
             if a == "get_vod_info":
                 f = FILM_BY_ID.get(int(q.get("vod_id", "0")), films[0])
-                return self.send_json({"info": {"name": f["name"], "plot": "قصة الفيلم التجريبي.", "cover_big": f["stream_icon"], "genre": "دراما, مغامرة", "releasedate": "2024-01-01", "duration_secs": 5400, "rating": f["rating"]},
+                return self.send_json({"info": {"name": f["name"], "plot": "قصة الفيلم التجريبي.", "cover_big": f["stream_icon"], "genre": "دراما, مغامرة", "releasedate": "2024-01-01", "duration_secs": 5400, "rating": f["rating"], "tmdb_id": "603"},
                                        "movie_data": {"stream_id": f["stream_id"], "name": f["name"], "container_extension": "mp4"}})
             if a == "get_series_info":
                 s = SER_BY_ID.get(int(q.get("series_id", "0")), series[0])
                 eps = {"1": [{"id": str(9000 + e), "episode_num": e, "title": "الحلقة %d" % e, "container_extension": "mp4", "season": 1, "info": {"plot": "حلقة تجريبية.", "duration_secs": 2700}} for e in range(1, 7)]}
-                return self.send_json({"info": {"name": s["name"], "cover": s["cover"], "plot": s["plot"], "genre": "دراما", "releaseDate": "2023-05-01", "rating": s["rating"]}, "episodes": eps, "seasons": []})
+                return self.send_json({"info": {"name": s["name"], "cover": s["cover"], "plot": s["plot"], "genre": "دراما", "releaseDate": "2023-05-01", "rating": s["rating"], "tmdb": "1396"}, "episodes": eps, "seasons": []})
             return self.send_json([])
         parts = u.path.strip("/").split("/")
         if len(parts) == 4 and parts[0] in ("live", "movie", "series") and parts[1] == USER and parts[2] == PASS:

@@ -46,6 +46,9 @@ int  xt_has(void);                   /* an account in use */
 int  xt_ready(void);                 /* its lists are here (from the TV's copy or the server) */
 int  xt_loading(void);
 void xt_refresh(void);               /* asked again now */
+/* a film's or episode's id ("xtv:5000", "xts:7:1:2") as the subtitle sources know it ("tt0133093", "tt0903747:1:2"),
+   from the TMDB number the server gives: 1 (out* filled), 0 still being asked (try again shortly), -1 none */
+int  xt_sub_id(const char *type, const char *vid, char *outType, size_t tcap, char *outVid, size_t vcap);
 void xt_want(void);                  /* its lists wanted now (Live TV opened): read on a worker, never as the app opens */
 void xt_info(XtInfo *o);
 

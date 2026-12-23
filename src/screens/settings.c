@@ -40,6 +40,7 @@
 #include "core/xtream.h"
 #include "core/fanart.h"
 #include "core/mtrans.h"
+#include "core/subkeys.h"
 #include "core/trakt.h"
 #include "screens/revpanel.h"
 #include "ui/qrcard.h"
@@ -106,7 +107,7 @@ static int lookList, openLookList; /* Appearance as the plain list (else two row
 #define NCAT 13 /* (OUSWISFLIX: + Live TV) */
 #define MAXROWS 48
 static Setting profS[PROF_MAX + 2]; /* Profiles: each one (its editor), Add, Ask at start (screens/whos.c) */
-static Setting lookAcc, lookB[4], playBase[17], playS[13], audS[6], lookS[10], langS[44], langOpt, keyS[8], liveS[120], traktS[6], addonS[40], acctS[1], supS[10];
+static Setting lookAcc, lookB[4], playBase[17], playS[13], audS[6], lookS[10], langS[44], langOpt, keyS[12], liveS[120], traktS[6], addonS[40], acctS[1], supS[10];
 static Cat cats[NCAT]; static int ncat;
 static int cat_of(const Setting *opts) { for (int i = 0; i < ncat; i++) if (cats[i].opts == opts) return i; return -1; } /* a page by its rows (its place moves as pages come and go) */ /* (Keys leaves when this build carries every key) */
 
@@ -159,6 +160,7 @@ static int addon_opts(void) {
 }
 /* the user's own keys, added from the phone: TMDB (titles and descriptions in the app's language, its reviews) and
    Trakt (ratings, their spread, people's comments); Language points here */
+static int sdOwn[2]; /* (OUSWISFLIX: SubDL, Subsource: the user's own key in use) */
 static int tmdbOn, tmdbOwn, traktOn, fanartOwn, gemOwn; /* (OUSWISFLIX fanartOwn: a Fanart.tv key added from the phone is in use) */
 /* Language's page is the list itself: every language a row in its own words (Auto with the TV's), the one in use
    ticked, OK on one switches to it (the app redrawn in it, in the same place); Titles and descriptions last when the
@@ -189,6 +191,10 @@ static int keys_opts(void) {
   gemOwn = mtrans_own_key(); int gb = mtrans_builtin();
   set_act(&keyS[n++], "__gemini", "Translation key", gemOwn ? "Your own Gemini key is in use. OK to change it from your phone" : gb ? "The app\xe2\x80\x99s own Gemini key is in use. OK to add yours from your phone" : "No key: short words only, by MyMemory. OK to add a Gemini key from your phone");
   if (gemOwn) set_act(&keyS[n++], "__geminiOff", "Remove your Gemini key", gb ? "Back to the app\xe2\x80\x99s own key" : "Short words only, by MyMemory");
+  /* OUSWISFLIX: the built-in subtitle sources beside OpenSubtitles: SubDL and Subsource (Arabic first); a key from the phone first */
+  for (int w = 0; w < 2; w++) { sdOwn[w] = subkeys_own(w); int bb = subkeys_builtin(w);
+    set_act(&keyS[n++], w ? "__subsrc" : "__subdl", w ? "Subsource key" : "SubDL key", sdOwn[w] ? (w ? "Your own Subsource key is in use. OK to change it from your phone" : "Your own SubDL key is in use. OK to change it from your phone") : bb ? (w ? "The app\xe2\x80\x99s own Subsource key is in use. OK to add yours from your phone" : "The app\xe2\x80\x99s own SubDL key is in use. OK to add yours from your phone") : (w ? "No key: no subtitles from Subsource. OK to add one from your phone" : "No key: no subtitles from SubDL. OK to add one from your phone"));
+    if (sdOwn[w]) set_act(&keyS[n++], w ? "__subsrcOff" : "__subdlOff", w ? "Remove your Subsource key" : "Remove your SubDL key", bb ? "Back to the app\xe2\x80\x99s own key" : (w ? "No subtitles from Subsource" : "No subtitles from SubDL")); }
   return n;
 }
 /* Trakt: connect this TV with a code, then a switch for what you watch and a way out */
@@ -221,6 +227,7 @@ static void trakt_code_ready(int ok, void *ud) {
 }
 static void relang(void) { for (int i = 0; i < ncat; i++) if (cats[i].opts == langS) { cats[i].n = lang_opts(); if (S.cat == i && S.idx >= cats[i].n) S.idx = cats[i].n - 1; } for (int i = 0; i < ncat; i++) if (cats[i].opts == keyS) { cats[i].n = keys_opts(); if (S.cat == i && S.idx >= cats[i].n) S.idx = cats[i].n - 1; } S.dirty = 1; }
 static void on_tmdb_card(int on, void *ud) { (void)ud; int own = tmdb_own_key(), was = tmdbOwn; if (on == tmdbOn && own == was) return; relang(); if (own && !was && tmdb_builtin()) toast(T("Your TMDB key is in use"), 2000, NULL); else if (on) toast(T("Titles and descriptions in your language"), 2000, NULL); }
+static void on_subkey_card(int on, void *ud) { (void)on; int w = (int)(intptr_t)ud; if (subkeys_own(w) == sdOwn[w]) return; relang(); toast(T(w ? "Your Subsource key is in use" : "Your SubDL key is in use"), 2000, NULL); }
 static void on_gemini_card(int on, void *ud) { (void)ud; (void)on; if (mtrans_own_key() == gemOwn) return; relang(); toast(T("Your Gemini key is in use"), 2000, NULL); }
 /* OUSWISFLIX: Live TV: the user's own Xtream accounts (added from the phone, checked, kept on this TV), the one in use,
    the adult categories' code and the categories hidden or shown */
@@ -635,6 +642,8 @@ static int key(int k) {
     if (op->action) { if (!strcmp(op->k, "__tmdb")) { qrcard_show_tmdb(on_tmdb_card, NULL); return 1; }
       if (!strcmp(op->k, "__tmdbOff")) { tmdb_key_clear(); relang(); toast(tmdb_builtin() ? T("Back to the app\xe2\x80\x99s own TMDB key") : T("Titles and descriptions in English"), 2000, NULL); return 1; }
       if (!strcmp(op->k, "__gemini")) { qrcard_show_gemini(on_gemini_card, NULL); return 1; }
+      if (!strcmp(op->k, "__subdl") || !strcmp(op->k, "__subsrc")) { int w = op->k[5] == 's'; qrcard_show_subkey(w, on_subkey_card, (void *)(intptr_t)w); return 1; } /* OUSWISFLIX: the subtitle sources' keys */
+      if (!strcmp(op->k, "__subdlOff") || !strcmp(op->k, "__subsrcOff")) { int w = op->k[5] == 's'; subkeys_clear(w); relang(); toast(subkeys_builtin(w) ? T("Back to the app\xe2\x80\x99s own key") : T(w ? "The Subsource key is gone" : "The SubDL key is gone"), 2000, NULL); return 1; }
       if (!strcmp(op->k, "__geminiOff")) { mtrans_key_clear(); relang(); toast(mtrans_builtin() ? T("Back to the app\xe2\x80\x99s own Gemini key") : T("The Gemini key is gone"), 2000, NULL); return 1; }
       if (!strcmp(op->k, "__fanart")) { qrcard_show_fanart(on_fanart_card, NULL); return 1; }
       if (!strcmp(op->k, "__xtAdd")) { qrcard_show_xtream(0, on_xt_card, NULL); return 1; } /* OUSWISFLIX: Live TV */
