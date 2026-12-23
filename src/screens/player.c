@@ -485,7 +485,7 @@ static void try_resume(void) {
 }
 
 /* ---- subtitles ---- */
-static const char *want_sub(void) { return store_get("subsLang", "eng"); }
+static const char *want_sub(void) { const char *e = getenv("SB_SUBS_LANG"); if (e && *e) return e; return store_get("subsLang", "eng"); } /* (SB_SUBS_LANG: the emulator test, as a viewer whose subtitles are Arabic) */
 /* Settings > Subtitles > Subtitle preference: Forced only = a film starts with a forced track in that language (only
    the lines in another language and the signs), or none; All subtitles = as always (PR #50) */
 static int want_forced(void) { return !strcmp(store_get("subsMode", "all"), "forced"); }
@@ -599,7 +599,7 @@ static int sub_row(int list, const SubEntry *l, int n) { for (int i = 0; i < n; 
 static void set_ext_sub(int list, const SubEntry *e) {
   picPend = 0; mt_stop();
   const char *u = e->url; sync_stop(0); snprintf(P.curSub, sizeof P.curSub, "ext:%s", u); P.pick.list = list; snprintf(P.pick.addon, sizeof P.pick.addon, "%s", e->addon); snprintf(P.pick.lang, sizeof P.pick.lang, "%s", e->lang); subs_free(P.cues, P.ncues); P.cues = NULL; P.ncues = 0; video_select_text(-1); if (mkv) mkv_select(mkv, -1);
-  sub_begin(); fprintf(stderr, "[subs] chose external %s\n", u); subs_load_lang(u, e->lang, on_sub_cues, (void *)(uintptr_t)SL.tok); refresh_tray(4);
+  sub_begin(); fprintf(stderr, "[subs] chose external %s (%s, %s)\n", u, e->lang, e->addon); subs_load_lang(u, e->lang, on_sub_cues, (void *)(uintptr_t)SL.tok); refresh_tray(4);
 }
 /* machine Arabic's source: a subtitle in another language, a full one over a forced one, English first, then one found
    by the video's hash (in time with this file), then the stream's own */

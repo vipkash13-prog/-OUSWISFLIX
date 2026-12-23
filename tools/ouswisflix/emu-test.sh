@@ -502,7 +502,7 @@ mwalk() { # tag
 # only: machine Arabic from those (Gemini's lines when its allowance lets: said, not failed)
 tplay() { # tag shot type id vid url
   local t="$1" sh="$2"; adb shell am force-stop "$PKG"; adb logcat -c
-  adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_PLAY=$6;SB_PLAY_TITLE=Sample;SB_PLAY_TYPE=$3;SB_PLAY_ID=$4;SB_PLAY_VID=$5'" >/dev/null
+  adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_SUBS_LANG=ara;SB_PLAY=$6;SB_PLAY_TITLE=Sample;SB_PLAY_TYPE=$3;SB_PLAY_ID=$4;SB_PLAY_VID=$5'" >/dev/null
   sleep 45; shot "$t-$sh"; adb logcat -d > "$OUT/$t-$sh-logcat.txt" 2>/dev/null
   grep -E "\[subs\] (SubDL|Subsource|the built-in lists|chose external|machine Arabic|first line)|\[xtream\] (a film|a series|no IMDb)|\[subtr\] (on|first)" "$OUT/$t-$sh-logcat.txt" | head -12 | cut -c1-200; }
 twalk() { # tag
@@ -513,7 +513,7 @@ twalk() { # tag
     if grep -qE "\[subs\] the built-in lists: [0-9]+ subtitles, [1-9][0-9]* Arabic" "$L"; then echo "$t: $what: Arabic subtitles found: $(grep -o 'the built-in lists:.*' "$L" | head -1)"; else echo "error: $t: $what: no Arabic subtitle from the built-in sources"; fail=1; fi
     for src in SubDL Subsource; do grep -qE "\[subs\] $src: [1-9][0-9]* Arabic" "$L" && echo "$t: $what: $src gave Arabic" || echo "warning: $t: $what: $src gave no Arabic ($(grep -o "\[subs\] $src: .*" "$L" | head -1))"; done
     if ! grep -qE "\[subs\] (SubDL|Subsource): [1-9][0-9]* Arabic" "$L"; then echo "error: $t: $what: neither SubDL nor Subsource gave an Arabic subtitle"; fail=1; fi
-    grep -q "\[subs\] chose external" "$L" || { echo "error: $t: $what: no subtitle came on the film"; fail=1; }
+    grep -qE "\[subs\] chose external .* \(ara," "$L" && echo "$t: $what: an Arabic subtitle on: $(grep -oE 'chose external .* \(ara, [^)]*\)' "$L" | head -1 | sed 's/.* (ara, /from /; s/)$//')" || { echo "error: $t: $what: no Arabic subtitle came on the film"; fail=1; }
     if grep -q "\[subs\] machine Arabic on" "$L"; then echo "error: $t: $what: machine Arabic came on with Arabic subtitles there"; fail=1; fi
     [ "$what" = xtream ] && { grep -q "\[xtream\] a film's IMDb number, from its TMDB number" "$L" && echo "$t: the Live TV film found by its IMDb number" || { echo "error: $t: the Live TV film's IMDb number wasn't found"; fail=1; }; }
     grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: $what: a crash"; fail=1; }
