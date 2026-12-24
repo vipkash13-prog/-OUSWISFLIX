@@ -28,8 +28,21 @@ addons = [entry("https://v3-cinemeta.strem.io/manifest.json", {"id": "com.linvo.
 addons += [entry(BASE + "/good/%d/manifest.json" % n, man(n, "Filler %d" % n)) for n in range(1, 45)]
 addons.append(entry(BASE + "/good/1/manifest.json", man(1, "Filler 1")))  # the same addon twice
 addons.append(entry(BASE + "/good/last/manifest.json", man("last", "Last Addon")))
+# five addons with 45 catalogs each (225: Home's rows stopped at 128 in all)
+BIGN, BIGC = 5, 45
+def big(k): return {"id": "test.addon.big%d" % k, "version": "1.0.0", "name": "Big Catalogs %d" % k, "resources": ["catalog"], "types": ["movie", "series"], "idPrefixes": ["tt"],
+                    "catalogs": [{"type": "movie" if j % 2 == 0 else "series", "id": "big%d-%d" % (k, j), "name": "Big %d Row %d" % (k, j)} for j in range(1, BIGC + 1)]}
+addons += [entry(BASE + "/big/%d/manifest.json" % k, big(k)) for k in range(1, BIGN + 1)]
 with open(LIST, "w") as f: json.dump(addons, f)
 print("mock: %d addons in the list, %d different" % (len(addons), len({a["transportUrl"] for a in addons})), flush=True)
+seen = set(); ncat = 0
+for a in addons:
+    if a["transportUrl"] in seen: continue
+    seen.add(a["transportUrl"]); k = a["transportUrl"].split("/")[-2] if a["transportUrl"].startswith(BASE) else ""
+    ncat += len((SITE[k] if k in SITE else a["manifest"]).get("catalogs", []))
+print("mock: %d catalogs on the addons (as the app has them once filled)" % ncat, flush=True)
+print("mock: the last catalog: big%d-%d" % (BIGN, BIGC), flush=True)
+FILMS = [("tt0111161", "movie", "Test Film One"), ("tt0068646", "movie", "Test Film Two"), ("tt0903747", "series", "Test Series One")]
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -42,7 +55,7 @@ class H(BaseHTTPRequestHandler):
             if p == "/%s/manifest.json" % k: return self.send(200, json.dumps(m))
         if p.startswith("/good/") and p.endswith("/manifest.json"):
             i = p[6:-14]; return self.send(200, json.dumps(man(i, "Last Addon" if i == "last" else "Filler %s" % i)))
-        if "/catalog/" in p: return self.send(200, json.dumps({"metas": []}))
+        if "/catalog/" in p: return self.send(200, json.dumps({"metas": [{"id": i, "type": t, "name": n} for i, t, n in FILMS]}))
         self.send(404, "{}")
 
 ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()

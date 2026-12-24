@@ -599,6 +599,45 @@ awalk() { # tag
   kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"
 }
 
+# more than 200 catalogs on Home (screens/board.c): five addons with 45 catalogs each beside the others (228 in all);
+# every one has its row on Home and in Home Studio (they stopped at 128 rows in all), the rows asked for as the focus
+# comes down to them, not all at once, and Home keeps answering the remote all the way down
+cwalk() { # tag
+  local t="$1" L="$OUT/$1-175-rows-logcat.txt" AP=8090 lst="$OUT/../ox-addons.json"
+  python3 "$(dirname "$0")/addon-mock.py" "$AP" "$lst" > "$OUT/../addonmock2.log" 2>&1 & local mp=$!; sleep 2
+  local want; want=$(grep -oE 'mock: [0-9]+ catalogs on the addons' "$OUT/../addonmock2.log" | grep -oE '[0-9]+'); echo "$t: catalogs on the test account's addons: ${want:-?}"
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "run-as $PKG sh -c 'echo $(base64 -w0 "$lst") | base64 -d > files/data/ox-addons.json'"
+  adb shell "run-as $PKG sh -c 'echo \"SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-addons.json\" > files/test.env'" || echo "warning: could not write the test settings"
+  adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-addons.json'" >/dev/null
+  sleep 40; shot "$t-175-rows-home"; adb logcat -d > "$L" 2>/dev/null
+  local made first; made=$(grep -oE "\[board\] Home's rows: .*" "$L" | tail -1); echo "$t: $made"
+  first=$(awk "/\\[board\\] Home's rows: /{f=1; next} f && /\\[home\\] rows asked as the focus comes/{l=\$0} END{print l}" "$L" | grep -oE 'rows asked as the focus comes: .*'); [ -n "$first" ] || first=$(grep -oE 'rows asked as the focus comes: .*' "$L" | tail -1); echo "$t: before moving: $first"
+  echo "$made" | grep -qE "catalog rows made, ${want:-x} of them the addons'" && echo "$t: all ${want} catalogs have their row on Home" || { echo "error: $t: not every catalog has its row on Home ($made, ${want:-?} on the addons)"; fail=1; }
+  local d0 c0; d0=$(echo "$first" | grep -oE '[0-9]+ of [0-9]+ catalog rows' | grep -oE '^[0-9]+'); c0=$(echo "$first" | grep -oE 'of [0-9]+ catalog rows' | grep -oE '[0-9]+')
+  [ -n "$d0" ] && [ "${c0:-0}" -ge 200 ] && [ "$d0" -lt 40 ] && echo "$t: at the top only $d0 of $c0 rows asked for, not all at once" || { echo "error: $t: the rows were not asked for as the focus comes ($first)"; fail=1; }
+  # all the way down with the remote: the rows come as the focus reaches them
+  local s0; s0=$(date +%s); for i in $(seq 1 260); do adb shell input keyevent DPAD_DOWN; sleep 0.3; done; local s1; s1=$(date +%s); sleep 6; shot "$t-176-rows-bottom"
+  adb logcat -d > "$L" 2>/dev/null; local last; last=$(grep -oE 'rows asked as the focus comes: .*' "$L" | tail -1); echo "$t: after 260 presses down ($((s1 - s0)) s): $last"
+  local d1 c1 f1; d1=$(echo "$last" | grep -oE '[0-9]+ of [0-9]+ catalog rows' | grep -oE '^[0-9]+'); c1=$(echo "$last" | grep -oE 'of [0-9]+ catalog rows' | grep -oE '[0-9]+'); f1=$(echo "$last" | grep -oE 'focus on row [0-9]+' | grep -oE '[0-9]+')
+  [ -n "$d1" ] && [ "$d1" = "$c1" ] && echo "$t: every row asked for by the bottom ($d1 of $c1)" || { echo "error: $t: not every row was asked for on the way down ($last)"; fail=1; }
+  [ "${f1:-0}" -ge 200 ] && echo "$t: the focus went down to row $f1: Home answered the remote all the way" || { echo "error: $t: the focus stopped at row ${f1:-?} (Home stuck, or rows missing)"; fail=1; }
+  grep -q "GET /big/5/catalog/series/big5-45" "$OUT/../addonmock2.log" && echo "$t: the last catalog (big5-45) asked for and shown" || { echo "error: $t: the last catalog was never asked for"; fail=1; }
+  grep -qE "ANR in $PKG|Application Not Responding" "$L" && { echo "error: $t: Home stopped answering (ANR)"; fail=1; } || echo "$t: no freeze (no ANR)"
+  grep -oE "\[perf\] a hiccup: .*" "$L" | tail -3
+  # Home Studio: every row in its list
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "run-as $PKG sh -c 'echo \"SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-addons.json;SB_HOMEEDIT=30\" > files/test.env'" || echo "warning: could not write the test settings"
+  adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-addons.json;SB_HOMEEDIT=30'" >/dev/null
+  sleep 45; shot "$t-177-rows-studio"; adb logcat -d >> "$L" 2>/dev/null
+  local ns st; ns=$(grep -oE "\[board\] Home's rows: .* of [0-9]+ rows in all" "$L" | tail -1 | grep -oE 'of [0-9]+ rows in all' | grep -oE '[0-9]+'); st=$(grep -oE '\[studio\] (open: )?Arrange rows: [0-9]+ shown of [0-9]+' "$L" | tail -1)
+  echo "$t: Home Studio: ${st:-nothing}"
+  echo "$st" | grep -qE "of ${ns:-x}$" && [ "${ns:-0}" -gt "${want:-999}" ] && echo "$t: Home Studio lists all $ns rows" || { echo "error: $t: Home Studio doesn't list every row (${st:-nothing}, Home has ${ns:-?})"; fail=1; }
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with many rows"; fail=1; }
+  if alive; then echo "$t: the app is running after the many rows"; else echo "error: $t: the app is not running after the many rows"; fail=1; fi
+  kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"
+}
+
 # the splash screen, as the app opens again (its files already in place): pictures every 0.7 s for the report
 adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1" >/dev/null; for i in 1 2 3 4 5 6; do sleep 0.7; shot "en-00-splash-$i"; done; sleep 8
 
@@ -606,6 +645,6 @@ adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_S
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; twalk ar; kwalk ar; ywalk ar; ynew ar series tt38647499 'Taşacak Bu Deniz' s2e12 143-story-tasacak; ynew ar series tt33043892 'Dexter: Resurrection' done 144-story-dexter; ynew ar movie tt0120338 'Titanic' done 145-story-titanic; ynew ar series tt7035576 'Al Hayba' done 146-story-alhayba; wwalk ar; pinwalk ar; awalk ar
+start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; twalk ar; kwalk ar; ywalk ar; ynew ar series tt38647499 'Taşacak Bu Deniz' s2e12 143-story-tasacak; ynew ar series tt33043892 'Dexter: Resurrection' done 144-story-dexter; ynew ar movie tt0120338 'Titanic' done 145-story-titanic; ynew ar series tt7035576 'Al Hayba' done 146-story-alhayba; wwalk ar; pinwalk ar; awalk ar; cwalk ar
 
 exit $fail
