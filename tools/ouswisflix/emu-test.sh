@@ -8,6 +8,11 @@ set -uo pipefail
 APK="$1"; OUT="$2"; mkdir -p "$OUT"
 PKG=io.ouswis.flix; ACT=app.stremioorigin.tv.MainActivity
 fail=0
+# Gemini: the test's own stand-in on this machine (made-up replies, reached from the emulator at 10.0.2.2), never
+# Google: the emulator's build carries no real key and asks here (tools/build.sh SB_GEMINI_TESTBUILD), so no test
+# spends the owner's key or its daily allowance
+GMPORT=8091; python3 "$(dirname "$0")/gemini-mock.py" "$GMPORT" > "$OUT/../geminimock.log" 2>&1 &
+GMPID=$!; trap 'kill $GMPID 2>/dev/null' EXIT; sleep 1
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "picture: $1"; }
 key() { adb shell input keyevent "$1"; sleep "${2:-1.2}"; }
 # the player's controls hide 5 s after the last key while the film plays, and a slow emulator can pass that while it
@@ -239,7 +244,7 @@ bwalk() { # tag
 # Live TV: a stand-in Xtream server on this machine (made-up account and channels), reached from the emulator at 10.0.2.2,
 # the account added as the phone's page adds it (checked with the server first), then the section walked with the remote
 XTPORT=8089; python3 "$(dirname "$0")/xtream-mock.py" "$XTPORT" "$OUT/../xtmock" > "$OUT/../xtmock.log" 2>&1 &
-XTPID=$!; trap 'kill $XTPID 2>/dev/null' EXIT
+XTPID=$!; trap 'kill $XTPID $GMPID 2>/dev/null' EXIT
 lwalk() { # tag
   local t="$1"
   for i in $(seq 1 60); do grep -q "Xtream stand-in" "$OUT/../xtmock.log" 2>/dev/null && break; sleep 2; done; head -3 "$OUT/../xtmock.log"
@@ -646,5 +651,11 @@ adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
 start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; twalk ar; kwalk ar; ywalk ar; ynew ar series tt38647499 'Taşacak Bu Deniz' s2e12 143-story-tasacak; ynew ar series tt33043892 'Dexter: Resurrection' done 144-story-dexter; ynew ar movie tt0120338 'Titanic' done 145-story-titanic; ynew ar series tt7035576 'Al Hayba' done 146-story-alhayba; wwalk ar; pinwalk ar; awalk ar; cwalk ar
+
+# Gemini was only ever the test's stand-in: its questions answered there, none with another key
+gmn=$(grep -c "gemini-mock: .* answered" "$OUT/../geminimock.log" 2>/dev/null); echo "Gemini's stand-in answered ${gmn:-0} questions: $(grep -o 'gemini-mock: [a-z ]* answered' "$OUT/../geminimock.log" | sort | uniq -c | tr -s ' ' | tr '\n' ';')"
+[ "${gmn:-0}" -ge 1 ] || { echo "error: Gemini's stand-in was never asked (the app asked elsewhere, or nothing)"; fail=1; }
+grep -q "gemini-mock: error" "$OUT/../geminimock.log" && { echo "error: Gemini's stand-in was asked with another key"; fail=1; }
+grep -hE "\[(mtrans|subtr|storyw)\] gemini [^ ]+: " "$OUT"/*logcat*.txt 2>/dev/null | head -5 | cut -c1-160
 
 exit $fail

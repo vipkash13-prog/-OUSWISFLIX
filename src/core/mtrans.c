@@ -40,12 +40,14 @@ static int gem_model(double now) { for (int i = 0; i < NMOD; i++) { int k = (mod
 /* ---- the key: the user's own (from the phone, gemini.key) first, else the build's ---- */
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER; static pthread_once_t once = PTHREAD_ONCE_INIT;
 static char key[128], builtin[128], keyPath[600]; static unsigned gen;
+/* OUSWISFLIX: Google's address, or the emulator test's stand-in in the emulator's build only (tools/build.sh SB_GEMINI_TESTBUILD) */
+const char *mtrans_gemini_base(void) { return SB_GEMINI_BASE; }
 static void strip_ws(const char *in, char *out, size_t cap) { size_t o = 0; for (; *in && o + 1 < cap; in++) if (!isspace((unsigned char)*in)) out[o++] = *in; out[o] = 0; }
 static int key_ok(const char *k) { size_t n = strlen(k); if (n < 20 || n > 100) return 0; for (const char *p = k; *p; p++) if (!isalnum((unsigned char)*p) && *p != '-' && *p != '_') return 0; return 1; }
 static int key_from_phone(const char *raw) { /* the server thread: kept once Google answers it */
   char k[200]; strip_ws(raw, k, sizeof k); if (!key_ok(k)) return 0;
   char hd[220]; snprintf(hd, sizeof hd, "x-goog-api-key: %s", k); size_t len = 0; int st = 0;
-  unsigned char *b = net_fetch_sync_hdr("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", hd, &len, &st, 12000); free(b);
+  char mu_[400]; snprintf(mu_, sizeof mu_, "%s/v1beta/models?pageSize=1", SB_GEMINI_BASE); unsigned char *b = net_fetch_sync_hdr(mu_, hd, &len, &st, 12000); free(b);
   if (st != 200) return 0;
   FILE *f = fopen(keyPath, "wb"); if (!f) return 0; int w = fwrite(k, 1, strlen(k), f) == strlen(k); if (fclose(f) != 0) w = 0; if (!w) return 0;
   pthread_mutex_lock(&mu); snprintf(key, sizeof key, "%s", k); gen++; pthread_mutex_unlock(&mu); return 1;
@@ -121,7 +123,7 @@ static void pump(void) {
     cJSON_AddStringToObject(p, "text", pr); free(pr);
     cJSON *gc = cJSON_AddObjectToObject(rq, "generationConfig"); cJSON_AddNumberToObject(gc, "temperature", 0.2);
     char *body = cJSON_PrintUnformatted(rq); cJSON_Delete(rq); if (!body) return;
-    char url[300]; snprintf(url, sizeof url, "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", MODELS[gm]); curModel = gm;
+    char url[300]; snprintf(url, sizeof url, "%s/v1beta/models/%s:generateContent", SB_GEMINI_BASE, MODELS[gm]); curModel = gm;
     char hd[220]; snprintf(hd, sizeof hd, "x-goog-api-key: %s", k);
     b->st = 2; cur = b; busy = 1; nextAt = now + GAP_GEM; net_post_hdr_t(url, body, "application/json", hd, 30000, gem_cb, NULL); free(body); return; }
   if (now >= mmRest && strlen(b->src) > 480) { b = NULL; for (int i = 0; i < NMT; i++) if (tab[i].st == 1 && now >= tab[i].retryAt && strlen(tab[i].src) <= 480 && (!b || tab[i].at > b->at)) b = &tab[i]; if (!b) return; } /* (a long one waits for Gemini: a short one goes meanwhile) */
