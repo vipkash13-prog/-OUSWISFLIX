@@ -249,7 +249,7 @@ jobs:
           ls parts/*/*.png >/dev/null 2>&1 || exit 0
           command -v convert >/dev/null || { sudo apt-get update -qq || true; sudo apt-get install -y -qq imagemagick >/dev/null || true; } # (a package source down: ffmpeg below instead)
           mkdir -p pub && for f in parts/*/*.png; do [ -f "$f" ] || continue; o="pub/$(basename "${f%.png}").jpg"; if command -v convert >/dev/null; then convert "$f" -resize 1280x720 -quality 82 "$o"; else ffmpeg -y -loglevel error -i "$f" -vf scale=1280:-2 -q:v 4 "$o"; fi; done
-          cp parts/*/*-logcat.txt pub/ 2>/dev/null || true
+          for d in home-player live-guide story-subs addons-torrent; do for f in parts/ouswisflix-shots-$d/*-logcat.txt; do [ -f "$f" ] || continue; o="pub/$(basename "$f")"; [ -e "$o" ] && o="pub/$d-$(basename "$f")"; cp "$f" "$o"; done; done   # (a log two parts both keep: the second one named by its part)
           cd pub && git init -q -b ci-shots && git config user.name ci && git config user.email ci@users.noreply.github.com
           echo "run ${{ github.run_id }} · ${{ github.sha }}" > RUN.txt && git add -A && git commit -qm "صور تشغيل ${{ github.run_id }}"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" ci-shots

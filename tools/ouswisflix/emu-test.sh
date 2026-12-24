@@ -75,6 +75,7 @@ swalk() { # tag
   wake; key DPAD_RIGHT 1; key DPAD_RIGHT 1.5; shot "$t-42-series-seek"
   wake; key DPAD_CENTER 2; key DPAD_DOWN 1.5   # (OK here pauses the film: no wake after it, Play would play it again)
   local w=0; for i in 1 2; do adb logcat -d | grep -q '\[player\] focus: buttons' && { w=1; break; }; key DPAD_DOWN 1.5; done   # (a key lost while the pause comes in: once more)
+  [ "$w" = 1 ] || { sleep 1.5; adb logcat -d | grep -q '\[player\] focus: buttons' && w=1; }   # (the last Down above looked at too: on a slow emulator it is the one that gets there)
   shot "$t-43-series-buttons"
   if [ "$w" = 1 ]; then
     # along the buttons' row to Episodes: the episodes row in the player; then to More info: its card, its round buttons (Up), along them, Down back, Back closes it
