@@ -676,7 +676,7 @@ gdwalk() { # tag
   [ "${hid:-0}" -ge 500 ] || { echo "error: $t: the hidden country's channels weren't left out of the guide (${hid:-0})"; fail=1; }
   grep -q "mock: the full guide asked" "$OUT/../xtmock.log" && grep -q "mock: the guide link asked" "$OUT/../xtmock.log" || { echo "error: $t: the stand-in wasn't asked for both guides"; fail=1; }
   if grep "\[xtream\] the screen stopped" "$L"; then echo "error: $t: the screen froze (above) while the full guide was read"; fail=1; fi
-  if grep -E "username=|password=|xmltv\.php|guide\.xml\.gz|/demo/demo/" "$L"; then echo "error: $t: a link with the user name or password was printed (above)"; fail=1; fi
+  if grep -E "username=|password=|xmltv\.php|guide\.xml\.gz|/demo/demo/" "$L"; then echo "error: $t: a link with the user name or password was printed (above)"; fail=1; else echo "$t: no link with the user name or password in the log"; fi
   # the categories shown, on the TV: Settings › Live TV, its row, a whole country shown again and hidden again
   adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_OPEN=settings:Live TV"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" || echo "warning: could not write the test settings"
@@ -696,7 +696,9 @@ gdwalk() { # tag
   for i in $(seq 1 30); do adb logcat -d | grep -q "\[xlive\] development: a category's channels opened" && break; sleep 2; done
   for i in $(seq 1 30); do adb logcat -d | grep -qE "\[guide\] translation: [1-9][0-9]* of" && break; sleep 2; done; sleep 3; shot "$t-185-guide-channels-arabic"
   key DPAD_DOWN 3; shot "$t-186-guide-channel-2"
-  for i in 1 2 3 4; do key DPAD_UP 1.2; done; key DPAD_CENTER 6; sleep 6; shot "$t-187-guide-grid-arabic"   # (up to the first channel, the header's TV guide)
+  key DPAD_UP 1.2; key DPAD_UP 1.2; key DPAD_CENTER 6; sleep 4; shot "$t-187-guide-grid-arabic"   # (up to the first channel, then the header's TV guide)
+  adb logcat -d | grep -q "\[xlive\] the TV guide opened" && echo "$t: the TV guide opened" || { echo "error: $t: the TV guide didn't open"; fail=1; }
+  key DPAD_DOWN 1.5; key DPAD_LEFT 2; shot "$t-188-guide-grid-moved"; key BACK 2
   adb logcat -d > "$OUT/$1-185-guide-arabic-logcat.txt"; local A="$OUT/$1-185-guide-arabic-logcat.txt"
   grep -E "\[guide\]|\[xtream\] a channel's schedule|\[xlive\] development" "$A" | head -12 | cut -c1-260
   grep -q "\[xtream\] a channel's schedule from the TV's copy of the full guide" "$A" && echo "$t: channels without the short guide show the full guide's schedule" || { echo "error: $t: no channel showed the full guide's schedule"; fail=1; }
@@ -706,6 +708,7 @@ gdwalk() { # tag
   if grep "\[xtream\] the screen stopped" "$A"; then echo "error: $t: the screen froze (above) in the guide"; fail=1; fi
   grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" "$A" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the full guide"; fail=1; }
   if alive; then echo "$t: the app is running after the full guide"; else echo "error: $t: the app is not running after the full guide"; fail=1; fi
+  if grep -lE "username=demo|password=demo|/demo/demo/" "$OUT"/*logcat*.txt; then echo "error: $t: a link with the account's user name and password in the logs (above)"; fail=1; else echo "$t: no link with the account's user name and password in any of the run's logs ($(ls "$OUT"/*logcat*.txt | wc -l) logs)"; fi
   adb forward --remove tcp:$PP >/dev/null 2>&1; adb shell am force-stop "$PKG"
 }
 

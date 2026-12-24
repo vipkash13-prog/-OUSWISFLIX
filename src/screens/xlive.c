@@ -136,7 +136,7 @@ static int key(int k) {
   if (X.zone == 2) { /* the header's buttons: the guide, search */
     if (k == K_DOWN) { X.zone = 1; sound_focus(); return 1; }
     if (k == K_LEFT || k == K_RIGHT) { int c = X.hdrIdx + (k == K_RIGHT ? -1 : 1); if (c >= 0 && c < 2) { X.hdrIdx = c; sound_focus(); } return 1; } /* (they read from the far side) */
-    if (k == K_OK) { if (X.hdrIdx == 0) { X.mode = M_GUIDE; X.gRow = X.chIdx; X.gCol = 0; } else app_go(SCR_SEARCH, NULL, 0); sound_play(SND_TAB); return 1; }
+    if (k == K_OK) { if (X.hdrIdx == 0) { X.mode = M_GUIDE; X.gRow = X.chIdx; X.gCol = 0; fprintf(stderr, "[xlive] the TV guide opened (%d channels)\n", X.nlist); } else app_go(SCR_SEARCH, NULL, 0); sound_play(SND_TAB); return 1; }
     if (k == K_UP) { topnav_focus(); return 1; }
     return 1; }
   if (k == K_LEFT) { if (X.zone == 1) { X.zone = 0; sound_focus(); } return 1; } /* (the keys come in reading order: the categories are at its start, back from the channels) */

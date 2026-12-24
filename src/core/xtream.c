@@ -3,6 +3,7 @@
    Nothing here reads, parses or sorts a big list on the drawing thread (see xtream.h). */
 #include "core/xtream.h"
 #include "core/xtguide.h"
+#include "core/logcreds.h"
 #include "core/json.h"
 #include "core/addons.h"
 #include "core/tmdb.h"
@@ -51,7 +52,7 @@ static void load_file(void) {
   FILE *f = fopen(accPath, "rb"); if (!f) return; fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
   if (n <= 0 || n > 4 << 20) { fclose(f); return; } char *b = malloc((size_t)n + 1); if (!b) { fclose(f); return; }
   size_t got = fread(b, 1, (size_t)n, f); fclose(f); b[got] = 0; cJSON *o = cJSON_Parse(b); free(b); if (!o) return;
-  const cJSON *e; nacc = 0; cJSON_ArrayForEach(e, js_arr(o, "accounts")) { if (nacc >= MAXACC) break; Acc *x = &acc[nacc]; snprintf(x->name, sizeof x->name, "%s", js_str(e, "name", "")); snprintf(x->server, sizeof x->server, "%s", js_str(e, "server", "")); snprintf(x->user, sizeof x->user, "%s", js_str(e, "user", "")); snprintf(x->pass, sizeof x->pass, "%s", js_str(e, "pass", "")); snprintf(x->epg, sizeof x->epg, "%s", js_str(e, "epg", "")); if (x->server[0] && x->user[0]) nacc++; }
+  const cJSON *e; nacc = 0; cJSON_ArrayForEach(e, js_arr(o, "accounts")) { if (nacc >= MAXACC) break; Acc *x = &acc[nacc]; snprintf(x->name, sizeof x->name, "%s", js_str(e, "name", "")); snprintf(x->server, sizeof x->server, "%s", js_str(e, "server", "")); snprintf(x->user, sizeof x->user, "%s", js_str(e, "user", "")); snprintf(x->pass, sizeof x->pass, "%s", js_str(e, "pass", "")); snprintf(x->epg, sizeof x->epg, "%s", js_str(e, "epg", "")); if (x->server[0] && x->user[0]) { logcreds_add(x->user); logcreds_add(x->pass); nacc++; } }
   active = (int)js_num(o, "active", nacc ? 0 : -1); if (active >= nacc) active = nacc ? 0 : -1;
   cJSON *x = cJSON_DetachItemFromObject(o, "extra"); if (cJSON_IsObject(x)) { cJSON_Delete(extra); extra = x; } else cJSON_Delete(x);
   cJSON_Delete(o); }
@@ -482,7 +483,7 @@ static int check_and_add(const char *server, const char *user, const char *pass,
   if (!a.name[0]) host_of(a.server, a.name, sizeof a.name);
   pthread_mutex_lock(&mu); int at = -1; for (int i = 0; i < nacc; i++) if (!strcmp(acc[i].server, a.server) && !strcmp(acc[i].user, a.user)) at = i;
   if (at >= 0) snprintf(a.epg, sizeof a.epg, "%s", acc[at].epg); /* (the same account again: its own guide link stays) */
-  if (at < 0 && nacc < MAXACC) at = nacc++; if (at >= 0) { acc[at] = a; active = at; save_locked(); } pthread_mutex_unlock(&mu);
+  logcreds_add(a.user); logcreds_add(a.pass); if (at < 0 && nacc < MAXACC) at = nacc++; if (at >= 0) { acc[at] = a; active = at; save_locked(); } pthread_mutex_unlock(&mu);
   if (at < 0) return 507;
   fprintf(stderr, "[xtream] an account was checked and kept (%d on this TV)\n", nacc);
   return 204; }
