@@ -7,6 +7,7 @@
 #include "core/store.h"
 #include "core/crashrep.h"
 #include "core/logseal.h"
+#include "core/logcreds.h"
 #include "core/net.h"
 #include "core/update.h"
 #include "core/stremio.h"
@@ -98,7 +99,7 @@ static int keep_line(const char *line) {
   return 1; }
 static void take_line(const char *line) {
   if (!*line || !keep_line(line)) return;
-  char *s = logscrub_line(line), ts[32]; iso_now(ts);
+  char *mc = logcreds_line(line), *s = logscrub_line(mc ? mc : line), ts[32]; free(mc); iso_now(ts); /* (OUSWISFLIX: a link's user name and password hidden first) */
   size_t n = strlen(ts) + 1 + strlen(s) + 1; char *e = malloc(n + 1); snprintf(e, n + 1, "%s %s\n", ts, s); free(s);
   write_all(fileFd, e, n); fileSize += (long)n;
   if (fileSize > APPLOG_MAX) rotate();

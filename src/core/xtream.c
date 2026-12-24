@@ -2,6 +2,8 @@
    address, user name or password: the log says what happened ("[xtream] 1248 channels"), never where.
    Nothing here reads, parses or sorts a big list on the drawing thread (see xtream.h). */
 #include "core/xtream.h"
+#include "core/xtguide.h"
+#include "core/logcreds.h"
 #include "core/json.h"
 #include "core/addons.h"
 #include "core/tmdb.h"
@@ -25,7 +27,7 @@
 
 #define MAXACC 8
 #define REFRESH_S (6 * 3600)
-typedef struct { char name[96], server[300], user[128], pass[128]; } Acc;
+typedef struct { char name[96], server[300], user[128], pass[128], epg[700]; } Acc; /* (epg: the account's own guide link, from the phone; "" none) */
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER; /* the accounts (the phone page's Save runs on the server's thread) */
 static Acc acc[MAXACC]; static int nacc, active = -1; static char accPath[600];
 static cJSON *extra; /* per account, on this TV: favourites, recent, hidden categories; and the code (hashed) */
@@ -39,7 +41,7 @@ static const char *cur_key(void) { static char k[16]; if (active < 0 || active >
 /* ---- the accounts file (this TV only, readable by the app alone) ---- */
 static void save_locked(void) {
   cJSON *o = cJSON_CreateObject(), *a = cJSON_AddArrayToObject(o, "accounts");
-  for (int i = 0; i < nacc; i++) { cJSON *e = cJSON_CreateObject(); cJSON_AddStringToObject(e, "name", acc[i].name); cJSON_AddStringToObject(e, "server", acc[i].server); cJSON_AddStringToObject(e, "user", acc[i].user); cJSON_AddStringToObject(e, "pass", acc[i].pass); cJSON_AddItemToArray(a, e); }
+  for (int i = 0; i < nacc; i++) { cJSON *e = cJSON_CreateObject(); cJSON_AddStringToObject(e, "name", acc[i].name); cJSON_AddStringToObject(e, "server", acc[i].server); cJSON_AddStringToObject(e, "user", acc[i].user); cJSON_AddStringToObject(e, "pass", acc[i].pass); if (acc[i].epg[0]) cJSON_AddStringToObject(e, "epg", acc[i].epg); cJSON_AddItemToArray(a, e); }
   cJSON_AddNumberToObject(o, "active", active);
   if (extra) cJSON_AddItemToObject(o, "extra", cJSON_Duplicate(extra, 1));
   char *s = cJSON_PrintUnformatted(o); cJSON_Delete(o); if (!s) return;
@@ -50,7 +52,7 @@ static void load_file(void) {
   FILE *f = fopen(accPath, "rb"); if (!f) return; fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
   if (n <= 0 || n > 4 << 20) { fclose(f); return; } char *b = malloc((size_t)n + 1); if (!b) { fclose(f); return; }
   size_t got = fread(b, 1, (size_t)n, f); fclose(f); b[got] = 0; cJSON *o = cJSON_Parse(b); free(b); if (!o) return;
-  const cJSON *e; nacc = 0; cJSON_ArrayForEach(e, js_arr(o, "accounts")) { if (nacc >= MAXACC) break; Acc *x = &acc[nacc]; snprintf(x->name, sizeof x->name, "%s", js_str(e, "name", "")); snprintf(x->server, sizeof x->server, "%s", js_str(e, "server", "")); snprintf(x->user, sizeof x->user, "%s", js_str(e, "user", "")); snprintf(x->pass, sizeof x->pass, "%s", js_str(e, "pass", "")); if (x->server[0] && x->user[0]) nacc++; }
+  const cJSON *e; nacc = 0; cJSON_ArrayForEach(e, js_arr(o, "accounts")) { if (nacc >= MAXACC) break; Acc *x = &acc[nacc]; snprintf(x->name, sizeof x->name, "%s", js_str(e, "name", "")); snprintf(x->server, sizeof x->server, "%s", js_str(e, "server", "")); snprintf(x->user, sizeof x->user, "%s", js_str(e, "user", "")); snprintf(x->pass, sizeof x->pass, "%s", js_str(e, "pass", "")); snprintf(x->epg, sizeof x->epg, "%s", js_str(e, "epg", "")); if (x->server[0] && x->user[0]) { logcreds_add(x->user); logcreds_add(x->pass); nacc++; } }
   active = (int)js_num(o, "active", nacc ? 0 : -1); if (active >= nacc) active = nacc ? 0 : -1;
   cJSON *x = cJSON_DetachItemFromObject(o, "extra"); if (cJSON_IsObject(x)) { cJSON_Delete(extra); extra = x; } else cJSON_Delete(x);
   cJSON_Delete(o); }
@@ -94,6 +96,7 @@ static int adult_name(const char *n) {
   for (size_t k = 0; k < sizeof W / sizeof W[0]; k++) if (strstr(l, W[k])) return 1; return 0; }
 
 static volatile int phoneAdded;
+static pthread_mutex_t pqmu = PTHREAD_MUTEX_INITIALIZER; typedef struct { char k[24], g[12]; int show; } PQe; static PQe PQ[128]; static int npq;
 void xt_use(int i);
 void xt_want(void);
 
@@ -352,7 +355,7 @@ static void take_mail(void) {
   for (int v = 0; v < 2; v++) if (x[v]) { pthread_mutex_lock(&rmu); Idx *old = IX[v]; IX[v] = x[v]; pthread_mutex_unlock(&rmu); iput(old); changed = 1;
     fprintf(stderr, "[xtream] the %s' full list: %ld titles in %d categories (%.1f s, off the screen)\n", v ? "series" : "films", x[v]->n, x[v]->ncat, secs[v]); }
   if (hasInfo && S) { S->info = in; changed = 1; }
-  if (changed) { flags_now(); apply_counts(); gen++; }
+  if (changed) { flags_now(); apply_counts(); gen++; if (s) xt_cats_page_update(); } /* (OUSWISFLIX: the phone's page of the categories shown, as they are now) */
   if (failed) fprintf(stderr, "[xtream] the account's lists could not be read\n");
   if (done) loading = 0; }
 static int frameWatch; static double lastFrame;
@@ -367,8 +370,10 @@ void xt_tick(void) {
   if (!inited) return;
   { extern int player_open(void); static int wasP; double t = mono(); int po = player_open(); /* (the player opening or closing: its own business, not the lists') */
     if (frameWatch && lastFrame > 0 && !po && !wasP && t - lastFrame > 3.0) fprintf(stderr, "[xtream] the screen stopped for %d ms\n", (int)((t - lastFrame) * 1000)); lastFrame = t; wasP = po; }
-  if (phoneAdded) { int what = phoneAdded; phoneAdded = 0; if (what == 1) { xt_use(active); } gen++; accGen++; }
-  take_mail();
+  if (phoneAdded) { int what = phoneAdded; phoneAdded = 0; if (what == 1) { xt_use(active); } if (what == 3) { xtg_link_changed(); fprintf(stderr, "[xtream] the account's own guide link was %s from the phone\n", xt_acc_epg_set() ? "kept" : "removed"); } gen++; accGen++; }
+  { pthread_mutex_lock(&pqmu); int n = npq; PQe q[128]; if (n) memcpy(q, PQ, sizeof(PQe) * (size_t)n); npq = 0; pthread_mutex_unlock(&pqmu); /* (the phone's ticks, in the order they came) */
+    for (int i = 0; i < n; i++) { if (q[i].g[0]) xt_group_show(q[i].g, q[i].show); else xt_cat_hide(XT_LIVE, q[i].k, !q[i].show); } if (n) { xt_cats_page_update(); fprintf(stderr, "[xtream] the categories shown, from the phone: %d changes\n", n); } }
+  take_mail(); xtg_tick();
   { static double firstAt; double nw = now_s(); if (!firstAt) firstAt = nw; if (!S && !loading && xt_has() && nw - firstAt > 30 && app_idle() > 5) start_load(0); } /* (the lists in the background, long after Home is up, the remote at rest) */
   if (S && !loading && updAt > 0 && time(NULL) - updAt > REFRESH_S && now_s() - loadStartedAt > 600) start_load(0);
   for (;;) { Job *pick = NULL; pthread_mutex_lock(&jmu); Job **pp = NULL; for (Job **q = &jobs; *q; q = &(*q)->next) if ((*q)->ready) { pick = *q; pp = q; } if (pick) *pp = pick->next; pthread_mutex_unlock(&jmu); /* (answers in the order asked: the list is newest first) */
@@ -477,7 +482,8 @@ static int check_and_add(const char *server, const char *user, const char *pass,
   if (!ok) { fprintf(stderr, "[xtream] an account was refused by its server (HTTP %d)\n", st); return 401; }
   if (!a.name[0]) host_of(a.server, a.name, sizeof a.name);
   pthread_mutex_lock(&mu); int at = -1; for (int i = 0; i < nacc; i++) if (!strcmp(acc[i].server, a.server) && !strcmp(acc[i].user, a.user)) at = i;
-  if (at < 0 && nacc < MAXACC) at = nacc++; if (at >= 0) { acc[at] = a; active = at; save_locked(); } pthread_mutex_unlock(&mu);
+  if (at >= 0) snprintf(a.epg, sizeof a.epg, "%s", acc[at].epg); /* (the same account again: its own guide link stays) */
+  logcreds_add(a.user); logcreds_add(a.pass); if (at < 0 && nacc < MAXACC) at = nacc++; if (at >= 0) { acc[at] = a; active = at; save_locked(); } pthread_mutex_unlock(&mu);
   if (at < 0) return 507;
   fprintf(stderr, "[xtream] an account was checked and kept (%d on this TV)\n", nacc);
   return 204; }
@@ -489,6 +495,16 @@ static int pin_from_phone(const char *pin) {
   pthread_mutex_lock(&mu); if (!extra) extra = cJSON_CreateObject(); cJSON_DeleteItemFromObject(extra, "pin"); cJSON_AddStringToObject(extra, "pin", h); save_locked(); pthread_mutex_unlock(&mu);
   phoneAdded = 2; return 204; }
 
+/* OUSWISFLIX: the account's own guide link (the phone's page, the server's thread): kept for the account in use ("" removes it); never printed */
+static int epg_from_phone(const char *url) {
+  char u[700]; size_t o = 0; for (const char *p = url; *p && o + 1 < sizeof u; p++) if (!isspace((unsigned char)*p)) u[o++] = *p; u[o] = 0;
+  if (*u && strncasecmp(u, "http://", 7) && strncasecmp(u, "https://", 8)) return 400; if (strlen(u) >= sizeof acc[0].epg) return 400;
+  pthread_mutex_lock(&mu); if (active < 0 || active >= nacc) { pthread_mutex_unlock(&mu); return 404; } snprintf(acc[active].epg, sizeof acc[active].epg, "%s", u); save_locked(); pthread_mutex_unlock(&mu);
+  memset(u, 0, sizeof u); phoneAdded = 3; return 204; }
+/* the categories shown, from the phone's page: kept in order for the drawing thread (k: a category's id, or g: a country's code) */
+static int cats_from_phone(const char *k, const char *g, int show) {
+  if ((!k || !*k) && (!g || !*g)) return 400; if ((k && strlen(k) > 20) || (g && strlen(g) > 10)) return 400;
+  pthread_mutex_lock(&pqmu); int ok = npq < 128; if (ok) { snprintf(PQ[npq].k, sizeof PQ[npq].k, "%s", k ? k : ""); snprintf(PQ[npq].g, sizeof PQ[npq].g, "%s", g ? g : ""); PQ[npq].show = show; npq++; } pthread_mutex_unlock(&pqmu); return ok ? 204 : 503; }
 static void *test_add(void *arg) { char *c = arg, *f[4] = { c, NULL, NULL, NULL }; for (int i = 1; i < 4; i++) { char *b = f[i - 1] ? strchr(f[i - 1], '|') : NULL; if (b) { *b = 0; f[i] = b + 1; } }
   char nm[200] = ""; if (f[3]) urldec(f[3], nm, sizeof nm); if (f[1] && f[2]) { int r = from_phone(f[0], f[1], f[2], nm); fprintf(stderr, "[xtream] the test account: %d\n", r); } free(c); return NULL; }
 
@@ -496,9 +512,10 @@ void xt_init(void) {
   if (inited) return; inited = 1;
   snprintf(accPath, sizeof accPath, "%s/xtream.json", store_data_dir());
   pthread_mutex_lock(&mu); load_file(); pthread_mutex_unlock(&mu);
-  httpd_set_xtream_handler(from_phone); httpd_set_xtpin_handler(pin_from_phone); workers_start();
+  httpd_set_xtream_handler(from_phone); httpd_set_xtpin_handler(pin_from_phone); httpd_set_xtepg_handler(epg_from_phone); httpd_set_xtcats_handler(cats_from_phone); workers_start();
   fprintf(stderr, "[xtream] %d account%s on this TV%s; nothing read from it as the app opens\n", nacc, nacc == 1 ? "" : "s", active >= 0 ? ", one in use" : "");
   if (active >= 0) addonGen++; /* (its lists: never as the app opens. Live TV opened, or the app at rest a while after Home: xt_want) */
+  if (getenv("SB_XT_PHONE")) httpd_start(); /* tests only: the phone's pages open from the start (no card to scan) */
   const char *t = getenv("SB_XT_ADD"); /* tests only: "server|user|pass|name" (the name %-encoded), added as the phone's page would (checked first) */
   if (t && *t) { char *c = strdup(t); pthread_t th; if (c && pthread_create(&th, NULL, test_add, c) == 0) pthread_detach(th); else free(c); } }
 
@@ -519,7 +536,7 @@ void xt_remove(int i) {
   pthread_mutex_lock(&mu); if (extra) cJSON_DeleteItemFromObject(extra, k); for (int q = i; q + 1 < nacc; q++) acc[q] = acc[q + 1]; nacc--; memset(&acc[nacc], 0, sizeof acc[nacc]);
   if (active == i) active = nacc ? 0 : -1; else if (active > i) active--; save_locked(); pthread_mutex_unlock(&mu);
   addonGen++; gen++; if (active >= 0) start_load(0); else loading = 0; fprintf(stderr, "[xtream] an account was removed (%d left)\n", nacc); }
-void xt_refresh(void) { if (active >= 0 && !loading) start_load(1); }
+void xt_refresh(void) { if (active >= 0 && !loading) start_load(1); xtg_refresh(); }
 void xt_info(XtInfo *o) {
   if (S) *o = S->info; else memset(o, 0, sizeof *o);
   if (o->exp > 0) { long d = o->exp - (long)time(NULL); o->days = d > 0 ? (int)((d + 86399) / 86400) : 0; } else o->days = -1;
@@ -527,12 +544,60 @@ void xt_info(XtInfo *o) {
 
 /* ---- lists (the drawing thread: each a few steps, whatever the account's size) ---- */
 int xt_cat_hidden(int kind, const char *id) { const cJSON *h = xnode("hidden"), *e; char k[40]; snprintf(k, sizeof k, "%d:%s", kind, id); cJSON_ArrayForEach(e, h) if (cJSON_IsString(e) && !strcmp(e->valuestring, k)) return 1; return 0; }
+static int hide_one(int kind, const char *id, int on) { /* 1: it changed */
+  cJSON *h = xnode("hidden"); if (!h) return 0; char k[40]; snprintf(k, sizeof k, "%d:%s", kind, id); int i = 0, at = -1; const cJSON *e; cJSON_ArrayForEach(e, h) { if (cJSON_IsString(e) && !strcmp(e->valuestring, k)) at = i; i++; }
+  if (on && at < 0) cJSON_AddItemToArray(h, cJSON_CreateString(k)); else if (!on && at >= 0) cJSON_DeleteItemFromArray(h, at); else return 0; return 1; }
+static void hidden_log(void) { if (!S) return; int nh = 0; for (int i = 0; i < S->ncats[XT_LIVE]; i++) if (S->cats[XT_LIVE][i].hid) nh++; fprintf(stderr, "[xtream] channel categories shown: %d of %d (%d hidden)\n", S->ncats[XT_LIVE] - nh, S->ncats[XT_LIVE], nh); }
 void xt_cat_hide(int kind, const char *id, int on) {
-  cJSON *h = xnode("hidden"); if (!h) return; char k[40]; snprintf(k, sizeof k, "%d:%s", kind, id); int i = 0, at = -1; const cJSON *e; cJSON_ArrayForEach(e, h) { if (cJSON_IsString(e) && !strcmp(e->valuestring, k)) at = i; i++; }
-  if (on && at < 0) cJSON_AddItemToArray(h, cJSON_CreateString(k)); else if (!on && at >= 0) cJSON_DeleteItemFromArray(h, at); else return;
-  pthread_mutex_lock(&mu); save_locked(); pthread_mutex_unlock(&mu); flags_now(); gen++; }
+  if (!hide_one(kind, id, on)) return; pthread_mutex_lock(&mu); save_locked(); pthread_mutex_unlock(&mu); flags_now(); gen++; if (kind == XT_LIVE) { xtg_cats_changed(!on); hidden_log(); xt_cats_page_update(); } }
 int xt_hidden_count(void) { const cJSON *h = xnode("hidden"); return h ? cJSON_GetArraySize(h) : 0; }
-void xt_hidden_clear(void) { cJSON *h = xnode("hidden"); if (!h) return; while (cJSON_GetArraySize(h)) cJSON_DeleteItemFromArray(h, 0); pthread_mutex_lock(&mu); save_locked(); pthread_mutex_unlock(&mu); flags_now(); gen++; }
+void xt_hidden_clear(void) { cJSON *h = xnode("hidden"); if (!h) return; while (cJSON_GetArraySize(h)) cJSON_DeleteItemFromArray(h, 0); pthread_mutex_lock(&mu); save_locked(); pthread_mutex_unlock(&mu); flags_now(); gen++; xtg_cats_changed(1); hidden_log(); xt_cats_page_update(); }
+
+/* ---- OUSWISFLIX: a channel category's country (or language), from its name ("NL | Sport", "|UK| News", "AR: OSN",
+   "ARABIC - MBC"): only the ones known; nothing is ever hidden by itself, the user alone chooses ---- */
+static const struct { const char *c, *ar, *en; } GRP[] = {
+  { "AR", "\xd8\xb9\xd8\xb1\xd8\xa8\xd9\x8a", "Arabic" }, { "SA", "\xd8\xa7\xd9\x84\xd8\xb3\xd8\xb9\xd9\x88\xd8\xaf\xd9\x8a\xd8\xa9", "Saudi Arabia" }, { "AE", "\xd8\xa7\xd9\x84\xd8\xa5\xd9\x85\xd8\xa7\xd8\xb1\xd8\xa7\xd8\xaa", "UAE" },
+  { "KW", "\xd8\xa7\xd9\x84\xd9\x83\xd9\x88\xd9\x8a\xd8\xaa", "Kuwait" }, { "QA", "\xd9\x82\xd8\xb7\xd8\xb1", "Qatar" }, { "BH", "\xd8\xa7\xd9\x84\xd8\xa8\xd8\xad\xd8\xb1\xd9\x8a\xd9\x86", "Bahrain" }, { "OM", "\xd8\xb9\xd9\x8f\xd9\x85\xd8\xa7\xd9\x86", "Oman" },
+  { "EG", "\xd9\x85\xd8\xb5\xd8\xb1", "Egypt" }, { "MA", "\xd8\xa7\xd9\x84\xd9\x85\xd8\xba\xd8\xb1\xd8\xa8", "Morocco" }, { "DZ", "\xd8\xa7\xd9\x84\xd8\xac\xd8\xb2\xd8\xa7\xd8\xa6\xd8\xb1", "Algeria" }, { "TN", "\xd8\xaa\xd9\x88\xd9\x86\xd8\xb3", "Tunisia" },
+  { "LY", "\xd9\x84\xd9\x8a\xd8\xa8\xd9\x8a\xd8\xa7", "Libya" }, { "LB", "\xd9\x84\xd8\xa8\xd9\x86\xd8\xa7\xd9\x86", "Lebanon" }, { "SY", "\xd8\xb3\xd9\x88\xd8\xb1\xd9\x8a\xd8\xa7", "Syria" }, { "IQ", "\xd8\xa7\xd9\x84\xd8\xb9\xd8\xb1\xd8\xa7\xd9\x82", "Iraq" },
+  { "JO", "\xd8\xa7\xd9\x84\xd8\xa3\xd8\xb1\xd8\xaf\xd9\x86", "Jordan" }, { "PS", "\xd9\x81\xd9\x84\xd8\xb3\xd8\xb7\xd9\x8a\xd9\x86", "Palestine" }, { "SD", "\xd8\xa7\xd9\x84\xd8\xb3\xd9\x88\xd8\xaf\xd8\xa7\xd9\x86", "Sudan" }, { "YE", "\xd8\xa7\xd9\x84\xd9\x8a\xd9\x85\xd9\x86", "Yemen" },
+  { "NL", "\xd9\x87\xd9\x88\xd9\x84\xd9\x86\xd8\xaf\xd8\xa7", "Netherlands" }, { "BE", "\xd8\xa8\xd9\x84\xd8\xac\xd9\x8a\xd9\x83\xd8\xa7", "Belgium" }, { "UK", "\xd8\xa8\xd8\xb1\xd9\x8a\xd8\xb7\xd8\xa7\xd9\x86\xd9\x8a\xd8\xa7", "United Kingdom" }, { "GB", "\xd8\xa8\xd8\xb1\xd9\x8a\xd8\xb7\xd8\xa7\xd9\x86\xd9\x8a\xd8\xa7", "United Kingdom" },
+  { "US", "\xd8\xa3\xd9\x85\xd8\xb1\xd9\x8a\xd9\x83\xd8\xa7", "United States" }, { "USA", "\xd8\xa3\xd9\x85\xd8\xb1\xd9\x8a\xd9\x83\xd8\xa7", "United States" }, { "CA", "\xd9\x83\xd9\x86\xd8\xaf\xd8\xa7", "Canada" }, { "FR", "\xd9\x81\xd8\xb1\xd9\x86\xd8\xb3\xd8\xa7", "France" },
+  { "DE", "\xd8\xa3\xd9\x84\xd9\x85\xd8\xa7\xd9\x86\xd9\x8a\xd8\xa7", "Germany" }, { "AT", "\xd8\xa7\xd9\x84\xd9\x86\xd9\x85\xd8\xb3\xd8\xa7", "Austria" }, { "CH", "\xd8\xb3\xd9\x88\xd9\x8a\xd8\xb3\xd8\xb1\xd8\xa7", "Switzerland" }, { "IT", "\xd8\xa5\xd9\x8a\xd8\xb7\xd8\xa7\xd9\x84\xd9\x8a\xd8\xa7", "Italy" },
+  { "ES", "\xd8\xa5\xd8\xb3\xd8\xa8\xd8\xa7\xd9\x86\xd9\x8a\xd8\xa7", "Spain" }, { "PT", "\xd8\xa7\xd9\x84\xd8\xa8\xd8\xb1\xd8\xaa\xd8\xba\xd8\xa7\xd9\x84", "Portugal" }, { "BR", "\xd8\xa7\xd9\x84\xd8\xa8\xd8\xb1\xd8\xa7\xd8\xb2\xd9\x8a\xd9\x84", "Brazil" }, { "MX", "\xd8\xa7\xd9\x84\xd9\x85\xd9\x83\xd8\xb3\xd9\x8a\xd9\x83", "Mexico" },
+  { "LAT", "\xd8\xa3\xd9\x85\xd8\xb1\xd9\x8a\xd9\x83\xd8\xa7 \xd8\xa7\xd9\x84\xd9\x84\xd8\xa7\xd8\xaa\xd9\x8a\xd9\x86\xd9\x8a\xd8\xa9", "Latin America" }, { "TR", "\xd8\xaa\xd8\xb1\xd9\x83\xd9\x8a\xd8\xa7", "Turkey" }, { "GR", "\xd8\xa7\xd9\x84\xd9\x8a\xd9\x88\xd9\x86\xd8\xa7\xd9\x86", "Greece" },
+  { "AL", "\xd8\xa3\xd9\x84\xd8\xa8\xd8\xa7\xd9\x86\xd9\x8a\xd8\xa7", "Albania" }, { "EXYU", "\xd9\x8a\xd9\x88\xd8\xba\xd8\xb3\xd9\x84\xd8\xa7\xd9\x81\xd9\x8a\xd8\xa7 \xd8\xa7\xd9\x84\xd8\xb3\xd8\xa7\xd8\xa8\xd9\x82\xd8\xa9", "Ex-Yugoslavia" }, { "RO", "\xd8\xb1\xd9\x88\xd9\x85\xd8\xa7\xd9\x86\xd9\x8a\xd8\xa7", "Romania" },
+  { "BG", "\xd8\xa8\xd9\x84\xd8\xba\xd8\xa7\xd8\xb1\xd9\x8a\xd8\xa7", "Bulgaria" }, { "HU", "\xd8\xa7\xd9\x84\xd9\x85\xd8\xac\xd8\xb1", "Hungary" }, { "PL", "\xd8\xa8\xd9\x88\xd9\x84\xd9\x86\xd8\xaf\xd8\xa7", "Poland" }, { "CZ", "\xd8\xa7\xd9\x84\xd8\xaa\xd8\xb4\xd9\x8a\xd9\x83", "Czechia" },
+  { "RU", "\xd8\xb1\xd9\x88\xd8\xb3\xd9\x8a\xd8\xa7", "Russia" }, { "UA", "\xd8\xa3\xd9\x88\xd9\x83\xd8\xb1\xd8\xa7\xd9\x86\xd9\x8a\xd8\xa7", "Ukraine" }, { "SE", "\xd8\xa7\xd9\x84\xd8\xb3\xd9\x88\xd9\x8a\xd8\xaf", "Sweden" }, { "NO", "\xd8\xa7\xd9\x84\xd9\x86\xd8\xb1\xd9\x88\xd9\x8a\xd8\xac", "Norway" },
+  { "DK", "\xd8\xa7\xd9\x84\xd8\xaf\xd9\x86\xd9\x85\xd8\xa7\xd8\xb1\xd9\x83", "Denmark" }, { "FI", "\xd9\x81\xd9\x86\xd9\x84\xd9\x86\xd8\xaf\xd8\xa7", "Finland" }, { "IE", "\xd8\xa3\xd9\x8a\xd8\xb1\xd9\x84\xd9\x86\xd8\xaf\xd8\xa7", "Ireland" },
+  { "IN", "\xd8\xa7\xd9\x84\xd9\x87\xd9\x86\xd8\xaf", "India" }, { "PK", "\xd8\xa8\xd8\xa7\xd9\x83\xd8\xb3\xd8\xaa\xd8\xa7\xd9\x86", "Pakistan" }, { "AF", "\xd8\xa3\xd9\x81\xd8\xba\xd8\xa7\xd9\x86\xd8\xb3\xd8\xaa\xd8\xa7\xd9\x86", "Afghanistan" }, { "IR", "\xd8\xa5\xd9\x8a\xd8\xb1\xd8\xa7\xd9\x86", "Iran" },
+  { "KU", "\xd9\x83\xd8\xb1\xd8\xaf\xd9\x8a", "Kurdish" }, { "AZ", "\xd8\xa3\xd8\xb0\xd8\xb1\xd8\xa8\xd9\x8a\xd8\xac\xd8\xa7\xd9\x86", "Azerbaijan" }, { "AU", "\xd8\xa3\xd8\xb3\xd8\xaa\xd8\xb1\xd8\xa7\xd9\x84\xd9\x8a\xd8\xa7", "Australia" },
+  { "AFR", "\xd8\xa3\xd9\x81\xd8\xb1\xd9\x8a\xd9\x82\xd9\x8a\xd8\xa7", "Africa" }, { "CN", "\xd8\xa7\xd9\x84\xd8\xb5\xd9\x8a\xd9\x86", "China" }, { "PH", "\xd8\xa7\xd9\x84\xd9\x81\xd9\x84\xd8\xa8\xd9\x8a\xd9\x86", "Philippines" } };
+static const struct { const char *w, *c; } GRW[] = { { "ARABIC", "AR" }, { "ARAB", "AR" }, { "KSA", "SA" }, { "UAE", "AE" }, { "NETHERLANDS", "NL" }, { "NEDERLAND", "NL" }, { "HOLLAND", "NL" }, { "DUTCH", "NL" }, { "BELGIUM", "BE" }, { "TURKEY", "TR" }, { "TURKISH", "TR" },
+  { "FRANCE", "FR" }, { "FRENCH", "FR" }, { "GERMANY", "DE" }, { "GERMAN", "DE" }, { "ITALY", "IT" }, { "ITALIAN", "IT" }, { "SPAIN", "ES" }, { "SPANISH", "ES" }, { "PORTUGAL", "PT" }, { "INDIA", "IN" }, { "INDIAN", "IN" }, { "KURDISH", "KU" }, { "KURD", "KU" },
+  { "PERSIAN", "IR" }, { "IRAN", "IR" }, { "ALBANIA", "AL" }, { "GREECE", "GR" }, { "GREEK", "GR" }, { "POLAND", "PL" }, { "POLISH", "PL" }, { "RUSSIA", "RU" }, { "RUSSIAN", "RU" }, { "SWEDEN", "SE" }, { "LATINO", "LAT" }, { "AFRICA", "AFR" }, { "EX-YU", "EXYU" }, { "EXYU", "EXYU" } };
+int xt_cat_group(const char *name, char *code, size_t cap) {
+  if (code && cap) code[0] = 0; if (!name) return 0; const unsigned char *p = (const unsigned char *)name; while (*p && (*p == ' ' || *p == '|' || *p == '[' || *p == '(' || *p == '#' || *p == '*' || *p == '.')) p++;
+  char w[16]; size_t n = 0; int upper = 1; while (*p && (isalpha(*p) || (*p == '-' && n)) && n + 1 < sizeof w) { if (islower(*p)) upper = 0; w[n++] = (char)toupper(*p); p++; } w[n] = 0; if (n < 2 || isalnum(*p)) return 0;
+  const unsigned char *q = p; while (*q == ' ') q++; int sep = *q == '|' || *q == ':' || *q == ']' || *q == ')' || *q == '-' || *q == '/' || (q[0] == 0xc2 && q[1] == 0xbb); /* (also »)*/
+  if (!sep && !(q > p && upper && *q)) return 0; /* ("NL Sport": a space alone only after capitals) */
+  const char *c = NULL; for (size_t i = 0; i < sizeof GRW / sizeof GRW[0] && !c; i++) if (!strcmp(w, GRW[i].w)) c = GRW[i].c;
+  if (!c && upper && n <= 4) for (size_t i = 0; i < sizeof GRP / sizeof GRP[0] && !c; i++) if (!strcmp(w, GRP[i].c)) c = GRP[i].c;
+  if (!c) { char *d = strchr(w, '-'); if (d && d > w && upper) { *d = 0; for (size_t i = 0; i < sizeof GRP / sizeof GRP[0] && !c; i++) if (!strcmp(w, GRP[i].c)) c = GRP[i].c; } } /* ("NL-Sport") */
+  if (!c) return 0; if (code && cap) snprintf(code, cap, "%s", !strcmp(c, "GB") ? "UK" : !strcmp(c, "USA") ? "US" : c); return 1; }
+const char *xt_group_name(const char *code) { for (size_t i = 0; i < sizeof GRP / sizeof GRP[0]; i++) if (!strcmp(GRP[i].c, code)) return app_rtl() ? GRP[i].ar : GRP[i].en; return code; }
+/* a whole country shown or hidden, saved once */
+void xt_group_show(const char *code, int show) {
+  if (!S || !code || !*code) return; int ch = 0; char g[12];
+  for (int i = 0; i < S->ncats[XT_LIVE]; i++) { const XtCat *c = &S->cats[XT_LIVE][i]; if (xt_cat_group(c->name, g, sizeof g) && !strcmp(g, code)) ch += hide_one(XT_LIVE, c->id, !show); }
+  if (!ch) return; pthread_mutex_lock(&mu); save_locked(); pthread_mutex_unlock(&mu); flags_now(); gen++; xtg_cats_changed(show); fprintf(stderr, "[xtream] a whole country's categories %s: %d\n", show ? "shown" : "hidden", ch); hidden_log(); xt_cats_page_update(); }
+/* the phone's page of the categories shown: the countries, then every channel category, as the TV has them now */
+void xt_cats_page_update(void) {
+  cJSON *o = cJSON_CreateObject(), *gs = cJSON_AddArrayToObject(o, "g"), *cs = cJSON_AddArrayToObject(o, "c"); char g[12]; int ng = 0; char seen[64][12];
+  for (int i = 0; S && i < S->ncats[XT_LIVE]; i++) { const XtCat *c = &S->cats[XT_LIVE][i]; int has = xt_cat_group(c->name, g, sizeof g);
+    cJSON *e = cJSON_CreateObject(); cJSON_AddStringToObject(e, "k", c->id); cJSON_AddStringToObject(e, "n", c->name); cJSON_AddStringToObject(e, "g", has ? g : ""); cJSON_AddNumberToObject(e, "h", c->hid); cJSON_AddItemToArray(cs, e);
+    if (has) { int dup = 0; for (int k = 0; k < ng; k++) if (!strcmp(seen[k], g)) dup = 1; if (!dup && ng < 64) { snprintf(seen[ng++], 12, "%s", g); cJSON *x = cJSON_CreateObject(); cJSON_AddStringToObject(x, "c", g); cJSON_AddStringToObject(x, "n", xt_group_name(g)); cJSON_AddItemToArray(gs, x); } } }
+  char *t = cJSON_PrintUnformatted(o); cJSON_Delete(o); httpd_set_xtcats_data(t ? t : "{}"); free(t); }
 int xt_pin_set(void) { return extra && cJSON_IsString(cJSON_GetObjectItem(extra, "pin")); }
 int xt_pin_ok(const char *pin) { if (!xt_pin_set()) return 0; char h[32]; snprintf(h, sizeof h, "%08x", fnv(pin) ^ 0x5bd1e995u); int ok = !strcmp(h, cJSON_GetObjectItem(extra, "pin")->valuestring); if (ok) { unlocked = 1; flags_now(); gen++; } return ok; }
 void xt_pin_clear(void) { if (!extra) return; cJSON_DeleteItemFromObject(extra, "pin"); pthread_mutex_lock(&mu); save_locked(); pthread_mutex_unlock(&mu); unlocked = 0; flags_now(); gen++; }
@@ -570,30 +635,60 @@ void xt_recent_add(int sid) { sid_put("recent", sid, 1, 1, 30); }
 int xt_nfav(void) { int t[200]; return sid_list("fav", t, 200); }
 int xt_nrecent(void) { int t[30]; return sid_list("recent", t, 30); }
 
-/* ---- the guide ---- */
+/* ---- the guide: the short request per channel first (get_short_epg); the TV's copy of the full guide (core/xtguide.c)
+   for a channel it leaves without one (asked at the same time: it shows meanwhile, the short one's taken over it) ---- */
 #define NEPG 96
-typedef struct { int sid; XtEpg e; } EpgSlot;
+typedef struct { int sid; XtEpg e; XtProg sp[16], lp[16]; int ns, nl, shortDone, locWait, locDone; } EpgSlot;
 static EpgSlot epg[NEPG]; static int epgNext, epgInFlight;
+static EpgSlot *epg_slot(int sid) { for (int i = 0; i < NEPG; i++) if (epg[i].sid == sid) return &epg[i]; return NULL; }
+static void epg_settle(EpgSlot *s) {
+  if (s->shortDone && s->ns) { memcpy(s->e.p, s->sp, sizeof(XtProg) * (size_t)s->ns); s->e.n = s->ns; s->e.state = 1; }
+  else if (s->locDone && s->nl) { memcpy(s->e.p, s->lp, sizeof(XtProg) * (size_t)s->nl); s->e.n = s->nl; s->e.state = 1; }
+  else if (!s->shortDone || (s->locWait && !s->locDone)) { s->e.n = 0; s->e.state = 0; }
+  else { s->e.n = 0; s->e.state = -1; }
+  s->e.at = now_s(); gen++; }
 static void on_epg(int st, const unsigned char *b, size_t len, void *ud) {
-  (void)len; int sid = (int)(intptr_t)ud; epgInFlight--; EpgSlot *s = NULL; for (int i = 0; i < NEPG; i++) if (epg[i].sid == sid) s = &epg[i]; if (!s) return;
-  cJSON *j = st == 200 ? net_json(b) : NULL; const cJSON *l = js_arr(j, "epg_listings"), *e; s->e.n = 0; char t[64];
-  cJSON_ArrayForEach(e, l) { if (s->e.n >= 16) break; XtProg *p = &s->e.p[s->e.n]; char raw[1200];
+  (void)len; int sid = (int)(intptr_t)ud; epgInFlight--; EpgSlot *s = epg_slot(sid); if (!s) return;
+  cJSON *j = st == 200 ? net_json(b) : NULL; const cJSON *l = js_arr(j, "epg_listings"), *e; s->ns = 0; char t[64];
+  cJSON_ArrayForEach(e, l) { if (s->ns >= 16) break; XtProg *p = &s->sp[s->ns]; char raw[1200];
     p->st = (time_t)jnum(e, "start_timestamp"); p->en = (time_t)jnum(e, "stop_timestamp"); if (p->en <= p->st) continue;
     snprintf(raw, sizeof raw, "%s", jstr(e, "title", t, sizeof t)); b64dec(raw, p->title, sizeof p->title);
-    snprintf(raw, sizeof raw, "%s", jstr(e, "description", t, sizeof t)); b64dec(raw, p->desc, sizeof p->desc); s->e.n++; }
-  s->e.state = s->e.n ? 1 : -1; s->e.at = now_s(); if (j) net_json_free(j); gen++; }
+    snprintf(raw, sizeof raw, "%s", jstr(e, "description", t, sizeof t)); b64dec(raw, p->desc, sizeof p->desc); s->ns++; }
+  s->shortDone = 1; if (j) net_json_free(j); epg_settle(s); }
+/* the TV's copy's programmes for a channel (core/xtguide.c, from its worker) */
+void xt_epg_fill(int sid, const XtProg *p, int n) {
+  EpgSlot *s = epg_slot(sid); if (!s) return; if (n > 16) n = 16; if (n < 0) n = 0; if (n) memcpy(s->lp, p, sizeof(XtProg) * (size_t)n); s->nl = n; s->locDone = 1; s->locWait = 0;
+  { static int logged; if (n && logged < 3 && !(s->shortDone && s->ns)) { logged++; fprintf(stderr, "[xtream] a channel's schedule from the TV's copy of the full guide (%d programmes; the short request: %s)\n", n, s->shortDone ? "none" : "not answered yet"); } }
+  epg_settle(s); }
+/* a new copy of the full guide came: the channels it had none for are asked again */
+void xt_epg_forget(void) { for (int i = 0; i < NEPG; i++) if (epg[i].sid && epg[i].e.state == -1) epg[i].sid = 0; gen++; }
 const XtEpg *xt_epg(int sid) {
-  if (active < 0 || sid <= 0) return NULL; EpgSlot *s = NULL; for (int i = 0; i < NEPG; i++) if (epg[i].sid == sid) s = &epg[i];
-  if (s && (s->e.state == 0 || now_s() - s->e.at < 600)) return &s->e; /* (asked, or known for 10 minutes) */
+  if (active < 0 || sid <= 0) return NULL; EpgSlot *s = epg_slot(sid);
+  if (s && now_s() - s->e.at < (s->e.state == 0 ? 30 : 600)) return &s->e; /* (asked: a while; known: 10 minutes) */
   if (epgInFlight >= 4) return s ? &s->e : NULL;
   if (!s) { s = &epg[epgNext]; epgNext = (epgNext + 1) % NEPG; memset(s, 0, sizeof *s); s->sid = sid; }
+  s->ns = s->nl = 0; s->shortDone = s->locDone = 0; s->locWait = xtg_want(sid); /* (the TV's copy asked at once, beside the short one) */
   char more[48], url[1200]; snprintf(more, sizeof more, "&stream_id=%d&limit=16", sid);
-  if (!api_url(&acc[active], "get_short_epg", more, url, sizeof url)) return &s->e;
-  s->e.state = 0; s->e.at = now_s(); if (net_get_timeout(url, 20000, on_epg, (void *)(intptr_t)sid)) epgInFlight++; else s->e.state = -1;
+  if (!api_url(&acc[active], "get_short_epg", more, url, sizeof url)) { s->shortDone = 1; epg_settle(s); return &s->e; }
+  s->e.state = 0; s->e.at = now_s(); if (net_get_timeout(url, 20000, on_epg, (void *)(intptr_t)sid)) epgInFlight++; else { s->shortDone = 1; epg_settle(s); }
   return &s->e; }
 const XtProg *xt_now(int sid, float *pr) { const XtEpg *e = xt_epg(sid); time_t t = time(NULL); if (pr) *pr = 0; if (!e || e->state != 1) return NULL;
   for (int i = 0; i < e->n; i++) if (e->p[i].st <= t && t < e->p[i].en) { if (pr) *pr = (float)(t - e->p[i].st) / (float)(e->p[i].en - e->p[i].st); return &e->p[i]; } return NULL; }
 const XtProg *xt_next(int sid) { const XtEpg *e = xt_epg(sid); time_t t = time(NULL); if (!e || e->state != 1) return NULL; for (int i = 0; i < e->n; i++) if (e->p[i].st > t) return &e->p[i]; return NULL; }
+
+/* ---- OUSWISFLIX: for the full guide (core/xtguide.c): the account's key, its two links, the channels ---- */
+const char *xt_key(void) { return cur_key(); }
+int xt_guide_urls(char *srv, size_t scap, char *ext, size_t ecap) {
+  srv[0] = ext[0] = 0; if (active < 0 || active >= nacc) return 0; pthread_mutex_lock(&mu); Acc a = acc[active]; pthread_mutex_unlock(&mu);
+  char u[400], p[400]; enc(a.user, u, sizeof u); enc(a.pass, p, sizeof p); snprintf(srv, scap, "%s/xmltv.php?username=%s&password=%s", a.server, u, p);
+  snprintf(ext, ecap, "%s", a.epg); memset(&a, 0, sizeof a); memset(p, 0, sizeof p); return 1; }
+void *xt_snap_take(void) { return sget(); }
+void xt_snap_drop(void *s) { sput((Snap *)s); }
+int xt_snap_n(void *s) { return s ? ((Snap *)s)->nchs : 0; }
+const XtCh *xt_snap_ch(void *s, int i) { Snap *x = s; return x && i >= 0 && i < x->nchs ? &x->chs[i] : &NOCH; }
+int xt_snap_hidden(void *s, int i) { Snap *x = s; if (!x || i < 0 || i >= x->nchs) return 1; int ci = x->chs[i].ci; return ci >= 0 && x->cats[XT_LIVE][ci].hid; }
+int xt_acc_epg_set(void) { if (active < 0 || active >= nacc) return 0; pthread_mutex_lock(&mu); int h = acc[active].epg[0] != 0; pthread_mutex_unlock(&mu); return h; }
+void xt_acc_epg_clear(void) { if (active < 0 || active >= nacc) return; pthread_mutex_lock(&mu); acc[active].epg[0] = 0; save_locked(); pthread_mutex_unlock(&mu); accGen++; xtg_link_changed(); fprintf(stderr, "[xtream] the account's own guide link was removed\n"); }
 
 /* ---- the addon ---- */
 static char addonBase[40];

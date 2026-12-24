@@ -38,6 +38,7 @@
 #include "core/hit.h"
 #include "core/tmdb.h"
 #include "core/xtream.h"
+#include "core/xtguide.h"
 #include "core/fanart.h"
 #include "core/mtrans.h"
 #include "core/subkeys.h"
@@ -246,12 +247,20 @@ static void on_subkey_card(int on, void *ud) { (void)on; int w = (int)(intptr_t)
 static void on_gemini_card(int on, void *ud) { (void)ud; (void)on; if (mtrans_own_key() == gemOwn) return; relang(); toast(T("Your Gemini key is in use"), 2000, NULL); }
 /* OUSWISFLIX: Live TV: the user's own Xtream accounts (added from the phone, checked, kept on this TV), the one in use,
    the adult categories' code and the categories hidden or shown */
+static void dig(const char *s, char *out, size_t cap);
 static int live_opts(void) {
   int n = 0, na = xt_accounts(); char k[48], lb[96], ds[200];
   set_act(&liveS[n++], "__xtAdd", "Add an account", "From your phone: the server address, your user name and your password. Checked, then kept on this TV only");
   for (int i = 0; i < na && n < 20; i++) { snprintf(k, sizeof k, "__xtUse:%d", i); int on = i == xt_active(); set_act(&liveS[n], k, xt_acc_name(i), on ? T("In use") : T("OK to use this account")); liveS[n].raw = 1; n++; }
   for (int i = 0; i < na && n < 30; i++) { snprintf(k, sizeof k, "__xtDel:%d", i); snprintf(lb, sizeof lb, "%s", T1("Remove {n}", "n", xt_acc_name(i))); set_act(&liveS[n], k, lb, T("Its channels and lists leave this TV")); liveS[n].raw = 1; liveS[n].danger = 1; n++; }
   if (xt_has()) set_act(&liveS[n++], "__xtRefresh", "Update the lists now", "Channels, films and series asked again from the server (by itself every 6 hours)");
+  if (xt_has()) { /* OUSWISFLIX: the channel categories shown, the full guide, the account's own guide link */
+    char a[16], b[16], da[40], db[40]; snprintf(a, sizeof a, "%d", xt_ncat(XT_LIVE)); snprintf(b, sizeof b, "%d", xt_ncat_all(XT_LIVE)); dig(a, da, sizeof da); dig(b, db, sizeof db);
+    set_act(&liveS[n], "__xtCats", T("Categories shown"), T2("{n} of {m} shown. OK to choose, on this TV or your phone", "n", da, "m", db)); liveS[n].raw = 1; n++;
+    char st[200]; if (!xtg_status(st, sizeof st)) snprintf(st, sizeof st, "%s", T("Read from your server in the background, once a day"));
+    set_act(&liveS[n], "__xtGuide", T("Full guide"), st); liveS[n].raw = 1; n++;
+    set_act(&liveS[n++], "__xtEpg", "Guide link", xt_acc_epg_set() ? "Added. OK to change it from your phone" : "Optional, for the channels still without a schedule. OK to add it from your phone");
+    if (xt_acc_epg_set()) set_act(&liveS[n++], "__xtEpgOff", "Remove the guide link", "The channels keep your server's guide"); }
   set_act(&liveS[n++], "__xtPin", "Adult categories code", xt_pin_set() ? "Set. OK to change it from your phone" : "Not set: the adult categories stay closed. OK to choose a code from your phone");
   if (xt_pin_set()) set_act(&liveS[n++], "__xtPinOff", "Remove the code", "The adult categories stay closed until a code is set again");
   if (xt_hidden_count()) { snprintf(ds, sizeof ds, "%d", xt_hidden_count()); set_act(&liveS[n++], "__xtUnhide", "Show every hidden category", T1("{n} hidden", "n", ds)); }
@@ -261,6 +270,7 @@ static int live_opts(void) {
     for (int i = 0; i < nc && n < 120; i++) { const XtCat *c = xt_cat_all(kind, i); if (!c) continue; snprintf(k, sizeof k, "__xtCat:%d:%s", kind, c->id); int hid = xt_cat_hidden(kind, c->id);
       snprintf(lb, sizeof lb, "%s Â· %s", T(KN[kind]), c->name); set_act(&liveS[n], k, lb, hid ? T("Hidden. OK to show it") : c->adult ? T("Adult: opens with the code. OK to hide it") : T("Shown. OK to hide it")); liveS[n].raw = 1; n++; } }
   return n; }
+static void dig(const char *s, char *out, size_t cap) { if (!app_rtl()) { snprintf(out, cap, "%s", s); return; } size_t o = 0; for (; *s && o + 3 < cap; s++) { if (*s >= '0' && *s <= '9') { out[o++] = (char)0xd9; out[o++] = (char)(0xa0 + (*s - '0')); } else out[o++] = *s; } out[o] = 0; }
 static void live_relayout(void) { for (int i = 0; i < ncat; i++) if (cats[i].opts == liveS) { cats[i].n = live_opts(); if (S.cat == i && S.idx >= cats[i].n) S.idx = cats[i].n - 1; } S.dirty = 1; }
 static void on_xt_card(int on, void *ud) { (void)ud; (void)on; live_relayout(); }
 static void on_fanart_card(int on, void *ud) { (void)ud; (void)on; int own = fanart_own_key(), was = fanartOwn; if (own == was) return; relang(); tmdb_relookup(); toast(T("Your Fanart.tv key is in use"), 2000, NULL); }
@@ -676,6 +686,10 @@ static int key(int k) {
       if (!strcmp(op->k, "__xtPin")) { qrcard_show_xtream(1, on_xt_card, NULL); return 1; }
       if (!strcmp(op->k, "__xtPinOff")) { xt_pin_clear(); live_relayout(); toast(T("The code is gone: the adult categories stay closed"), 2200, NULL); return 1; }
       if (!strcmp(op->k, "__xtUnhide")) { xt_hidden_clear(); live_relayout(); toast(T("Every category shows again"), 2000, NULL); return 1; }
+      if (!strcmp(op->k, "__xtCats")) { extern void catpick_open(void (*onClose)(void)); catpick_open(live_relayout); return 1; } /* OUSWISFLIX: the channel categories shown */
+      if (!strcmp(op->k, "__xtGuide")) { xtg_refresh(); toast(T("Reading the full guide again in the background"), 2200, NULL); return 1; }
+      if (!strcmp(op->k, "__xtEpg")) { qrcard_show_xtream(2, on_xt_card, NULL); return 1; }
+      if (!strcmp(op->k, "__xtEpgOff")) { xt_acc_epg_clear(); live_relayout(); toast(T("The guide link is removed"), 2000, NULL); return 1; }
       if (!strcmp(op->k, "__xtRefresh")) { xt_refresh(); toast(T("Updating your listsâ¦"), 2000, NULL); return 1; }
       if (!strncmp(op->k, "__xtUse:", 8)) { xt_use(atoi(op->k + 8)); live_relayout(); toast(T("This account is in use"), 2000, NULL); return 1; }
       if (!strncmp(op->k, "__xtDel:", 8)) { xt_remove(atoi(op->k + 8)); live_relayout(); toast(T("The account is removed from this TV"), 2000, NULL); return 1; }
@@ -706,6 +720,7 @@ static void tick(float dt) {
     if (S.zone == 2 && S.cat < ncat && S.idx < cats[S.cat].n && cats[S.cat].opts) want = fminf(COLH, (PKY - WY) + cats[S.cat].opts[S.idx].nopts * 72.0f - 4 + 30); /* (choices open over it: the panel as tall as they are) */ /* (every page: the panel as tall as what it holds, the column's height at most: a longer page scrolls in it) */ tween_set(&pnH, want); (void)dt; } /* (at once: the panel is the page's size the moment it shows, never growing or shrinking in view) */
   { extern int welcome_covers(void); int g = ncat ? cats[S.shown].go : 0; if (!welcome_covers()) { if (g != 1) pstudio_demo_free(); if (g != 2) homeedit_demo_free(); } } /* (a big picture only while its page shows; the guide over Settings may be drawing them) */
   ab_tick();
+  { static int lc = -2, lm = -1; int c = xtg_channels(), m = 0; char st[8]; m = xtg_status(st, sizeof st); if (c != lc || m != lm) { lc = c; lm = m; live_relayout(); } } /* OUSWISFLIX: the full guide read: its line says so */
   { static unsigned ph; static char pa[12]; if (profiles_list_hash() != ph || strcmp(pa, profiles_active())) { ph = profiles_list_hash(); snprintf(pa, sizeof pa, "%s", profiles_active()); set_count(profS, prof_opts()); S.dirty = 1; } } /* a profile made, renamed or gone */
   if (usb_serial() != usbSeen) { usb_row(); play_layout(); S.dirty = 1; } /* a drive came or went, or its switch moved */
   if (update_serial() != aboutSeen) { for (int i = 0; i < ncat; i++) if (cats[i].opts == supS) { cats[i].n = about_opts(); if (S.cat == i && S.idx >= cats[i].n) S.idx = cats[i].n - 1; } S.dirty = 1; } /* the update moved on: its rows follow */

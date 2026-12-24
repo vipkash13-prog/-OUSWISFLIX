@@ -189,10 +189,13 @@ static struct { void (*cb)(int, void *); void *ud; unsigned gen; } xq;
 static int xt_check(void *ud) { (void)ud; return xt_acc_gen() != xq.gen; }
 static void xt_closed(void *ud) { (void)ud; void (*cb)(int, void *) = xq.cb; xq.cb = NULL; if (cb) cb(xt_has(), xq.ud); }
 void qrcard_show_xtream(int pinPage, void (*onClose)(int ok, void *ud), void *ud) {
-  xt_init(); char url[600]; httpd_url(pinPage ? "/xtpin" : "/xtream", url, sizeof url);
+  xt_init(); char url[600]; if (pinPage == 3) xt_cats_page_update(); /* (OUSWISFLIX: 2 the account's own guide link, 3 the categories shown) */
+  httpd_url(pinPage == 3 ? "/xtcats" : pinPage == 2 ? "/xtepg" : pinPage ? "/xtpin" : "/xtream", url, sizeof url);
   QrCardOpts o; memset(&o, 0, sizeof o);
-  if (pinPage) { o.title = T("Adult categories code"); o.sub = T("Scan with your phone and choose a code of 4 to 8 digits"); o.doneTitle = T("Code saved"); o.doneSub = T("The adult categories open only with it"); }
+  if (pinPage == 2) { o.title = T("Your own guide link"); o.sub = T("Scan with your phone and paste the link of a full guide (XMLTV). It stays on this TV"); o.doneTitle = T("Guide link saved"); o.doneSub = T("Its schedules come in the background"); }
+  else if (pinPage == 3) { o.title = T("Categories shown"); o.sub = T("Scan with your phone and tick the categories you want. The others leave the channels, the guide and search"); }
+  else if (pinPage) { o.title = T("Adult categories code"); o.sub = T("Scan with your phone and choose a code of 4 to 8 digits"); o.doneTitle = T("Code saved"); o.doneSub = T("The adult categories open only with it"); }
   else { o.title = T("Add your Live TV account"); o.sub = T("Scan with your phone and type your server, user name and password. They stay on this TV"); o.doneTitle = T("Account added"); o.doneSub = T("Your channels, films and series are loading"); }
-  o.url = url; o.check = xt_check; o.doneHold = 1.8f; o.onClose = xt_closed;
+  o.url = url; o.check = pinPage == 3 ? NULL : xt_check; o.doneHold = 1.8f; o.onClose = xt_closed;
   qrcard_show(&o); xq.cb = onClose; xq.ud = ud; xq.gen = xt_acc_gen();
 }

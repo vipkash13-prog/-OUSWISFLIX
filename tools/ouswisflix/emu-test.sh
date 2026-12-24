@@ -644,6 +644,74 @@ cwalk() { # tag
   kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"
 }
 
+# Live TV's full guide: the server's own (the stand-in's xmltv.php, as big as a real one) and the account's own guide
+# link (a .xml.gz, set from the phone's page), a whole country hidden from the phone first (its guide never read); read
+# in the background while the remote moves through Live TV (the screen never stops); then the categories shown on the
+# TV, and the channels the short request leaves without a guide, their schedules in Arabic (Gemini's stand-in)
+gdwalk() { # tag
+  local t="$1" L="$OUT/$1-180-guide-logcat.txt" TOK=0123456789abcdef PP=18099 c i
+  adb shell am force-stop "$PKG"; adb logcat -c
+  local env="SB_SKIP_LOGIN=1;SB_PHONE_TOKEN=$TOK;SB_XT_PHONE=1;SB_GUIDE_NOW=1;SB_OPEN=live"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" || echo "warning: could not write the test settings"
+  adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+  sleep 25; adb forward tcp:$PP tcp:8099 >/dev/null; local base="http://127.0.0.1:$PP/t/$TOK"
+  curl -s -m 15 "$base/xtepg" -o "$OUT/../xtepg.html"; grep -q "رابط دليل البرامج" "$OUT/../xtepg.html" && echo "$t: the guide link's page opened on the phone" || { echo "error: $t: the guide link's page didn't open on the phone"; fail=1; }
+  c=$(curl -s -m 20 -o /dev/null -w '%{http_code}' "$base/xtepg/set?url=http%3A%2F%2F10.0.2.2%3A$XTPORT%2Fext%2Fguide.xml.gz"); [ "$c" = 204 ] && echo "$t: the guide link sent from the phone" || { echo "error: $t: the guide link wasn't taken from the phone (HTTP $c)"; fail=1; }
+  c=$(curl -s -m 20 -o /dev/null -w '%{http_code}' "$base/xtepg/set?url=not-a-link"); [ "$c" = 400 ] && echo "$t: a guide link that isn't one refused" || { echo "error: $t: a guide link that isn't one wasn't refused (HTTP $c)"; fail=1; }
+  c=$(curl -s -m 20 -o /dev/null -w '%{http_code}' "$base/xtepg/set?url=http%3A%2F%2F10.0.2.2%3A$XTPORT%2Fext%2Fguide.xml.gz")
+  curl -s -m 15 "$base/xtcats" -o "$OUT/../xtcats.html"; grep -q "NL | Sport" "$OUT/../xtcats.html" && grep -q "الفئات اللي تطلع" "$OUT/../xtcats.html" && echo "$t: the categories shown, on the phone's page" || { echo "error: $t: the phone's page of the categories shown has no categories"; fail=1; }
+  c=$(curl -s -m 20 -o /dev/null -w '%{http_code}' "$base/xtcats/set?g=NL&on=0"); [ "$c" = 204 ] && echo "$t: a whole country hidden from the phone" || { echo "error: $t: a whole country wasn't hidden from the phone (HTTP $c)"; fail=1; }
+  sleep 3; adb logcat -d > "$L"
+  grep -q "\[xtream\] the account's own guide link was kept from the phone" "$L" || { echo "error: $t: the TV didn't keep the guide link"; fail=1; }
+  grep -qE "\[xtream\] a whole country's categories hidden: 3" "$L" && echo "$t: $(grep -oE 'channel categories shown: .*' "$L" | tail -1)" || { echo "error: $t: the Netherlands' 3 categories weren't hidden"; fail=1; }
+  key DPAD_CENTER 6; shot "$t-180-guide-channels-while-reading"   # Channels, while the full guide is read in the background
+  for i in $(seq 1 100); do adb logcat -d | grep -qE "\[guide\] (made|not made)" && break; adb shell input keyevent DPAD_DOWN; sleep 4; done   # (the remote moving down the channels meanwhile)
+  shot "$t-181-guide-made"; adb logcat -d > "$L"
+  grep -E "\[guide\]|\[xtream\] (the account's own|a whole|channel categories|a channel's schedule)" "$L" | head -24 | cut -c1-300
+  grep -qE "\[guide\] the server's full guide: read \(HTTP 200\), [4-9][0-9] MB" "$L" && echo "$t: the server's full guide read: $(grep -oE '[0-9]+ MB in [0-9]+ s' "$L" | head -1)" || { echo "error: $t: the server's full guide wasn't read"; fail=1; }
+  grep -qE "\[guide\] the server's full guide: .*[1-9][0-9]* channels found it \([1-9][0-9]* by their guide number, [1-9][0-9]* by their name\)" "$L" && echo "$t: channels found their programmes by their guide number and by their name" || { echo "error: $t: the channels didn't find their programmes both by their guide number and by their name"; fail=1; }
+  grep -qE "\[guide\] the account's own guide link: read \(HTTP 200\).*; [1-9][0-9]* channels found it" "$L" && echo "$t: the guide link gave the channels still without one theirs" || { echo "error: $t: the account's own guide link gave nothing"; fail=1; }
+  local made n hid; made=$(grep -oE "\[guide\] made: .*" "$L" | tail -1); n=$(echo "$made" | grep -oE 'made: [0-9]+' | grep -oE '[0-9]+'); hid=$(echo "$made" | grep -oE '[0-9]+ channels of hidden categories left out' | grep -oE '^[0-9]+'); echo "$t: ${made:-no guide made}"
+  [ "${n:-0}" -ge 5000 ] || { echo "error: $t: too few channels have a schedule (${n:-0})"; fail=1; }
+  [ "${hid:-0}" -ge 500 ] || { echo "error: $t: the hidden country's channels weren't left out of the guide (${hid:-0})"; fail=1; }
+  grep -q "mock: the full guide asked" "$OUT/../xtmock.log" && grep -q "mock: the guide link asked" "$OUT/../xtmock.log" || { echo "error: $t: the stand-in wasn't asked for both guides"; fail=1; }
+  if grep "\[xtream\] the screen stopped" "$L"; then echo "error: $t: the screen froze (above) while the full guide was read"; fail=1; fi
+  if grep -E "username=|password=|xmltv\.php|guide\.xml\.gz|/demo/demo/" "$L"; then echo "error: $t: a link with the user name or password was printed (above)"; fail=1; else echo "$t: no link with the user name or password in the log"; fi
+  # the categories shown, on the TV: Settings › Live TV, its row, a whole country shown again and hidden again
+  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_OPEN=settings:Live TV"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" || echo "warning: could not write the test settings"
+  adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+  for i in $(seq 1 30); do adb logcat -d | grep -qE "\[xtream\] [0-9]+ channels in" && break; sleep 2; done; sleep 4; shot "$t-182-guide-settings"
+  for i in 1 2 3 4; do key DPAD_DOWN 0.8; done; key DPAD_CENTER 3; shot "$t-183-categories-shown"
+  adb logcat -d | grep -qE "\[catpick\] open: [3-9][0-9]* countries" && echo "$t: $(adb logcat -d | grep -oE 'catpick\] open: .*' | tail -1)" || { echo "error: $t: the categories shown didn't open with the countries ($(adb logcat -d | grep -oE 'catpick\] open: .*' | tail -1))"; fail=1; }
+  key DPAD_DOWN 1; key DPAD_CENTER 2; shot "$t-184-country-shown"
+  adb logcat -d | grep -q "\[catpick\] a whole country shown (3 categories)" || { echo "error: $t: the Netherlands didn't show again from the TV"; fail=1; }
+  key DPAD_CENTER 2; adb logcat -d | grep -q "\[catpick\] a whole country hidden (3 categories)" || { echo "error: $t: the Netherlands didn't hide again from the TV"; fail=1; }
+  adb logcat -d | grep -oE "channel categories shown: .*" | tail -1 | grep -q "(3 hidden)" && echo "$t: only the Netherlands hidden: the Arabic ones (OSN, beIN, Shahid, MBC) shown" || { echo "error: $t: more than the Netherlands hidden ($(adb logcat -d | grep -oE 'channel categories shown: .*' | tail -1))"; fail=1; }
+  key BACK 2; adb logcat -d >> "$L"
+  # the channels the short request has no guide for: their schedules from the TV's copy, in Arabic; then the guide
+  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_OPEN=live;SB_XLIVE_CAT=100"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" || echo "warning: could not write the test settings"
+  adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+  for i in $(seq 1 30); do adb logcat -d | grep -q "\[xlive\] development: a category's channels opened" && break; sleep 2; done
+  for i in $(seq 1 30); do adb logcat -d | grep -qE "\[guide\] translation: [1-9][0-9]* of" && break; sleep 2; done; sleep 3; shot "$t-185-guide-channels-arabic"
+  key DPAD_DOWN 3; shot "$t-186-guide-channel-2"
+  key DPAD_UP 1.2; key DPAD_UP 1.2; key DPAD_CENTER 6; sleep 4; shot "$t-187-guide-grid-arabic"   # (up to the first channel, then the header's TV guide)
+  adb logcat -d | grep -q "\[xlive\] the TV guide opened" && echo "$t: the TV guide opened" || { echo "error: $t: the TV guide didn't open"; fail=1; }
+  key DPAD_DOWN 1.5; key DPAD_LEFT 2; shot "$t-188-guide-grid-moved"; key BACK 2
+  adb logcat -d > "$OUT/$1-185-guide-arabic-logcat.txt"; local A="$OUT/$1-185-guide-arabic-logcat.txt"
+  grep -E "\[guide\]|\[xtream\] a channel's schedule|\[xlive\] development" "$A" | head -12 | cut -c1-260
+  grep -q "\[xtream\] a channel's schedule from the TV's copy of the full guide" "$A" && echo "$t: channels without the short guide show the full guide's schedule" || { echo "error: $t: no channel showed the full guide's schedule"; fail=1; }
+  grep -qE "\[guide\] translation: [1-9][0-9]* of [0-9]+ in Arabic" "$A" && echo "$t: $(grep -oE 'translation: [0-9]+ of [0-9]+ in Arabic' "$A" | head -1) (the stand-in)" || { echo "error: $t: the schedules weren't translated into Arabic"; fail=1; }
+  grep -q "gemini-mock: guide texts answered" "$OUT/../geminimock.log" || { echo "error: $t: Gemini's stand-in wasn't asked for the guide"; fail=1; }
+  grep -q "\[guide\] \"no broadcast\" in another language shown as" "$A" && echo "$t: Geen uitzending shown as لا يوجد بث" || { echo "error: $t: Geen uitzending wasn't shown as لا يوجد بث"; fail=1; }
+  if grep "\[xtream\] the screen stopped" "$A"; then echo "error: $t: the screen froze (above) in the guide"; fail=1; fi
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" "$A" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the full guide"; fail=1; }
+  if alive; then echo "$t: the app is running after the full guide"; else echo "error: $t: the app is not running after the full guide"; fail=1; fi
+  if grep -lE "username=demo|password=demo|/demo/demo/" "$OUT"/*logcat*.txt; then echo "error: $t: a link with the account's user name and password in the logs (above)"; fail=1; else echo "$t: no link with the account's user name and password in any of the run's logs ($(ls "$OUT"/*logcat*.txt | wc -l) logs)"; fi
+  adb forward --remove tcp:$PP >/dev/null 2>&1; adb shell am force-stop "$PKG"
+}
+
 # the splash screen, as the app opens again (its files already in place): pictures every 0.7 s for the report
 adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1" >/dev/null; for i in 1 2 3 4 5 6; do sleep 0.7; shot "en-00-splash-$i"; done; sleep 8
 
@@ -651,7 +719,7 @@ adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_S
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; twalk ar; kwalk ar; ywalk ar; ynew ar series tt38647499 'Taşacak Bu Deniz' s2e12 143-story-tasacak; ynew ar series tt33043892 'Dexter: Resurrection' done 144-story-dexter; ynew ar movie tt0120338 'Titanic' done 145-story-titanic; ynew ar series tt7035576 'Al Hayba' done 146-story-alhayba; wwalk ar; pinwalk ar; awalk ar; cwalk ar
+start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; twalk ar; kwalk ar; ywalk ar; ynew ar series tt38647499 'Taşacak Bu Deniz' s2e12 143-story-tasacak; ynew ar series tt33043892 'Dexter: Resurrection' done 144-story-dexter; ynew ar movie tt0120338 'Titanic' done 145-story-titanic; ynew ar series tt7035576 'Al Hayba' done 146-story-alhayba; wwalk ar; pinwalk ar; awalk ar; cwalk ar; gdwalk ar
 
 # Gemini was only ever the test's stand-in: its questions answered there, none with another key
 gmn=$(grep -c "gemini-mock: .* answered" "$OUT/../geminimock.log" 2>/dev/null); echo "Gemini's stand-in answered ${gmn:-0} questions: $(grep -o 'gemini-mock: [a-z ]* answered' "$OUT/../geminimock.log" | sort | uniq -c | tr -s ' ' | tr '\n' ';')"

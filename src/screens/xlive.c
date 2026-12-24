@@ -9,6 +9,7 @@
    - Films and Series: Home's page with a row per category (the account's own addon answers them). */
 #include "screens/xlive.h"
 #include "core/xtream.h"
+#include "core/xtguide.h"
 #include "core/app.h"
 #include "core/keys.h"
 #include "core/i18n.h"
@@ -135,7 +136,7 @@ static int key(int k) {
   if (X.zone == 2) { /* the header's buttons: the guide, search */
     if (k == K_DOWN) { X.zone = 1; sound_focus(); return 1; }
     if (k == K_LEFT || k == K_RIGHT) { int c = X.hdrIdx + (k == K_RIGHT ? -1 : 1); if (c >= 0 && c < 2) { X.hdrIdx = c; sound_focus(); } return 1; } /* (they read from the far side) */
-    if (k == K_OK) { if (X.hdrIdx == 0) { X.mode = M_GUIDE; X.gRow = X.chIdx; X.gCol = 0; } else app_go(SCR_SEARCH, NULL, 0); sound_play(SND_TAB); return 1; }
+    if (k == K_OK) { if (X.hdrIdx == 0) { X.mode = M_GUIDE; X.gRow = X.chIdx; X.gCol = 0; fprintf(stderr, "[xlive] the TV guide opened (%d channels)\n", X.nlist); } else app_go(SCR_SEARCH, NULL, 0); sound_play(SND_TAB); return 1; }
     if (k == K_UP) { topnav_focus(); return 1; }
     return 1; }
   if (k == K_LEFT) { if (X.zone == 1) { X.zone = 0; sound_focus(); } return 1; } /* (the keys come in reading order: the categories are at its start, back from the channels) */
@@ -252,7 +253,7 @@ static void draw_channels(void) {
     char n1[16], n2[24]; snprintf(n1, sizeof n1, "%d", c->num); sx(n1, n2, sizeof n2); text_draw(n2, rtl() ? rx + rw - 30 : rx + 30, y + rh / 2 - text_line_height(24) / 2.0f, 24, 600, sg, 0, 0, al);
     float ls = 76, lgx = rtl() ? rx + rw - 120 - ls : rx + 120; logo_box(c, lgx, y + (rh - ls) / 2, ls, 16, 1);
     float tx = rtl() ? lgx - 22 : lgx + ls + 22, tw = rw - 120 - ls - 22 - 70; text_draw(c->name, tx, y + 18, 28, 800, fg, 0, tw, al);
-    float pr = 0; const XtProg *p = xt_now(c->sid, &pr); text_draw(p ? p->title : "", tx, y + 52, 22, 500, sg, 0, tw, al);
+    float pr = 0; const XtProg *p = xt_now(c->sid, &pr); text_draw(p ? xtg_ar(p->title) : "", tx, y + 52, 22, 500, sg, 0, tw, al);
     float bw = tw, bx = rtl() ? tx - bw : tx; gfx_rrect(bx, y + rh - 22, bw, 5, 2.5f, f ? RGBA(0, 0, 0, 30) : WHITE_A(36)); if (pr > 0) gfx_rrect(rtl() ? bx + bw * (1 - pr) : bx, y + rh - 22, bw * pr, 5, 2.5f, f ? RGB(229, 9, 20) : WHITE_A(220));
     if (xt_fav(c->sid)) icon_draw("star", rtl() ? rx + 26 : rx + rw - 26 - 30, y + rh / 2 - 15, 30, RGB(255, 196, 0)); }
   gfx_clip_pop();
@@ -270,20 +271,20 @@ static void draw_channels(void) {
     gfx_ring(px, py, pw, ph, 26, 2, WHITE_A(46));
     float tgx = rtl() ? px + pw - 26 - 70 : px + 26; live_tag(tgx, py + 24); char q[16] = ""; if (lpk_state(it.id, q, sizeof q) == 2 && q[0]) { float qw = text_width(q, 20, 800, 0) + 22, qx = rtl() ? tgx - 12 - qw : tgx + 82; gfx_rrect(qx, py + 24, qw, 30, 6, BLACK_A(160)); text_draw(q, qx + qw / 2, py + 39 - text_line_height(20) / 2.0f, 20, 800, WHITE_A(255), 0, 0, ALIGN_CENTER); }
     float pr = 0; const XtProg *p = xt_now(c->sid, &pr), *nx = xt_next(c->sid);
-    if (p) { float ow = text_width(p->title, 26, 700, 0) + 40; if (ow > pw - 60) ow = pw - 60; float ox = rtl() ? px + pw - 24 - ow : px + 24; gfx_rrect(ox, py + ph - 76, ow, 52, 12, BLACK_A(170)); text_draw(p->title, ox + ow / 2, py + ph - 50 - text_line_height(26) / 2.0f, 26, 700, WHITE_A(255), 0, ow - 30, ALIGN_CENTER); }
+    if (p) { const char *pt = xtg_ar(p->title); float ow = text_width(pt, 26, 700, 0) + 40; if (ow > pw - 60) ow = pw - 60; float ox = rtl() ? px + pw - 24 - ow : px + 24; gfx_rrect(ox, py + ph - 76, ow, 52, 12, BLACK_A(170)); text_draw(pt, ox + ow / 2, py + ph - 50 - text_line_height(26) / 2.0f, 26, 700, WHITE_A(255), 0, ow - 30, ALIGN_CENTER); }
     float iy = py + ph + 30, ix = rtl() ? px + pw : px; float ls = 52; logo_box(c, rtl() ? ix - ls : ix, iy, ls, 12, 1);
     char n1[16], n2[24], ln[200]; snprintf(n1, sizeof n1, "%d", c->num); sx(n1, n2, sizeof n2); snprintf(ln, sizeof ln, "%s \xc2\xb7 %s", c->name, n2);
     text_draw(ln, rtl() ? ix - ls - 16 : ix + ls + 16, iy + 26 - text_line_height(26) / 2.0f, 26, 600, WHITE_A(200), 0, pw - ls - 20, al);
-    text_draw(p ? p->title : c->name, rtl() ? ix : ix, iy + 72, 46, 800, WHITE_A(255), -0.3f, pw, al);
+    text_draw(p ? xtg_ar(p->title) : c->name, rtl() ? ix : ix, iy + 72, 46, 800, WHITE_A(255), -0.3f, pw, al);
     if (p) { char a[32], b[32]; hm(p->st, a, sizeof a); hm(p->en, b, sizeof b); float ty = iy + 152; float aw = text_width(a, 22, 500, 0), bw = text_width(b, 22, 500, 0);
       text_draw(a, rtl() ? ix : ix, ty, 22, 500, WHITE_A(200), 0, 0, al); text_draw(b, rtl() ? px : px + pw, ty, 22, 500, WHITE_A(200), 0, 0, rtl() ? ALIGN_LEFT : ALIGN_RIGHT);
       float bx0 = px + (rtl() ? bw + 20 : aw + 20), bx1 = px + pw - (rtl() ? aw + 20 : bw + 20), by = ty + text_line_height(22) / 2.0f - 3; gfx_rrect(bx0, by, bx1 - bx0, 6, 3, WHITE_A(50)); float fill = (bx1 - bx0) * pr; gfx_rrect(rtl() ? bx1 - fill : bx0, by, fill, 6, 3, RGB(229, 9, 20));
-      if (p->desc[0]) text_draw_wrapped(p->desc, rtl() ? ix : ix, ty + 46, pw, 2, 24, 500, WHITE_A(190), 0, al, 36); }
+      if (p->desc[0]) text_draw_wrapped(xtg_ar(p->desc), rtl() ? ix : ix, ty + 46, pw, 2, 24, 500, WHITE_A(190), 0, al, 36); }
     else text_draw(T("No guide for this channel"), ix, iy + 152, 24, 500, WHITE_A(150), 0, pw, al);
     float ny = iy + 270; gfx_rrect(px, ny, pw, 120, 18, RGBA(255, 255, 255, 14));
-    if (nx) { char a[32], ln2[220]; hm(nx->st, a, sizeof a); snprintf(ln2, sizeof ln2, "%s %s", T("Next:"), nx->title); text_draw(ln2, rtl() ? px + pw - 26 : px + 26, ny + 22, 26, 800, WHITE_A(240), 0, pw - 200, al); text_draw(a, rtl() ? px + 26 : px + pw - 26, ny + 24, 22, 500, WHITE_A(170), 0, 0, rtl() ? ALIGN_LEFT : ALIGN_RIGHT);
+    if (nx) { char a[32], ln2[220]; hm(nx->st, a, sizeof a); snprintf(ln2, sizeof ln2, "%s %s", T("Next:"), xtg_ar(nx->title)); text_draw(ln2, rtl() ? px + pw - 26 : px + 26, ny + 22, 26, 800, WHITE_A(240), 0, pw - 200, al); text_draw(a, rtl() ? px + 26 : px + pw - 26, ny + 24, 22, 500, WHITE_A(170), 0, 0, rtl() ? ALIGN_LEFT : ALIGN_RIGHT);
       const XtEpg *e = xt_epg(c->sid); const XtProg *n2p = NULL; for (int q = 0; e && q < e->n; q++) if (e->p[q].st > nx->st) { n2p = &e->p[q]; break; }
-      if (n2p) { hm(n2p->st, a, sizeof a); text_draw(n2p->title, rtl() ? px + pw - 26 : px + 26, ny + 68, 24, 600, WHITE_A(200), 0, pw - 200, al); text_draw(a, rtl() ? px + 26 : px + pw - 26, ny + 70, 22, 500, WHITE_A(150), 0, 0, rtl() ? ALIGN_LEFT : ALIGN_RIGHT); } }
+      if (n2p) { hm(n2p->st, a, sizeof a); text_draw(xtg_ar(n2p->title), rtl() ? px + pw - 26 : px + 26, ny + 68, 24, 600, WHITE_A(200), 0, pw - 200, al); text_draw(a, rtl() ? px + 26 : px + pw - 26, ny + 70, 22, 500, WHITE_A(150), 0, 0, rtl() ? ALIGN_LEFT : ALIGN_RIGHT); } }
     else text_draw(T("Nothing more in the guide"), rtl() ? px + pw - 26 : px + 26, ny + 44, 24, 500, WHITE_A(150), 0, pw - 52, al); }
   /* the keys, at the foot */
   static const char *const KK[4][2] = { { "OK", "Full screen" }, { "\xe2\x96\xb2\xe2\x96\xbc", "Switch" }, { "Long press", "Favorite" }, { "0-9", "Channel number" } };
@@ -308,7 +309,7 @@ static void draw_guide(void) {
       float x0 = (float)(a / span) * gw, x1 = (float)(b / span) * gw, bx = rtl() ? gx + gw - x1 : gx + x0, bw = x1 - x0 - 6; int f = fr && q == X.gCol; if (bw < 8) continue;
       gfx_rrect(bx, y, bw, rh, 12, f ? WHITE_A(255) : p->st <= now && now < p->en ? RGBA(229, 9, 20, 70) : RGBA(255, 255, 255, 20));
       char a1[32]; hm(p->st, a1, sizeof a1); uint32_t fg = f ? RGB(18, 18, 18) : WHITE_A(240);
-      text_draw(p->title, rtl() ? bx + bw - 14 : bx + 14, y + 18, 24, 700, fg, 0, bw - 28, al); text_draw(a1, rtl() ? bx + bw - 14 : bx + 14, y + 54, 20, 500, f ? RGB(90, 90, 90) : WHITE_A(150), 0, bw - 28, al); } } }
+      text_draw(xtg_ar(p->title), rtl() ? bx + bw - 14 : bx + 14, y + 18, 24, 700, fg, 0, bw - 28, al); text_draw(a1, rtl() ? bx + bw - 14 : bx + 14, y + 54, 20, 500, f ? RGB(90, 90, 90) : WHITE_A(150), 0, bw - 28, al); } } }
 
 static void draw_pin(void) {
   if (!X.pinOn) return; gfx_rect(0, 0, SB_W, SB_H, BLACK_A(190)); float w = 720, h = 360, x = (SB_W - w) / 2, y = (SB_H - h) / 2;
@@ -324,6 +325,7 @@ static void draw(void) {
   draw_digits(); draw_pin(); }
 static void tick(float dt) {
   (void)dt;
+  { static int done; const char *dc = getenv("SB_XLIVE_CAT"); if (dc && !done && xt_ready() && X.mode == M_HUB) { for (int i = 0; i < xt_ncat(XT_LIVE); i++) if (!strcmp(xt_cat(XT_LIVE, i)->id, dc)) { done = 1; X.mode = M_CH; X.zone = 1; X.catIdx = 2 + i; X.listCat[0] = 0; list_make(); fprintf(stderr, "[xlive] development: a category's channels opened (%d channels)\n", X.nlist); break; } } } /* (tests only) */
   { static int was; static double offAt; int po = player_open(); if (po) { was = 1; offAt = 0; } else if (was) { if (!offAt) offAt = app_now(); else if (app_now() - offAt > 0.5) { was = 0; fprintf(stderr, "[xlive] back from the player\n"); } } } /* (the page itself again, the player gone half a second) */
   if (X.okPending) { if (!app_ok_down()) { X.okPending = 0; if (cur_ch() && X.mode == M_CH) play_list(X.list, X.nlist, X.chIdx); }
     else if (app_now() - X.okAt > 0.6) { X.okPending = 0; const XtCh *c = cur_ch(); if (c) { int on = !xt_fav(c->sid); xt_fav_set(c->sid, on); sound_play(SND_TOGGLE); fprintf(stderr, "[xlive] favourite %s\n", on ? "on" : "off"); toast(on ? T("Added to favorites") : T("Removed from favorites"), 1800, NULL); } } } }

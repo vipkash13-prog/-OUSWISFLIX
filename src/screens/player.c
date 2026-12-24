@@ -4234,7 +4234,7 @@ static void live_card_draw(void) {
   if (wasTuning && !c->tuning && !c->failed) popAt = now; wasTuning = c->tuning;
   if (c->tuning) snprintf(ln, sizeof ln, "%s", T("Tuning in…")); else if (c->failed) snprintf(ln, sizeof ln, "%s", T("This channel isn't broadcasting right now"));
   else if (c->backHint) snprintf(ln, sizeof ln, "%s", T("Back again to leave"));
-  else if (!strncmp(it->id, "xtl:", 4) && xt_now(atoi(it->id + 4), NULL)) snprintf(ln, sizeof ln, "%s", xt_now(atoi(it->id + 4), NULL)->title); /* OUSWISFLIX: a Live TV channel: what is on now */
+  else if (!strncmp(it->id, "xtl:", 4) && xt_now(atoi(it->id + 4), NULL)) { extern const char *xtg_ar(const char *); snprintf(ln, sizeof ln, "%s", xtg_ar(xt_now(atoi(it->id + 4), NULL)->title)); } /* OUSWISFLIX: a Live TV channel: what is on now */
   else { int k = live_lineup_cur(), n = live_lineup_n(); if (k >= 0 && n > 1) { char a1[12], b1[12]; snprintf(a1, sizeof a1, "%d", k + 1); snprintf(b1, sizeof b1, "%d", n); snprintf(ln, sizeof ln, "%s", T2("{n} of {total}", "n", a1, "total", b1)); } else ln[0] = 0; }
   const float H = 88, R = H / 2, D = 66; int open = c->tuning || c->failed || c->backHint || now - c->at < (!strncmp(it->id, "xtl:", 4) ? 3.0 : 1.6); /* (OUSWISFLIX: a Live TV channel's slip stays 3 s) */
   /* the words shown: when they change, the old ones fade out, the pill takes the new ones' size, then they fade in

@@ -29,6 +29,7 @@
 #include "ui/gfx.h"
 #include "cJSON.h"
 #include "core/crashrep.h"
+#include "core/logcreds.h"
 
 static char assetDir[1024], dataDir[1024], devName[200], lastExit[160];
 static volatile int logReady; /* stderr reaches the kept log (applog started): Java's lines go there too */
@@ -37,7 +38,7 @@ static volatile int logReady; /* stderr reaches the kept log (applog started): J
    screen mode, the decoders found, the home screen's rows, the update's steps); before the start, the system log only */
 JNIEXPORT void JNICALL Java_app_stremioorigin_tv_MainActivity_nativeLog(JNIEnv *e, jclass c, jstring s) {
   (void)c; if (!s) return; const char *u = (*e)->GetStringUTFChars(e, s, NULL); if (!u) return;
-  if (logReady) fprintf(stderr, "%s\n", u); else __android_log_write(ANDROID_LOG_INFO, "StremioOrigin", u);
+  if (logReady) fprintf(stderr, "%s\n", u); else { char *m = logcreds_line(u); __android_log_write(ANDROID_LOG_INFO, "StremioOrigin", m ? m : u); free(m); }
   (*e)->ReleaseStringUTFChars(e, s, u);
 }
 /* the screen going off and on again (MainActivity.powerWatch: Android's screen-off / screen-on, the box asleep or awake,
@@ -75,10 +76,13 @@ static int logPipe[2];
    (MainActivity: StartReport) */
 int atvStartFd = -1;
 static void start_write(const char *s, size_t n) { static size_t total; if (atvStartFd < 0 || total > 256 * 1024) return; total += n; if (write(atvStartFd, s, n) < 0) { } }
+/* a line to the system log and the start's own log, a link's user name and password hidden (core/logcreds.h) */
+static void log_out(const char *s) { char *m = logcreds_line(s); const char *o = m ? m : s;
+  __android_log_write(ANDROID_LOG_INFO, "StremioOrigin", o); start_write(o, strlen(o)); start_write("\n", 1); free(m); }
 static void *log_thread(void *a) { (void)a; char buf[2048]; size_t n = 0; ssize_t r;
   while ((r = read(logPipe[0], buf + n, sizeof buf - 1 - n)) > 0) { n += (size_t)r; buf[n] = 0; char *s = buf, *e;
-    while ((e = strchr(s, '\n'))) { *e = 0; __android_log_write(ANDROID_LOG_INFO, "StremioOrigin", s); start_write(s, strlen(s)); start_write("\n", 1); s = e + 1; }
-    n = strlen(s); memmove(buf, s, n + 1); if (n >= sizeof buf - 1) { __android_log_write(ANDROID_LOG_INFO, "StremioOrigin", buf); start_write(buf, n); start_write("\n", 1); n = 0; } }
+    while ((e = strchr(s, '\n'))) { *e = 0; log_out(s); s = e + 1; }
+    n = strlen(s); memmove(buf, s, n + 1); if (n >= sizeof buf - 1) { log_out(buf); n = 0; } }
   return NULL; }
 /* a crash: what is still in the pipe goes straight to the start's log (the log thread dies with the process) */
 void atv_crash_drain(void) {

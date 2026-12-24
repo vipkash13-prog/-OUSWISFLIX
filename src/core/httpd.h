@@ -39,6 +39,11 @@ void httpd_set_subkey_handler(int (*fn)(int which, const char *key)); /* OUSWISF
    (204 kept, 401 the server refused it, 502 no answer, 400 something missing); and its code page ("/xtpin") */
 void httpd_set_xtream_handler(int (*fn)(const char *server, const char *user, const char *pass, const char *name));
 void httpd_set_xtpin_handler(int (*fn)(const char *pin));
+/* OUSWISFLIX: the account's own guide link ("/xtepg": 204 kept, 400 not a link, 404 no account; "" removes it), and the
+   channel categories shown ("/xtcats": a category's id k, or a country's code g, shown or not); the list the page shows */
+void httpd_set_xtepg_handler(int (*fn)(const char *url));
+void httpd_set_xtcats_handler(int (*fn)(const char *k, const char *g, int show));
+void httpd_set_xtcats_data(const char *json);
 /* the torrent server page's Save (core/p2p.c): 1 = an address it takes ("" clears it) */
 void httpd_set_ts_handler(int (*fn)(const char *key));
 #endif
