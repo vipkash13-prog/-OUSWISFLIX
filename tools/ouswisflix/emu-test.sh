@@ -525,6 +525,9 @@ arabic() {
 # Live TV's account as the walks after it found it in the one long walk (lwalk: the account added, a channel made a
 # favourite, channels watched, the film and series lists read), its checks again, its pictures taken by its own part
 live_setup() { echo "== Live TV's account, as the walks after it found it"; SHOTQ=1; lwalk ar; SHOTQ=0; }
+# what the player walks left on the TV before every walk after them (Continue watching: the sample film, the series'
+# episode; Home's rows counted from it), with their checks again, their pictures taken by their own part
+play_setup() { echo "== the films played, as the walks after them found the TV"; SHOTQ=1; pwalk ar; swalk ar; SHOTQ=0; }
 
 # the part of the test this emulator runs: four at once in CI (.github/workflows/build.yml), each on an emulator of its
 # own; "all" (the default) every walk on one, in the order they always ran
@@ -535,14 +538,14 @@ case "$PART" in
     start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
     heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar ;;
-  home-player)     # Home and the player, in English and in Arabic
-    english; arabic; start; walk ar; pwalk ar ;;
-  live-guide)      # Home's rows and the old layout, Live TV, two channels at once, its full guide
-    arabic; hwalk ar; owalk ar; lwalk ar; lstart ar; dwalk ar; heavy guide && gdwalk ar ;;
-  story-subs)      # the remote's arrows, the genres, a series in the player, machine Arabic and the subtitle sources, the Story World
-    arabic; rwalk ar; gwalk ar; swalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar; ywalk ar; heavy storynew && storynew ;;
+  home-player)     # Home and the player, in English and in Arabic, a series in the player, Home's rows and the old layout
+    english; arabic; start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar ;;
+  live-guide)      # Live TV, two channels at once, its full guide
+    arabic; start; play_setup; lwalk ar; lstart ar; dwalk ar; heavy guide && gdwalk ar ;;
+  story-subs)      # the remote's arrows, the genres, machine Arabic and the subtitle sources, the Story World
+    arabic; start; play_setup; rwalk ar; gwalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar; ywalk ar; heavy storynew && storynew ;;
   addons-torrent)  # ratings and reviews, the banner, the rows kept, What's new, the torrent lock, the addons, 200 catalogs
-    arabic; vwalk ar; bwalk ar; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar; heavy rows && cwalk ar ;;
+    arabic; start; play_setup; vwalk ar; bwalk ar; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar; heavy rows && cwalk ar ;;
   *) echo "error: no such part of the test: $PART"; exit 1 ;;
 esac
 
