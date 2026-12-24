@@ -525,6 +525,52 @@ twalk() { # tag
   if alive; then echo "$t: the app is running after the subtitle sources"; else echo "error: $t: the app is not running after the subtitle sources"; fail=1; fi
 }
 
+# the torrent lock (core/tpin.c, screens/tpinask.c), with the test's own code (SB_TPIN_TEST: never the owner's
+# TORRENT_PIN, which stays for the release and test builds): a torrent asks for the code on the pad, a wrong one plays
+# nothing, five wrong close it a while, the right one plays it and the TV keeps it (asked no more after a restart); a
+# debrid link (an https address: a stand-in, as a debrid addon's own link is) plays with no code.
+TPIN_TEST=583027  # (the test's own made-up code: tools/build.sh builds its hash in beside the owner's)
+pin_type() { # digits lang (the pad in reading order: 1 2 3 / 4 5 6 / 7 8 9 / · 0 ⌫; first the cursor taken back to 1,
+  # wherever the last presses left it: digits pressed while the pad is closed move it without a check that resets it)
+  local d="$1" fw=DPAD_RIGHT bw=DPAD_LEFT cur=0 i ch tg r c; [ "$2" = ar ] && { fw=DPAD_LEFT; bw=DPAD_RIGHT; }
+  for i in 1 2 3; do key DPAD_UP 0.3; done; for i in 1 2; do key "$bw" 0.3; done
+  for ((i = 0; i < ${#d}; i++)); do ch=${d:i:1}; [ "$ch" = 0 ] && tg=10 || tg=$((ch - 1))
+    r=$((tg / 3 - cur / 3)); c=$((tg % 3 - cur % 3))
+    while [ $r -gt 0 ]; do key DPAD_DOWN 0.35; r=$((r - 1)); done; while [ $r -lt 0 ]; do key DPAD_UP 0.35; r=$((r + 1)); done
+    while [ $c -gt 0 ]; do key "$fw" 0.35; c=$((c - 1)); done; while [ $c -lt 0 ]; do key "$bw" 0.35; c=$((c + 1)); done
+    key DPAD_CENTER 0.45; cur=$tg; done; }
+pinwalk() { # tag
+  local t="$1" L="$OUT/$1-160-tpin-logcat.txt" TOR="p2p://08ada5a7a6183aae1e09d831df6748d566095a10/?" DEB="https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4"
+  adb shell am force-stop "$PKG"; adb shell "run-as $PKG rm -f no_backup/tpin.ok" 2>/dev/null
+  local wrong="${TPIN_TEST:0:5}$(( (${TPIN_TEST:5:1} + 1) % 10 ))"
+  # a debrid link: no code
+  adb logcat -c; adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_TPIN_TEST=1;SB_PLAY=$DEB;SB_PLAY_TITLE=Debrid'" >/dev/null; sleep 25; shot "$t-160-tpin-debrid"; adb logcat -d > "$L"
+  grep -q "\[tpin\] a torrent chosen" "$L" && { echo "error: $t: a debrid link asked for the code"; fail=1; } || echo "$t: a debrid link asks for no code"
+  grep -q "\[tpin\] not a torrent: it plays without the code" "$L" && echo "$t: the debrid link plays" || { echo "error: $t: the debrid link didn't play"; fail=1; }
+  # a torrent: the pad; a wrong code plays nothing
+  adb shell am force-stop "$PKG"; adb logcat -c; adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_TPIN_TEST=1;SB_PLAY=$TOR;SB_PLAY_TITLE=Torrent'" >/dev/null; sleep 15; shot "$t-161-tpin-pad"
+  pin_type "$wrong" "$t"; sleep 3; shot "$t-162-tpin-wrong"; adb logcat -d > "$L"
+  grep -q "\[tpin\] a torrent chosen: its code asked for" "$L" && echo "$t: a torrent asks for the code" || { echo "error: $t: a torrent didn't ask for the code"; fail=1; }
+  grep -q "\[tpin\] a wrong code (1 of 5)" "$L" && echo "$t: a wrong code refused" || { echo "error: $t: the wrong code wasn't refused"; fail=1; }
+  grep -qE "\[tpin\] a torrent, the code given|\[tpin\] the right code" "$L" && { echo "error: $t: a wrong code played the torrent"; fail=1; } || echo "$t: nothing played on a wrong code"
+  # four more wrong: closed a while; the right code then refused until it opens again
+  for i in 1 2 3 4; do pin_type "$wrong" "$t"; sleep 2.5; done; shot "$t-163-tpin-closed"; adb logcat -d > "$L"
+  grep -q "\[tpin\] a wrong code, the fifth: closed for 30 s" "$L" && echo "$t: five wrong codes close it for 30 s" || { echo "error: $t: five wrong codes didn't close it"; fail=1; }
+  pin_type "$TPIN_TEST" "$t"; sleep 2; adb logcat -d > "$L"
+  grep -q "\[tpin\] the right code" "$L" && { echo "error: $t: a code was taken while closed"; fail=1; } || echo "$t: no code taken while closed"
+  sleep 32; pin_type "$TPIN_TEST" "$t"; sleep 8; shot "$t-164-tpin-right"; adb logcat -d > "$L"
+  grep -q "\[tpin\] the right code: torrents open on this TV from now on" "$L" && ! grep -q "not kept: asked again" "$L" && echo "$t: the right code taken and kept" || { echo "error: $t: the right code wasn't taken"; fail=1; }
+  grep -q "\[tpin\] a torrent, the code given on this TV: it goes on to play" "$L" && echo "$t: the torrent plays after the right code" || { echo "error: $t: the torrent didn't play after the right code"; fail=1; }
+  # opened again: the TV remembers, no pad
+  adb shell am force-stop "$PKG"; adb logcat -c; adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_TPIN_TEST=1;SB_PLAY=$TOR;SB_PLAY_TITLE=Torrent'" >/dev/null; sleep 15; shot "$t-165-tpin-remembered"; adb logcat -d > "$OUT/$t-165-tpin-logcat.txt"; cat "$OUT/$t-165-tpin-logcat.txt" >> "$L"
+  grep -q "\[tpin\] the torrent lock: the code was given on this TV before" "$OUT/$t-165-tpin-logcat.txt" && ! grep -q "\[tpin\] a torrent chosen" "$OUT/$t-165-tpin-logcat.txt" && grep -q "\[tpin\] a torrent, the code given on this TV: it goes on to play" "$OUT/$t-165-tpin-logcat.txt" && echo "$t: after a restart the TV remembers the code: no pad, it plays" || { echo "error: $t: after a restart the code was asked again, or nothing played"; fail=1; }
+  grep -q "\[tpin\] the emulator test's own code in use" "$L" && echo "$t: the test's own code in use, not the owner's" || { echo "error: $t: the test's own code wasn't in use"; fail=1; }
+  grep -h "\[tpin\]" "$L" | cut -c1-200 | head -30
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the torrent lock"; fail=1; }
+  if alive; then echo "$t: the app is running after the torrent lock"; else echo "error: $t: the app is not running after the torrent lock"; fail=1; fi
+  adb shell am force-stop "$PKG"; adb shell "run-as $PKG rm -f no_backup/tpin.ok" 2>/dev/null
+}
+
 # the splash screen, as the app opens again (its files already in place): pictures every 0.7 s for the report
 adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1" >/dev/null; for i in 1 2 3 4 5 6; do sleep 0.7; shot "en-00-splash-$i"; done; sleep 8
 
@@ -532,6 +578,6 @@ adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_S
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; twalk ar; kwalk ar; ywalk ar; ynew ar series tt38647499 'Taşacak Bu Deniz' s2e12 143-story-tasacak; ynew ar series tt33043892 'Dexter: Resurrection' done 144-story-dexter; ynew ar movie tt0120338 'Titanic' done 145-story-titanic; ynew ar series tt7035576 'Al Hayba' done 146-story-alhayba; wwalk ar
+start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; twalk ar; kwalk ar; ywalk ar; ynew ar series tt38647499 'Taşacak Bu Deniz' s2e12 143-story-tasacak; ynew ar series tt33043892 'Dexter: Resurrection' done 144-story-dexter; ynew ar movie tt0120338 'Titanic' done 145-story-titanic; ynew ar series tt7035576 'Al Hayba' done 146-story-alhayba; wwalk ar; pinwalk ar
 
 exit $fail

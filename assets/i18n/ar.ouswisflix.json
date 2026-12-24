@@ -391,5 +391,9 @@
  "Subtitles from Subsource": "ترجمات من Subsource",
  "Paste your SubDL API key. Get one at": "الصق مفتاح SubDL. تحصل عليه من",
  "Paste your Subsource API key. Get one at": "الصق مفتاح Subsource. تحصل عليه من",
- "The source didn’t accept this key.": "المصدر ما قبل هذا المفتاح."
+ "The source didn’t accept this key.": "المصدر ما قبل هذا المفتاح.",
+ "Enter the torrent code": "اكتب الرقم السري للتورنت",
+ "Too many wrong codes. Try again in {n} s": "غلطت كثير. جرّب بعد {n} ثانية",
+ "Too many wrong codes. Wait a moment": "غلطت كثير. انتظر شوي",
+ "Torrents are locked. Choose it from the streams list to enter the code": "التورنت مقفل. اختره من قائمة المصادر واكتب الرقم السري"
 }

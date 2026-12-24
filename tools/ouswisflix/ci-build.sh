@@ -7,6 +7,7 @@
 # Environment: ANDROID_HOME (the machine's SDK), JAVA_HOME (JDK 17), and optionally
 #   RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASS, RELEASE_KEY_ALIAS, RELEASE_KEY_PASS   (the signing key)
 #   TMDB_API_KEY, TRAKT_CLIENT_ID, FANART_API_KEY, GEMINI_API_KEY, SUBDL_API_KEY, SUBSOURCE_API_KEY   (optional keys built into the app)
+#   TORRENT_PIN   (optional: the torrent lock's 6 digits; only its hash goes into the app)
 #   SB_ENGINE=0 / SB_FFMPEG=0       (skip the torrent engine / the sound converter and seek previews)
 # Crash and device reports stay off: no relay address is ever given to this build.
 set -euo pipefail
@@ -57,7 +58,7 @@ fi
 
 # ---- the keys files (never committed) ---------------------------------------------------------------
 # app keys: only the optional Trakt / TMDB ones; no CRASH_URL, no account secret
-{ [ -n "${TRAKT_CLIENT_ID:-}" ] && echo "TRAKT_CLIENT_ID=$TRAKT_CLIENT_ID"; [ -n "${TMDB_API_KEY:-}" ] && echo "TMDB_API_KEY=$TMDB_API_KEY"; [ -n "${FANART_API_KEY:-}" ] && echo "FANART_API_KEY=$FANART_API_KEY"; [ -n "${GEMINI_API_KEY:-}" ] && echo "GEMINI_API_KEY=$GEMINI_API_KEY"; [ -n "${SUBDL_API_KEY:-}" ] && echo "SUBDL_API_KEY=$SUBDL_API_KEY"; [ -n "${SUBSOURCE_API_KEY:-}" ] && echo "SUBSOURCE_API_KEY=$SUBSOURCE_API_KEY"; true; } > "$ORIGIN_BUILD/keys.env"
+{ [ -n "${TRAKT_CLIENT_ID:-}" ] && echo "TRAKT_CLIENT_ID=$TRAKT_CLIENT_ID"; [ -n "${TMDB_API_KEY:-}" ] && echo "TMDB_API_KEY=$TMDB_API_KEY"; [ -n "${FANART_API_KEY:-}" ] && echo "FANART_API_KEY=$FANART_API_KEY"; [ -n "${GEMINI_API_KEY:-}" ] && echo "GEMINI_API_KEY=$GEMINI_API_KEY"; [ -n "${SUBDL_API_KEY:-}" ] && echo "SUBDL_API_KEY=$SUBDL_API_KEY"; [ -n "${SUBSOURCE_API_KEY:-}" ] && echo "SUBSOURCE_API_KEY=$SUBSOURCE_API_KEY"; [ -n "${TORRENT_PIN:-}" ] && echo "TORRENT_PIN=$TORRENT_PIN"; true; } > "$ORIGIN_BUILD/keys.env"
 unset SB_CRASH_URL SB_CRASH_SEND
 MODE=debug
 if [ -n "${RELEASE_KEYSTORE_BASE64:-}" ] && [ -n "${RELEASE_KEYSTORE_PASS:-}" ]; then
@@ -94,5 +95,20 @@ fi
 # ---- the APK -------------------------------------------------------------------------------------
 say "APK ($MODE)"
 bash "$ROOT/tools/androidtv/apk.sh" "$MODE"
-if [ "$MODE" = release ]; then say "APK (debug, for the emulator test only)"; bash "$ROOT/tools/androidtv/apk.sh" debug; fi
+# the emulator's own APK: the app built again with the torrent lock test code's hash (core/tpin.c alone recompiled),
+# after the APK people install is packed, so that one never has it
+for T in atv-arm64 atv-armv7; do say "app $T (the emulator's, with the torrent lock test code)"; SB_TPIN_TESTBUILD=1 bash "$ROOT/tools/build.sh" "$T"; done
+say "APK (debug, for the emulator test only)"; bash "$ROOT/tools/androidtv/apk.sh" debug
+# checked: the torrent lock test code's hash is in the emulator's APK and in no other (the one people install, the test
+# pre-release's): a build that has it where it mustn't stops here
+python3 - "$ROOT"/dist/ouswisflix-androidtv-*-*.apk <<'PY'
+import hashlib, sys, zipfile
+h = hashlib.pbkdf2_hmac('sha256', b'583027', hashlib.sha256(b'ouswisflix-torrent-pin-v1').digest()[:16], 120000); bad = 0
+for apk in sys.argv[1:]:
+    z = zipfile.ZipFile(apk); libs = [n for n in z.namelist() if n.endswith('/libmain.so')]; has = [n for n in libs if h in z.read(n)]
+    dbg = apk.endswith('-debug.apk'); ok = (len(has) == len(libs) and libs) if dbg else not has
+    print('== torrent lock test code in %s: %s (%s)' % (apk.rsplit('/', 1)[-1], 'yes' if has else 'no', 'as it should be' if ok else 'WRONG'))
+    bad |= not ok
+sys.exit(1 if bad else 0)
+PY
 ls -l "$ROOT"/dist/*.apk
