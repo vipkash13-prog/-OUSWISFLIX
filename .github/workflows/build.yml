@@ -153,6 +153,26 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: ذاكرة المحاكي (الجهاز بعد أول تشغيل له، بدون التطبيق)
+        uses: actions/cache@v4
+        id: avd
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-31-google_apis-x86_64-tv_1080p-v1
+      - name: تجهيز المحاكي أول مرة
+        if: steps.avd.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          target: google_apis
+          arch: x86_64
+          profile: tv_1080p
+          force-avd-creation: false
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: echo "the emulator's first start kept for the next runs"
       - name: التشغيل والريموت على المحاكي (${{ matrix.part }})
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -162,8 +182,9 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: tv_1080p
+          force-avd-creation: false
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash tools/ouswisflix/emu-test.sh "$(ls dist/*debug.apk | head -1)" shots ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         if: always()
