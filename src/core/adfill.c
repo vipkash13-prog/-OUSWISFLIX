@@ -84,7 +84,7 @@ static void on_res(int st, const unsigned char *b, size_t n, void *ud) { (void)s
   if (cJSON_IsArray(a)) cJSON_ArrayForEach(ad, a) { if (!strcmp(js_str(ad, "transportUrl", ""), r->url) && lacking(ad)) { idx = i; break; } i++; }
   int got = 0; char nm[120] = "";
   if (idx >= 0 && r->man) { cJSON *nl = cJSON_Duplicate(a, 1); cJSON *x = cJSON_GetArrayItem(nl, idx); got = x ? fill(x, r->man) : 0;
-    if (got) { adfill_name(x, nm, sizeof nm); store_set_node("addons", nl); store_flush(); extern void board_addons_changed(void); board_addons_changed(); } else cJSON_Delete(nl); }
+    if (got) { adfill_name(x, nm, sizeof nm); store_set_node("addons", nl); store_flush(); extern void board_addons_changed(void); board_addons_changed(); extern void board_refresh_quiet(void); board_refresh_quiet(); } /* (Home or Discover on screen: made again in place, the rows keeping what they have) */ else cJSON_Delete(nl); }
   else if (idx >= 0) adfill_name(ad, nm, sizeof nm);
   if (e) e->st = r->man ? 2 : -1;
   int nc = r->man ? cJSON_GetArraySize(js_arr(r->man, "catalogs")) : 0;

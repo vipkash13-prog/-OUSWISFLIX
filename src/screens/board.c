@@ -275,10 +275,11 @@ static void on_catalog(ItemList *l, int cached, void *ud) {
 }
 /* OUSWISFLIX: a catalog row is asked for when the focus comes near it, not all at once as Home is made (hundreds of
    rows would load together): every row above the focus, and below it until AHEAD rows are on their way or shown (a
-   row that came back empty counts for nothing: the next one is asked) */
+   row that came back empty counts for nothing: the next one is asked; rows made stay asked for until they are made
+   again, an addon changed meanwhile or not) */
 #define AHEAD 8
 static void rows_pump(Board *b) {
-  if (!b->built || !b->n) return; int f = b->rowIdx > 0 ? b->rowIdx : 0, ahead = 0, asked = 0, cat = 0, done = 0;
+  if (!b->n) return; int f = b->rowIdx > 0 ? b->rowIdx : 0, ahead = 0, asked = 0, cat = 0, done = 0;
   for (int i = 0; i < b->n; i++) { Row *r = &b->rows[i]; if (!r->hasDef || r->closing) continue; cat++;
     if (r->asked || r->answered) { done++; if (i > f && (!r->answered || !r->hidden)) ahead++; continue; }
     if (i > f && ahead >= AHEAD) continue;
