@@ -98,4 +98,21 @@ void xt_cancel(unsigned id);
 const struct cJSON *xt_addon_entry(void);    /* the addon as the addon list holds it (NULL: no account) */
 int  xt_board_defs(CatalogDef *out, int max, int kind); /* a row per category (films or series), for their page */
 void xt_watch_frames(void);          /* from Live TV on: a frame that waits over 3 s is logged (the test looks for it) */
+/* OUSWISFLIX: for the full guide (core/xtguide.c) */
+const char *xt_key(void);            /* the account in use's own short key ("" none): its files on the TV */
+int  xt_guide_urls(char *srv, size_t scap, char *ext, size_t ecap); /* its server's full guide (xmltv.php) and its own guide link ("" none); never printed */
+void *xt_snap_take(void);            /* the channels as they are now, held for a worker */
+void xt_snap_drop(void *s);
+int  xt_snap_n(void *s);
+const XtCh *xt_snap_ch(void *s, int i);
+int  xt_snap_hidden(void *s, int i); /* its category hidden by the user */
+void xt_epg_fill(int sid, const XtProg *p, int n); /* the TV's copy's programmes for a channel */
+void xt_epg_forget(void);            /* a new copy came: the channels without a guide asked again */
+int  xt_acc_epg_set(void);           /* the account in use has its own guide link */
+void xt_acc_epg_clear(void);
+/* OUSWISFLIX: the channel categories shown (Settings › Live TV › Categories shown, on the TV or the phone) */
+int  xt_cat_group(const char *name, char *code, size_t cap); /* the country (or language) a category's name starts with: 1 */
+const char *xt_group_name(const char *code);                 /* its name, in the app's language */
+void xt_group_show(const char *code, int show);              /* all of a country's categories shown or hidden at once */
+void xt_cats_page_update(void);                              /* the phone's page made again from the TV's categories */
 #endif

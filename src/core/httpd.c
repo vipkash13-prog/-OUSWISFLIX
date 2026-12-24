@@ -34,7 +34,8 @@ static struct { int seq; char url[2100]; } plink; /* a playback link sent from t
 static unsigned hits;
 static int (*keyFn)(const char *key), (*traktFn)(const char *key), (*tsFn)(const char *key), (*fanartFn)(const char *key), (*geminiFn)(const char *key);
 static int (*subkeyFn)(int which, const char *key); /* OUSWISFLIX: SubDL's (0) and Subsource's (1) keys */
-static int (*xtFn)(const char *, const char *, const char *, const char *), (*xtPinFn)(const char *); /* OUSWISFLIX: the Live TV account and its code */ /* (OUSWISFLIX fanartFn: the Fanart.tv key; geminiFn: Gemini's, for the translations) */
+static int (*xtFn)(const char *, const char *, const char *, const char *), (*xtPinFn)(const char *);
+static int (*xtEpgFn)(const char *), (*xtCatsFn)(const char *, const char *, int); static char *xtCats; /* OUSWISFLIX: Live TV's own guide link, the categories shown (and the TV's list of them) */ /* OUSWISFLIX: the Live TV account and its code */ /* (OUSWISFLIX fanartFn: the Fanart.tv key; geminiFn: Gemini's, for the translations) */
 
 /* the pages speak the app's language: its translations of these, taken when a screen asks for the server
    (the server thread never reads the dictionaries, which a language change rebuilds) */
@@ -48,6 +49,8 @@ static const char *PK[] = { "Search on TV", "Search on your TV", "What you type 
   "Live TV", "Add your Live TV account", "Your Xtream Codes account: the server address, your user name and your password. It is checked, then kept on your TV only.",
   "Server address", "User name", "Password", "Name (optional)", "The server refused this user name or password.", "The server didn\xe2\x80\x99t answer. Check the address.", "Fill in the server, the user name and the password.",
   "Adult categories code", "Choose a code of 4 to 8 digits. The adult categories open only with it.", "Code", "The code must be 4 to 8 digits.",
+  "Guide link", "Your own guide link", "Optional: the link of a full guide (XMLTV, .xml or .xml.gz) for the channels that still have no schedule. Leave it empty and save to remove it. It stays on your TV.", "That doesn\xe2\x80\x99t look like a link.", "Add an account on the TV first.",
+  "Categories shown", "Tick the categories you want. The others leave the channels, the guide and search.", "Whole countries", "Every category", "Search a category", "All of", "Saved on the TV",
   "Arabic subtitles", "Subtitles from SubDL", "Subtitles from Subsource", "Paste your SubDL API key. Get one at", "Paste your Subsource API key. Get one at", "The source didn\xe2\x80\x99t accept this key." }; /* (OUSWISFLIX: the subtitle sources' keys) */
 #define NPK (int)(sizeof PK / sizeof PK[0])
 static struct { char lang[8]; int rtl; char *t[NPK]; } str;
@@ -171,6 +174,24 @@ static void xtpin_page(Buf *b) {
   b_s(b, "<input id=\"k\" type=\"password\" inputmode=\"numeric\" pattern=\"[0-9]*\" maxlength=\"8\" dir=\"ltr\" autocomplete=\"off\" placeholder=\""); hx(b, pt("Code")); b_s(b, "\"><button id=\"b\">"); hx(b, pt("Save")); b_s(b, "</button><small id=\"t\"></small><script>"
     "var k=document.getElementById(\"k\"),t=document.getElementById(\"t\");document.getElementById(\"b\").onclick=function(){var x=new XMLHttpRequest();x.open(\"GET\",location.pathname+\"/set?pin=\"+encodeURIComponent(k.value.trim()));x.onload=function(){t.textContent=x.status===204?"); js(b, pt("Saved. You can close this page."));
   b_s(b, ":"); js(b, pt("The code must be 4 to 8 digits.")); b_s(b, ";};x.onerror=function(){t.textContent="); js(b, pt("Can\xe2\x80\x99t reach the TV")); b_s(b, ";};x.send();};</script></body></html>"); }
+/* OUSWISFLIX: the Live TV account's own guide link: one field; empty removes it */
+static void xtepg_page(Buf *b) {
+  head(b, pt("Guide link")); b_s(b, "<h1>"); hx(b, pt("Your own guide link")); b_s(b, "</h1><p>"); hx(b, pt("Optional: the link of a full guide (XMLTV, .xml or .xml.gz) for the channels that still have no schedule. Leave it empty and save to remove it. It stays on your TV.")); b_s(b, "</p>");
+  b_s(b, "<input id=\"k\" type=\"url\" dir=\"ltr\" autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\" inputmode=\"url\" placeholder=\"https://\xe2\x80\xa6\"><button id=\"b\">"); hx(b, pt("Save")); b_s(b, "</button><small id=\"t\"></small><script>"
+    "var k=document.getElementById(\"k\"),t=document.getElementById(\"t\");document.getElementById(\"b\").onclick=function(){var x=new XMLHttpRequest();x.open(\"GET\",location.pathname+\"/set?url=\"+encodeURIComponent(k.value.trim()));x.onload=function(){t.textContent=x.status===204?"); js(b, pt("Saved. You can close this page."));
+  b_s(b, ":x.status===404?"); js(b, pt("Add an account on the TV first.")); b_s(b, ":"); js(b, pt("That doesn\xe2\x80\x99t look like a link.")); b_s(b, ";};x.onerror=function(){t.textContent="); js(b, pt("Can\xe2\x80\x99t reach the TV")); b_s(b, ";};x.send();};</script></body></html>"); }
+/* OUSWISFLIX: the channel categories shown: whole countries first, then every category, each a tick sent at once */
+static void xtcats_page(Buf *b) {
+  head(b, pt("Categories shown")); b_s(b, "<style>.l{width:100%;max-width:560px;text-align:start}.l label{display:flex;align-items:center;gap:12px;padding:12px 14px;margin:6px 0;border-radius:12px;background:#16131f;font-size:17px}.l input{width:22px;height:22px;margin:0;accent-color:var(--a);flex:none}h2{font-size:18px;margin:26px 0 8px;color:#d9d4ec}#q{margin-bottom:6px}</style><h1>");
+  hx(b, pt("Categories shown")); b_s(b, "</h1><p>"); hx(b, pt("Tick the categories you want. The others leave the channels, the guide and search.")); b_s(b, "</p><h2>"); hx(b, pt("Whole countries")); b_s(b, "</h2><div class=\"l\" id=\"g\"></div><h2>"); hx(b, pt("Every category"));
+  b_s(b, "</h2><input id=\"q\" autocomplete=\"off\" placeholder=\""); hx(b, pt("Search a category")); b_s(b, "\"><div class=\"l\" id=\"c\"></div><small id=\"t\"></small><script>var D="); js(b, xtCats ? xtCats : "{}");
+  b_s(b, ";D=JSON.parse(D);var A="); js(b, pt("All of")); b_s(b, ",OK="); js(b, pt("Saved on the TV")); b_s(b, ",NO="); js(b, pt("Can\xe2\x80\x99t reach the TV")); b_s(b, ";var t=document.getElementById(\"t\");"
+    "function send(q){var x=new XMLHttpRequest();x.open(\"GET\",location.pathname+\"/set?\"+q);x.onload=function(){t.textContent=x.status===204?OK:NO;};x.onerror=function(){t.textContent=NO;};x.send();}"
+    "function row(p,txt,on,mix,fn){var l=document.createElement(\"label\"),i=document.createElement(\"input\");i.type=\"checkbox\";i.checked=on;i.indeterminate=mix;i.onchange=function(){fn(i.checked);};l.appendChild(i);var s=document.createElement(\"span\");s.textContent=txt;l.appendChild(s);p.appendChild(l);}"
+    "function draw(){var g=document.getElementById(\"g\"),c=document.getElementById(\"c\"),q=document.getElementById(\"q\").value.toLowerCase();g.innerHTML=\"\";c.innerHTML=\"\";"
+    "(D.g||[]).forEach(function(x){var n=0,h=0;D.c.forEach(function(e){if(e.g===x.c){n++;if(e.h)h++;}});row(g,A+\" \"+x.n+\" (\"+n+\")\",h<n,h>0&&h<n,function(on){D.c.forEach(function(e){if(e.g===x.c)e.h=on?0:1;});send(\"g=\"+encodeURIComponent(x.c)+\"&on=\"+(on?1:0));draw();});});"
+    "(D.c||[]).forEach(function(e){if(q&&e.n.toLowerCase().indexOf(q)<0)return;row(c,e.n,!e.h,false,function(on){e.h=on?0:1;send(\"k=\"+encodeURIComponent(e.k)+\"&on=\"+(on?1:0));draw();});});}"
+    "document.getElementById(\"q\").addEventListener(\"input\",draw);draw();</script></body></html>"); }
 static void trakt_page(Buf *b) {
   head(b, pt("Ratings and reviews")); b_s(b, "<h1>"); hx(b, pt("Ratings and reviews from Trakt")); b_s(b, "</h1><p>"); hx(b, pt("Paste your Trakt Client ID. To get one:")); b_s(b, " "); hx(b, pt("open"));
   b_s(b, " <a href=\"https://trakt.tv/oauth/applications/new\" target=\"_blank\" rel=\"noopener\" dir=\"ltr\">trakt.tv/oauth/applications</a>, "); hx(b, pt("sign in, then Settings \xe2\x80\xba Your API Apps \xe2\x80\xba New Application. Any name; as the redirect URI paste"));
@@ -244,15 +265,18 @@ static void handle(int fd) {
   const char *rest = NULL;
   if (!strncmp(target, "/t/", 3) && strlen(target) >= 19 && !strncmp(target + 3, tok, 16)) {
     rest = target + 19;
-    if (*rest && strcmp(rest, "/q") && strcmp(rest, "/p") && strcmp(rest, "/tmdb") && strcmp(rest, "/tmdb/set") && strcmp(rest, "/trakt") && strcmp(rest, "/trakt/set") && strcmp(rest, "/fanart") && strcmp(rest, "/fanart/set") && strcmp(rest, "/xtream") && strcmp(rest, "/xtream/set") && strcmp(rest, "/xtpin") && strcmp(rest, "/xtpin/set") && strcmp(rest, "/gemini") && strcmp(rest, "/gemini/set") && strcmp(rest, "/subdl") && strcmp(rest, "/subdl/set") && strcmp(rest, "/subsrc") && strcmp(rest, "/subsrc/set") && strcmp(rest, "/ts") && strcmp(rest, "/ts/set") && strcmp(rest, "/note") && strcmp(rest, "/note/set")) rest = NULL; }
+    if (*rest && strcmp(rest, "/q") && strcmp(rest, "/p") && strcmp(rest, "/tmdb") && strcmp(rest, "/tmdb/set") && strcmp(rest, "/trakt") && strcmp(rest, "/trakt/set") && strcmp(rest, "/fanart") && strcmp(rest, "/fanart/set") && strcmp(rest, "/xtream") && strcmp(rest, "/xtream/set") && strcmp(rest, "/xtpin") && strcmp(rest, "/xtpin/set") && strcmp(rest, "/xtepg") && strcmp(rest, "/xtepg/set") && strcmp(rest, "/xtcats") && strcmp(rest, "/xtcats/set") && strcmp(rest, "/gemini") && strcmp(rest, "/gemini/set") && strcmp(rest, "/subdl") && strcmp(rest, "/subdl/set") && strcmp(rest, "/subsrc") && strcmp(rest, "/subsrc/set") && strcmp(rest, "/ts") && strcmp(rest, "/ts/set") && strcmp(rest, "/note") && strcmp(rest, "/note/set")) rest = NULL; }
   if (!rest) { if (!strncmp(target, "/t/", 3) || !strcmp(target, "/")) { Buf b = { 0 }; pthread_mutex_lock(&mu); stale_page(&b); pthread_mutex_unlock(&mu); reply(fd, 404, "Content-Type: text/html; charset=utf-8\r\n", b.p, b.n); free(b.p); } else reply(fd, 404, NULL, NULL, 0); return; }
-  if (strcmp(rest, "/q") && strcmp(rest, "/p") && strcmp(rest, "/tmdb/set") && strcmp(rest, "/trakt/set") && strcmp(rest, "/fanart/set") && strcmp(rest, "/xtream/set") && strcmp(rest, "/xtpin/set") && strcmp(rest, "/gemini/set") && strcmp(rest, "/subdl/set") && strcmp(rest, "/subsrc/set") && strcmp(rest, "/ts/set") && strcmp(rest, "/note/set")) { pthread_mutex_lock(&mu); hits++; pthread_mutex_unlock(&mu); } /* a code was opened */
+  if (strcmp(rest, "/q") && strcmp(rest, "/p") && strcmp(rest, "/tmdb/set") && strcmp(rest, "/trakt/set") && strcmp(rest, "/fanart/set") && strcmp(rest, "/xtream/set") && strcmp(rest, "/xtpin/set") && strcmp(rest, "/xtepg/set") && strcmp(rest, "/xtcats/set") && strcmp(rest, "/gemini/set") && strcmp(rest, "/subdl/set") && strcmp(rest, "/subsrc/set") && strcmp(rest, "/ts/set") && strcmp(rest, "/note/set")) { pthread_mutex_lock(&mu); hits++; pthread_mutex_unlock(&mu); } /* a code was opened */
   if (!strcmp(rest, "/ts/set")) { char key[1024]; qparam(q, "key", key, sizeof key); pthread_mutex_lock(&mu); int (*fn)(const char *) = tsFn; pthread_mutex_unlock(&mu); reply(fd, fn && fn(key) ? 204 : 400, NULL, NULL, 0); return; }
   if (!strcmp(rest, "/subdl/set") || !strcmp(rest, "/subsrc/set")) { char key[1024]; qparam(q, "key", key, sizeof key); pthread_mutex_lock(&mu); int (*fn)(int, const char *) = subkeyFn; pthread_mutex_unlock(&mu); int ok = fn && fn(rest[4] == 's' ? 1 : 0, key); memset(key, 0, sizeof key); reply(fd, ok ? 204 : 400, NULL, NULL, 0); return; } /* (OUSWISFLIX: never printed) */
   if (!strcmp(rest, "/gemini/set")) { char key[1024]; qparam(q, "key", key, sizeof key); pthread_mutex_lock(&mu); int (*fn)(const char *) = geminiFn; pthread_mutex_unlock(&mu); reply(fd, fn && fn(key) ? 204 : 400, NULL, NULL, 0); return; }
   if (!strcmp(rest, "/xtream/set")) { char sv[600], us[300], pw[300], nm[200]; qparam(q, "s", sv, sizeof sv); qparam(q, "u", us, sizeof us); qparam(q, "p", pw, sizeof pw); qparam(q, "n", nm, sizeof nm); /* OUSWISFLIX (never printed) */
     pthread_mutex_lock(&mu); int (*fn)(const char *, const char *, const char *, const char *) = xtFn; pthread_mutex_unlock(&mu); int st = fn ? fn(sv, us, pw, nm) : 503; memset(pw, 0, sizeof pw); reply(fd, st, NULL, NULL, 0); return; }
   if (!strcmp(rest, "/xtpin/set")) { char pin[64]; qparam(q, "pin", pin, sizeof pin); pthread_mutex_lock(&mu); int (*fn)(const char *) = xtPinFn; pthread_mutex_unlock(&mu); int st = fn ? fn(pin) : 503; memset(pin, 0, sizeof pin); reply(fd, st, NULL, NULL, 0); return; }
+  if (!strcmp(rest, "/xtepg/set")) { char u[1400]; qparam(q, "url", u, sizeof u); pthread_mutex_lock(&mu); int (*fn)(const char *) = xtEpgFn; pthread_mutex_unlock(&mu); int st = fn ? fn(u) : 503; memset(u, 0, sizeof u); reply(fd, st, NULL, NULL, 0); return; } /* OUSWISFLIX (never printed) */
+  if (!strcmp(rest, "/xtcats/set")) { char k[64], g[32], on[8]; qparam(q, "k", k, sizeof k); qparam(q, "g", g, sizeof g); qparam(q, "on", on, sizeof on); pthread_mutex_lock(&mu); int (*fn)(const char *, const char *, int) = xtCatsFn; pthread_mutex_unlock(&mu);
+    int st = fn ? fn(k, g, atoi(on) ? 1 : 0) : 503; reply(fd, st, NULL, NULL, 0); return; }
   if (!strcmp(rest, "/fanart/set")) { char key[1024]; qparam(q, "key", key, sizeof key); pthread_mutex_lock(&mu); int (*fn)(const char *) = fanartFn; pthread_mutex_unlock(&mu); reply(fd, fn && fn(key) ? 204 : 400, NULL, NULL, 0); return; }
   if (!strcmp(rest, "/tmdb/set") || !strcmp(rest, "/trakt/set")) {
     char key[1024]; qparam(q, "key", key, sizeof key);
@@ -270,7 +294,7 @@ static void handle(int fd) {
     pthread_mutex_lock(&mu); typed.seq++; snprintf(typed.text, sizeof typed.text, "%s", t); pthread_mutex_unlock(&mu);
     reply(fd, 204, NULL, NULL, 0); return; }
   Buf b = { 0 };
-  pthread_mutex_lock(&mu); if (!strcmp(rest, "/tmdb")) tmdb_page(&b); else if (!strcmp(rest, "/trakt")) trakt_page(&b); else if (!strcmp(rest, "/fanart")) fanart_page(&b); else if (!strcmp(rest, "/xtream")) xtream_page(&b); else if (!strcmp(rest, "/xtpin")) xtpin_page(&b); else if (!strcmp(rest, "/gemini")) gemini_page(&b); else if (!strcmp(rest, "/subdl")) subkey_page(&b, 0); else if (!strcmp(rest, "/subsrc")) subkey_page(&b, 1); else if (!strcmp(rest, "/ts")) ts_page(&b); else if (!strcmp(rest, "/note")) note_page(&b); else search_page(&b); pthread_mutex_unlock(&mu);
+  pthread_mutex_lock(&mu); if (!strcmp(rest, "/tmdb")) tmdb_page(&b); else if (!strcmp(rest, "/trakt")) trakt_page(&b); else if (!strcmp(rest, "/fanart")) fanart_page(&b); else if (!strcmp(rest, "/xtream")) xtream_page(&b); else if (!strcmp(rest, "/xtpin")) xtpin_page(&b); else if (!strcmp(rest, "/xtepg")) xtepg_page(&b); else if (!strcmp(rest, "/xtcats")) xtcats_page(&b); else if (!strcmp(rest, "/gemini")) gemini_page(&b); else if (!strcmp(rest, "/subdl")) subkey_page(&b, 0); else if (!strcmp(rest, "/subsrc")) subkey_page(&b, 1); else if (!strcmp(rest, "/ts")) ts_page(&b); else if (!strcmp(rest, "/note")) note_page(&b); else search_page(&b); pthread_mutex_unlock(&mu);
   reply(fd, 200, "Content-Type: text/html; charset=utf-8\r\n", b.p, b.n); free(b.p);
 }
 static void *conn_main(void *arg) {
@@ -370,4 +394,7 @@ void httpd_set_subkey_handler(int (*fn)(int which, const char *key)) { pthread_m
 void httpd_set_fanart_handler(int (*fn)(const char *key)) { pthread_mutex_lock(&mu); fanartFn = fn; pthread_mutex_unlock(&mu); }
 void httpd_set_xtream_handler(int (*fn)(const char *, const char *, const char *, const char *)) { pthread_mutex_lock(&mu); xtFn = fn; pthread_mutex_unlock(&mu); }
 void httpd_set_xtpin_handler(int (*fn)(const char *)) { pthread_mutex_lock(&mu); xtPinFn = fn; pthread_mutex_unlock(&mu); }
+void httpd_set_xtepg_handler(int (*fn)(const char *)) { pthread_mutex_lock(&mu); xtEpgFn = fn; pthread_mutex_unlock(&mu); }
+void httpd_set_xtcats_handler(int (*fn)(const char *, const char *, int)) { pthread_mutex_lock(&mu); xtCatsFn = fn; pthread_mutex_unlock(&mu); }
+void httpd_set_xtcats_data(const char *json) { char *c = strdup(json ? json : "{}"); pthread_mutex_lock(&mu); free(xtCats); xtCats = c; pthread_mutex_unlock(&mu); }
 void httpd_set_ts_handler(int (*fn)(const char *key)) { pthread_mutex_lock(&mu); tsFn = fn; pthread_mutex_unlock(&mu); }

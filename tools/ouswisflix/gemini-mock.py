@@ -2,7 +2,7 @@
 """OUSWISFLIX: the emulator test's stand-in for Gemini, so no test ever spends the owner's key or its daily allowance.
 The emulator's build asks here (tools/build.sh SB_GEMINI_TESTBUILD) with a stand-in key; this answers each kind of
 question the app asks with made-up Arabic replies in the shape Gemini gives: a catalogue text's translation
-(core/mtrans.c), subtitle lines one for one (core/subtrfmt.c), and Story World's names and bonds (core/storyfmt.c).
+(core/mtrans.c), subtitle lines one for one (core/subtrfmt.c), Live TV's guide texts (core/xtguide.c), and Story World's names and bonds (core/storyfmt.c).
 Each request is logged (its kind only); one with any other key is logged as an error.
 Usage: gemini-mock.py <port>"""
 import json, sys
@@ -31,6 +31,9 @@ def answer(prompt):
         kinds = ["friend", "enemy", "family", "key"]; labels = ["صديقان", "عدوّان", "أخوان", "رابط مهم"]
         links = [{"a": k, "b": k + 1, "kind": kinds[k % 4], "label": labels[k % 4], "season": 1, "episode": 1, "early": True} for k in range(min(n - 1, 6))] if n > 1 else []
         return "story bonds", json.dumps({"first": [{"i": k, "season": 1, "episode": 1} for k in range(n)], "links": links}, ensure_ascii=False)
+    if prompt.startswith("You translate TV guide (EPG) programme titles"):
+        texts = tail_json(prompt) or []
+        return "guide texts", json.dumps(["برنامج مترجم تجريبي " + ar(i + 1) for i in range(len(texts))], ensure_ascii=False)
     if prompt.startswith("Translate this text from a film and TV catalogue"):
         return "a catalogue text", "نص عربي تجريبي من الاختبار"
     return "another question", "رد عربي تجريبي من الاختبار"
