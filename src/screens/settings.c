@@ -41,6 +41,7 @@
 #include "core/fanart.h"
 #include "core/mtrans.h"
 #include "core/subkeys.h"
+#include "core/adfill.h"
 #include "core/trakt.h"
 #include "screens/revpanel.h"
 #include "ui/qrcard.h"
@@ -105,9 +106,9 @@ int settings_player_choices(const char *k, const char **v, const char **lb, int 
   if (def) *def = ""; return 0; }
 static int lookList, openLookList; /* Appearance as the plain list (else two rows: Home Studio, All options as a list) */
 #define NCAT 13 /* (OUSWISFLIX: + Live TV) */
-#define MAXROWS 48
 static Setting profS[PROF_MAX + 2]; /* Profiles: each one (its editor), Add, Ask at start (screens/whos.c) */
-static Setting lookAcc, lookB[4], playBase[17], playS[13], audS[6], lookS[10], langS[44], langOpt, keyS[12], liveS[120], traktS[6], addonS[40], acctS[1], supS[10];
+static Setting lookAcc, lookB[4], playBase[17], playS[13], audS[6], lookS[10], langS[44], langOpt, keyS[12], liveS[120], traktS[6], acctS[1], supS[10];
+static Setting *addonS; static int addonCap; /* (OUSWISFLIX: one row per addon on the account, however many: the list grows with it) */
 static Cat cats[NCAT]; static int ncat;
 static int cat_of(const Setting *opts) { for (int i = 0; i < ncat; i++) if (cats[i].opts == opts) return i; return -1; } /* a page by its rows (its place moves as pages come and go) */ /* (Keys leaves when this build carries every key) */
 
@@ -137,17 +138,25 @@ static struct {
   double enterAt, optsAt, pickAt, keysAt; int optsDir, keysZone;
   /* the layout (measured when something changes, never per frame) */
   int dirty; float catY[NCAT], grpY[NCAT], catsH; int catK[NCAT], grpK[NCAT], gap[NCAT];
-  float optY[MAXROWS], optH[MAXROWS], optTot, prevH; int optN, optN0; RowA ra[MAXROWS]; int raShown;
+  float *optY, *optH, optTot, prevH; int optN, optN0, rowCap; RowA *ra; int raShown; /* (OUSWISFLIX: as many rows as the page has: rows_room) */
 } S;
 static void set_s(Setting *s, const char *k, const char *lb, const char *ds, const Opt *o, int n, const char *d) { memset(s, 0, sizeof *s); snprintf(s->k, sizeof s->k, "%s", k); snprintf(s->lb, sizeof s->lb, "%s", lb); snprintf(s->ds, sizeof s->ds, "%s", ds ? ds : ""); s->opts = o; s->nopts = n; s->d = d; }
 static void set_act(Setting *s, const char *k, const char *lb, const char *ds) { set_s(s, k, lb, ds, NULL, 0, ""); s->action = 1; }
 /* a switch per addon: on or off for the profile in use (core/stremio.c sb_addon_on) */
+/* OUSWISFLIX: room for row i (the rows move when they grow: the page that shows them follows) */
+static Setting *addon_row(int i) {
+  if (i >= addonCap) { int nc = addonCap ? addonCap : 64; while (nc <= i) nc *= 2; int ci = addonS ? cat_of(addonS) : -1;
+    Setting *p = realloc(addonS, (size_t)nc * sizeof *p); if (!p) return NULL; memset(p + addonCap, 0, (size_t)(nc - addonCap) * sizeof *p); addonS = p; addonCap = nc; if (ci >= 0) cats[ci].opts = p; }
+  return &addonS[i]; }
+/* OUSWISFLIX: every addon on the account has its row, however many, each once (by its address); one with no name in
+   the account's copy is named from its own manifest (core/adfill.c), else by its site */
 static int addon_opts(void) {
   int n = 0; cJSON *l = sb_addons(); const cJSON *a;
-  set_act(&addonS[n++], "__sync", "Sync addons now", "Fetch your addon list from your account");
-  if (l) cJSON_ArrayForEach(a, l) { const cJSON *m = js_obj(a, "manifest"); const char *nm = js_str(m, "name", ""); if (!*nm || n >= 40) continue;
+  if (!addon_row(0)) return 0; set_act(&addonS[n++], "__sync", "Sync addons now", "Fetch your addon list from your account");
+  if (l) cJSON_ArrayForEach(a, l) { const cJSON *m = js_obj(a, "manifest"); char nmb[96]; const char *nm = adfill_name(a, nmb, sizeof nmb);
+    { const char *u = js_str(a, "transportUrl", ""); int dup = 0; const cJSON *b; if (*u) cJSON_ArrayForEach(b, l) { if (b == a) break; if (!strcmp(js_str(b, "transportUrl", ""), u)) { dup = 1; break; } } if (dup) continue; } /* (the same addon twice: one row) */
     char key[160], ak[150]; sb_addon_key(a, ak, sizeof ak); snprintf(key, sizeof key, "adOn_%s", ak);
-    Setting *s = &addonS[n++]; set_s(s, key, nm, "", OO, 2, "true"); s->raw = 1;
+    Setting *s = addon_row(n); if (!s) break; n++; set_s(s, key, nm, "", OO, 2, "true"); s->raw = 1;
     char ds[200] = ""; const char *ver = js_str(m, "version", ""); if (*ver) snprintf(ds, sizeof ds, "v%s", ver);
     const cJSON *ts = js_arr(m, "types"); const cJSON *t; int first = 1; cJSON_ArrayForEach(t, ts) { if (!cJSON_IsString(t)) continue; const char *x = t->valuestring; char cap[32]; snprintf(cap, sizeof cap, "%s", x); if (cap[0] >= 'a' && cap[0] <= 'z') cap[0] -= 32;
       const char *lb = !strcmp(x, "movie") ? T("Movies") : !strcmp(x, "series") ? T("Series") : T(cap);
@@ -156,8 +165,14 @@ static int addon_opts(void) {
     if (sb_addon_on(a)) snprintf(s->ds, sizeof s->ds, "%s", ds);
     else if (profiles_on() && profiles_count() > 1 && profiles_get(profiles_active()) && profiles_get(profiles_active())->name[0]) { char nm[64]; profiles_short(profiles_get(profiles_active())->name, nm, sizeof nm); snprintf(s->ds, sizeof s->ds, "%s", T1("Off for {name} only", "name", nm)); } /* (off for this person: their other profiles keep it) */
     else snprintf(s->ds, sizeof s->ds, "%s", T("Off on this TV only")); } /* (one profile: it stays this TV's choice) */
+  { static int lastN = -1, lastS = -1; int na = n - 1, nx = 0, bySite = 0; const cJSON *x = xt_addon_entry();
+    if (l) cJSON_ArrayForEach(a, l) { if (x && !strcmp(js_str(a, "transportUrl", ""), js_str(x, "transportUrl", ""))) nx++; /* (Live TV's own: not the account's) */
+      const char *nm = js_str(js_obj(a, "manifest"), "name", ""); while (*nm == ' ') nm++; if (!*nm) bySite++; }
+    if (na != lastN || bySite != lastS) { lastN = na; lastS = bySite; fprintf(stderr, "[addons] the list: %d addons shown (%d from the account), %d named by their site\n", na, na - nx, bySite); } }
   return n;
 }
+/* OUSWISFLIX: an addon completed from its own manifest (core/adfill.c): its row again, with its name */
+void settings_addons_changed(void) { int ac = addonS ? cat_of(addonS) : -1; if (ac < 0) return; cats[ac].n = addon_opts(); if (S.cat == ac && S.idx >= cats[ac].n) S.idx = cats[ac].n - 1; S.dirty = 1; }
 /* the user's own keys, added from the phone: TMDB (titles and descriptions in the app's language, its reviews) and
    Trakt (ratings, their spread, people's comments); Language points here */
 static int sdOwn[2]; /* (OUSWISFLIX: SubDL, Subsource: the user's own key in use) */
@@ -419,6 +434,7 @@ static void on_sync_addons(int changed, void *ud) { (void)ud; /* what happened, 
   else if (ad) toast(T1("Addons updated: {a} added", "a", na), 2600, NULL);
   else if (rm) toast(T1("Addons updated: {r} removed", "r", nr), 2600, NULL);
   else toast(T("Addons updated"), 2200, NULL); /* the same addons, their order or settings changed */
+  if (changed > -2) adfill_start(1); /* (OUSWISFLIX: a sync by hand reads again the manifests that couldn't be read) */
   if (changed > 0) board_invalidate(); int ac = cat_of(addonS); if (ac >= 0) { cats[ac].n = addon_opts(); if (S.cat == ac && S.idx >= cats[ac].n) S.idx = cats[ac].n - 1; } S.dirty = 1; }
 static void on_sync_lib(int changed, void *ud) { (void)ud; if (changed) board_invalidate(); }
 static void sync_now(void) { toast(T("Syncing…"), 1500, NULL); sb_pull_library(on_sync_lib, NULL); sb_sync_addons(on_sync_addons, NULL); }
@@ -467,7 +483,7 @@ static void set_val(Setting *o, const char *v, int dir) {
   if (!strcmp(o->k, "p2pTcpOnly")) p2p_connections_changed();
   if (!strcmp(o->k, "accent")) accent_apply();
   /* only the row changes: a value slides in from the side pressed */
-  if (S.idx < MAXROWS && !is_switch(o)) { RowA *r = &S.ra[S.idx]; r->vAt = app_now(); r->vDir = dir; }
+  if (S.idx < S.rowCap && !is_switch(o)) { RowA *r = &S.ra[S.idx]; r->vAt = app_now(); r->vDir = dir; }
 }
 
 /* ---- layout ---- */
@@ -502,7 +518,16 @@ static unsigned hash_s(const char *s, unsigned h) { while (*s) h = h * 31 + (uns
 /* what a row draws beside its words, measured once: again when the layout is redone, its value or the language
    changes (a value set from elsewhere is caught by the comparison) */
 typedef struct { const Setting *o; unsigned lay, lg; int busy, nl; char v[256], vt[128]; float rw[2], aw, bw, vw; } RowC;
-static RowC rowC[MAXROWS]; static unsigned layVer;
+static RowC *rowC; static unsigned layVer;
+/* OUSWISFLIX: room for n rows in the page shown (its places, its motion, its measures): never fewer than a page has */
+static void rows_room(int n) {
+  if (n <= S.rowCap) return; int nc = S.rowCap ? S.rowCap : 48; while (nc < n) nc *= 2;
+  float *y = realloc(S.optY, (size_t)nc * sizeof *y); if (!y) return; S.optY = y;
+  float *h = realloc(S.optH, (size_t)nc * sizeof *h); if (!h) return; S.optH = h;
+  RowA *r = realloc(S.ra, (size_t)nc * sizeof *r); if (!r) return; S.ra = r;
+  RowC *c = realloc(rowC, (size_t)nc * sizeof *c); if (!c) return; rowC = c;
+  memset(S.optY + S.rowCap, 0, (size_t)(nc - S.rowCap) * sizeof *y); memset(S.optH + S.rowCap, 0, (size_t)(nc - S.rowCap) * sizeof *h);
+  memset(S.ra + S.rowCap, 0, (size_t)(nc - S.rowCap) * sizeof *r); memset(rowC + S.rowCap, 0, (size_t)(nc - S.rowCap) * sizeof *c); S.rowCap = nc; }
 static const RowC *row_c(const Setting *o, int i) {
   RowC *c = &rowC[i]; const char *cur = cur_val(o); int busy = ab_busy(o);
   if (c->o == o && c->lay == layVer && c->lg == i18n_gen() && c->busy == busy && !strcmp(c->v, cur ? cur : "")) return c;
@@ -529,9 +554,10 @@ static void layout(void) {
   S.catsH = y - ROWGAP;
   /* the shown category's settings: the heading, a preview, then the rows (68 at least, 16 above and below the words) */
   const Cat *c = &cats[S.shown]; S.prevH = !c->prev ? 0 : !strcmp(c->prev, "pdemo") || !strcmp(c->prev, "hdemo") ? CLW * 9 / 16 + 14 : !strcmp(c->prev, "about") ? about_h() + 14 : !strcmp(c->prev, "look") ? LOOK_H + 6 : !strcmp(c->prev, "keys") ? KEYS_H + 14 : !strcmp(c->prev, "acct") ? ACCT_H + 14 : !strcmp(c->prev, "trakt") ? (trakt_st() == TRAKT_LINKED ? TRAKT_HC : TRAKT_H) + 18 : 210 + 14; /* (the colour's picture sits right on its row) */
-  y = HEADH + 18 + S.prevH; S.optN = c->n < MAXROWS ? c->n : MAXROWS;
+  rows_room(c->n); y = HEADH + 18 + S.prevH; S.optN = c->n < S.rowCap ? c->n : S.rowCap;
   int same = S.raShown == S.shown;
-  static RowA old[MAXROWS]; static float oldY[MAXROWS]; int oldN = S.optN0; memcpy(old, S.ra, sizeof old); memcpy(oldY, S.optY, sizeof oldY);
+  static RowA *old; static float *oldY; static int oldCap; if (oldCap < S.rowCap) { RowA *o2 = realloc(old, (size_t)S.rowCap * sizeof *o2); float *y2 = o2 ? realloc(oldY, (size_t)S.rowCap * sizeof *y2) : NULL; if (o2) old = o2; if (y2) { oldY = y2; oldCap = S.rowCap; } }
+  int oldN = S.optN0 < oldCap ? S.optN0 : oldCap; if (oldN > 0) { memcpy(old, S.ra, (size_t)oldN * sizeof *old); memcpy(oldY, S.optY, (size_t)oldN * sizeof *oldY); }
   for (int i = 0; i < S.optN; i++) { const Setting *o = &c->opts[i]; int nl = ds_lines(o); float h = 16 + 34 + (nl ? 4 + nl * DS_LH : 0) + 16; if (h < 68) h = 68;
     if (pv_kind(o) && h < PVR_H + 16) h = PVR_H + 16; /* (a preview row: room for its window, a little more than a row at most) */
     if (!strcmp(o->k, "__support")) h = SUP_H; /* the support row: brief, first in About */
@@ -540,7 +566,7 @@ static void layout(void) {
     else { S.optY[i] = y; S.optH[i] = h; y += h + ROWGAP; }
     RowA *r = &S.ra[i]; unsigned hs = hash_s(o->ds, hash_s(o->lb, 7)), kh = hash_s(o->k, 3); int on = is_switch(o) && !strcmp(cur_val(o), "true");
     if (!same) { memset(r, 0, sizeof *r); tween_set(&r->swK, on); tween_set(&r->swC, on); r->vAt = r->txAt = -10; }
-    else { int j = -1; for (int q = 0; q < oldN && q < MAXROWS; q++) if (old[q].kh == kh) { j = q; break; } /* the same row, maybe moved */
+    else { int j = -1; for (int q = 0; q < oldN; q++) if (old[q].kh == kh) { j = q; break; } /* the same row, maybe moved */
       if (j >= 0) { *r = old[j]; if (j != i || oldY[j] != S.optY[i]) { tween_set(&r->dy, oldY[j] + old[j].dy.v - S.optY[i]); tween_to(&r->dy, 0, 0.28f, GLIDE_EASE); } } /* it glides to its new place */
       else { memset(r, 0, sizeof *r); tween_set(&r->swK, on); tween_set(&r->swC, on); r->vAt = -10; r->txAt = app_now(); tween_set(&r->dy, -14); tween_to(&r->dy, 0, 0.28f, GLIDE_EASE); } /* a new row: in from just above, its words fading in */
       if (r->hash != hs && j >= 0) r->txAt = app_now(); tween_to(&r->swK, on, 0.26f, EASE_SNAP); tween_to(&r->swC, on, 0.22f, EASE_CSS_EASE); } /* changed words fade in, a knob glides */
@@ -675,6 +701,7 @@ static Tween catFk[32], catCk[32]; /* a category: focused / the one shown while 
 static Tween pnH; /* the panel's height */
 #define GO_PNH ((CLY - WY) + HEADH + 18 + CLW * 9 / 16 + 30) /* (the picture, and as much under it as beside it) */
 static void tick(float dt) {
+  for (int i = 0; i < ncat; i++) rows_room(cats[i].n); rows_room(1); /* (OUSWISFLIX: room for every page's rows before any is used) */
   { float want = ncat && cats[S.shown].go ? GO_PNH : fminf(COLH, (CLY - WY) + S.optTot); if (want < 200) want = 200;
     if (S.zone == 2 && S.cat < ncat && S.idx < cats[S.cat].n && cats[S.cat].opts) want = fminf(COLH, (PKY - WY) + cats[S.cat].opts[S.idx].nopts * 72.0f - 4 + 30); /* (choices open over it: the panel as tall as they are) */ /* (every page: the panel as tall as what it holds, the column's height at most: a longer page scrolls in it) */ tween_set(&pnH, want); (void)dt; } /* (at once: the panel is the page's size the moment it shows, never growing or shrinking in view) */
   { extern int welcome_covers(void); int g = ncat ? cats[S.shown].go : 0; if (!welcome_covers()) { if (g != 1) pstudio_demo_free(); if (g != 2) homeedit_demo_free(); } } /* (a big picture only while its page shows; the guide over Settings may be drawing them) */
@@ -682,7 +709,7 @@ static void tick(float dt) {
   { static unsigned ph; static char pa[12]; if (profiles_list_hash() != ph || strcmp(pa, profiles_active())) { ph = profiles_list_hash(); snprintf(pa, sizeof pa, "%s", profiles_active()); set_count(profS, prof_opts()); S.dirty = 1; } } /* a profile made, renamed or gone */
   if (usb_serial() != usbSeen) { usb_row(); play_layout(); S.dirty = 1; } /* a drive came or went, or its switch moved */
   if (update_serial() != aboutSeen) { for (int i = 0; i < ncat; i++) if (cats[i].opts == supS) { cats[i].n = about_opts(); if (S.cat == i && S.idx >= cats[i].n) S.idx = cats[i].n - 1; } S.dirty = 1; } /* the update moved on: its rows follow */
-  { int fr = (S.zone == 1 || S.zone == 2) && S.cat == S.shown && S.idx < cats[S.shown].n && S.idx < MAXROWS && pv_kind(&cats[S.shown].opts[S.idx]) ? S.idx : -1; if (fr != pvFocusRow) { pvFocusRow = fr; pvFocusAt = app_now(); if (fr >= 0) pvKindFocusAt[pv_kind(&cats[S.shown].opts[fr])] = pvFocusAt; } } /* (a preview row focused: its scene plays from here) */
+  { int fr = (S.zone == 1 || S.zone == 2) && S.cat == S.shown && S.idx < cats[S.shown].n && S.idx < S.rowCap && pv_kind(&cats[S.shown].opts[S.idx]) ? S.idx : -1; if (fr != pvFocusRow) { pvFocusRow = fr; pvFocusAt = app_now(); if (fr >= 0) pvKindFocusAt[pv_kind(&cats[S.shown].opts[fr])] = pvFocusAt; } } /* (a preview row focused: its scene plays from here) */
   if (S.dirty) layout();
   nudge_tick(&S.nudge, dt); tween_tick(&S.catsY, dt); tween_tick(&S.optsY, dt); tween_tick(&S.pickY, dt); tween_tick(&S.pkA, dt); tween_tick(&S.pkX, dt); tween_tick(&S.loA, dt);
   hl_tick(&S.hc, dt); hl_tick(&S.ho, dt); hl_tick(&S.hp, dt);
@@ -1106,7 +1133,7 @@ static void draw_row(const Setting *o, int i, float x, float y, float h, int f, 
     float sx = rtl ? R : R - PVR_W, sy = y + (h - PVR_H) / 2; gfx_opacity_push(0.8f + 0.2f * fk); /* (the still, then the scene playing over it as the focus comes; going, it fades back to the still) */
     if (fk < 0.999f) pv_draw(pv_kind(o), sx, sy, PVR_W, PVR_H, 1, 0); if (fk > 0.001f) pv_draw(pv_kind(o), sx, sy, PVR_W, PVR_H, fk, 1); gfx_opacity_pop();
     R += rtl ? PVR_W + 24 : -(PVR_W + 24); }
-  const RowC *rc = i < MAXROWS ? row_c(o, i) : NULL; if (!rc) return;
+  const RowC *rc = i < S.rowCap ? row_c(o, i) : NULL; if (!rc) return;
   int busy = rc->busy, sw = is_switch(o) && !busy; float rw = rc->rw[f ? 1 : 0], tw = CLW - 48 - rw;
   uint32_t lc = col_mix(o->action ? ACC3 : WHITE_A(255), SACC_FG, fk), dc = col_mix(WHITE_A(199), col_alpha(SACC_FG, 0.85f), fk);
   int trk = !strcmp(o->k, "__traktUnlink") || !strcmp(o->k, "__discord") || !strncmp(o->k, "__lang:", 7);

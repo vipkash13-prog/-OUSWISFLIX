@@ -1,6 +1,7 @@
 #include "core/notify.h"
 #include "core/away.h"
 #include "core/sync.h"
+#include "core/adfill.h"
 #include "core/traktwatch.h"
 #include "core/traktrows.h"
 #include "core/app.h"
@@ -46,6 +47,7 @@ void sync_tick(void) {
   notify_tick(on_notify);
   if (!libBoot && now - bootAt >= 0.7) { libBoot = 1; sb_pull_library(on_lib, NULL); }
   if (!addonBoot && now - bootAt >= 0.9) { addonBoot = 1; sb_sync_addons(on_addons, NULL); }
+  { static int fillBoot; if (!fillBoot && now - bootAt >= 1.5) { fillBoot = 1; adfill_start(0); } } /* (OUSWISFLIX: the addons kept on this TV that the account holds incomplete, read from their own addresses: core/adfill.c) */
   if (resumed) { resumed = 0; tw_check_soon(); /* (Trakt: what changed while away, now) */ if (sb_signed_in()) { sb_sync_soon(1); if (addonBoot) sb_sync_addons(on_addons, NULL); } /* (the addons too: one set up again on another device meanwhile) */ extern void app_trailer_wait(void); app_trailer_wait(); } /* back from another app, or relaunched (a phone's relaunch: its play comes before any trailer) */
   if (now - idleAt >= 240) { idleAt = now; if (!away && app_idle() > 20 && sb_signed_in()) sb_sync_soon(0); }
   if (rebuildWanted && (app_idle() >= 0.7 || now - rebuildSince >= 5)) {

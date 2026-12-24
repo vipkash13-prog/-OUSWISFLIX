@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""OUSWISFLIX: stand-in addon sites for the emulator's addons test (made-up addons, no content), and the addon list the
+app is given as a Stremio account would hold it: more than 40 addons, one with no name in the account's copy (its site
+gives its name and catalogs), one whose copy lacks its catalogs, one with no name whose site can't be reached (shown by
+its site's name), and one listed twice (shown once).
+Usage: addon-mock.py <port> <list-file>"""
+import json, sys
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8090
+LIST = sys.argv[2] if len(sys.argv) > 2 else "/tmp/ox-addons.json"
+BASE = "http://10.0.2.2:%d" % PORT  # the host, as the emulator reaches it
+
+def cat(i, name): return {"type": "movie", "id": "test-%s" % i, "name": name}
+def man(i, name, cats=None):
+    m = {"id": "test.addon.%s" % i, "version": "1.0.0", "resources": ["stream"], "types": ["movie"], "catalogs": cats or [], "idPrefixes": ["tt"]}
+    if name: m["name"] = name
+    return m
+SITE = {"noname": man("noname", "Named From Site", [cat("named1", "Named One"), cat("named2", "Named Two")]),
+        "nocat": man("nocat", "Test No Catalogs", [cat("nocat1", "No Catalogs One")])}
+
+def entry(url, m): return {"transportUrl": url, "transportName": "http", "manifest": m, "flags": {}}
+nocat = man("nocat", "Test No Catalogs"); del nocat["catalogs"]; del nocat["resources"]
+addons = [entry("https://v3-cinemeta.strem.io/manifest.json", {"id": "com.linvo.cinemeta", "version": "3.0.0", "name": "Cinemeta", "resources": ["catalog", "meta", "addon_catalog"], "types": ["movie", "series"], "catalogs": []}),
+          entry(BASE + "/noname/manifest.json", {"id": "test.addon.noname", "version": "1.0.0"}),  # no name, no catalogs in the account's copy
+          entry(BASE + "/nocat/manifest.json", nocat),
+          entry("https://noname-down.invalid/manifest.json", {})]  # no name, its site never answers
+addons += [entry(BASE + "/good/%d/manifest.json" % n, man(n, "Filler %d" % n)) for n in range(1, 45)]
+addons.append(entry(BASE + "/good/1/manifest.json", man(1, "Filler 1")))  # the same addon twice
+addons.append(entry(BASE + "/good/last/manifest.json", man("last", "Last Addon")))
+with open(LIST, "w") as f: json.dump(addons, f)
+print("mock: %d addons in the list, %d different" % (len(addons), len({a["transportUrl"] for a in addons})), flush=True)
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def send(self, code, body):
+        b = body.encode()
+        self.send_response(code); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    def do_GET(self):
+        p = self.path.split("?")[0]; print("mock: GET %s" % p, flush=True)
+        for k, m in SITE.items():
+            if p == "/%s/manifest.json" % k: return self.send(200, json.dumps(m))
+        if p.startswith("/good/") and p.endswith("/manifest.json"):
+            i = p[6:-14]; return self.send(200, json.dumps(man(i, "Last Addon" if i == "last" else "Filler %s" % i)))
+        if "/catalog/" in p: return self.send(200, json.dumps({"metas": []}))
+        self.send(404, "{}")
+
+ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()

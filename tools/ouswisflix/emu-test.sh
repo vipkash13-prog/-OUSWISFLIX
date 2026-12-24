@@ -571,6 +571,34 @@ pinwalk() { # tag
   adb shell am force-stop "$PKG"; adb shell "run-as $PKG rm -f no_backup/tpin.ok" 2>/dev/null
 }
 
+# every addon on the account in Settings > Addons (screens/settings.c, core/adfill.c): more than 40 (the old list stopped
+# at 39), as an account would hold them, from stand-in sites: each one listed once, one with no name in the account's
+# copy named with its catalogs from its own manifest, one lacking its catalogs given them, and one with no name whose
+# site can't be reached shown by its site's name
+awalk() { # tag
+  local t="$1" L="$OUT/$1-170-addons-logcat.txt" AP=8090 lst="$OUT/../ox-addons.json"
+  python3 "$(dirname "$0")/addon-mock.py" "$AP" "$lst" > "$OUT/../addonmock.log" 2>&1 & local mp=$!; sleep 2; head -1 "$OUT/../addonmock.log"
+  local n; n=$(python3 -c "import json,sys; print(len({a['transportUrl'] for a in json.load(open(sys.argv[1]))}))" "$lst")
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "run-as $PKG sh -c 'echo $(base64 -w0 "$lst") | base64 -d > files/data/ox-addons.json'"   # (into the app's own folder: the list as text in the command, no file to share)
+  adb shell "run-as $PKG sh -c 'echo \"SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-addons.json;SB_OPEN=settings:Addons\" > files/test.env'" || echo "warning: could not write the test settings"
+  adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-addons.json;SB_OPEN=settings:Addons'" >/dev/null
+  sleep 40; shot "$t-170-addons"
+  for i in $(seq 1 60); do adb shell input keyevent DPAD_DOWN; sleep 0.25; done; sleep 2; shot "$t-171-addons-last"
+  adb logcat -d > "$L" 2>/dev/null; grep -E "\[addons\]|\[dev\] test" "$L" | head -40 | cut -c1-220
+  grep -q "\[dev\] test addons from the file: $((n + 1))" "$L" && echo "$t: the account's list given: $((n + 1)) addons, $n different" || { echo "error: $t: the test's addon list wasn't given"; fail=1; }
+  local last; last=$(grep -o '\[addons\] the list: .*' "$L" | tail -1)
+  echo "$last" | grep -qE "the list: [0-9]+ addons shown \($n from the account\), 1 named by their site" && ! grep -o '\[addons\] the list: .*' "$L" | grep -vqE "\($n from the account\)" \
+    && echo "$t: all $n addons listed, each once (more than 40); the unreachable one named by its site" || { echo "error: $t: not every addon listed once, or the names not as they should be ($last)"; fail=1; }
+  grep -qE "\[addons\] «Named From Site» .*taken from its own manifest \([0-9]+ fields, 2 catalogs" "$L" && echo "$t: the one with no name named, with its 2 catalogs, from its own manifest" || { echo "error: $t: the one with no name wasn't completed from its manifest"; fail=1; }
+  grep -qE "\[addons\] «Test No Catalogs» .*taken from its own manifest \([0-9]+ fields, 1 catalogs" "$L" && echo "$t: the one lacking its catalogs given them" || { echo "error: $t: the one lacking its catalogs wasn't given them"; fail=1; }
+  grep -qE "\[addons\] «noname-down.invalid» .*couldn't be read .*shown by its site's name" "$L" && echo "$t: the unreachable one shown by its site's name" || { echo "error: $t: the unreachable one wasn't shown by its site's name"; fail=1; }
+  grep -qE "\[addons\] «(Filler|Last|Cinemeta)" "$L" && { echo "error: $t: a complete addon was read again"; fail=1; } || echo "$t: complete addons left as the account has them"
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the addons list"; fail=1; }
+  if alive; then echo "$t: the app is running after the addons list"; else echo "error: $t: the app is not running after the addons list"; fail=1; fi
+  kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"
+}
+
 # the splash screen, as the app opens again (its files already in place): pictures every 0.7 s for the report
 adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1" >/dev/null; for i in 1 2 3 4 5 6; do sleep 0.7; shot "en-00-splash-$i"; done; sleep 8
 
@@ -578,6 +606,6 @@ adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_S
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; twalk ar; kwalk ar; ywalk ar; ynew ar series tt38647499 'Taşacak Bu Deniz' s2e12 143-story-tasacak; ynew ar series tt33043892 'Dexter: Resurrection' done 144-story-dexter; ynew ar movie tt0120338 'Titanic' done 145-story-titanic; ynew ar series tt7035576 'Al Hayba' done 146-story-alhayba; wwalk ar; pinwalk ar
+start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; twalk ar; kwalk ar; ywalk ar; ynew ar series tt38647499 'Taşacak Bu Deniz' s2e12 143-story-tasacak; ynew ar series tt33043892 'Dexter: Resurrection' done 144-story-dexter; ynew ar movie tt0120338 'Titanic' done 145-story-titanic; ynew ar series tt7035576 'Al Hayba' done 146-story-alhayba; wwalk ar; pinwalk ar; awalk ar
 
 exit $fail
