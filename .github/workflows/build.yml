@@ -4,12 +4,33 @@ on:
   push:   # (every branch, main too: a merge into main is built and tested again, and publishes a new version: the release job)
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '17 0 * * *'   # (every night, 03:17 in Riyadh, on main: every test, the long ones too; a failure opens an issue)
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.event_name == 'schedule' && 'nightly' || github.ref }}   # (the nightly run never waits in the line of a push to main)
   cancel-in-progress: false
 
 jobs:
+  # what this run tests on the emulator, from what changed since the last build that passed in full (tools/ouswisflix/ci-plan.sh)
+  plan:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      mode: ${{ steps.p.outputs.mode }}
+      heavy: ${{ steps.p.outputs.heavy }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: ما يُختبر في هذا البناء
+        id: p
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/ouswisflix/ci-plan.sh
+
   apk:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
@@ -112,12 +133,16 @@ jobs:
           gh api -X DELETE "repos/$R/git/refs/heads/ci-test-release" >/dev/null 2>&1 || true   # (the one-off branch that published build 12)
           echo "https://github.com/$R/releases/download/ouswisflix-test/OUSWISFLIX.apk"
 
-  emulator:
-    needs: apk
+  # the emulator's test in four parts at once, each on an emulator of its own (tools/ouswisflix/emu-test.sh <part>)
+  emu:
+    needs: [apk, plan]
+    if: needs.plan.outputs.mode == 'full'
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [home-player, live-guide, story-subs, addons-torrent]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -128,7 +153,46 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: التشغيل والريموت على المحاكي (عربي وإنجليزي)
+      - name: التشغيل والريموت على المحاكي (${{ matrix.part }})
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          HEAVY: ${{ needs.plan.outputs.heavy }}
+        with:
+          api-level: 31
+          target: google_apis
+          arch: x86_64
+          profile: tv_1080p
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tools/ouswisflix/emu-test.sh "$(ls dist/*debug.apk | head -1)" shots ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ouswisflix-shots-${{ matrix.part }}
+          path: shots
+          retention-days: 1
+
+  # a release branch with only its version and description changed (the same code as the build that passed in full):
+  # the signed file alone on the emulator, no walk again (on main the release-check job does the same before publishing)
+  signed-check:
+    needs: [apk, plan]
+    if: needs.plan.outputs.mode == 'release' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: ouswisflix-apk
+          path: dist
+      - name: تفعيل المحاكاة
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: رقم الإصدار
+        id: v
+        run: echo "ver=$(python3 -c 'import json; print(json.load(open("pkg/appinfo.json"))["version"])')" >> "$GITHUB_OUTPUT"
+      - name: الملف الموقّع نفسه على المحاكي
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 31
@@ -137,31 +201,79 @@ jobs:
           profile: tv_1080p
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash tools/ouswisflix/emu-test.sh "$(ls dist/*debug.apk | head -1)" shots
-      - name: صور الشاشات إلى فرع ci-shots
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          [ -d shots ] || exit 0
-          command -v convert >/dev/null || { sudo apt-get update -qq || true; sudo apt-get install -y -qq imagemagick >/dev/null || true; } # (a package source down: ffmpeg below instead)
-          mkdir -p pub && for f in shots/*.png; do [ -f "$f" ] || continue; o="pub/$(basename "${f%.png}").jpg"; if command -v convert >/dev/null; then convert "$f" -resize 1280x720 -quality 82 "$o"; else ffmpeg -y -loglevel error -i "$f" -vf scale=1280:-2 -q:v 4 "$o"; fi; done
-          cp shots/*-logcat.txt pub/ 2>/dev/null || true
-          cd pub && git init -q -b ci-shots && git config user.name ci && git config user.email ci@users.noreply.github.com
-          echo "run ${{ github.run_id }} · ${{ github.sha }}" > RUN.txt && git add -A && git commit -qm "صور تشغيل ${{ github.run_id }}"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" ci-shots
+          script: bash tools/ouswisflix/release-check.sh "$(ls dist/*-release.apk | head -1)" "${{ steps.v.outputs.ver }}" relshots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ouswisflix-shots
-          path: shots
+          name: ouswisflix-signed-check
+          path: relshots
           retention-days: 1
+
+  # the four parts together: every one passed (or the signed file alone, above), their pictures to ci-shots, the checks
+  # over all of them; a nightly run that failed opens an issue
+  emulator:
+    needs: [apk, plan, emu, signed-check]
+    if: always() && needs.apk.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        if: needs.plan.outputs.mode == 'full'
+        with:
+          pattern: ouswisflix-shots-*
+          path: parts
+      - name: نتيجة أقسام الاختبار
+        env:
+          MODE: ${{ needs.plan.outputs.mode }}
+          EMU: ${{ needs.emu.result }}
+          SIGNED: ${{ needs.signed-check.result }}
+        run: |
+          echo "ما اختُبر: ${MODE:-?} (الاختبارات الطويلة: ${{ needs.plan.outputs.heavy || 'لا شيء' }})"
+          case "$MODE" in
+            full) [ "$EMU" = success ] || { echo "error: قسم أو أكثر من اختبار المحاكي فشل ($EMU)"; exit 1; }
+              fail=0
+              if grep -lE "username=demo|password=demo|/demo/demo/" parts/*/*logcat*.txt; then echo "error: رابط فيه اسم المستخدم وكلمة المرور في السجلات (فوق)"; fail=1; else echo "لا رابط فيه اسم المستخدم وكلمة المرور في أي سجل ($(ls parts/*/*logcat*.txt | wc -l) سجلاً من الأقسام الأربعة)"; fi
+              n=$(cat parts/*/gemini-mock-*.log 2>/dev/null | grep -c "gemini-mock: .* answered" || true); echo "البديل الوهمي لجيميناي جاوب $n سؤالاً في الأقسام الأربعة"
+              [ "${n:-0}" -ge 1 ] || { echo "error: البديل الوهمي لجيميناي ما انسأل أبداً"; fail=1; }
+              cat parts/*/gemini-mock-*.log 2>/dev/null | grep -q "gemini-mock: error" && { echo "error: البديل الوهمي انسأل بمفتاح ثاني"; fail=1; }
+              exit $fail ;;
+            release) if [ "${{ github.ref }}" = refs/heads/main ]; then echo "نفس كود آخر بناء نجح كامل: الملف الموقّع يُفحص في release-check قبل النشر"; else [ "$SIGNED" = success ] || { echo "error: فحص الملف الموقّع فشل ($SIGNED)"; exit 1; }; echo "نفس كود آخر بناء نجح كامل، والملف الموقّع نجح على المحاكي"; fi ;;
+            *) echo "error: ما عُرف ما يُختبر (${{ needs.plan.result }})"; exit 1 ;;
+          esac
+      - name: صور الشاشات إلى فرع ci-shots
+        if: always() && needs.plan.outputs.mode == 'full'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls parts/*/*.png >/dev/null 2>&1 || exit 0
+          command -v convert >/dev/null || { sudo apt-get update -qq || true; sudo apt-get install -y -qq imagemagick >/dev/null || true; } # (a package source down: ffmpeg below instead)
+          mkdir -p pub && for f in parts/*/*.png; do [ -f "$f" ] || continue; o="pub/$(basename "${f%.png}").jpg"; if command -v convert >/dev/null; then convert "$f" -resize 1280x720 -quality 82 "$o"; else ffmpeg -y -loglevel error -i "$f" -vf scale=1280:-2 -q:v 4 "$o"; fi; done
+          cp parts/*/*-logcat.txt pub/ 2>/dev/null || true
+          cd pub && git init -q -b ci-shots && git config user.name ci && git config user.email ci@users.noreply.github.com
+          echo "run ${{ github.run_id }} · ${{ github.sha }}" > RUN.txt && git add -A && git commit -qm "صور تشغيل ${{ github.run_id }}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" ci-shots
+
+  # the nightly run failed (the build or any test): an issue says so
+  nightly-report:
+    needs: [plan, apk, emulator]
+    if: always() && github.event_name == 'schedule' && (needs.plan.result != 'success' || needs.apk.result != 'success' || needs.emulator.result != 'success')
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      - name: بلاغ فشل الاختبار الليلي
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create -R "${{ github.repository }}" --title "فشل الاختبار الليلي (البناء ${{ github.run_number }})" \
+            --body "الاختبار الليلي على الفرع الرئيسي فشل (كل الاختبارات، والطويلة منها). البناء: ${{ needs.apk.result }}، الاختبار: ${{ needs.emulator.result }}. البناء ${{ github.run_number }} (التشغيل ${{ github.run_id }}): ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
   # ---- the official release: only on main, only for a new version, only after the build and the full emulator test
   #      passed; the file published is this run's signed file, checked on the emulator and against the last release's key
   release-plan:
     needs: [apk, emulator]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: always() && needs.apk.result == 'success' && needs.emulator.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     outputs:
       ver: ${{ steps.p.outputs.ver }}
@@ -186,7 +298,7 @@ jobs:
 
   release-check:
     needs: release-plan
-    if: needs.release-plan.outputs.go == '1'
+    if: always() && needs.release-plan.result == 'success' && needs.release-plan.outputs.go == '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -218,7 +330,7 @@ jobs:
 
   release:
     needs: [release-plan, release-check]
-    if: needs.release-plan.outputs.go == '1'
+    if: always() && needs.release-plan.result == 'success' && needs.release-check.result == 'success' && needs.release-plan.outputs.go == '1'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
