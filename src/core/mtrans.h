@@ -9,6 +9,7 @@ int  mtrans_has_key(void);
 int  mtrans_builtin(void);
 int  mtrans_own_key(void);
 void mtrans_key_clear(void);
+const char *mtrans_gemini_base(void); /* OUSWISFLIX: where Gemini is asked (Google; the emulator's build: the test's stand-in) */
 int  mtrans_key_get(char *out, unsigned cap); /* OUSWISFLIX: the key in use (the user's, else the build's) for the subtitles' translation (core/subtr.c): 1 when there is one */
 unsigned mtrans_generation(void);
 unsigned mtrans_arrived(void); /* how many translations came in so far: a page that keeps its words made once makes them again when it moves */

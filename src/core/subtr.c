@@ -127,6 +127,6 @@ void subtr_tick(double t) {
   for (int i = start; i < nL && bN < batchMax && bN < 64; i++) { if (L[i].st) continue; int c = (int)strlen(L[i].src); if (bN && chars + c > MAXCH) break; bIdx[bN] = i; src[bN] = L[i].src; bN++; chars += c; }
   char *body = subtrfmt_request(src, bN); if (!body) { bN = 0; nextAt = now + GAP; return; }
   for (int i = 0; i < bN; i++) L[bIdx[i]].st = 1;
-  char url[300]; snprintf(url, sizeof url, "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", MODELS[gm]); curModel = gm;
+  char url[300]; snprintf(url, sizeof url, "%s/v1beta/models/%s:generateContent", mtrans_gemini_base(), MODELS[gm]); curModel = gm;
   char hd[220]; snprintf(hd, sizeof hd, "x-goog-api-key: %s", key);
   busy = 1; nextAt = now + GAP; net_post_hdr_t(url, body, "application/json", hd, 45000, on_answer, (void *)(uintptr_t)tok); free(body); }

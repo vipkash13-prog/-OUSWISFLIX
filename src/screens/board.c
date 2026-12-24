@@ -35,7 +35,8 @@
 #include "core/json.h"
 #include "core/rating.h" /* (OUSWISFLIX: the banner reads a title's place) */
 
-#define MAXROWS 128 /* every installed catalog has its row (the answers' tokens carry the row in 7 bits) */
+#define MAXROWS 512 /* every installed catalog has its row (the answers' tokens carry the row in 9 bits) */ /* (OUSWISFLIX: 512, was 128) */
+#define DISC_ROWS 128 /* (OUSWISFLIX: Discover's list as long as before) */
 #define FEAT_ROW (MAXROWS - 1) /* a token's row for a spotlight title */
 #define ROWS_TOP 478.0f             /* a focused row ends ~80 px above the bottom edge */
 #define HERO_X 48.0f
@@ -63,7 +64,7 @@ typedef struct { char title[96]; ItemList items; int col, wide, lcat, label, hid
   CardPrep *cp; unsigned char *cpSt; int ncp; unsigned cpGen, cpLg; int pf[3][2]; unsigned char pfWait[3];
   /* a catalog that pages: where its next page starts (the items its addon sent so far), one page asked at a time */
   CatalogDef def; int hasDef, skipAt, skipAlt, more, paging; double pageAt; int retries; double retryAt;
-  unsigned char shape, answered, cpLand, home, ukSet, dim; Tween uk, fc; } Row; /* (dim: hidden by the person, made and shown dimmed only while Arrange rows is open) */ /* shape: a layout's own (SH_*); answered: its catalog has answered; cpLand: its cards prepared with landscape art; home: one of Home's rows (its layout applies); uk: Unfold's opening (0 compact, 1 the stage); fc: the column its unit is at, as drawn (gliding from card to card) */ /* skipAlt: the offset to try instead when the first next page brought nothing new (an addon that pages only by its page size) */
+  unsigned char shape, answered, cpLand, home, ukSet, dim, asked; Tween uk, fc; } Row; /* (OUSWISFLIX asked: its catalog asked for: rows_pump) */ /* (dim: hidden by the person, made and shown dimmed only while Arrange rows is open) */ /* shape: a layout's own (SH_*); answered: its catalog has answered; cpLand: its cards prepared with landscape art; home: one of Home's rows (its layout applies); uk: Unfold's opening (0 compact, 1 the stage); fc: the column its unit is at, as drawn (gliding from card to card) */ /* skipAlt: the offset to try instead when the first next page brought nothing new (an addon that pages only by its page size) */
 #define NFEAT 12 /* (For you's picks, or the trending titles when there are none yet) */
 /* what the hero shows: put in while it is invisible, all together */
 typedef struct { char id[SB_ID], type[24], name[256], metaName[256], metaLine[96], desc[1024], logo[512]; int wait; unsigned sig; } HeroView;
@@ -255,13 +256,13 @@ static int item_year(const Item *it) { for (const char *p = it->metaLine; *p; p+
 static int year_ok(const Item *it) { if (!FL.decade) return 1; int y = item_year(it); if (!y) return 0; return FL.decade == 1 ? y < 1980 : y >= FL.decade && y < FL.decade + 10; }
 static void year_keep(ItemList *l) { if (!FL.decade || !l) return; int k = 0; for (int i = 0; i < l->n; i++) if (year_ok(&l->items[i])) l->items[k++] = l->items[i]; l->n = k; }
 /* a catalog answer finds its row through a packed token (board, row, generation): nothing to free */
-static void *tok(Board *b, int row) { return (void *)(uintptr_t)(((uintptr_t)(b - boards) << 31) | ((uintptr_t)(b->gen & 0xffffff) << 7) | (uintptr_t)row); }
+static void *tok(Board *b, int row) { return (void *)(uintptr_t)(((uintptr_t)(b - boards) << 31) | ((uintptr_t)(b->gen & 0x3fffff) << 9) | (uintptr_t)row); } /* (OUSWISFLIX: the board in bit 31, its generation in 22 bits, the row in 9: 512 rows in 32 bits, as the 32-bit TVs' pointers are) */
 /* #116: a catalog row most of whose items the addon gives as landscape (posterShape) is drawn with 16:9 cards */
 static void row_lcat(Row *r) { int ln = 0; for (int i = 0; i < r->items.n; i++) if (r->items.items[i].shape == 1) ln++; r->lcat = r->items.n > 0 && ln * 2 > r->items.n; }
 static int first_visible_row(Board *b, int from, int dir);
 static void on_catalog(ItemList *l, int cached, void *ud) {
-  (void)cached; uintptr_t t = (uintptr_t)ud; Board *b = &boards[(t >> 31) & 1]; int row = t & 127; unsigned gen = (t >> 7) & 0xffffff;
-  if ((b->gen & 0xffffff) != gen || row >= b->n) { itemlist_free(l); return; }
+  (void)cached; uintptr_t t = (uintptr_t)ud; Board *b = &boards[(t >> 31) & 1]; int row = t & 511; unsigned gen = (t >> 9) & 0x3fffff;
+  if ((b->gen & 0x3fffff) != gen || row >= b->n) { itemlist_free(l); return; }
   int got = l->n; if (b->kind == 1) year_keep(l); /* (Discover's decade) */ taste_hide_list(l); /* (Not for me: out of every row) */
   { Row *r0 = &b->rows[row]; if (!got && l->total < 0 && r0->hasDef && r0->retries < 3) { static const double W[3] = { 8, 20, 45 }; r0->retryAt = app_now() + W[r0->retries]; r0->retries++; itemlist_free(l); /* no answer (an addon still making the list, busy, a blip): asked again in 8, 20 and 45 s before the row is left out */
       fprintf(stderr, "[home] %s: no answer, asked again in %.0f s\n", r0->title, W[r0->retries - 1]); return; } }
@@ -272,6 +273,18 @@ static void on_catalog(ItemList *l, int cached, void *ud) {
   if (r->hidden && b->rowIdx == row) { int v = first_visible_row(b, row + 1, 1); if (v < 0) v = first_visible_row(b, row - 1, -1); if (v >= 0) b->rowIdx = v; } /* (the focused row came back empty, a list asked again in place: the focus never left on a hidden row) */
   if (cur() == b) { slide_row(r); b->heroPending = b->heroPending || (b->rowIdx == row); if (b->rowIdx == row && !b->heroPending) { b->heroAt = app_now(); b->heroPending = 1; } }
 }
+/* OUSWISFLIX: a catalog row is asked for when the focus comes near it, not all at once as Home is made (hundreds of
+   rows would load together): every row above the focus, and below it until AHEAD rows are on their way or shown (a
+   row that came back empty counts for nothing: the next one is asked; rows made stay asked for until they are made
+   again, an addon changed meanwhile or not) */
+#define AHEAD 8
+static void rows_pump(Board *b) {
+  if (!b->n) return; int f = b->rowIdx > 0 ? b->rowIdx : 0, ahead = 0, asked = 0, cat = 0, done = 0;
+  for (int i = 0; i < b->n; i++) { Row *r = &b->rows[i]; if (!r->hasDef || r->closing) continue; cat++;
+    if (r->asked || r->answered) { done++; if (i > f && (!r->answered || !r->hidden)) ahead++; continue; }
+    if (i > f && ahead >= AHEAD) continue;
+    r->asked = 1; sb_catalog(&r->def, on_catalog, tok(b, i)); asked++; done++; if (i > f) ahead++; }
+  if (asked) fprintf(stderr, "[home] rows asked as the focus comes: %d now, %d of %d catalog rows (the focus on row %d of %d)\n", asked, done, cat, f, b->n); }
 static int fits_below(Board *b, int vi, int i);
 static void lay_shapes(Board *b);
 static void lay_tick(Board *b, float dt);
@@ -329,7 +342,7 @@ static void disc_grid(Board *b) {
   int gi = b->rowIdx > f && b->rowIdx < b->n && b->rows[b->rowIdx].grid ? (b->rowIdx - f - 1) * N + b->rows[b->rowIdx].col : -1;
   static float oa[MAXROWS]; static int on[MAXROWS]; int old = b->n; for (int i = 0; i < old; i++) { oa[i] = b->rows[i].a.v; on[i] = b->rows[i].grid ? b->rows[i].items.n : 0; } /* (how each line showed: the next page adds lines, it does not redraw them) */
   for (int i = f + 1; i < b->n; i++) row_clear(&b->rows[i]); b->n = f + 1;
-  for (int k = 0; k * N < DS.all.n && b->n < MAXROWS; k++) { Row *r = row_add(b, "", 0, 0); if (!r) break; int c = DS.all.n - k * N < N ? DS.all.n - k * N : N;
+  for (int k = 0; k * N < DS.all.n && b->n < DISC_ROWS; k++) { Row *r = row_add(b, "", 0, 0); if (!r) break; int c = DS.all.n - k * N < N ? DS.all.n - k * N : N;
     r->grid = 1; r->hidden = 0; r->items.items = malloc(sizeof(Item) * (size_t)c); if (!r->items.items) { b->n--; break; } memcpy(r->items.items, DS.all.items + k * N, sizeof(Item) * (size_t)c); r->items.n = c; r->items.total = c; }
   if (gi >= 0) { int ri = f + 1 + gi / N; if (ri >= b->n) ri = b->n - 1; b->rowIdx = ri; if (b->rows[ri].grid) { int c = gi % N; b->rows[ri].col = c < b->rows[ri].items.n ? c : b->rows[ri].items.n - 1; } }
   for (int i = f + 1; i < b->n; i++) { Row *r = &b->rows[i]; slide_row(r); tween_set(&r->off, r->off.to);
@@ -358,7 +371,7 @@ static void on_disc_page1(ItemList *l, int more, void *ud) { /* one catalog: its
   int mi; if (!dud_ok(ud, &mi)) { itemlist_free(l); return; } DS.paging = 0; if (!l) { DS.pageAt = app_now() + 10; return; } int got0 = l->n; taste_hide_list(l);
   int got = got0, add = 0; Item *g = realloc(DS.all.items, (size_t)(DS.all.n + l->n + 1) * sizeof(Item)); /* (got: as the addon sent it, for its next page) */
   if (g) { DS.all.items = g; for (int i = 0; i < l->n; i++) { int dup = 0; for (int k = 0; k < DS.all.n && !dup; k++) dup = !strcmp(DS.all.items[k].id, l->items[i].id); if (!dup && l->items[i].id[0]) { DS.all.items[DS.all.n++] = l->items[i]; add++; } } }
-  itemlist_free(l); DS.mSkip[0] += got; if (!got || !add || !more || DS.all.n >= (MAXROWS - 2) * grid_n()) DS.more = 0;
+  itemlist_free(l); DS.mSkip[0] += got; if (!got || !add || !more || DS.all.n >= (DISC_ROWS - 2) * grid_n()) DS.more = 0;
   disc_grid(&boards[1]);
 }
 /* the members' titles into the listing, in turn, each once: only as far as every member that still has titles (or
@@ -371,7 +384,7 @@ static void disc_merge(void) {
     for (int i = 0; i < DS.nm; i++) { if (DS.used[i] >= DS.part[i].n) continue; Item *it = &DS.part[i].items[DS.used[i]++]; if (!it->id[0]) continue;
       int dup = 0; for (int k = 0; k < DS.all.n && !dup; k++) dup = !strcmp(DS.all.items[k].id, it->id); if (dup) continue;
       Item *g = realloc(DS.all.items, (size_t)(DS.all.n + 1) * sizeof(Item)); if (!g) break; DS.all.items = g; DS.all.items[DS.all.n++] = *it; add++; } }
-  int more = 0; for (int i = 0; i < DS.nm; i++) more |= DS.mMore[i]; DS.more = more && DS.all.n < (MAXROWS - 2) * grid_n();
+  int more = 0; for (int i = 0; i < DS.nm; i++) more |= DS.mMore[i]; DS.more = more && DS.all.n < (DISC_ROWS - 2) * grid_n();
   if (add || !DS.more) { Board *b = &boards[1]; int first = DS.all.n == add; disc_grid(b); if (first && cur() == b) hero_soon(b, 0); }
 }
 /* a member that never answers: the others are shown without it after 5 s (from the board's tick) */
@@ -486,7 +499,7 @@ static void load_catalog_rows(Board *b, int disc, int keep) {
     Row *r = row_add(b, defs[d].title, 0, 0); if (!r) break; int ri = (int)(r - b->rows); r->def = defs[d]; r->hasDef = 1; snprintf(r->key, sizeof r->key, "%s", slots[si].key); r->dim = slots[si].hidden != 0;
     int k = -1; for (int j = 0; j < nk && k < 0; j++) if (same_row(&kp[j], r->title, &r->def, 1)) k = j;
     if (k >= 0) { r->col = kp[k].col; if (kp[k].items.n) { r->answered = 1; r->items = kp[k].items; memset(&kp[k].items, 0, sizeof kp[k].items); row_lcat(r); r->skipAt = kp[k].skipAt; r->more = kp[k].more; r->hidden = 0; continue; } } /* (what it had, kept: not asked again) */
-    sb_catalog(&defs[d], on_catalog, tok(b, ri));
+    (void)ri; /* (OUSWISFLIX: asked when the focus comes near it, rows_pump) */
     if (!disc && b->kind == 0 && !homeType[0] && !homeGenre[0] && !all && ++ncat == 2) { /* OUSWISFLIX: the genres, as a streaming service's Home: tiles with their names; OK opens that genre's page */
       Row *g = row_add(b, "Genres", 1, 0); if (g) { g->gtile = 1; g->hidden = 0; snprintf(g->key, sizeof g->key, "ox_genres"); g->answered = 1;
         for (int q = 0; q < 12; q++) { Item gi; memset(&gi, 0, sizeof gi); snprintf(gi.type, sizeof gi.type, "ox_genre"); snprintf(gi.id, sizeof gi.id, "genre:%s", GN[q]); { const char *sk = "Animation · short", *sn = !strcmp(GN[q], "Animation") ? T(sk) : NULL; snprintf(gi.name, sizeof gi.name, "%s", sn && strcmp(sn, sk) ? sn : T(GN[q])); } /* (OUSWISFLIX: a long name its short one on the tile, as «كرتون»: the tile and its type as they are) */ gart_ask(q, gi.poster, sizeof gi.poster); Item *nv = realloc(g->items.items, sizeof *nv * (size_t)(g->items.n + 1)); if (!nv) break; g->items.items = nv; g->items.items[g->items.n++] = gi; } g->items.total = g->items.n; }
@@ -503,6 +516,9 @@ static void load_catalog_rows(Board *b, int disc, int keep) {
   if (keep) for (int i = 0; i < b->n; i++) { slide_row(&b->rows[i]); tween_set(&b->rows[i].off, b->rows[i].off.to); } /* each row shown where it was, not slid back from its start */
   if (keep) { b->rowIdx = focNew >= 0 ? focNew : oldRow < b->n ? oldRow : (b->n ? b->n - 1 : 0); /* the same row as before, wherever it is now */ if (b->rowIdx < b->n && b->rows[b->rowIdx].closing) { int nx = first_visible_row(b, b->rowIdx + 1, 1); if (nx >= 0) b->rowIdx = nx; } /* (never on the row closing) */ for (int j = 0; j < b->n; j++) { Row *r = &b->rows[j]; if (r->items.n && r->col >= r->items.n) r->col = r->items.n - 1; } }
   else b->rowIdx = 0;
+  if (!disc) { int rc = 0, ra = 0; for (int i = 0; i < b->n; i++) { const Row *r = &b->rows[i]; if (!r->hasDef) continue; rc++; if (r->def.key[0] == 'h' && strlen(r->def.key) == 17) ra++; }
+    fprintf(stderr, "[board] Home's rows: %d catalog rows made, %d of them the addons', of %d rows in all (the most: %d)\n", rc, ra, ns, MAXROWS); }
+  rows_pump(b); /* (OUSWISFLIX: the first rows asked at once; the rest as the focus comes: rows_pump) */
 }
 /* ---- the spotlight's own picks: this year's new films and the trending series, alternating (not the first row again) ---- */
 static void hero_soon(Board *b, int ms);
@@ -803,7 +819,7 @@ static Item *item_at(Board *b, int row, int col) {
   if (row >= b->n || col >= b->rows[row].items.n) return NULL; return &b->rows[row].items.items[col];
 }
 static void on_meta(cJSON *m, void *ud) {
-  uintptr_t t = (uintptr_t)ud; Board *b = &boards[(t >> 31) & 1]; int row = (t >> 20) & 127, col = (t >> 8) & 0xfff; unsigned gen = t & 0xff;
+  uintptr_t t = (uintptr_t)ud; Board *b = &boards[(t >> 31) & 1]; int row = (t >> 20) & 511, col = (t >> 8) & 0xfff; /* (OUSWISFLIX: the row in bits 20-28) */ unsigned gen = t & 0xff;
   if (!m || (row != FEAT_ROW && (b->gen & 0xff) != gen)) return; Item *it = item_at(b, row, col); if (!it) return;
   if (!it->description[0]) { const char *d = cJSON_GetStringValue(cJSON_GetObjectItem(m, "description")); if (d) snprintf(it->description, sizeof it->description, "%s", d); }
   /* the details' facts are what the title page shows (a catalog can list a series' total running time where the
@@ -1298,8 +1314,8 @@ static void enter_disc(const void *p) { (void)p; board_leave(); board_enter_k(&b
 /* the next page when the focus is a few cards from the row's end (the official apps load a catalog's pages the same
    way, with skip); a page that brings nothing new, a 404 or hasMore false ends it; a failed one is asked again later */
 static void on_page(ItemList *l, int more, void *ud) {
-  uintptr_t t = (uintptr_t)ud; Board *b = &boards[(t >> 31) & 1]; int row = t & 127; unsigned gen = (t >> 7) & 0xffffff;
-  if ((b->gen & 0xffffff) != gen || row >= b->n) { itemlist_free(l); return; }
+  uintptr_t t = (uintptr_t)ud; Board *b = &boards[(t >> 31) & 1]; int row = t & 511; unsigned gen = (t >> 9) & 0x3fffff;
+  if ((b->gen & 0x3fffff) != gen || row >= b->n) { itemlist_free(l); return; }
   Row *r = &b->rows[row]; if (!r->paging) { itemlist_free(l); return; } r->paging = 0; /* the row was filled again meanwhile */
   if (!l) { r->pageAt = app_now() + 10; return; }
   int got = l->n; if (b->kind == 1) year_keep(l); taste_hide_list(l);
@@ -1369,7 +1385,8 @@ static void board_tick(float dt) {
   { extern void edit_tick(float dt); edit_tick(dt); } home_size_tick(dt);
   disc_wait_tick(); fy_tick(&boards[1], dt);
   { static int offered; if (!offered && getenv("SB_TASTE_OFFER") && app_now() > 14 && SCR == SCR_HOME) { offered = 1; ItemList r; if (taste_row(&r, 1) > 0) tasteoffer_show(&r.items[0]); itemlist_clear(&r); } } /* (development: the end-of-film marks, for a picture) */
-  for (int k = 0; k < 2; k++) { Board *bb = &boards[k]; double now = app_now(); for (int i = 0; i < bb->n; i++) { Row *r = &bb->rows[i]; if (r->retryAt > 0 && now >= r->retryAt && r->hasDef) { r->retryAt = 0; sb_catalog(&r->def, on_catalog, tok(bb, i)); } } } /* (rows that had no answer: asked again) */
+  for (int k = 0; k < 2; k++) rows_pump(&boards[k]); /* (OUSWISFLIX: the rows near the focus asked for) */
+  for (int k = 0; k < 2; k++) { Board *bb = &boards[k]; double now = app_now(); for (int i = 0; i < bb->n; i++) { Row *r = &bb->rows[i]; if (r->retryAt > 0 && now >= r->retryAt && r->hasDef) { r->retryAt = 0; r->asked = 1; sb_catalog(&r->def, on_catalog, tok(bb, i)); } } } /* (rows that had no answer: asked again) */
   Board *b = cur(); if (!b) return; tween_tick(&FL.a, dt); if (FL.open && !filtOn(b)) filt_close(); if (b->kind == 1) filt_live(b);
   timer_tick(&b->fade, dt); nudge_tick(&b->nudge, dt);
   if (b->kind == 1) { int sp = spotOn(b), hs = b->heroSet && b->heroSpot;
@@ -2376,7 +2393,7 @@ void board_invalidate_lib(void) { if (boards[0].built) libOnly = 1; boards[0].bu
 /* Home's rows of one source asked again where they are (their items stay until the answer replaces them): Trakt's
    watchlist changed elsewhere. A Home not made yet asks them anyway when it is */
 void board_reask_url_prefix(const char *pfx) { Board *b = &boards[0]; if (!b->built) return; size_t n = strlen(pfx);
-  for (int i = 0; i < b->n; i++) { Row *r = &b->rows[i]; if (r->hasDef && !r->closing && !strncmp(r->def.url, pfx, n)) sb_catalog(&r->def, on_catalog, tok(b, i)); } }
+  for (int i = 0; i < b->n; i++) { Row *r = &b->rows[i]; if (r->hasDef && !r->closing && !strncmp(r->def.url, pfx, n)) { r->asked = 1; sb_catalog(&r->def, on_catalog, tok(b, i)); } } }
 void board_addons_changed(void) { boards[0].built = 0; libOnly = 0; boards[1].built = 0; boards[1].nfeat = 0; } /* (an addon on or off, or another profile's: Home and Discover made again, their catalogs as they are now) */
 /* the bar hands the focus down: the first row (Discover: its spotlight) */
 void board_from_bar(void) { Board *b = cur(); if (!b) return; int n = first_visible_row(b, 0, 1); b->rowIdx = n >= 0 ? n : 0;
@@ -2710,6 +2727,7 @@ static int arr_key(Board *b, int k) {
 static int edFromSet; /* opened from Settings: closing goes back there */
 void homeedit_open(void) { Board *b = &boards[0]; if (!home_edit_available() || ED.on || SCR != SCR_HOME || !b->built) return;
   if (first_visible_row(b, 0, 1) < 0) { edFromSet = 0; settings_open_look_list(); return; } /* nothing on Home to show it on: the plain list instead of an empty studio */
+  { static HomeSlot hs[MAXROWS + 3]; int m = board_home_slots(hs, MAXROWS + 3), sh = 0; for (int i = 0; i < m; i++) sh += !hs[i].hidden; fprintf(stderr, "[studio] open: Arrange rows: %d shown of %d\n", sh, m); } /* (OUSWISFLIX: what its rows list holds) */
   int c = home_rows_only() ? C_ROWS : edFromSet ? C_LAYOUT : lastCat; ED.on = 1; ED.cat = c; ED.inCard = 0; ED.confirm = 0; ED.arr = 0; ED.picked = 0; ED.eye = 0; ED.openAt = ED.restAt = app_now();
   tween_set(&ED.ry, (float)st_stop(c)); tween_set(&ED.cf, 1); SLo.n = 0; st_build(); tween_set(&ED.ch, SL.h); tween_set(&ED.cy, st_card_y(c, SL.h)); tween_set(&ED.inK, 0); tween_set(&ED.rk, 0);
   topnav_release(); accent_fade_time(0.24f); sound_play(SND_TAB); fprintf(stderr, "[home] studio: %s\n", CAT_NAME[c]); }
@@ -2897,7 +2915,7 @@ static void st_item_draw(Board *b, int cat, const SItem *t, float X, float Y, in
   else if (t->kind == IK_STEP) { const char *v[10]; int n = settings_choices("bgTrailerVol", v, NULL, 10); const char *cur = store_get("bgTrailerVol", settings_look_default("bgTrailerVol")); int ci = 0; for (int i = 0; i < n; i++) if (!strcmp(v[i], cur)) ci = i; /* Volume: ten steps */
     float vw = text_width("100", 26, 700, 0), sw = n * 13 - 4, sx0 = rtl ? ex + vw + 12 : ex - vw - 12 - sw; text_draw(cur, ex, cy - text_line_height(26) / 2.0f, 26, 700, tc, 0, 0, rtl ? ALIGN_LEFT : ALIGN_RIGHT);
     for (int i = 0; i < n; i++) { float qx = rtl ? sx0 + (n - 1 - i) * 13 : sx0 + i * 13; gfx_rrect(qx, cy - 7, 9, 14, 3, WHITE_A((int)((i <= ci ? 235 : 60) * a))); } }
-  else if (t->kind == IK_ACT && t->act == A_ARRANGE) { static unsigned ser = ~0u; static int sh, tot; if (ser != store_serial()) { ser = store_serial(); static HomeSlot hs[MAXROWS + 3]; int m = board_home_slots(hs, MAXROWS + 3); tot = m; sh = 0; for (int i = 0; i < m; i++) sh += !hs[i].hidden; } /* (how many show of all there are) */
+  else if (t->kind == IK_ACT && t->act == A_ARRANGE) { static unsigned ser = ~0u; static int sh, tot; if (ser != store_serial()) { ser = store_serial(); static HomeSlot hs[MAXROWS + 3]; int m = board_home_slots(hs, MAXROWS + 3); tot = m; sh = 0; for (int i = 0; i < m; i++) sh += !hs[i].hidden; { static int ls = -1, lt = -1; if (sh != ls || tot != lt) { ls = sh; lt = tot; fprintf(stderr, "[studio] Arrange rows: %d shown of %d\n", sh, tot); } } } /* (how many show of all there are) */
     char c[24]; snprintf(c, sizeof c, "%d / %d", sh, tot); text_draw(c, ex, cy - text_line_height(24) / 2.0f, 24, 600, WHITE_A((int)(170 * a)), 0, 0, rtl ? ALIGN_LEFT : ALIGN_RIGHT); }
   (void)cat;
 }

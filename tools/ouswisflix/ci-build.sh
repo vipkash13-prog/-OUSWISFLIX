@@ -97,7 +97,7 @@ say "APK ($MODE)"
 bash "$ROOT/tools/androidtv/apk.sh" "$MODE"
 # the emulator's own APK: the app built again with the torrent lock test code's hash (core/tpin.c alone recompiled),
 # after the APK people install is packed, so that one never has it
-for T in atv-arm64 atv-armv7; do say "app $T (the emulator's, with the torrent lock test code)"; SB_TPIN_TESTBUILD=1 bash "$ROOT/tools/build.sh" "$T"; done
+for T in atv-arm64 atv-armv7; do say "app $T (the emulator's, with the torrent lock test code and Gemini's stand-in)"; SB_TPIN_TESTBUILD=1 SB_GEMINI_TESTBUILD=1 bash "$ROOT/tools/build.sh" "$T"; done
 say "APK (debug, for the emulator test only)"; bash "$ROOT/tools/androidtv/apk.sh" debug
 # checked: the torrent lock test code's hash is in the emulator's APK and in no other (the one people install, the test
 # pre-release's): a build that has it where it mustn't stops here
@@ -108,6 +108,22 @@ for apk in sys.argv[1:]:
     z = zipfile.ZipFile(apk); libs = [n for n in z.namelist() if n.endswith('/libmain.so')]; has = [n for n in libs if h in z.read(n)]
     dbg = apk.endswith('-debug.apk'); ok = (len(has) == len(libs) and libs) if dbg else not has
     print('== torrent lock test code in %s: %s (%s)' % (apk.rsplit('/', 1)[-1], 'yes' if has else 'no', 'as it should be' if ok else 'WRONG'))
+    bad |= not ok
+sys.exit(1 if bad else 0)
+PY
+# checked: the owner's Gemini key is in no emulator build (the emulator's asks the test's stand-in, with a stand-in key),
+# and the stand-in's address is in no other build; the key itself is never printed
+python3 - "$ROOT"/dist/ouswisflix-androidtv-*-*.apk <<'PY'
+import hashlib, os, sys, zipfile
+pad = hashlib.sha256(b'sb:GEMINI_API_KEY').digest()
+def scr(v): return bytes(c ^ pad[i % 32] for i, c in enumerate(v.encode()))
+own = os.environ.get('GEMINI_API_KEY', '').strip().strip('"\''); own = scr(own) if len(own) >= 20 else None
+stand, mock = scr('ouswisflix-emulator-stand-in-key-not-real'), b'http://10.0.2.2:8091'; bad = 0
+for apk in sys.argv[1:]:
+    z = zipfile.ZipFile(apk); libs = [z.read(n) for n in z.namelist() if n.endswith('/libmain.so')]; dbg = apk.endswith('-debug.apk')
+    hasOwn = bool(own) and any(own in b for b in libs); hasMock = any(mock in b for b in libs); hasStand = any(stand in b for b in libs)
+    ok = libs and ((not hasOwn and hasMock and hasStand and all(mock in b for b in libs)) if dbg else (not hasMock and not hasStand))
+    print('== Gemini in %s: the owner\'s key %s, the test\'s stand-in %s (%s)' % (apk.rsplit('/', 1)[-1], 'yes' if hasOwn else 'no' if own else 'not checked (no key in this run)', 'yes' if hasMock else 'no', 'as it should be' if ok else 'WRONG'))
     bad |= not ok
 sys.exit(1 if bad else 0)
 PY

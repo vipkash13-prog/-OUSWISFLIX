@@ -5,6 +5,7 @@
 #include "core/scrobble.h"
 #include "core/traktrows.h"
 #include "core/xtream.h"
+#include "core/adfill.h"
 #include "core/tmdbtop.h"
 #include "core/traktwatch.h"
 #include "core/forcedsubs.h"
@@ -136,13 +137,15 @@ static void on_addons(int st, const unsigned char *b, size_t n, void *ud) {
   int changed = 0; addAdded = addRemoved = 0;
   if (!got || !cJSON_GetArraySize(got)) { changed = -1; fprintf(stderr, "[addons] sync failed (%d%s)\n", st, j ? ", no addon list" : ""); } /* no answer: said so, never "up to date" */
   else {
+    cJSON *gc = cJSON_Duplicate(got, 1); if (gc) { adfill_keep(gc, store_node("addons")); got = gc; } /* (OUSWISFLIX: what an incomplete copy was given from its own manifest stays: core/adfill.c) */
     char *next = cJSON_PrintUnformatted(got); cJSON *cur = sb_addons(); char *curs = cur ? cJSON_PrintUnformatted(cur) : NULL;
     if (!curs || strcmp(curs, next)) {
       const cJSON *a; cJSON_ArrayForEach(a, got) if (!cur || !has_addon(cur, js_str(a, "transportUrl", ""))) addAdded++;
       if (cur) cJSON_ArrayForEach(a, cur) if (!has_addon(got, js_str(a, "transportUrl", ""))) addRemoved++;
       store_set_node("addons", cJSON_Duplicate(got, 1)); store_flush(); changed = 1; adGenOk = 0; }
     fprintf(stderr, "[addons] sync: %d on the account, %d added, %d removed%s\n", cJSON_GetArraySize(got), addAdded, addRemoved, changed ? "" : ", nothing changed");
-    free(next); free(curs);
+    free(next); free(curs); cJSON_Delete(gc);
+    adfill_start(0); /* (OUSWISFLIX: one the account holds incomplete, read from its own address) */
   }
   net_json_free(j); if (x->cb) x->cb(changed, x->ud); free(x);
 }

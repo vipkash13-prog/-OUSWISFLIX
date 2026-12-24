@@ -229,7 +229,7 @@ void storyw_tick(void) {
   const char *m = MODELS[S.model];
   if (!strncmp(m, "gemini-2.5", 10)) { cJSON *j = cJSON_Parse(body); cJSON *gc = cJSON_GetObjectItem(j, "generationConfig"); /* (the 2.5 models: no thinking for the names, the TV waits; a little for the bonds) */
     if (gc) { cJSON_AddNumberToObject(cJSON_AddObjectToObject(gc, "thinkingConfig"), "thinkingBudget", names ? 0 : 1024); char *b2 = cJSON_PrintUnformatted(j); if (b2) { free(body); body = b2; } } cJSON_Delete(j); }
-  char url[300]; snprintf(url, sizeof url, "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent", m);
+  char url[300]; snprintf(url, sizeof url, "%s/v1beta/models/%s:generateContent", mtrans_gemini_base(), m);
   char hd[220]; snprintf(hd, sizeof hd, "x-goog-api-key: %s", key);
   S.busy = 1; fprintf(stderr, "[storyw] asking %s for %s%s\n", m, names ? "the names" : "the bonds", !names && S.wiki ? " (with the Wikipedia page)" : ""); net_post_hdr_t(url, body, "application/json", hd, names ? NAMES_WAIT : BONDS_WAIT, on_ai, tok_ud()); free(body); }
 

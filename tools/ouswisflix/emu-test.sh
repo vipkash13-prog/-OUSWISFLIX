@@ -8,6 +8,11 @@ set -uo pipefail
 APK="$1"; OUT="$2"; mkdir -p "$OUT"
 PKG=io.ouswis.flix; ACT=app.stremioorigin.tv.MainActivity
 fail=0
+# Gemini: the test's own stand-in on this machine (made-up replies, reached from the emulator at 10.0.2.2), never
+# Google: the emulator's build carries no real key and asks here (tools/build.sh SB_GEMINI_TESTBUILD), so no test
+# spends the owner's key or its daily allowance
+GMPORT=8091; python3 "$(dirname "$0")/gemini-mock.py" "$GMPORT" > "$OUT/../geminimock.log" 2>&1 &
+GMPID=$!; trap 'kill $GMPID 2>/dev/null' EXIT; sleep 1
 shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "picture: $1"; }
 key() { adb shell input keyevent "$1"; sleep "${2:-1.2}"; }
 # the player's controls hide 5 s after the last key while the film plays, and a slow emulator can pass that while it
@@ -239,7 +244,7 @@ bwalk() { # tag
 # Live TV: a stand-in Xtream server on this machine (made-up account and channels), reached from the emulator at 10.0.2.2,
 # the account added as the phone's page adds it (checked with the server first), then the section walked with the remote
 XTPORT=8089; python3 "$(dirname "$0")/xtream-mock.py" "$XTPORT" "$OUT/../xtmock" > "$OUT/../xtmock.log" 2>&1 &
-XTPID=$!; trap 'kill $XTPID 2>/dev/null' EXIT
+XTPID=$!; trap 'kill $XTPID $GMPID 2>/dev/null' EXIT
 lwalk() { # tag
   local t="$1"
   for i in $(seq 1 60); do grep -q "Xtream stand-in" "$OUT/../xtmock.log" 2>/dev/null && break; sleep 2; done; head -3 "$OUT/../xtmock.log"
@@ -411,6 +416,7 @@ ywalk() { # tag
   # the actor's other works on the card: Down into them, one on, OK opens that work's own page (the map closes)
   key DPAD_CENTER 6; key DPAD_DOWN 1.5; key "$fw" 1.5; shot "$t-141-story-work-focus"; for i in 1 2 3 4 5 6; do key "$fw" 1.2; done; shot "$t-141b-story-works-scrolled"; key DPAD_CENTER 12; shot "$t-142-story-work-opened"   # (past the six that fit: the row scrolls)
   if ! lgq '\[storyw\] open work: tt'; then key BACK 2; key BACK 2; fi; shot "$t-138-story-closed"
+  if lgq '\[storyw\] open work: tt'; then for i in $(seq 1 15); do sed -n '/\[storyw\] open work: tt/,$p' "$OUT/.storylog" | grep -q '\[detail\] open' && break; sleep 2; lgq . ; done; fi   # (a slow emulator: the work's page given up to 30 s more to open)
   local lf="$OUT/$t-story-logcat.txt"; adb logcat -d > "$lf" 2>/dev/null   # (read from the file: a grep -q that stops early never fails the pipe it reads)
   grep -oE '\[storyw\] .*' "$lf" | head -14 | cut -c1-160
   grep -q '\[storyw\] open: tt0944947' "$lf" || { echo "error: $t: OK on the Story World button did not open the map"; fail=1; }
@@ -571,6 +577,73 @@ pinwalk() { # tag
   adb shell am force-stop "$PKG"; adb shell "run-as $PKG rm -f no_backup/tpin.ok" 2>/dev/null
 }
 
+# every addon on the account in Settings > Addons (screens/settings.c, core/adfill.c): more than 40 (the old list stopped
+# at 39), as an account would hold them, from stand-in sites: each one listed once, one with no name in the account's
+# copy named with its catalogs from its own manifest, one lacking its catalogs given them, and one with no name whose
+# site can't be reached shown by its site's name
+awalk() { # tag
+  local t="$1" L="$OUT/$1-170-addons-logcat.txt" AP=8090 lst="$OUT/../ox-addons.json"
+  python3 "$(dirname "$0")/addon-mock.py" "$AP" "$lst" > "$OUT/../addonmock.log" 2>&1 & local mp=$!; sleep 2; head -1 "$OUT/../addonmock.log"
+  local n; n=$(python3 -c "import json,sys; print(len({a['transportUrl'] for a in json.load(open(sys.argv[1]))}))" "$lst")
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "run-as $PKG sh -c 'echo $(base64 -w0 "$lst") | base64 -d > files/data/ox-addons.json'"   # (into the app's own folder: the list as text in the command, no file to share)
+  adb shell "run-as $PKG sh -c 'echo \"SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-addons.json;SB_OPEN=settings:Addons\" > files/test.env'" || echo "warning: could not write the test settings"
+  adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-addons.json;SB_OPEN=settings:Addons'" >/dev/null
+  sleep 40; shot "$t-170-addons"
+  for i in $(seq 1 60); do adb shell input keyevent DPAD_DOWN; sleep 0.25; done; sleep 2; shot "$t-171-addons-last"
+  adb logcat -d > "$L" 2>/dev/null; grep -E "\[addons\]|\[dev\] test" "$L" | head -40 | cut -c1-220
+  grep -q "\[dev\] test addons from the file: $((n + 1))" "$L" && echo "$t: the account's list given: $((n + 1)) addons, $n different" || { echo "error: $t: the test's addon list wasn't given"; fail=1; }
+  local last; last=$(grep -o '\[addons\] the list: .*' "$L" | tail -1)
+  echo "$last" | grep -qE "the list: [0-9]+ addons shown \($n from the account\), 1 named by their site" && ! grep -o '\[addons\] the list: .*' "$L" | grep -vqE "\($n from the account\)" \
+    && echo "$t: all $n addons listed, each once (more than 40); the unreachable one named by its site" || { echo "error: $t: not every addon listed once, or the names not as they should be ($last)"; fail=1; }
+  grep -qE "\[addons\] «Named From Site» .*taken from its own manifest \([0-9]+ fields, 2 catalogs" "$L" && echo "$t: the one with no name named, with its 2 catalogs, from its own manifest" || { echo "error: $t: the one with no name wasn't completed from its manifest"; fail=1; }
+  grep -qE "\[addons\] «Test No Catalogs» .*taken from its own manifest \([0-9]+ fields, 1 catalogs" "$L" && echo "$t: the one lacking its catalogs given them" || { echo "error: $t: the one lacking its catalogs wasn't given them"; fail=1; }
+  grep -qE "\[addons\] «noname-down.invalid» .*couldn't be read .*shown by its site's name" "$L" && echo "$t: the unreachable one shown by its site's name" || { echo "error: $t: the unreachable one wasn't shown by its site's name"; fail=1; }
+  grep -qE "\[addons\] «(Filler|Last|Cinemeta)" "$L" && { echo "error: $t: a complete addon was read again"; fail=1; } || echo "$t: complete addons left as the account has them"
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the addons list"; fail=1; }
+  if alive; then echo "$t: the app is running after the addons list"; else echo "error: $t: the app is not running after the addons list"; fail=1; fi
+  kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"
+}
+
+# more than 200 catalogs on Home (screens/board.c): five addons with 45 catalogs each beside the others (228 in all);
+# every one has its row on Home and in Home Studio (they stopped at 128 rows in all), the rows asked for as the focus
+# comes down to them, not all at once, and Home keeps answering the remote all the way down
+cwalk() { # tag
+  local t="$1" L="$OUT/$1-175-rows-logcat.txt" AP=8090 lst="$OUT/../ox-addons.json"
+  python3 "$(dirname "$0")/addon-mock.py" "$AP" "$lst" > "$OUT/../addonmock2.log" 2>&1 & local mp=$!; sleep 2
+  local want; want=$(grep -oE 'mock: [0-9]+ catalogs on the addons' "$OUT/../addonmock2.log" | grep -oE '[0-9]+'); echo "$t: catalogs on the test account's addons: ${want:-?}"
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "run-as $PKG sh -c 'echo $(base64 -w0 "$lst") | base64 -d > files/data/ox-addons.json'"
+  adb shell "run-as $PKG sh -c 'echo \"SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-addons.json\" > files/test.env'" || echo "warning: could not write the test settings"
+  adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-addons.json'" >/dev/null
+  sleep 40; shot "$t-175-rows-home"; adb logcat -d > "$L" 2>/dev/null
+  local made first; made=$(grep -oE "\[board\] Home's rows: .*" "$L" | tail -1); echo "$t: $made"
+  first=$(awk "/\\[board\\] Home's rows: /{f=1; next} f && /\\[home\\] rows asked as the focus comes/{l=\$0} END{print l}" "$L" | grep -oE 'rows asked as the focus comes: .*'); [ -n "$first" ] || first=$(grep -oE 'rows asked as the focus comes: .*' "$L" | tail -1); echo "$t: before moving: $first"
+  echo "$made" | grep -qE "catalog rows made, ${want:-x} of them the addons'" && echo "$t: all ${want} catalogs have their row on Home" || { echo "error: $t: not every catalog has its row on Home ($made, ${want:-?} on the addons)"; fail=1; }
+  local d0 c0; d0=$(echo "$first" | grep -oE '[0-9]+ of [0-9]+ catalog rows' | grep -oE '^[0-9]+'); c0=$(echo "$first" | grep -oE 'of [0-9]+ catalog rows' | grep -oE '[0-9]+')
+  [ -n "$d0" ] && [ "${c0:-0}" -ge 200 ] && [ "$d0" -lt 40 ] && echo "$t: at the top only $d0 of $c0 rows asked for, not all at once" || { echo "error: $t: the rows were not asked for as the focus comes ($first)"; fail=1; }
+  # all the way down with the remote: the rows come as the focus reaches them
+  local s0; s0=$(date +%s); for i in $(seq 1 260); do adb shell input keyevent DPAD_DOWN; sleep 0.3; done; local s1; s1=$(date +%s); sleep 6; shot "$t-176-rows-bottom"
+  adb logcat -d > "$L" 2>/dev/null; local last; last=$(grep -oE 'rows asked as the focus comes: .*' "$L" | tail -1); echo "$t: after 260 presses down ($((s1 - s0)) s): $last"
+  local d1 c1 f1; d1=$(echo "$last" | grep -oE '[0-9]+ of [0-9]+ catalog rows' | grep -oE '^[0-9]+'); c1=$(echo "$last" | grep -oE 'of [0-9]+ catalog rows' | grep -oE '[0-9]+'); f1=$(echo "$last" | grep -oE 'focus on row [0-9]+' | grep -oE '[0-9]+')
+  [ -n "$d1" ] && [ "$d1" = "$c1" ] && echo "$t: every row asked for by the bottom ($d1 of $c1)" || { echo "error: $t: not every row was asked for on the way down ($last)"; fail=1; }
+  [ "${f1:-0}" -ge 200 ] && echo "$t: the focus went down to row $f1: Home answered the remote all the way" || { echo "error: $t: the focus stopped at row ${f1:-?} (Home stuck, or rows missing)"; fail=1; }
+  grep -q "GET /big/5/catalog/series/big5-45" "$OUT/../addonmock2.log" && echo "$t: the last catalog (big5-45) asked for and shown" || { echo "error: $t: the last catalog was never asked for"; fail=1; }
+  grep -qE "ANR in $PKG|Application Not Responding" "$L" && { echo "error: $t: Home stopped answering (ANR)"; fail=1; } || echo "$t: no freeze (no ANR)"
+  grep -oE "\[perf\] a hiccup: .*" "$L" | tail -3
+  # Home Studio: every row in its list
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "run-as $PKG sh -c 'echo \"SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-addons.json;SB_HOMEEDIT=30\" > files/test.env'" || echo "warning: could not write the test settings"
+  adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-addons.json;SB_HOMEEDIT=30'" >/dev/null
+  sleep 45; shot "$t-177-rows-studio"; adb logcat -d >> "$L" 2>/dev/null
+  local ns st; ns=$(grep -oE "\[board\] Home's rows: .* of [0-9]+ rows in all" "$L" | tail -1 | grep -oE 'of [0-9]+ rows in all' | grep -oE '[0-9]+'); st=$(grep -oE '\[studio\] (open: )?Arrange rows: [0-9]+ shown of [0-9]+' "$L" | tail -1)
+  echo "$t: Home Studio: ${st:-nothing}"
+  echo "$st" | grep -qE "of ${ns:-x}$" && [ "${ns:-0}" -gt "${want:-999}" ] && echo "$t: Home Studio lists all $ns rows" || { echo "error: $t: Home Studio doesn't list every row (${st:-nothing}, Home has ${ns:-?})"; fail=1; }
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with many rows"; fail=1; }
+  if alive; then echo "$t: the app is running after the many rows"; else echo "error: $t: the app is not running after the many rows"; fail=1; fi
+  kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"
+}
+
 # the splash screen, as the app opens again (its files already in place): pictures every 0.7 s for the report
 adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1" >/dev/null; for i in 1 2 3 4 5 6; do sleep 0.7; shot "en-00-splash-$i"; done; sleep 8
 
@@ -578,6 +651,12 @@ adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_S
 adb root >/dev/null 2>&1; sleep 3
 adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
-start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; twalk ar; kwalk ar; ywalk ar; ynew ar series tt38647499 'Taşacak Bu Deniz' s2e12 143-story-tasacak; ynew ar series tt33043892 'Dexter: Resurrection' done 144-story-dexter; ynew ar movie tt0120338 'Titanic' done 145-story-titanic; ynew ar series tt7035576 'Al Hayba' done 146-story-alhayba; wwalk ar; pinwalk ar
+start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar; twalk ar; kwalk ar; ywalk ar; ynew ar series tt38647499 'Taşacak Bu Deniz' s2e12 143-story-tasacak; ynew ar series tt33043892 'Dexter: Resurrection' done 144-story-dexter; ynew ar movie tt0120338 'Titanic' done 145-story-titanic; ynew ar series tt7035576 'Al Hayba' done 146-story-alhayba; wwalk ar; pinwalk ar; awalk ar; cwalk ar
+
+# Gemini was only ever the test's stand-in: its questions answered there, none with another key
+gmn=$(grep -c "gemini-mock: .* answered" "$OUT/../geminimock.log" 2>/dev/null); echo "Gemini's stand-in answered ${gmn:-0} questions: $(grep -o 'gemini-mock: [a-z ]* answered' "$OUT/../geminimock.log" | sort | uniq -c | tr -s ' ' | tr '\n' ';')"
+[ "${gmn:-0}" -ge 1 ] || { echo "error: Gemini's stand-in was never asked (the app asked elsewhere, or nothing)"; fail=1; }
+grep -q "gemini-mock: error" "$OUT/../geminimock.log" && { echo "error: Gemini's stand-in was asked with another key"; fail=1; }
+grep -hE "\[(mtrans|subtr|storyw)\] gemini [^ ]+: " "$OUT"/*logcat*.txt 2>/dev/null | head -5 | cut -c1-160
 
 exit $fail

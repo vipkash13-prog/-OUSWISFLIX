@@ -68,6 +68,11 @@ if os.path.isfile(src):
 def arr(name):
     v = kv.get(name, '').encode(); pad = hashlib.sha256(b'sb:' + name.encode()).digest()
     return 'static const unsigned char SBK_%s[] = { %s0 }, SBK_%s_PAD[32] = { %s };\n#define SBK_%s_LEN %d\n' % (name, ''.join('%d,' % (c ^ pad[i % 32]) for i, c in enumerate(v)), name, ','.join(str(x) for x in pad), name, len(v))
+# OUSWISFLIX: the emulator's build (SB_GEMINI_TESTBUILD=1, tools/ouswisflix/ci-build.sh) never carries the owner's
+# Gemini key: a stand-in key, and Gemini asked at the test's own stand-in on the emulator's host
+# (tools/ouswisflix/gemini-mock.py), which answers with made-up replies; every other build asks Google with the keys file's key
+gtest = os.environ.get('SB_GEMINI_TESTBUILD') == '1'
+if gtest: kv['GEMINI_API_KEY'] = 'ouswisflix-emulator-stand-in-key-not-real'
 body = '/* made by tools/build.sh from the private keys file: never commit */\n' + arr('TRAKT_CLIENT_ID') + arr('TMDB_API_KEY') + arr('FANART_API_KEY') + arr('GEMINI_API_KEY') + arr('SUBDL_API_KEY') + arr('SUBSOURCE_API_KEY')
 # the crash relay's address (tools/crashrelay): CRASH_URL in the keys file, or $SB_CRASH_URL; the TV's builds only
 # (the TVs: webOS and Android TV; another target only when asked for, a test. SB_CRASH_URL set but empty: off, a build for tests)
@@ -75,6 +80,8 @@ crash = os.environ['SB_CRASH_URL'] if 'SB_CRASH_URL' in os.environ else (kv.get(
 # (Android TV: the keys file's relay only with SB_CRASH_SEND=1, the owner's go; a plain build never sends)
 if crash and not ((crash.startswith('https://') or crash.startswith('http://127.0.0.1:')) and all(c.isalnum() or c in ':/.-_' for c in crash)): crash = ''
 body += '#define SB_CRASH_URL "%s"\n' % crash
+body += '#define SB_GEMINI_BASE "%s"\n' % ('http://10.0.2.2:8091' if gtest else 'https://generativelanguage.googleapis.com')
+print('== Gemini: %s' % ('the emulator test\'s stand-in key and made-up replies (the owner\'s key not in this build)' if gtest else 'Google, with the keys file\'s key' if kv.get('GEMINI_API_KEY') else 'no key in this build'))
 # OUSWISFLIX: the torrent lock's code (TORRENT_PIN, 6 digits): only its salted PBKDF2-HMAC-SHA256 hash goes in, never
 # the code (core/tpin.c checks against it). The salt is the app's own, the same every build, so a TV that was given the
 # code keeps it across updates; a new code is a new hash and is asked for again. No code (or not 6 digits): no lock.

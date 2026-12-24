@@ -282,6 +282,11 @@ int main(int argc, char **argv) {
       for (char *sv = NULL, *kv = strtok_r(b, ";\n\r", &sv); kv; kv = strtok_r(NULL, ";\n\r", &sv)) { char *eq = strchr(kv, '='); if (!eq || eq == kv) continue; *eq = 0; setenv(kv, eq + 1, 1); k++; }
       fprintf(stderr, "[dev] test settings from the file: %d (skip sign-in: %s)\n", k, getenv("SB_SKIP_LOGIN") ? "yes" : "no"); } }
 #endif
+  if (getenv("SB_SKIP_LOGIN") && getenv("SB_TEST_ADDONS")) { /* OUSWISFLIX, development: an addon list from a file in the data folder (no account), for the addons test */
+    char ap[1100]; snprintf(ap, sizeof ap, "%s/%s", plat_data_dir(), getenv("SB_TEST_ADDONS")); FILE *af = fopen(ap, "rb");
+    if (af) { fseek(af, 0, SEEK_END); long al = ftell(af); fseek(af, 0, SEEK_SET); char *ab = al > 0 && al < (8L << 20) ? malloc((size_t)al + 1) : NULL;
+      if (ab) { size_t got = fread(ab, 1, (size_t)al, af); ab[got] = 0; cJSON *aj = cJSON_Parse(ab); if (cJSON_IsArray(aj)) { fprintf(stderr, "[dev] test addons from the file: %d\n", cJSON_GetArraySize(aj)); store_set_node("addons", aj); } else cJSON_Delete(aj); free(ab); }
+      fclose(af); } else fprintf(stderr, "[dev] test addons: no file %s\n", getenv("SB_TEST_ADDONS")); }
 #ifdef SB_ANDROIDTV
   { /* a start that dies in its first seconds (a TV whose driver refuses something new) leaves this mark behind: the next
        start then skips what the start added lately (the GPU's measures, Android's own picture decoder) and says so */
