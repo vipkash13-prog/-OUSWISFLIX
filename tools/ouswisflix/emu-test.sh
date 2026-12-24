@@ -416,6 +416,7 @@ ywalk() { # tag
   # the actor's other works on the card: Down into them, one on, OK opens that work's own page (the map closes)
   key DPAD_CENTER 6; key DPAD_DOWN 1.5; key "$fw" 1.5; shot "$t-141-story-work-focus"; for i in 1 2 3 4 5 6; do key "$fw" 1.2; done; shot "$t-141b-story-works-scrolled"; key DPAD_CENTER 12; shot "$t-142-story-work-opened"   # (past the six that fit: the row scrolls)
   if ! lgq '\[storyw\] open work: tt'; then key BACK 2; key BACK 2; fi; shot "$t-138-story-closed"
+  if lgq '\[storyw\] open work: tt'; then for i in $(seq 1 15); do sed -n '/\[storyw\] open work: tt/,$p' "$OUT/.storylog" | grep -q '\[detail\] open' && break; sleep 2; lgq . ; done; fi   # (a slow emulator: the work's page given up to 30 s more to open)
   local lf="$OUT/$t-story-logcat.txt"; adb logcat -d > "$lf" 2>/dev/null   # (read from the file: a grep -q that stops early never fails the pipe it reads)
   grep -oE '\[storyw\] .*' "$lf" | head -14 | cut -c1-160
   grep -q '\[storyw\] open: tt0944947' "$lf" || { echo "error: $t: OK on the Story World button did not open the map"; fail=1; }
