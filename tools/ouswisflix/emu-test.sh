@@ -532,8 +532,9 @@ aiwalk() { # tag
   adb forward --remove tcp:$PP >/dev/null 2>&1
   curl -s -m 5 "$M/mock/fail?who=gemini,groq,openrouter" >/dev/null; aiplay deepseek '\[ai\] subtr: (answered by deepseek|none)'; shot "$t-193-ai-deepseek"
   grep -q "\[ai\] subtr: answered by deepseek" "$L" && grep -q "\[subtr\] first lines in Arabic" "$L" && echo "$t: the free ones made to fail: DeepSeek (the phone's key) answered" || { echo "error: $t: with the free ones failing, DeepSeek didn't answer"; fail=1; }
-  curl -s -m 5 "$M/mock/fail?who=gemini,groq,openrouter,deepseek" >/dev/null; aiplay none '\[ai\] subtr: none of the others answered'; shot "$t-194-ai-none"
-  grep -q "\[ai\] subtr: none of the others answered" "$L" && ! grep -q "\[subtr\] first lines in Arabic" "$L" && echo "$t: every one made to fail: the subtitles stay as they are" || { echo "error: $t: with every one failing, the chain didn't end as it should"; fail=1; }
+  curl -s -m 5 "$M/mock/fail?who=gemini,groq,openrouter,deepseek" >/dev/null; aiplay none '\[ai\] [a-z]+: none of the others answered'; sleep 8; adb logcat -d > "$L" 2>/dev/null; shot "$t-194-ai-none"
+  # (the first to ask finds every one failing, the subtitles or a description: after it the others rest, and Gemini's own failure goes back at once)
+  grep -qE "\[ai\] [a-z]+: none of the others answered" "$L" && ! grep -q "\[subtr\] first lines in Arabic" "$L" && echo "$t: every one made to fail: the subtitles stay as they are" || { echo "error: $t: with every one failing, the chain didn't end as it should"; fail=1; }
   curl -s -m 5 "$M/mock/fail?who=" >/dev/null
   grep -hE "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-ai-*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the AI after Gemini"; fail=1; }
   if alive; then echo "$t: the app is running after the AI after Gemini"; else echo "error: $t: the app is not running after the AI after Gemini"; fail=1; fi
