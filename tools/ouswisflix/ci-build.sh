@@ -6,7 +6,7 @@
 # Usage: tools/ouswisflix/ci-build.sh
 # Environment: ANDROID_HOME (the machine's SDK), JAVA_HOME (JDK 17), and optionally
 #   RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASS, RELEASE_KEY_ALIAS, RELEASE_KEY_PASS   (the signing key)
-#   TMDB_API_KEY, TRAKT_CLIENT_ID, FANART_API_KEY, GEMINI_API_KEY, SUBDL_API_KEY, SUBSOURCE_API_KEY   (optional keys built into the app)
+#   TMDB_API_KEY, TRAKT_CLIENT_ID, FANART_API_KEY, GEMINI_API_KEY, SUBDL_API_KEY, SUBSOURCE_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY   (optional keys built into the app)
 #   TORRENT_PIN   (optional: the torrent lock's 6 digits; only its hash goes into the app)
 #   SB_ENGINE=0 / SB_FFMPEG=0       (skip the torrent engine / the sound converter and seek previews)
 # Crash and device reports stay off: no relay address is ever given to this build.
@@ -58,7 +58,7 @@ fi
 
 # ---- the keys files (never committed) ---------------------------------------------------------------
 # app keys: only the optional Trakt / TMDB ones; no CRASH_URL, no account secret
-{ [ -n "${TRAKT_CLIENT_ID:-}" ] && echo "TRAKT_CLIENT_ID=$TRAKT_CLIENT_ID"; [ -n "${TMDB_API_KEY:-}" ] && echo "TMDB_API_KEY=$TMDB_API_KEY"; [ -n "${FANART_API_KEY:-}" ] && echo "FANART_API_KEY=$FANART_API_KEY"; [ -n "${GEMINI_API_KEY:-}" ] && echo "GEMINI_API_KEY=$GEMINI_API_KEY"; [ -n "${SUBDL_API_KEY:-}" ] && echo "SUBDL_API_KEY=$SUBDL_API_KEY"; [ -n "${SUBSOURCE_API_KEY:-}" ] && echo "SUBSOURCE_API_KEY=$SUBSOURCE_API_KEY"; [ -n "${TORRENT_PIN:-}" ] && echo "TORRENT_PIN=$TORRENT_PIN"; true; } > "$ORIGIN_BUILD/keys.env"
+{ [ -n "${TRAKT_CLIENT_ID:-}" ] && echo "TRAKT_CLIENT_ID=$TRAKT_CLIENT_ID"; [ -n "${TMDB_API_KEY:-}" ] && echo "TMDB_API_KEY=$TMDB_API_KEY"; [ -n "${FANART_API_KEY:-}" ] && echo "FANART_API_KEY=$FANART_API_KEY"; [ -n "${GEMINI_API_KEY:-}" ] && echo "GEMINI_API_KEY=$GEMINI_API_KEY"; [ -n "${SUBDL_API_KEY:-}" ] && echo "SUBDL_API_KEY=$SUBDL_API_KEY"; [ -n "${SUBSOURCE_API_KEY:-}" ] && echo "SUBSOURCE_API_KEY=$SUBSOURCE_API_KEY"; [ -n "${GROQ_API_KEY:-}" ] && echo "GROQ_API_KEY=$GROQ_API_KEY"; [ -n "${OPENROUTER_API_KEY:-}" ] && echo "OPENROUTER_API_KEY=$OPENROUTER_API_KEY"; [ -n "${TORRENT_PIN:-}" ] && echo "TORRENT_PIN=$TORRENT_PIN"; true; } > "$ORIGIN_BUILD/keys.env"
 unset SB_CRASH_URL SB_CRASH_SEND
 MODE=debug
 if [ -n "${RELEASE_KEYSTORE_BASE64:-}" ] && [ -n "${RELEASE_KEYSTORE_PASS:-}" ]; then
@@ -125,6 +125,25 @@ for apk in sys.argv[1:]:
     ok = libs and ((not hasOwn and hasMock and hasStand and all(mock in b for b in libs)) if dbg else (not hasMock and not hasStand))
     print('== Gemini in %s: the owner\'s key %s, the test\'s stand-in %s (%s)' % (apk.rsplit('/', 1)[-1], 'yes' if hasOwn else 'no' if own else 'not checked (no key in this run)', 'yes' if hasMock else 'no', 'as it should be' if ok else 'WRONG'))
     bad |= not ok
+sys.exit(1 if bad else 0)
+PY
+# checked the same way: the owner's Groq and OpenRouter keys are in no emulator build (stand-ins there, asking the test's
+# stand-in), the stand-ins in no other build; and no DeepSeek key in any build (paid: only from the phone)
+python3 - "$ROOT"/dist/ouswisflix-androidtv-*-*.apk <<'PY'
+import hashlib, os, sys, zipfile
+def scr(name, v): pad = hashlib.sha256(b'sb:' + name.encode()).digest(); return bytes(c ^ pad[i % 32] for i, c in enumerate(v.encode()))
+bad = 0
+for name, stand in (('GROQ_API_KEY', 'ouswisflix-emulator-groq-stand-in-not-real'), ('OPENROUTER_API_KEY', 'ouswisflix-emulator-openrouter-stand-in-not-real')):
+    own = os.environ.get(name, '').strip().strip('"\''); own = scr(name, own) if len(own) >= 20 else None; st = scr(name, stand)
+    for apk in sys.argv[1:]:
+        z = zipfile.ZipFile(apk); libs = [z.read(n) for n in z.namelist() if n.endswith('/libmain.so')]; dbg = apk.endswith('-debug.apk')
+        hasOwn = bool(own) and any(own in b for b in libs); hasStand = any(st in b for b in libs)
+        ok = libs and ((not hasOwn and all(st in b for b in libs)) if dbg else not hasStand)
+        print('== %s in %s: the owner\'s key %s, the test\'s stand-in %s (%s)' % (name.split('_')[0].title(), apk.rsplit('/', 1)[-1], 'yes' if hasOwn else 'no' if own else 'not checked (no key in this run)', 'yes' if hasStand else 'no', 'as it should be' if ok else 'WRONG'))
+        bad |= not ok
+for apk in sys.argv[1:]:
+    z = zipfile.ZipFile(apk); libs = [z.read(n) for n in z.namelist() if n.endswith('/libmain.so')]
+    ds = any(b'SBK_DEEPSEEK' in b for b in libs); print('== DeepSeek key in %s: %s' % (apk.rsplit('/', 1)[-1], 'WRONG: built in' if ds else 'none (as it should be)')); bad |= ds
 sys.exit(1 if bad else 0)
 PY
 ls -l "$ROOT"/dist/*.apk

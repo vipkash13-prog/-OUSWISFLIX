@@ -42,6 +42,7 @@
 #include "core/fanart.h"
 #include "core/mtrans.h"
 #include "core/subkeys.h"
+#include "core/aichain.h"
 #include "core/adfill.h"
 #include "core/trakt.h"
 #include "screens/revpanel.h"
@@ -108,7 +109,7 @@ int settings_player_choices(const char *k, const char **v, const char **lb, int 
 static int lookList, openLookList; /* Appearance as the plain list (else two rows: Home Studio, All options as a list) */
 #define NCAT 13 /* (OUSWISFLIX: + Live TV) */
 static Setting profS[PROF_MAX + 2]; /* Profiles: each one (its editor), Add, Ask at start (screens/whos.c) */
-static Setting lookAcc, lookB[4], playBase[17], playS[13], audS[6], lookS[10], langS[44], langOpt, keyS[12], liveS[120], traktS[6], acctS[1], supS[10];
+static Setting lookAcc, lookB[4], playBase[17], playS[13], audS[6], lookS[10], langS[44], langOpt, keyS[20], liveS[120], traktS[6], acctS[1], supS[10];
 static Setting *addonS; static int addonCap; /* (OUSWISFLIX: one row per addon on the account, however many: the list grows with it) */
 static Cat cats[NCAT]; static int ncat;
 static int cat_of(const Setting *opts) { for (int i = 0; i < ncat; i++) if (cats[i].opts == opts) return i; return -1; } /* a page by its rows (its place moves as pages come and go) */ /* (Keys leaves when this build carries every key) */
@@ -177,6 +178,7 @@ void settings_addons_changed(void) { int ac = addonS ? cat_of(addonS) : -1; if (
 /* the user's own keys, added from the phone: TMDB (titles and descriptions in the app's language, its reviews) and
    Trakt (ratings, their spread, people's comments); Language points here */
 static int sdOwn[2]; /* (OUSWISFLIX: SubDL, Subsource: the user's own key in use) */
+static int aiOwn[AI_NALT]; /* (OUSWISFLIX: the AI after Gemini: Groq, OpenRouter, DeepSeek: the user's own key in use) */
 static int tmdbOn, tmdbOwn, traktOn, fanartOwn, gemOwn; /* (OUSWISFLIX fanartOwn: a Fanart.tv key added from the phone is in use) */
 /* Language's page is the list itself: every language a row in its own words (Auto with the TV's), the one in use
    ticked, OK on one switches to it (the app redrawn in it, in the same place); Titles and descriptions last when the
@@ -207,6 +209,16 @@ static int keys_opts(void) {
   gemOwn = mtrans_own_key(); int gb = mtrans_builtin();
   set_act(&keyS[n++], "__gemini", "Translation key", gemOwn ? "Your own Gemini key is in use. OK to change it from your phone" : gb ? "The app\xe2\x80\x99s own Gemini key is in use. OK to add yours from your phone" : "No key: short words only, by MyMemory. OK to add a Gemini key from your phone");
   if (gemOwn) set_act(&keyS[n++], "__geminiOff", "Remove your Gemini key", gb ? "Back to the app\xe2\x80\x99s own key" : "Short words only, by MyMemory");
+  /* OUSWISFLIX: the AI after Gemini (core/aichain.c): Groq, OpenRouter (free models), DeepSeek (paid: the user's key only) */
+  { static const char *const K[AI_NALT] = { "__ai0", "__ai1", "__ai2" }, *const KO[AI_NALT] = { "__ai0Off", "__ai1Off", "__ai2Off" }, *const TT[AI_NALT] = { "Groq key", "OpenRouter key", "DeepSeek key" };
+    static const char *const OWN[AI_NALT] = { "Your own Groq key is in use. OK to change it from your phone", "Your own OpenRouter key is in use. OK to change it from your phone", "Your own DeepSeek key is in use. OK to change it from your phone" };
+    static const char *const APP[AI_NALT] = { "The app\xe2\x80\x99s own Groq key is in use. OK to add yours from your phone", "The app\xe2\x80\x99s own OpenRouter key is in use. OK to add yours from your phone", "" };
+    static const char *const NONE[AI_NALT] = { "No key. When Gemini can\xe2\x80\x99t answer, Groq goes on. OK to add a key from your phone", "No key. When Gemini can\xe2\x80\x99t answer, OpenRouter goes on. OK to add a key from your phone", "No key: DeepSeek is paid, by your own balance. OK to add your key from your phone" };
+    static const char *const OFF[AI_NALT] = { "Remove your Groq key", "Remove your OpenRouter key", "Remove your DeepSeek key" };
+    static const char *const GONE[AI_NALT] = { "Translations go on without Groq", "Translations go on without OpenRouter", "Translations go on without DeepSeek" };
+    for (int w = 0; w < AI_NALT; w++) { aiOwn[w] = ai_alt_own(w); int bb = ai_alt_builtin(w);
+      set_act(&keyS[n++], K[w], TT[w], aiOwn[w] ? OWN[w] : bb ? APP[w] : NONE[w]);
+      if (aiOwn[w]) set_act(&keyS[n++], KO[w], OFF[w], bb ? "Back to the app\xe2\x80\x99s own key" : GONE[w]); } }
   /* OUSWISFLIX: the built-in subtitle sources beside OpenSubtitles: SubDL and Subsource (Arabic first); a key from the phone first */
   for (int w = 0; w < 2; w++) { sdOwn[w] = subkeys_own(w); int bb = subkeys_builtin(w);
     set_act(&keyS[n++], w ? "__subsrc" : "__subdl", w ? "Subsource key" : "SubDL key", sdOwn[w] ? (w ? "Your own Subsource key is in use. OK to change it from your phone" : "Your own SubDL key is in use. OK to change it from your phone") : bb ? (w ? "The app\xe2\x80\x99s own Subsource key is in use. OK to add yours from your phone" : "The app\xe2\x80\x99s own SubDL key is in use. OK to add yours from your phone") : (w ? "No key: no subtitles from Subsource. OK to add one from your phone" : "No key: no subtitles from SubDL. OK to add one from your phone"));
@@ -243,6 +255,7 @@ static void trakt_code_ready(int ok, void *ud) {
 }
 static void relang(void) { for (int i = 0; i < ncat; i++) if (cats[i].opts == langS) { cats[i].n = lang_opts(); if (S.cat == i && S.idx >= cats[i].n) S.idx = cats[i].n - 1; } for (int i = 0; i < ncat; i++) if (cats[i].opts == keyS) { cats[i].n = keys_opts(); if (S.cat == i && S.idx >= cats[i].n) S.idx = cats[i].n - 1; } S.dirty = 1; }
 static void on_tmdb_card(int on, void *ud) { (void)ud; int own = tmdb_own_key(), was = tmdbOwn; if (on == tmdbOn && own == was) return; relang(); if (own && !was && tmdb_builtin()) toast(T("Your TMDB key is in use"), 2000, NULL); else if (on) toast(T("Titles and descriptions in your language"), 2000, NULL); }
+static void on_aikey_card(int on, void *ud) { (void)on; int w = (int)(intptr_t)ud; static const char *const T3[AI_NALT] = { "Your Groq key is in use", "Your OpenRouter key is in use", "Your DeepSeek key is in use" }; if (w < 0 || w >= AI_NALT || ai_alt_own(w) == aiOwn[w]) return; relang(); toast(T(T3[w]), 2000, NULL); }
 static void on_subkey_card(int on, void *ud) { (void)on; int w = (int)(intptr_t)ud; if (subkeys_own(w) == sdOwn[w]) return; relang(); toast(T(w ? "Your Subsource key is in use" : "Your SubDL key is in use"), 2000, NULL); }
 static void on_gemini_card(int on, void *ud) { (void)ud; (void)on; if (mtrans_own_key() == gemOwn) return; relang(); toast(T("Your Gemini key is in use"), 2000, NULL); }
 /* OUSWISFLIX: Live TV: the user's own Xtream accounts (added from the phone, checked, kept on this TV), the one in use,
@@ -678,6 +691,9 @@ static int key(int k) {
     if (op->action) { if (!strcmp(op->k, "__tmdb")) { qrcard_show_tmdb(on_tmdb_card, NULL); return 1; }
       if (!strcmp(op->k, "__tmdbOff")) { tmdb_key_clear(); relang(); toast(tmdb_builtin() ? T("Back to the app\xe2\x80\x99s own TMDB key") : T("Titles and descriptions in English"), 2000, NULL); return 1; }
       if (!strcmp(op->k, "__gemini")) { qrcard_show_gemini(on_gemini_card, NULL); return 1; }
+      if (!strncmp(op->k, "__ai", 4) && op->k[4] >= '0' && op->k[4] <= '2') { int w = op->k[4] - '0'; /* OUSWISFLIX: the AI after Gemini's keys */
+        if (!strcmp(op->k + 5, "Off")) { static const char *const G2[AI_NALT] = { "The Groq key is gone", "The OpenRouter key is gone", "The DeepSeek key is gone" }; ai_alt_clear(w); relang(); toast(ai_alt_builtin(w) ? T("Back to the app\xe2\x80\x99s own key") : T(G2[w]), 2000, NULL); return 1; }
+        if (!op->k[5]) { qrcard_show_aikey(w, on_aikey_card, (void *)(intptr_t)w); return 1; } }
       if (!strcmp(op->k, "__subdl") || !strcmp(op->k, "__subsrc")) { int w = op->k[5] == 's'; qrcard_show_subkey(w, on_subkey_card, (void *)(intptr_t)w); return 1; } /* OUSWISFLIX: the subtitle sources' keys */
       if (!strcmp(op->k, "__subdlOff") || !strcmp(op->k, "__subsrcOff")) { int w = op->k[5] == 's'; subkeys_clear(w); relang(); toast(subkeys_builtin(w) ? T("Back to the app\xe2\x80\x99s own key") : T(w ? "The Subsource key is gone" : "The SubDL key is gone"), 2000, NULL); return 1; }
       if (!strcmp(op->k, "__geminiOff")) { mtrans_key_clear(); relang(); toast(mtrans_builtin() ? T("Back to the app\xe2\x80\x99s own Gemini key") : T("The Gemini key is gone"), 2000, NULL); return 1; }

@@ -1,0 +1,60 @@
+/* the AI chain after Gemini (core/aichain.c): driven with made-up answers, no network: tests/aichain/run.sh */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "cJSON.h"
+typedef void (*NetCb)(int status, const unsigned char *body, size_t len, void *ud);
+static double NOW = 1000;
+double app_now(void) { return NOW; }
+const char *store_data_dir(void) { return "/tmp"; }
+void httpd_set_aikey_handler(int (*fn)(int, const char *)) { (void)fn; }
+struct cJSON *net_json(const unsigned char *b) { return b ? cJSON_Parse((const char *)b) : NULL; }
+void net_json_free(struct cJSON *j) { cJSON_Delete(j); }
+unsigned char *net_fetch_sync_hdr(const char *u, const char *h, size_t *l, int *st, int t) { (void)u; (void)h; (void)t; *l = 0; *st = 200; return NULL; }
+/* the posts: kept, answered by the test */
+static struct { char url[300], hdr[300], *body; NetCb cb; void *ud; } Q[16]; static int nq;
+unsigned net_post_hdr_t(const char *url, const char *body, const char *ct, const char *hdr, int t, NetCb cb, void *ud) { (void)ct; (void)t;
+  snprintf(Q[nq].url, 300, "%s", url); snprintf(Q[nq].hdr, 300, "%s", hdr); Q[nq].body = strdup(body); Q[nq].cb = cb; Q[nq].ud = ud; nq++; return (unsigned)nq; }
+static void reply(int st, const char *b) { nq--; NetCb cb = Q[nq].cb; void *ud = Q[nq].ud; free(Q[nq].body); cb(st, (const unsigned char *)b, b ? strlen(b) : 0, ud); }
+#include "core/aichain.c"
+static int gotSt; static char got[4000];
+static void done(int st, const unsigned char *b, size_t n, void *ud) { (void)ud; gotSt = st; snprintf(got, sizeof got, "%.*s", (int)n, b ? (const char *)b : ""); }
+static int fails;
+#define CHECK(c, what) do { if (!(c)) { printf("FAIL: %s\n", what); fails++; } else printf("ok: %s\n", what); } while (0)
+int main(void) {
+  snprintf(key[AI_GROQ], 224, "groq-test-key-0123456789abc"); snprintf(key[AI_OPENROUTER], 224, "or-test-key-0123456789abcdef"); pthread_once(&once, init); /* (init reads no files here) */
+  snprintf(key[AI_GROQ], 224, "groq-test-key-0123456789abc"); snprintf(key[AI_OPENROUTER], 224, "or-test-key-0123456789abcdef");
+  const char *gbody = "{\"contents\":[{\"parts\":[{\"text\":\"You translate film, TV and anime subtitles\\n\\n[\\\"a\\\",\\\"b\\\"]\"}]}],\"generationConfig\":{\"temperature\":0.2,\"responseMimeType\":\"application/json\",\"responseSchema\":{\"type\":\"ARRAY\",\"items\":{\"type\":\"STRING\"}}}}";
+  /* 1: Gemini answers: passed through */
+  ai_post("t", "G", "x-goog-api-key: k", gbody, 1000, done, NULL); CHECK(nq == 1 && !strcmp(Q[0].url, "G"), "Gemini asked first");
+  reply(200, "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"[\\\"\xd8\xa3\\\"]\"}]}}]}"); CHECK(gotSt == 200 && strstr(got, "candidates"), "Gemini's answer as it is");
+  /* 2: Gemini 429: Groq takes it, its answer in Gemini's shape */
+  ai_post("t", "G", "x-goog-api-key: k", gbody, 1000, done, NULL); reply(429, "{\"error\":{}}");
+  CHECK(nq == 1 && strstr(Q[0].url, "/openai/v1/chat/completions") && strstr(Q[0].hdr, "Bearer groq-test"), "Groq asked after Gemini's 429");
+  CHECK(strstr(Q[0].body, "openai/gpt-oss-120b") && strstr(Q[0].body, "JSON schema") && strstr(Q[0].body, "reasoning_effort"), "Groq's request: its best model, the schema in the question");
+  reply(200, "{\"choices\":[{\"message\":{\"content\":\"<think>x</think>```json\\n[\\\"\xd8\xa8\\\",\\\"\xd8\xaa\\\"]\\n```\"}}]}");
+  CHECK(gotSt == 200, "Groq's answer: 200"); { cJSON *j = cJSON_Parse(got); const char *t = cJSON_GetStringValue(cJSON_GetObjectItem(cJSON_GetArrayItem(cJSON_GetObjectItem(cJSON_GetObjectItem(cJSON_GetArrayItem(cJSON_GetObjectItem(j, "candidates"), 0), "content"), "parts"), 0), "text"));
+    CHECK(t && !strcmp(t, "[\"\xd8\xa8\",\"\xd8\xaa\"]"), "in Gemini's shape, no thinking, no fences"); cJSON_Delete(j); }
+  /* 3: Groq 429 too: its next model, then OpenRouter */
+  ai_post("t", "G", "x-goog-api-key: k", gbody, 1000, done, NULL); reply(503, NULL); reply(429, "{}");
+  CHECK(nq == 1 && strstr(Q[0].url, "/openai/") && strstr(Q[0].body, "llama-3.3-70b-versatile"), "Groq's next model after its first rests");
+  reply(429, "{}"); reply(429, "{}"); CHECK(nq == 1 && strstr(Q[0].url, "/api/v1/chat/completions") && strstr(Q[0].body, ":free"), "OpenRouter's free model after Groq's are spent");
+  reply(200, "{\"choices\":[{\"message\":{\"content\":\"[\\\"\xd8\xab\\\"]\"}}]}"); CHECK(gotSt == 200 && strstr(got, "\xd8\xab"), "OpenRouter's answer");
+  /* 4: no DeepSeek key: never asked; every one fails: Gemini's own failure back */
+  NOW += 1; ai_post("t", "G", "x-goog-api-key: k", gbody, 1000, done, NULL); reply(429, "{\"e\":\"PerDay\"}");
+  while (nq) reply(429, "{}"); CHECK(gotSt == 429 && strstr(got, "PerDay"), "none answers: Gemini's own 429 back to the caller");
+  /* 5: DeepSeek key added: asked last */
+  snprintf(key[AI_DEEPSEEK], 224, "sk-deepseek-test-0123456789"); NOW += 1;
+  ai_post("t", "G", "x-goog-api-key: k", gbody, 1000, done, NULL); reply(429, "{}");
+  CHECK(nq == 1 && strstr(Q[0].url, "/chat/completions") && strstr(Q[0].body, "deepseek-v4-pro"), "DeepSeek asked when the free ones rest");
+  reply(200, "{\"choices\":[{\"message\":{\"content\":\"[\\\"\xd8\xac\\\"]\"}}]}"); CHECK(gotSt == 200 && strstr(got, "\xd8\xac"), "DeepSeek's answer");
+  /* 6: Gemini not asked (resting): straight to the others; Gemini 404: back to the caller */
+  NOW += 70; ai_post("t", NULL, NULL, gbody, 1000, done, NULL); CHECK(nq == 1 && strstr(Q[0].url, "/openai/"), "Gemini resting: Groq at once"); reply(200, "{\"choices\":[{\"message\":{\"content\":\"[]\"}}]}");
+  ai_post("t", "G", "h", gbody, 1000, done, NULL); reply(404, "{}"); CHECK(gotSt == 404 && nq == 0, "Gemini's 404 back to the caller (its next model)");
+  /* 7: Gemini 200 with no text (refused): the others */
+  ai_post("t", "G", "h", gbody, 1000, done, NULL); reply(200, "{\"promptFeedback\":{\"blockReason\":\"OTHER\"}}"); CHECK(nq == 1 && strstr(Q[0].url, "/openai/"), "Gemini's refusal: Groq"); reply(200, "{\"choices\":[{\"message\":{\"content\":\"[\\\"x\\\"]\"}}]}");
+  /* 8: a plain text request (no JSON): the text as it came */
+  const char *pb = "{\"contents\":[{\"parts\":[{\"text\":\"Translate this\"}]}],\"generationConfig\":{\"temperature\":0.2}}";
+  ai_post("t", "G", "h", pb, 1000, done, NULL); reply(429, "{}"); CHECK(!strstr(Q[0].body, "JSON"), "no JSON asked: none in the question"); reply(200, "{\"choices\":[{\"message\":{\"content\":\"  \xd9\x86\xd8\xb5  \"}}]}");
+  CHECK(strstr(got, "\"text\":\"\xd9\x86\xd8\xb5\""), "the plain answer trimmed");
+  printf(fails ? "%d FAILED\n" : "all passed\n", fails); return fails != 0; }

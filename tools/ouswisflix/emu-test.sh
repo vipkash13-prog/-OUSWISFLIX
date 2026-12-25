@@ -498,6 +498,50 @@ awalk() { # tag
   kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"
 }
 
+# the AI after Gemini (core/aichain.c), with the test's stand-ins only (gemini-mock.py answers as each of them; never the
+# owner's keys): Gemini made to fail, then Groq too, then OpenRouter: each time the next one answers the same subtitles;
+# DeepSeek's key added from the phone's page (never built in: a wrong one refused, the test's one checked and kept), then
+# asked last; every one failing: the subtitles stay as they are and the app runs on. No key in any log.
+aiwalk() { # tag
+  local t="$1" fw=DPAD_RIGHT TOK=0123456789abcdef PP=18098 M="http://127.0.0.1:$GMPORT" c i L; [ "$t" = ar ] && fw=DPAD_LEFT
+  local srt="https://raw.githubusercontent.com/vipkash13-prog/-OUSWISFLIX/${GITHUB_SHA:-main}/tools/ouswisflix/fixtures/sample-en.srt"
+  aiplay() { # name wait-for: the film with English subtitles only, their machine Arabic asked again (none kept on the TV)
+    adb shell am force-stop "$PKG"; adb shell "run-as $PKG rm -rf files/data/cache/st" 2>/dev/null; adb logcat -c
+    adb shell "run-as $PKG sh -c 'echo SB_SKIP_LOGIN=1 > files/test.env'" 2>/dev/null
+    adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_PLAY=https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4;SB_PLAY_TITLE=Sample;SB_PLAY_VID=tt27369017;SB_PLAY_SUBS=$srt'" >/dev/null
+    sleep 30
+    if ! adb logcat -d | grep -q '\[subs\] machine Arabic on'; then   # (as mwalk: «Arabic (machine translation)» chosen in the subtitles' card)
+      key DPAD_DOWN 1.5; wake; key "$fw" 0.8; key "$fw" 0.8; key "$fw" 1.2; wake; key DPAD_CENTER 2.5
+      if adb logcat -d | grep -q '\[subs\] chose external'; then key DPAD_DOWN 1.2; else key DPAD_UP 1.2; fi; key DPAD_CENTER 2.5; key BACK 2; fi
+    for i in $(seq 1 40); do adb logcat -d | grep -qE "$2" && break; sleep 1; done
+    L="$OUT/$t-ai-$1-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[ai\]|\[subtr\] (first|stopped|[0-9]+ of)" "$L" | head -10 | cut -c1-200; }
+  curl -s -m 5 "$M/mock/fail?who=gemini" >/dev/null; aiplay groq '\[ai\] subtr: (answered|none)'; shot "$t-190-ai-groq"
+  grep -q "\[ai\] subtr: answered by groq" "$L" && grep -q "\[subtr\] first lines in Arabic" "$L" && echo "$t: Gemini made to fail: Groq answered the same subtitles, in Arabic on the film" || { echo "error: $t: with Gemini failing, Groq didn't answer the subtitles"; fail=1; }
+  curl -s -m 5 "$M/mock/fail?who=gemini,groq" >/dev/null; aiplay openrouter '\[ai\] subtr: (answered by openrouter|none)'; shot "$t-191-ai-openrouter"
+  grep -q "\[ai\] subtr: answered by openrouter" "$L" && grep -q "\[subtr\] first lines in Arabic" "$L" && echo "$t: Gemini and Groq made to fail: OpenRouter answered (its free model: $(grep -o 'answered by openrouter ([^)]*)' "$L" | head -1 | sed 's/.*(//; s/)//'))" || { echo "error: $t: with Gemini and Groq failing, OpenRouter didn't answer"; fail=1; }
+  grep -q "\[ai\] subtr: answered by openrouter ([^)]*:free)\|\[ai\] subtr: answered by openrouter (openrouter/free)" "$L" || { echo "error: $t: OpenRouter was asked with a model that isn't free"; fail=1; }
+  # DeepSeek: never built in; its key from the phone's page, checked before it is kept
+  adb shell am force-stop "$PKG"; adb logcat -c; local env="SB_SKIP_LOGIN=1;SB_PHONE_TOKEN=$TOK;SB_XT_PHONE=1;SB_OPEN=settings:Keys"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 25
+  adb forward tcp:$PP tcp:8099 >/dev/null; local base="http://127.0.0.1:$PP/t/$TOK"
+  adb logcat -d | grep -o "\[ai\] after Gemini: .*" | tail -1 | grep -q "DeepSeek key: none" && echo "$t: no DeepSeek key in the build: $(adb logcat -d | grep -o '\[ai\] after Gemini: .*' | tail -1)" || { echo "error: $t: a DeepSeek key before one was added ($(adb logcat -d | grep -o '\[ai\] after Gemini: .*' | tail -1))"; fail=1; }
+  curl -s -m 15 "$base/deepseek" | grep -q "platform.deepseek.com" && curl -s -m 15 "$base/groq" | grep -q "console.groq.com" && curl -s -m 15 "$base/openrouter" | grep -q "openrouter.ai/keys" && echo "$t: the keys' pages (Groq, OpenRouter, DeepSeek) open on the phone" || { echo "error: $t: a key's page didn't open on the phone"; fail=1; }
+  c=$(curl -s -m 25 -o /dev/null -w '%{http_code}' "$base/deepseek/set?key=sk-not-the-test-key-0123456789abcdef"); [ "$c" = 400 ] && echo "$t: a DeepSeek key the service refuses isn't kept" || { echo "error: $t: a refused DeepSeek key wasn't turned down (HTTP $c)"; fail=1; }
+  c=$(curl -s -m 25 -o /dev/null -w '%{http_code}' "$base/deepseek/set?key=ouswisflix-emulator-deepseek-typed-on-the-phone"); [ "$c" = 204 ] && echo "$t: the DeepSeek key from the phone checked and kept" || { echo "error: $t: the DeepSeek key from the phone wasn't kept (HTTP $c)"; fail=1; }
+  sleep 3; shot "$t-192-ai-keys"; adb logcat -d > "$OUT/$t-ai-keys-logcat.txt" 2>/dev/null; grep -o "\[ai\] a deepseek key from the phone: .*" "$OUT/$t-ai-keys-logcat.txt" | head -3
+  adb forward --remove tcp:$PP >/dev/null 2>&1
+  curl -s -m 5 "$M/mock/fail?who=gemini,groq,openrouter" >/dev/null; aiplay deepseek '\[ai\] subtr: (answered by deepseek|none)'; shot "$t-193-ai-deepseek"
+  grep -q "\[ai\] subtr: answered by deepseek" "$L" && grep -q "\[subtr\] first lines in Arabic" "$L" && echo "$t: the free ones made to fail: DeepSeek (the phone's key) answered" || { echo "error: $t: with the free ones failing, DeepSeek didn't answer"; fail=1; }
+  curl -s -m 5 "$M/mock/fail?who=gemini,groq,openrouter,deepseek" >/dev/null; aiplay none '\[ai\] [a-z]+: none of the others answered'; sleep 8; adb logcat -d > "$L" 2>/dev/null; shot "$t-194-ai-none"
+  # (the first to ask finds every one failing, the subtitles or a description: after it the others rest, and Gemini's own failure goes back at once)
+  grep -qE "\[ai\] [a-z]+: none of the others answered" "$L" && ! grep -q "\[subtr\] first lines in Arabic" "$L" && echo "$t: every one made to fail: the subtitles stay as they are" || { echo "error: $t: with every one failing, the chain didn't end as it should"; fail=1; }
+  curl -s -m 5 "$M/mock/fail?who=" >/dev/null
+  grep -hE "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-ai-*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the AI after Gemini"; fail=1; }
+  if alive; then echo "$t: the app is running after the AI after Gemini"; else echo "error: $t: the app is not running after the AI after Gemini"; fail=1; fi
+  if grep -lE "stand-in-not-real|stand-in-key-not-real|typed-on-the-phone|sk-not-the-test-key" "$OUT"/*logcat*.txt 2>/dev/null; then echo "error: $t: a key in the logs (above)"; fail=1; else echo "$t: no key in any of the logs"; fi
+  adb shell am force-stop "$PKG"
+}
+
 # the long tests (emu-heavy.sh): HEAVY names the ones to run (tools/ouswisflix/ci-plan.sh: those whose code changed, all
 # of them every night on main); unset, as on a computer, every one
 . "$(dirname "$0")/emu-heavy.sh"
@@ -537,7 +581,7 @@ case "$PART" in
   all)
     english; arabic
     start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
-    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar
+    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; aiwalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner
     english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar ;;
@@ -545,8 +589,8 @@ case "$PART" in
     arabic; start; SHOTQ=1; pwalk ar; SHOTQ=0; swalk ar; hwalk ar; owalk ar; lwalk ar; lstart ar; dwalk ar; heavy guide && gdwalk ar ;;
   story-subs)      # the remote's arrows, the genres, machine Arabic and the subtitle sources, the Story World
     arabic; start; play_setup; rwalk ar; gwalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar; ywalk ar; heavy storynew && storynew ;;
-  addons-torrent)  # the rows kept, What's new, the torrent lock, the addons, 200 catalogs
-    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar; heavy rows && cwalk ar ;;
+  addons-torrent)  # the rows kept, What's new, the torrent lock, the addons, the AI after Gemini, 200 catalogs
+    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar; aiwalk ar; heavy rows && cwalk ar ;;
   *) echo "error: no such part of the test: $PART"; exit 1 ;;
 esac
 

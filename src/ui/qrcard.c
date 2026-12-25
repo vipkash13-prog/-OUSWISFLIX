@@ -162,6 +162,20 @@ void qrcard_show_subkey(int which, void (*onClose)(int hasOwnKey, void *ud), voi
   o.check = subkey_check; o.doneTitle = T("Key saved"); o.doneSub = T("Arabic subtitles from this source with your key"); o.doneHold = 1.6f;
   o.onClose = subkey_closed; qrcard_show(&o); sk.cb = onClose; sk.ud = ud; sk.w = which; sk.gen = subkeys_generation();
 }
+/* OUSWISFLIX: Settings > Keys > Groq / OpenRouter / DeepSeek: the AI after Gemini's key page */
+#include "core/aichain.h"
+static struct { void (*cb)(int, void *); void *ud; unsigned gen; int w; } ak;
+static int aikey_check(void *ud) { (void)ud; return ai_alt_generation() != ak.gen; }
+static void aikey_closed(void *ud) { (void)ud; void (*cb)(int, void *) = ak.cb; ak.cb = NULL; if (cb) cb(ai_alt_own(ak.w), ak.ud); }
+void qrcard_show_aikey(int which, void (*onClose)(int hasOwnKey, void *ud), void *ud) {
+  if (which < 0 || which >= AI_NALT) return; ai_init(); static const char *const PG[AI_NALT] = { "/groq", "/openrouter", "/deepseek" };
+  static const char *const TT[AI_NALT] = { "Groq key", "OpenRouter key", "DeepSeek key" };
+  static const char *const SB[AI_NALT] = { "Scan with your phone and paste your Groq API key", "Scan with your phone and paste your OpenRouter API key", "Scan with your phone and paste your DeepSeek API key" };
+  char url[600]; httpd_url(PG[which], url, sizeof url);
+  QrCardOpts o; memset(&o, 0, sizeof o); o.title = T(TT[which]); o.sub = T(SB[which]); o.url = url;
+  o.check = aikey_check; o.doneTitle = T("Key saved"); o.doneSub = T("When Gemini can\xe2\x80\x99t answer, the translations go on with this key"); o.doneHold = 1.6f;
+  o.onClose = aikey_closed; qrcard_show(&o); ak.cb = onClose; ak.ud = ud; ak.w = which; ak.gen = ai_alt_generation();
+}
 /* Settings > Playback > Torrent server: its page; the card goes once the address is saved */
 #include "core/p2p.h"
 static unsigned tsGen0; static int ts_check(void *ud) { (void)ud; return p2p_server_gen() != tsGen0; }
