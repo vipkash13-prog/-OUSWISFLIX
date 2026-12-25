@@ -23,11 +23,12 @@
 #include "core/tpin.h"
 #include "core/json.h"
 
-#define MAXG 24
+#define MAXG 64         /* OUSWISFLIX: addons the sheet holds (24 before: the 24th addon giving streams on, often the slow debrid ones at the end of the list, were dropped unseen) */
 #define MAXITEMS 151
 #define PER_ADDON 150  /* an addon's own chip lists this many of its streams (40 before: an aggregator's later ones were never seen) */
 #define PER_ALL 40     /* "All" takes this many from each addon, as before: one big addon never fills it */
 #define STORE_MAX 1000 /* streams kept for the sheet in all, each about 6.6 KB: a pile of big addons stays within a few MB */
+#define FAIR_MIN PER_ALL /* OUSWISFLIX: every addon keeps at least this many of its own, the total reached or not: the slow ones (debrid) answer last, after the fast ones filled it */
 #define SW 960.0f          /* the sheet */
 #define PADX 52.0f
 #define LW (SW - 2 * PADX) /* its content */
@@ -84,9 +85,11 @@ static void rebuild(void) {
   S.idx = k >= 0 ? k : (S.idx < S.n ? S.idx : (S.n ? S.n - 1 : 0)); S.laid = 0;
 }
 static void add(const Stream *arr, int n, int gIdx, const char *gName, int resume) {
-  if (gIdx >= MAXG) return; Group *g = &S.groups[gIdx]; if (gIdx >= S.ng) S.ng = gIdx + 1; if (!g->name[0]) snprintf(g->name, sizeof g->name, "%s", gName ? gName : T("Addon")); g->resume = resume;
+  if (gIdx >= MAXG) { fprintf(stderr, "[streams] %s: %d streams left out (more than %d addons)\n", gName ? gName : "an addon", n, MAXG - 1); return; } Group *g = &S.groups[gIdx]; if (gIdx >= S.ng) S.ng = gIdx + 1; if (!g->name[0]) snprintf(g->name, sizeof g->name, "%s", gName ? gName : T("Addon")); g->resume = resume;
   int kept = 0; for (int i = 0; i < S.ng; i++) kept += S.groups[i].n;
-  int k = n < PER_ADDON - g->n ? n : PER_ADDON - g->n; if (k > STORE_MAX - kept) k = STORE_MAX - kept; if (k > 0) { g->items = realloc(g->items, (g->n + k) * sizeof *g->items); memcpy(g->items + g->n, arr, k * sizeof *arr); g->n += k; }
+  int k = n < PER_ADDON - g->n ? n : PER_ADDON - g->n; if (k > STORE_MAX - kept) { int fair = FAIR_MIN - g->n; k = STORE_MAX - kept > fair ? STORE_MAX - kept : (fair < k ? fair : k); } /* (OUSWISFLIX: its first ones always) */
+  if (k > 0) { g->items = realloc(g->items, (g->n + k) * sizeof *g->items); memcpy(g->items + g->n, arr, k * sizeof *arr); g->n += k; }
+  if (!resume) fprintf(stderr, "[streams] %s: %d of its %d streams on the sheet\n", g->name, k > 0 ? k : 0, n); /* (OUSWISFLIX: which addon gave what to the sheet) */
   count_redo();
   if (S.open) { render_chips(); rebuild(); }
 }
