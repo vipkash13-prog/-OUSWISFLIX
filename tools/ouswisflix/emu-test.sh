@@ -539,14 +539,14 @@ case "$PART" in
     start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
     heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar ;;
-  home-player)     # Home and the player, in English and in Arabic
-    english; arabic; start; walk ar; pwalk ar ;;
+  home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner
+    english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar ;;
   live-guide)      # a series in the player, Home's rows and the old layout, Live TV, two channels at once, its full guide
     arabic; start; SHOTQ=1; pwalk ar; SHOTQ=0; swalk ar; hwalk ar; owalk ar; lwalk ar; lstart ar; dwalk ar; heavy guide && gdwalk ar ;;
   story-subs)      # the remote's arrows, the genres, machine Arabic and the subtitle sources, the Story World
     arabic; start; play_setup; rwalk ar; gwalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar; ywalk ar; heavy storynew && storynew ;;
-  addons-torrent)  # ratings and reviews, the banner, the rows kept, What's new, the torrent lock, the addons, 200 catalogs
-    arabic; start; play_setup; vwalk ar; bwalk ar; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar; heavy rows && cwalk ar ;;
+  addons-torrent)  # the rows kept, What's new, the torrent lock, the addons, 200 catalogs
+    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar; heavy rows && cwalk ar ;;
   *) echo "error: no such part of the test: $PART"; exit 1 ;;
 esac
 
