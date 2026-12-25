@@ -542,6 +542,35 @@ aiwalk() { # tag
   adb shell am force-stop "$PKG"
 }
 
+# the Arabic store (core/tmdb.c, .github/workflows/ar-data.yml): a TV with no TMDB key and no Fanart.tv key at all
+# (SB_TEST_NO_TMDB_KEY, this build only), the store served here (tools/ouswisflix/fixtures/ar-data): a series' Arabic name,
+# story, genres and episodes from the store (by IMDb id and by TMDB's id), kept on the device; a work the store hasn't:
+# its own words, nothing breaks; the store gone: what was kept still in Arabic. TMDB asked nothing.
+ARPORT=8093; python3 -m http.server "$ARPORT" --bind 0.0.0.0 --directory "$(dirname "$0")/fixtures/ar-data" > "$OUT/../ardata.log" 2>&1 &
+ardwalk() { # tag
+  local t="$1" A="http://10.0.2.2:$ARPORT" L env c
+  ard_open() { # what store, page, wait
+    adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_TEST_NO_TMDB_KEY=1;SB_TMDB=http://10.0.2.2:$GMPORT/tmdb-not-to-be-called;SB_ARDATA=$1;SB_OPEN=$2"
+    adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep "$3"; }
+  adb shell "run-as $PKG rm -rf files/data/cache/loc" 2>/dev/null   # (nothing kept from before)
+  ard_open "$A" detail:series:tt0903747 30; shot "$t-195-store-series"; L="$OUT/$t-store-series-logcat.txt"; adb logcat -d > "$L" 2>/dev/null
+  grep -q "\[tmdb\] this run without any TMDB key" "$L" && echo "$t: this run has no TMDB key and no Fanart.tv key" || { echo "error: $t: the run still had a TMDB key"; fail=1; }
+  grep -q "\[tmdb\] tt0903747: from the Arabic store (its story, 2 episodes)" "$L" && echo "$t: the series' Arabic name, story and episodes from the store: $(grep -o '\[tmdb\] tt0903747: from the Arabic store.*' "$L" | tail -1)" || { echo "error: $t: the series' Arabic didn't come from the store ($(grep -o '\[tmdb\] tt0903747: .*' "$L" | tail -2 | tr '\n' ';'))"; fail=1; }
+  grep -q "GET /ar/47/tt0903747.json" "$OUT/../ardata.log" && grep -q "GET /ar/47/tt0903747.eps.json" "$OUT/../ardata.log" && echo "$t: the TV asked the store for that one work alone (its file and its episodes)" || { echo "error: $t: the store wasn't asked for the work's files"; fail=1; }
+  c=$(adb shell "run-as $PKG cat files/data/cache/loc/ar_tt0903747.json" 2>/dev/null); echo "$c" | grep -q "وصف عربي من المخزن" && echo "$c" | grep -q "الحلقة الثانية من المخزن" && echo "$t: kept on the device (the story and the episodes)" || { echo "error: $t: the store's Arabic wasn't kept on the device"; fail=1; }
+  ard_open "$A" detail:movie:tmdb:603 25; shot "$t-196-store-film-by-tmdb"; L="$OUT/$t-store-film-logcat.txt"; adb logcat -d > "$L" 2>/dev/null
+  grep -q "\[tmdb\] tmdb:603: from the Arabic store (its story" "$L" && grep -q "GET /ar/03/movie-603.json" "$OUT/../ardata.log" && grep -q "GET /ar/93/tt0133093.json" "$OUT/../ardata.log" && echo "$t: a film by TMDB's id: the store led to its IMDb id's file" || echo "$t: (the film by TMDB's id wasn't opened here: $(grep -o '\[tmdb\] tmdb:603: .*' "$L" | tail -1))"
+  ard_open "$A" detail:movie:tt0120338 25; shot "$t-197-store-not-in-it"; L="$OUT/$t-store-missing-logcat.txt"; adb logcat -d > "$L" 2>/dev/null
+  grep -q "\[tmdb\] tt0120338: not in the Arabic store" "$L" && echo "$t: a work the store hasn't: its own words" || { echo "error: $t: a work the store hasn't wasn't seen as missing ($(grep -o '\[tmdb\] tt0120338: .*' "$L" | tail -1))"; fail=1; }
+  ! adb shell "run-as $PKG ls files/data/cache/loc/ar_tt0120338.json" >/dev/null 2>&1 && echo "$t: nothing kept for it (the store asked again next time)" || { echo "error: $t: a work missing from the store was kept as missing"; fail=1; }
+  if alive; then echo "$t: the app is running after a work the store hasn't"; else echo "error: $t: the app stopped on a work the store hasn't"; fail=1; fi
+  ard_open "http://10.0.2.2:9" detail:series:tt0903747 25; shot "$t-198-store-gone-kept"; L="$OUT/$t-store-gone-logcat.txt"; adb logcat -d > "$L" 2>/dev/null
+  ! grep -q "\[tmdb\] tt0903747: " "$L" && echo "$t: the store gone: the series still in Arabic from the device, asked nowhere" || { echo "error: $t: with the store gone, the series wasn't taken from the device ($(grep -o '\[tmdb\] tt0903747: .*' "$L" | tail -1))"; fail=1; }
+  grep -hE "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-store-*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the Arabic store"; fail=1; }
+  grep -q "TMDB was called" "$OUT/../geminimock.log" && { echo "error: $t: TMDB was asked in a run with no key"; fail=1; } || echo "$t: TMDB asked nothing"
+  adb shell am force-stop "$PKG"; adb shell "run-as $PKG rm -f files/test.env" 2>/dev/null
+}
+
 # the long tests (emu-heavy.sh): HEAVY names the ones to run (tools/ouswisflix/ci-plan.sh: those whose code changed, all
 # of them every night on main); unset, as on a computer, every one
 . "$(dirname "$0")/emu-heavy.sh"
@@ -580,11 +609,11 @@ PART="${3:-all}"; echo "== the test's part: $PART (the long tests: ${HEAVY:-none
 case "$PART" in
   all)
     english; arabic
-    start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
+    start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
     heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; aiwalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar ;;
-  home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner
-    english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar ;;
+  home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
+    english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar ;;
   live-guide)      # a series in the player, Home's rows and the old layout, Live TV, two channels at once, its full guide
     arabic; start; SHOTQ=1; pwalk ar; SHOTQ=0; swalk ar; hwalk ar; owalk ar; lwalk ar; lstart ar; dwalk ar; heavy guide && gdwalk ar ;;
   story-subs)      # the remote's arrows, the genres, machine Arabic and the subtitle sources, the Story World

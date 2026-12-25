@@ -64,6 +64,8 @@ class H(BaseHTTPRequestHandler):
         if self.headers.get("Authorization", "") == "Bearer " + ALT[who]: return True
         print("gemini-mock: error: a %s request with another key (not the test's stand-in)" % who, flush=True); return False
     def do_GET(self):
+        if self.path.startswith("/tmdb-not-to-be-called"):   # (OUSWISFLIX: the Arabic store's test: a TV with no TMDB key asks TMDB nothing)
+            print("gemini-mock: error: TMDB was called in a run with no TMDB key (%s)" % self.path.split("?")[0], flush=True); return self.send(404, {})
         if self.path.startswith("/mock/fail"):
             from urllib.parse import urlparse, parse_qs
             q = parse_qs(urlparse(self.path).query); FAIL["who"] = set(w for w in ",".join(q.get("who", [""])).split(",") if w); FAIL["code"] = int(q.get("code", ["429"])[0])

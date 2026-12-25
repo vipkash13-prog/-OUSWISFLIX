@@ -85,6 +85,9 @@ crash = os.environ['SB_CRASH_URL'] if 'SB_CRASH_URL' in os.environ else (kv.get(
 if crash and not ((crash.startswith('https://') or crash.startswith('http://127.0.0.1:')) and all(c.isalnum() or c in ':/.-_' for c in crash)): crash = ''
 body += '#define SB_CRASH_URL "%s"\n' % crash
 body += '#define SB_GEMINI_BASE "%s"\n' % ('http://10.0.2.2:8091' if gtest else 'https://generativelanguage.googleapis.com')
+# OUSWISFLIX: the Arabic store (core/tmdb.c): the emulator's build asks none unless a test points it at its own (SB_ARDATA)
+body += '#define SB_ARDATA_BASE "%s"\n' % ('' if gtest else 'https://raw.githubusercontent.com/vipkash13-prog/-OUSWISFLIX/ar-data')
+if gtest: body += '#define SB_TESTBUILD 1\n'
 body += '#define SB_GROQ_BASE "%s"\n#define SB_OPENROUTER_BASE "%s"\n#define SB_DEEPSEEK_BASE "%s"\n' % (('http://10.0.2.2:8091/groq', 'http://10.0.2.2:8091/openrouter', 'http://10.0.2.2:8091/deepseek') if gtest else ('https://api.groq.com', 'https://openrouter.ai', 'https://api.deepseek.com'))
 print('== the AI after Gemini: %s' % ('the test\'s stand-in keys and made-up replies (the owner\'s keys not in this build)' if gtest else 'Groq %s, OpenRouter %s, DeepSeek only a key from the phone' % ('with the keys file\'s key' if kv.get('GROQ_API_KEY') else 'no key in this build', 'with the keys file\'s key' if kv.get('OPENROUTER_API_KEY') else 'no key in this build')))
 print('== Gemini: %s' % ('the emulator test\'s stand-in key and made-up replies (the owner\'s key not in this build)' if gtest else 'Google, with the keys file\'s key' if kv.get('GEMINI_API_KEY') else 'no key in this build'))

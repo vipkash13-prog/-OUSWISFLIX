@@ -43,6 +43,9 @@ static void init(void) {
 #endif
   if (!key_ok(builtin)) builtin[0] = 0;
   char own[200] = ""; FILE *f = fopen(keyPath, "rb"); if (f) { char t[200]; size_t n = fread(t, 1, sizeof t - 1, f); t[n] = 0; fclose(f); strip_ws(t, own, sizeof own); }
+#ifdef SB_TESTBUILD
+  if (getenv("SB_TEST_NO_TMDB_KEY")) { builtin[0] = 0; own[0] = 0; } /* (OUSWISFLIX, the emulator's build only: a TV with no key, the Arabic store alone) */
+#endif
   pthread_mutex_lock(&mu); snprintf(key, sizeof key, "%s", key_ok(own) ? own : builtin); pthread_mutex_unlock(&mu); /* the user's own key first, else the app's */
   httpd_set_fanart_handler(key_from_phone);
 }

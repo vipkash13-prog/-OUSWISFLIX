@@ -24,6 +24,9 @@
 #define NSLOT 1024
 #define WORKERS 4              /* four titles at a time, and four seasons at a time within one: TMDB's rate limit */
 #define IMG "https://image.tmdb.org/t/p/w500"
+#ifndef SB_ARDATA_BASE
+#define SB_ARDATA_BASE "https://raw.githubusercontent.com/vipkash13-prog/-OUSWISFLIX/ar-data"
+#endif
 
 /* ---- a lookup's result --------------------------------------------------------------------------- */
 typedef struct { TmdbLoc pub; char *name, *overview, *logo, *poster, *tpo, *bg, *genres[8]; TmdbEp *eps; cJSON *names; } Loc; /* (OUSWISFLIX: names: the people's names in the app's language, {"Bob Odenkirk": "..."}) */
@@ -65,7 +68,7 @@ static Loc *loc_from_json(const cJSON *v) {
 
 /* ---- the key ------------------------------------------------------------------------------------- */
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
-static char key[420], builtin[420], keyPath[1200], locDir[1200], apiBase[256];
+static char key[420], builtin[420], keyPath[1200], locDir[1200], apiBase[256], arBase[300]; /* (OUSWISFLIX arBase: the Arabic store, "" off) */
 static char phoneKey[420]; static unsigned phoneKeyGen, seenKeyGen;  /* a key saved from the phone (server thread) */
 static int key_ok(const char *k) { size_t n = strlen(k); if (n < 20 || n > 400) return 0; for (const char *p = k; *p; p++) if (!isalnum((unsigned char)*p) && *p != '.' && *p != '_' && *p != '-') return 0; return 1; }
 static void strip_ws(const char *in, char *out, size_t cap) { size_t o = 0; for (; *in && o + 1 < cap; in++) if (!isspace((unsigned char)*in)) out[o++] = *in; out[o] = 0; }
@@ -105,7 +108,7 @@ static int key_from_phone(const char *raw) {
 
 /* ---- the work queue ------------------------------------------------------------------------------ */
 enum { E_OK = 0, E_BADKEY, E_NET };
-typedef struct Job { struct Job *next; char type[8], id[16], lang[8], key[420]; int light, err; unsigned gen; Loc *v; int none; } Job;
+typedef struct Job { struct Job *next; char type[8], id[16], lang[8], key[420]; int light, err; unsigned gen; Loc *v; int none, nokeep; } Job; /* (OUSWISFLIX nokeep: not kept on disk: no key, not in the store yet) */
 static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
 static Job *qHead, *qTail, *done; static int workersOn; static volatile int haveDone;
 static double now_ms(void) { struct timeval tv; gettimeofday(&tv, NULL); return tv.tv_sec * 1000.0 + tv.tv_usec / 1000.0; }
@@ -202,6 +205,28 @@ static cJSON *fetch(const Job *j, int *err, int *none) {
   }
   return v;
 }
+/* OUSWISFLIX: the Arabic store (.github/workflows/ar-data.yml, made once a day from TMDB, its own branch): one small file a
+   work, in this lookup's own form, so a TV with no TMDB key has its Arabic too. A work: ar/<the id's last two digits>/<id>.json
+   (by IMDb id; by TMDB's: <tv|movie>-<id>.json, {"see": imdb id} when it has one); a series' episodes beside it (.eps.json),
+   asked only by its page. The status of the last answer in *st (404: the store hasn't it). A worker thread. */
+static int ar_get(const char *key, const char *ext, cJSON **out) {
+  char dg[3] = "00"; size_t n = 0; char d[24]; for (const char *p = key; *p && n + 1 < sizeof d; p++) if (isdigit((unsigned char)*p)) d[n++] = *p; d[n] = 0;
+  if (n >= 2) { dg[0] = d[n - 2]; dg[1] = d[n - 1]; }
+  char url[700]; snprintf(url, sizeof url, "%s/ar/%s/%s%s.json", arBase, dg, key, ext);
+  size_t len = 0; int st = 0; unsigned char *b = net_fetch_sync_hdr(url, NULL, &len, &st, 10000);
+  *out = st == 200 && b ? cJSON_Parse((const char *)b) : NULL; free(b); if (st == 200 && !*out) st = 0; return st; }
+static cJSON *from_store(const Job *j, int *st) {
+  char k[32]; if (!strncmp(j->id, "tmdb:", 5)) snprintf(k, sizeof k, "%s-%s", !strcmp(j->type, "series") ? "tv" : "movie", j->id + 5); else snprintf(k, sizeof k, "%s", j->id);
+  cJSON *v = NULL; *st = ar_get(k, "", &v); if (!v) return NULL;
+  const char *see = js_str(v, "see", ""); if (*see) { char s2[24]; snprintf(s2, sizeof s2, "%s", see); cJSON_Delete(v); v = NULL; *st = ar_get(s2, "", &v); if (!v) return NULL; snprintf(k, sizeof k, "%s", s2); }
+  if (!j->light && js_num(v, "lt", 0)) { /* a series' page: its episodes too */
+    cJSON *e = NULL; int es = ar_get(k, ".eps", &e);
+    if (es != 200 && es != 404) { cJSON_Delete(v); cJSON_Delete(e); *st = es; return NULL; } /* (no answer: asked again later) */
+    cJSON *eps = e ? cJSON_DetachItemFromObjectCaseSensitive(e, "eps") : NULL; cJSON_Delete(e);
+    cJSON_DeleteItemFromObjectCaseSensitive(v, "eps"); cJSON_AddItemToObject(v, "eps", eps && cJSON_IsObject(eps) ? eps : cJSON_CreateObject()); if (eps && !cJSON_IsObject(eps)) cJSON_Delete(eps);
+    cJSON_DeleteItemFromObjectCaseSensitive(v, "lt"); }
+  if (!cJSON_GetObjectItemCaseSensitive(v, "names")) cJSON_AddItemToObject(v, "names", cJSON_CreateObject());
+  return v; }
 static void prune(void) { /* keep the folder small: the oldest out past 800 titles */
   DIR *d = opendir(locDir); if (!d) return;
   struct { char n[64]; time_t t; } *fl = NULL; int n = 0, cap = 0; struct dirent *e;
@@ -221,10 +246,16 @@ static void run(Job *j) {
     if (js_num(cv0, "none", 0)) j->none = 1; else j->v = loc_from_json(cv0);
     cJSON_Delete(c); return; }
   cJSON_Delete(c);
-  cJSON *v = fetch(j, &j->err, &j->none);
+  cJSON *v = NULL; int sst = -1; /* OUSWISFLIX: the Arabic store first; then the key in use (the user's own, else the app's); then the title's own words */
+  if (arBase[0] && !strcmp(j->lang, "ar")) { v = from_store(j, &sst);
+    if (v) fprintf(stderr, "[tmdb] %s: from the Arabic store (%s%d episodes)\n", j->id, *js_str(v, "overview", "") ? "its story, " : "", cJSON_GetArraySize(js_obj(v, "eps")));
+    else fprintf(stderr, "[tmdb] %s: %s\n", j->id, sst == 404 ? "not in the Arabic store" : "the Arabic store didn't answer"); }
+  if (v) j->v = loc_from_json(v);
+  else if (!j->key[0]) { if (sst == 404) { j->none = 1; j->nokeep = 1; return; } j->err = E_NET; return; } /* no key: the title's own words (asked the store again next time) */
+  if (!v) v = fetch(j, &j->err, &j->none);
   if (j->err) return;
-  if (j->none) { v = cJSON_CreateObject(); cJSON_AddNumberToObject(v, "none", 1); }
-  else j->v = loc_from_json(v);
+  if (j->none) { cJSON_Delete(v); v = cJSON_CreateObject(); cJSON_AddNumberToObject(v, "none", 1); }
+  else if (!j->v) j->v = loc_from_json(v);
   cJSON *o = cJSON_CreateObject(); cJSON_AddNumberToObject(o, "at", (double)(long long)now_ms()); cJSON_AddItemToObject(o, "v", v);
   char *s = cJSON_PrintUnformatted(o); cJSON_Delete(o);
   if (s) { mkdir(locDir, 0755); write_file(path, s, strlen(s)); free(s); }
@@ -312,7 +343,11 @@ void tmdb_init(void) {
   for (int i = 0; i < SBK_TMDB_API_KEY_LEN && i + 1 < (int)sizeof builtin; i++) builtin[i] = (char)(SBK_TMDB_API_KEY[i] ^ SBK_TMDB_API_KEY_PAD[i % 32]);
   if (!key_ok(builtin)) builtin[0] = 0;
   char *t = read_file(keyPath, NULL); if (t) { strip_ws(t, key, sizeof key); free(t); }
+#ifdef SB_TESTBUILD
+  if (getenv("SB_TEST_NO_TMDB_KEY")) { builtin[0] = 0; key[0] = 0; fprintf(stderr, "[tmdb] this run without any TMDB key (the test)\n"); } else /* (the emulator's build only: a TV with no key, the store alone) */
+#endif
   if (!key[0]) snprintf(key, sizeof key, "%s", builtin); /* a user's own key first, else the app's */
+  { const char *ab = getenv("SB_ARDATA"); snprintf(arBase, sizeof arBase, "%s", ab && *ab ? ab : SB_ARDATA_BASE); } /* (SB_ARDATA: tests only) */
   snprintf(tabLang, sizeof tabLang, "%s", i18n_lang());
   httpd_set_key_handler(key_from_phone);
 }
@@ -326,7 +361,7 @@ void tmdb_key_clear(void) { remove(keyPath); snprintf(key, sizeof key, "%s", bui
 int tmdb_builtin(void) { if (!inited) tmdb_init(); return builtin[0] != 0; }
 int tmdb_own_key(void) { drain(); return key[0] && strcmp(key, builtin) != 0; } /* a key the user added from the phone is the one in use */
 unsigned tmdb_generation(void) { drain(); return gen; }
-int tmdb_wanted(const char *id) { drain(); return key[0] && strcmp(i18n_lang(), "en") && (is_imdb(id) || is_tmdbid(id)); }
+int tmdb_wanted(const char *id) { drain(); return (key[0] || (arBase[0] && !strcmp(i18n_lang(), "ar"))) && strcmp(i18n_lang(), "en") && (is_imdb(id) || is_tmdbid(id)); } /* (OUSWISFLIX: or the Arabic store, with no key) */
 /* OUSWISFLIX: the words to show: TMDB's in the app's language, else the addon's own (English when that is all there is) */
 const char *tmdb_words(const TmdbLoc *L, const char *fallback) {
   if (L && L->overview && L->overview[0]) return L->overview;
