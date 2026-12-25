@@ -134,6 +134,7 @@ static int vsyncOn __attribute__((unused));   /* SB_VSYNC=1: let the driver wait
 #endif
 #define APP_ID SB_APP_ID   /* the package id: tools/build.sh APPID=... */
 
+static int devStreamsAt; /* (SB_OPEN="streams:...": the frame its sources open) */
 static void screenshot(const char *path, int w, int h) {
   unsigned char *px = malloc((size_t)w * h * 4), *flip = malloc((size_t)w * h * 4);
   glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px);
@@ -493,12 +494,14 @@ int main(int argc, char **argv) {
       if (lt == 0 && frame == 90) { live_refresh(1); lt = 1; fprintf(stderr, "[live] test: %d live catalogs\n", live_catalogs()); }
       else if (lt == 1 && SDL_GetTicks() > 9000) { for (int c = 0; c < live_catalogs(); c++) { const LiveCh *ch; int n = live_catalog(c, NULL, &ch); if (n > 0) { fprintf(stderr, "[live] test: catalog %d, %d channels\n", c, n); Item t; live_item(&ch[0], &t); live_start(&t, NULL, 0, 0); lt = 2; break; } } }
       else if (lt == 2 && getenv("SB_LIVE_ZAP") && SDL_GetTicks() > 21000) { live_zap(1); lt = 9; } }
+    if (devStreamsAt && frame == devStreamsAt) { const char *o = getenv("SB_OPEN"), *c = o ? strchr(o + 8, ':') : NULL; if (c) detail_open_streams(c + 1); devStreamsAt = 0; } /* (SB_OPEN="streams:...": the sources, the page up) */
     if (frame == (getenv("SB_OPEN_AT") ? atoi(getenv("SB_OPEN_AT")) : 120) && getenv("SB_OPEN")) { /* development: SB_OPEN="detail:movie:tt0241527" | "lib" | "coll:t1241" opens that screen */
       const char *o = getenv("SB_OPEN"); DetailParams dp; memset(&dp, 0, sizeof dp);
       if (!strncmp(o, "rev:", 4)) { Item ri; memset(&ri, 0, sizeof ri); char ty[16]; char rid[64]; int ss = 0, ee = 0; /* (development: SB_OPEN="rev:series:tt123:1:2" opens an episode's reviews, "rev:movie:tt123" a film's) */
         if (sscanf(o + 4, "%15[^:]:%63[^:]:%d:%d", ty, rid, &ss, &ee) >= 2) { snprintf(ri.type, sizeof ri.type, "%s", ty); snprintf(ri.id, sizeof ri.id, "%s", rid); if (ee > 0) { snprintf(ri.videoId, sizeof ri.videoId, "%s:%d:%d", rid, ss, ee); ri.ep = 1; } else snprintf(ri.videoId, sizeof ri.videoId, "%s", rid);
           extern void revpanel_show(const Item *, int, float, float, float, float, float); revpanel_show(&ri, 0, 0, 0, 0, 0, 0); } }
       if (!strncmp(o, "detail:", 7)) { const char *c = strchr(o + 7, ':'); if (c) { snprintf(dp.it.type, sizeof dp.it.type, "%.*s", (int)(c - o - 7), o + 7); snprintf(dp.it.id, sizeof dp.it.id, "%s", c + 1); app_go(SCR_DETAIL, &dp, 0); } }
+      else if (!strncmp(o, "streams:", 8)) { const char *c = strchr(o + 8, ':'); if (c) { snprintf(dp.it.type, sizeof dp.it.type, "%.*s", (int)(c - o - 8), o + 8); snprintf(dp.it.id, sizeof dp.it.id, "%s", c + 1); app_go(SCR_DETAIL, &dp, 0); devStreamsAt = frame + 150; } } /* (development: SB_OPEN="streams:movie:tt123": its page, then its sources) */
       else if (!strncmp(o, "coll:", 5)) { snprintf(dp.it.type, sizeof dp.it.type, "collection"); snprintf(dp.it.id, sizeof dp.it.id, "%s", o); app_go(SCR_SIM, &dp, 0); }
       else if (!strcmp(o, "lib")) app_go(SCR_LIB, NULL, 0);
       else if (!strcmp(o, "live")) { topNav.idx = NAV_LIVE; app_go(SCR_LIVE, NULL, 1); } /* (OUSWISFLIX: Live TV, as its tab opens it) */

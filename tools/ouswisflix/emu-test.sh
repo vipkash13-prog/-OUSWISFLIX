@@ -571,6 +571,36 @@ ardwalk() { # tag
   adb shell am force-stop "$PKG"; adb shell "run-as $PKG rm -f files/test.env" 2>/dev/null
 }
 
+# debrid addons' streams (screens/streams.c, core/stremio.c), with stand-ins only (stream-mock.py: no account, no key):
+# thirty plain addons giving 1,200 streams at once, then three debrid ones a few seconds later, in the shape of
+# StremThru Torz, Store | RD and Torrentio RD: every addon giving streams asked; the debrid ones' streams on the sheet
+# with the others (past the 24th addon, past the 1,000 kept); played, they ask no code (the torrent lock is on).
+dbwalk() { # tag
+  local t="$1" SP=8095 lst="$OUT/../ox-streams.json" L="$OUT/$1-180-debrid-logcat.txt" env n a
+  python3 "$(dirname "$0")/stream-mock.py" "$SP" "$lst" > "$OUT/../streammock.log" 2>&1 & local mp=$!; sleep 2; head -1 "$OUT/../streammock.log"
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "run-as $PKG sh -c 'echo $(base64 -w0 "$lst") | base64 -d > files/data/ox-streams.json'"
+  env="SB_SKIP_LOGIN=1;SB_TPIN_TEST=1;SB_TEST_ADDONS=ox-streams.json;SB_OPEN=streams:movie:tt1375666"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+  for i in $(seq 1 40); do adb logcat -d | grep -q '\[streams\] Torrentio RD: ' && adb logcat -d | grep -q '\[streams\] Store | RD: ' && adb logcat -d | grep -q '\[streams\] StremThru Torz: ' && break; sleep 1; done
+  sleep 3; shot "$t-180-debrid-sources"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[addon\] streams from (StremThru|Store|Torrentio)|\[streams\] (StremThru|Store|Torrentio)|left out" "$L" | head -10 | cut -c1-200
+  n=$(grep -c "\[addon\] streams from Plain [0-9]*: 40" "$L"); [ "$n" = 30 ] && echo "$t: all thirty plain addons asked, 40 streams each" || { echo "error: $t: not every addon giving streams was asked ($n of 30)"; fail=1; }
+  for a in "StremThru Torz" "Store | RD" "Torrentio RD"; do
+    grep -qF "[addon] streams from $a: 5" "$L" && grep -qF "[streams] $a: 5 of its 5 streams on the sheet" "$L" && echo "$t: $a: asked, its 5 streams on the sheet with the others" || { echo "error: $t: $a's streams didn't reach the sheet ($(grep -F "$a" "$L" | grep -E '\[addon\]|\[streams\]' | tail -2 | cut -c40-200 | tr '\n' ';'))"; fail=1; }; done
+  grep -q "streams left out (more than" "$L" && { echo "error: $t: an addon's streams were left out"; fail=1; }
+  grep -q "realdebrid=not-a-real-key|qualityfilter" "$OUT/../streammock.log" && echo "$t: Torrentio's setup with \"|\" in its address reached it as it is" || echo "$t: (Torrentio's request: $(grep 'Torrentio RD asked' "$OUT/../streammock.log" | head -1 | cut -c1-120))"
+  for a in "Torrentio RD" "StremThru Torz"; do # played: a debrid link, no code (the lock on: SB_TPIN_TEST)
+    adb shell am force-stop "$PKG"; adb logcat -c; adb shell "run-as $PKG rm -f no_backup/tpin.ok" 2>/dev/null
+    env="SB_SKIP_LOGIN=1;SB_TPIN_TEST=1;SB_TEST_ADDONS=ox-streams.json;SB_PLAY_FROM=$a;SB_PLAY_TYPE=movie;SB_PLAY_ID=tt1375666;SB_PLAY_VID=tt1375666"
+    adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 30
+    L="$OUT/$t-181-debrid-play-logcat.txt"; adb logcat -d > "$L" 2>/dev/null
+    grep -q "\[tpin\] not a torrent: it plays without the code" "$L" && ! grep -q "\[tpin\] a torrent chosen" "$L" && grep -q "\[player\] picture running" "$L" && echo "$t: $a's stream plays, no code asked" || { echo "error: $t: $a's stream didn't play without the code ($(grep -E '\[tpin\]|\[dev\] no stream|picture running' "$L" | head -3 | cut -c40-160 | tr '\n' ';'))"; fail=1; }; done
+  shot "$t-181-debrid-playing"
+  grep -hE "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-18[01]-debrid*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the debrid addons"; fail=1; }
+  if alive; then echo "$t: the app is running after the debrid addons"; else echo "error: $t: the app is not running after the debrid addons"; fail=1; fi
+  kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"; adb shell "run-as $PKG rm -f files/test.env files/data/ox-streams.json no_backup/tpin.ok" 2>/dev/null
+}
+
 # the long tests (emu-heavy.sh): HEAVY names the ones to run (tools/ouswisflix/ci-plan.sh: those whose code changed, all
 # of them every night on main); unset, as on a computer, every one
 . "$(dirname "$0")/emu-heavy.sh"
@@ -610,7 +640,7 @@ case "$PART" in
   all)
     english; arabic
     start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
-    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; aiwalk ar
+    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; aiwalk ar; dbwalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
     english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar ;;
@@ -618,8 +648,8 @@ case "$PART" in
     arabic; start; SHOTQ=1; pwalk ar; SHOTQ=0; swalk ar; hwalk ar; owalk ar; lwalk ar; lstart ar; dwalk ar; heavy guide && gdwalk ar ;;
   story-subs)      # the remote's arrows, the genres, machine Arabic and the subtitle sources, the Story World
     arabic; start; play_setup; rwalk ar; gwalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar; ywalk ar; heavy storynew && storynew ;;
-  addons-torrent)  # the rows kept, What's new, the torrent lock, the addons, the AI after Gemini, 200 catalogs
-    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar; aiwalk ar; heavy rows && cwalk ar ;;
+  addons-torrent)  # the rows kept, What's new, the torrent lock, the addons, the AI after Gemini, debrid addons' streams, 200 catalogs
+    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar; aiwalk ar; dbwalk ar; heavy rows && cwalk ar ;;
   *) echo "error: no such part of the test: $PART"; exit 1 ;;
 esac
 
