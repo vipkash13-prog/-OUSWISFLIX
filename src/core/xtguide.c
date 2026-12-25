@@ -11,6 +11,7 @@
 #include "core/app.h"
 #include "core/i18n.h"
 #include "core/mtrans.h"
+#include "core/aichain.h"
 #include "core/json.h"
 #include "cJSON.h"
 #include <zlib.h>
@@ -426,10 +427,13 @@ static void tr_tick(void) {
   if (loadedReady == 1) { pthread_mutex_lock(&tmu); TrE *a = trLoaded; int n = nLoaded; trLoaded = NULL; loadedReady = 2; pthread_mutex_unlock(&tmu); for (int i = 0; i < n; i++) { tr_put(a[i].h, a[i].t); free(a[i].t); } free(a); if (n) fprintf(stderr, "[guide] %d translations on the TV\n", n); }
   double now = app_now(); if (trBusy || now < trNext) return;
   int any = 0; for (int i = 0; i < NPEND; i++) if (pend[i].st == 1 && now >= pend[i].retryAt) { any = 1; break; } if (!any) return;
-  char key[160]; if (!mtrans_key_get(key, sizeof key) || now < trRest) { /* no Gemini key: one at a time through the app's other translation (MyMemory) */
+  char key[160]; int hasG = mtrans_key_get(key, sizeof key) && now >= trRest, gm = -1; /* OUSWISFLIX: Gemini resting or no key: the others (core/aichain.c) */
+  if (hasG) for (int i = 0; i < NMOD; i++) { int m = (trModel + i) % NMOD; if (now >= modRest[m]) { gm = m; break; } }
+  int alt = gm < 0 && ai_alt_ready();
+  if (!hasG && !alt) { /* no Gemini key: one at a time through the app's other translation (MyMemory) */
     for (int i = 0; i < NPEND; i++) { Pend *p = &pend[i]; if (p->st != 1 || now - p->at > 2.0) continue; const char *t = mtrans_ar(p->src); if (t && t != p->src && has_ar(t)) { tr_keep(p->h, t); free(p->src); memset(p, 0, sizeof *p); } }
     trNext = now + 1.0; return; }
-  int gm = -1; for (int i = 0; i < NMOD; i++) { int m = (trModel + i) % NMOD; if (now >= modRest[m]) { gm = m; break; } } if (gm < 0) { trNext = now + 5; return; }
+  if (gm < 0 && !alt) { trNext = now + 5; return; }
   /* what is on screen now first (asked in the last two seconds), then the rest: twenty at most */
   cJSON *list = cJSON_CreateArray(); int n = 0; size_t chars = 0;
   for (int pass = 0; pass < 2 && n < 20; pass++) for (int i = 0; i < NPEND && n < 20; i++) { Pend *p = &pend[i]; if (p->st != 1 || now < p->retryAt) continue; int onScreen = now - p->at < 2.0; if (pass == 0 ? !onScreen : onScreen) continue; size_t L = strlen(p->src); if (n && chars + L > 6000) continue;
@@ -441,6 +445,6 @@ static void tr_tick(void) {
   cJSON *rq = cJSON_CreateObject(), *cs = cJSON_AddArrayToObject(rq, "contents"), *c = cJSON_CreateObject(), *ps = cJSON_AddArrayToObject(c, "parts"), *pp = cJSON_CreateObject(); cJSON_AddItemToArray(cs, c); cJSON_AddItemToArray(ps, pp);
   cJSON_AddStringToObject(pp, "text", pr); free(pr); cJSON *gc = cJSON_AddObjectToObject(rq, "generationConfig"); cJSON_AddNumberToObject(gc, "temperature", 0.2);
   char *body = cJSON_PrintUnformatted(rq); cJSON_Delete(rq); if (!body) return;
-  char url[400]; snprintf(url, sizeof url, "%s/v1beta/models/%s:generateContent", mtrans_gemini_base(), MODELS[gm]); char hd[220]; snprintf(hd, sizeof hd, "x-goog-api-key: %s", key); memset(key, 0, sizeof key);
-  curModel = gm; trBusy = 1; trNext = now + 2.0; if (!net_post_hdr_t(url, body, "application/json", hd, 40000, tr_cb, NULL)) { trBusy = 0; for (int i = 0; i < NPEND; i++) if (pend[i].st == 2) pend[i].st = 1; nbatch = 0; }
+  char url[400] = "", hd[220] = ""; if (gm >= 0) { snprintf(url, sizeof url, "%s/v1beta/models/%s:generateContent", mtrans_gemini_base(), MODELS[gm]); snprintf(hd, sizeof hd, "x-goog-api-key: %s", key); curModel = gm; } memset(key, 0, sizeof key);
+  trBusy = 1; trNext = now + 2.0; if (!ai_post("guide", gm >= 0 ? url : NULL, gm >= 0 ? hd : NULL, body, 40000, tr_cb, NULL)) { trBusy = 0; for (int i = 0; i < NPEND; i++) if (pend[i].st == 2) pend[i].st = 1; nbatch = 0; }
   memset(hd, 0, sizeof hd); free(body); }

@@ -83,6 +83,8 @@ jobs:
           TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
           FANART_API_KEY: ${{ secrets.FANART_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           SUBDL_API_KEY: ${{ secrets.SUBDL_API_KEY }}
           SUBSOURCE_API_KEY: ${{ secrets.SUBSOURCE_API_KEY }}
           TORRENT_PIN: ${{ secrets.TORRENT_PIN }}

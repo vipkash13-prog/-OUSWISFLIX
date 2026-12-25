@@ -3,6 +3,7 @@
 #include "core/storyw.h"
 #include "core/tmdb.h"
 #include "core/mtrans.h"
+#include "core/aichain.h"
 #include "core/store.h"
 #include "core/net.h"
 #include "core/json.h"
@@ -222,16 +223,18 @@ void storyw_tick(void) {
   if (S.ai != SWA_WAIT && S.wikiState < 9 && app_now() - S.wikiAt < WIKI_WAIT) return; /* (the bonds: once the Wikipedia page is in, or not to be had) */
   if (strcmp(i18n_lang(), "ar") && S.ai == SWA_WAIT) S.ai = SWA_FAILED; /* (the names are wanted in Arabic only; the bonds in any language) */
   if (S.ai != SWA_WAIT && S.rel != SWA_WAIT) return;
-  char key[160]; if (!mtrans_key_get(key, sizeof key)) { if (S.ai == SWA_WAIT) S.ai = SWA_FAILED; S.rel = SWA_FAILED; S.gen++; fprintf(stderr, "[storyw] no Gemini key\n"); return; }
+  char key[160]; int hasG = mtrans_key_get(key, sizeof key); /* OUSWISFLIX: Gemini resting or no key: the others (core/aichain.c) */
+  if (!hasG && !ai_alt_any()) { if (S.ai == SWA_WAIT) S.ai = SWA_FAILED; S.rel = SWA_FAILED; S.gen++; fprintf(stderr, "[storyw] no Gemini key\n"); return; }
   int names = S.ai == SWA_WAIT; char *body = names ? storyfmt_request(S.title, S.year, S.series, S.c, S.n) : storyfmt_rel_request(S.title, S.year, S.series, S.c, S.n, S.wiki);
   if (!body) { *phase() = SWA_FAILED; return; }
-  if (!ready_model()) { free(body); return; }
+  int now_m = -1; if (hasG) { double now = app_now(); for (int k = 0; k < NMOD; k++) { int mm = (S.model + k) % NMOD; if (modRest[mm] <= now) { now_m = mm; break; } } }
+  int alt = now_m < 0 && ai_alt_ready();
+  if (now_m >= 0) S.model = now_m; else if (!alt) { if (!hasG || !ready_model()) { if (!hasG) { S.nextAt = app_now() + 20; } free(body); return; } }
   const char *m = MODELS[S.model];
   if (!strncmp(m, "gemini-2.5", 10)) { cJSON *j = cJSON_Parse(body); cJSON *gc = cJSON_GetObjectItem(j, "generationConfig"); /* (the 2.5 models: no thinking for the names, the TV waits; a little for the bonds) */
     if (gc) { cJSON_AddNumberToObject(cJSON_AddObjectToObject(gc, "thinkingConfig"), "thinkingBudget", names ? 0 : 1024); char *b2 = cJSON_PrintUnformatted(j); if (b2) { free(body); body = b2; } } cJSON_Delete(j); }
-  char url[300]; snprintf(url, sizeof url, "%s/v1beta/models/%s:generateContent", mtrans_gemini_base(), m);
-  char hd[220]; snprintf(hd, sizeof hd, "x-goog-api-key: %s", key);
-  S.busy = 1; fprintf(stderr, "[storyw] asking %s for %s%s\n", m, names ? "the names" : "the bonds", !names && S.wiki ? " (with the Wikipedia page)" : ""); net_post_hdr_t(url, body, "application/json", hd, names ? NAMES_WAIT : BONDS_WAIT, on_ai, tok_ud()); free(body); }
+  char url[300], hd[220]; snprintf(url, sizeof url, "%s/v1beta/models/%s:generateContent", mtrans_gemini_base(), m); snprintf(hd, sizeof hd, "x-goog-api-key: %s", key); memset(key, 0, sizeof key);
+  S.busy = 1; fprintf(stderr, "[storyw] asking %s for %s%s\n", alt ? "the AI after Gemini" : m, names ? "the names" : "the bonds", !names && S.wiki ? " (with the Wikipedia page)" : ""); ai_post("storyw", alt ? NULL : url, alt ? NULL : hd, body, names ? NAMES_WAIT : BONDS_WAIT, on_ai, tok_ud()); free(body); }
 
 /* ---- an actor's other works ---- */
 #define NW 4

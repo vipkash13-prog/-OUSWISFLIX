@@ -4,12 +4,21 @@ The emulator's build asks here (tools/build.sh SB_GEMINI_TESTBUILD) with a stand
 question the app asks with made-up Arabic replies in the shape Gemini gives: a catalogue text's translation
 (core/mtrans.c), subtitle lines one for one (core/subtrfmt.c), Live TV's guide texts (core/xtguide.c), and Story World's names and bonds (core/storyfmt.c).
 Each request is logged (its kind only); one with any other key is logged as an error.
+OUSWISFLIX: the AI after Gemini (core/aichain.c) asks here too, each with its own stand-in key and in its own shape
+(OpenAI's chat): Groq (/groq/...), OpenRouter (/openrouter/...) and DeepSeek (/deepseek/..., with the key the test
+types on the phone's page: DeepSeek is never built in). The test makes any of them fail (/mock/fail?who=gemini,groq
+&code=429; who= empty: none fails) to see the next one take the same question.
 Usage: gemini-mock.py <port>"""
 import json, sys
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8091
 KEY = "ouswisflix-emulator-stand-in-key-not-real"
+ALT = {"groq": "ouswisflix-emulator-groq-stand-in-not-real", "openrouter": "ouswisflix-emulator-openrouter-stand-in-not-real",
+       "deepseek": "ouswisflix-emulator-deepseek-typed-on-the-phone"}
+ALT_PATH = {"groq": ("/groq/openai/v1/chat/completions", "/groq/openai/v1/models"), "openrouter": ("/openrouter/api/v1/chat/completions", "/openrouter/api/v1/key"),
+            "deepseek": ("/deepseek/chat/completions", "/deepseek/models")}
+FAIL = {"who": set(), "code": 429}
 AR = "٠١٢٣٤٥٦٧٨٩"
 def ar(n): return "".join(AR[int(d)] for d in str(n))
 
@@ -19,6 +28,7 @@ def tail_json(prompt):
     except Exception: return None
 
 def answer(prompt):
+    prompt = prompt.split("\n\nReply with valid JSON only", 1)[0]   # (the chain's words for the others: the question as Gemini gets it)
     if prompt.startswith("You translate film, TV and anime subtitles"):
         lines = tail_json(prompt) or []
         return "subtitles", json.dumps(["سطر مترجم تجريبي " + ar(i + 1) for i in range(len(lines))], ensure_ascii=False)
@@ -46,13 +56,39 @@ class H(BaseHTTPRequestHandler):
     def key_ok(self):
         if self.headers.get("x-goog-api-key", "") == KEY: return True
         print("gemini-mock: error: a request with another key (not the test's stand-in)", flush=True); return False
+    def alt_of(self, path):
+        for who, (chat, check) in ALT_PATH.items():
+            if path in (chat, check): return who
+        return None
+    def alt_key_ok(self, who):
+        if self.headers.get("Authorization", "") == "Bearer " + ALT[who]: return True
+        print("gemini-mock: error: a %s request with another key (not the test's stand-in)" % who, flush=True); return False
     def do_GET(self):
+        if self.path.startswith("/mock/fail"):
+            from urllib.parse import urlparse, parse_qs
+            q = parse_qs(urlparse(self.path).query); FAIL["who"] = set(w for w in ",".join(q.get("who", [""])).split(",") if w); FAIL["code"] = int(q.get("code", ["429"])[0])
+            print("gemini-mock: failing now: %s (%d)" % (",".join(sorted(FAIL["who"])) or "none", FAIL["code"]), flush=True); return self.send(200, {"ok": True})
+        who = self.alt_of(self.path)
+        if who:
+            if self.headers.get("Authorization", "") != "Bearer " + ALT[who]: print("gemini-mock: %s: a key refused" % who, flush=True); return self.send(401, {"error": {"message": "Invalid API Key"}})
+            print("gemini-mock: %s: the key checked" % who, flush=True); return self.send(200, {"data": []})
         if not self.key_ok(): return self.send(403, {"error": {"message": "not the test's key"}})
         if self.path.startswith("/v1beta/models"): print("gemini-mock: the key checked", flush=True); return self.send(200, {"models": [{"name": "models/gemini-2.5-flash-lite"}]})
         self.send(404, {"error": {"message": "not found"}})
     def do_POST(self):
         n = int(self.headers.get("Content-Length", "0") or 0); body = self.rfile.read(n)
+        who = self.alt_of(self.path)
+        if who:
+            if not self.alt_key_ok(who): return self.send(401, {"error": {"message": "Invalid API Key"}})
+            try: rq = json.loads(body); prompt = [m for m in rq["messages"] if m["role"] == "user"][0]["content"]; model = rq.get("model", "?")
+            except Exception: return self.send(400, {"error": {"message": "no question"}})
+            if who in FAIL["who"]: print("gemini-mock: %s: made to fail (%d)" % (who, FAIL["code"]), flush=True); return self.send(FAIL["code"], {"error": {"message": "Rate limit reached (made to fail by the test)"}})
+            kind, text = answer(prompt)
+            if who == "openrouter" and text[:1] in "[{": text = "```json\n" + text + "\n```"   # (an answer in code fences, as some models give: the chain takes it out)
+            print("gemini-mock: %s: %s answered (%s)" % (who, kind, model), flush=True)
+            return self.send(200, {"choices": [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": "stop"}]})
         if not self.key_ok(): return self.send(403, {"error": {"message": "not the test's key"}})
+        if "gemini" in FAIL["who"]: print("gemini-mock: gemini: made to fail (%d)" % FAIL["code"], flush=True); return self.send(FAIL["code"], {"error": {"code": FAIL["code"], "message": "Resource has been exhausted (made to fail by the test)", "status": "RESOURCE_EXHAUSTED"}})
         if not (self.path.startswith("/v1beta/models/") and self.path.endswith(":generateContent")): return self.send(404, {"error": {"message": "not found"}})
         try: prompt = json.loads(body)["contents"][0]["parts"][0]["text"]
         except Exception: return self.send(400, {"error": {"message": "no question"}})
