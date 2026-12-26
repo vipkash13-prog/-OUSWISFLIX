@@ -359,7 +359,7 @@ static void named_list(SubJob *j) {
   if (imdb[0]) { /* the work's IMDb number: OpenSubtitles and Subsource as for any work */
     char u[400]; size_t len = 0; int st = 0; if (tv && ep > 0) snprintf(u, sizeof u, "https://opensubtitles-v3.strem.io/subtitles/series/%s%%3A%d%%3A%d.json", imdb, se, ep); else snprintf(u, sizeof u, "https://opensubtitles-v3.strem.io/subtitles/%s/%s.json", tv ? "series" : "movie", imdb);
     unsigned char *b = net_fetch_sync(u, &len, &st, 10000); SubEntry *tmp = calloc(256, sizeof *tmp); int no = tmp ? os_parse(b ? b : (const unsigned char *)"", st, tmp, 256) : -1; free(b);
-    if (no >= 0) ok = 1; for (int i = 0; i < no && j->ngot < cap; i++) { j->got[j->ngot++] = tmp[i]; if (!strcmp(tmp[i].lang, "ara")) os++; } free(tmp); }
+    if (no >= 0) ok = 1; for (int i = 0; i < no && j->ngot < cap - 24; i++) { if (strcmp(tmp[i].lang, "ara") && strcmp(tmp[i].lang, "eng")) continue; j->got[j->ngot++] = tmp[i]; if (!strcmp(tmp[i].lang, "ara")) os++; } free(tmp); } /* (Arabic and English, as the other two give: room left for Subsource) */
   if (subkeys_get(SK_SUBSRC, k, sizeof k)) { int p0 = per[0]; char q[700]; if (imdb[0]) snprintf(q, sizeof q, "searchType=imdb&imdb=%s", imdb); else snprintf(q, sizeof q, "searchType=text&q=%s", en);
     if (name[0] || imdb[0]) { subsource_read(j, k, q, imdb[0] ? 0 : year, tv, se, ep, hint, per, cap); if (j->status == 1000) ok = 1; } ss = per[0] - p0; memset(k, 0, sizeof k); }
   j->status = ok ? 1000 : 0;

@@ -12,6 +12,7 @@ OUSWISFLIX مبني على **Stremio Origin for Android TV** (https://github.com
 
 OUSWISFLIX is a modified version of Stremio Origin for Android TV (GPL-3.0). It is distributed under the same licence, with its complete source in this repository.
 
+- صفحة المصادر تدمج المصدر المكرر وتقرأ أسماء الملفات (الجودة والصوت واللغة والمنصة) بطريقة **AIOStreams** ‏(https://github.com/Viren070/AIOStreams، برخصة AGPL-3.0)، مكتوبة من جديد بلغة التطبيق بدون نسخ كودها.
 - Stremio™ علامة تجارية لمالكها. OUSWISFLIX مستقل وغير تابع لـ Stremio ولا لـ Stremio Origin ولا معتمد منهما.
 - Netflix™ علامة تجارية لمالكها. OUSWISFLIX غير تابع لـ Netflix، ولا يستخدم أي شعار أو خط أو صورة لها؛ أسلوب الواجهة مستوحى فقط من تصميم تطبيقات البث التلفزيونية.
 - التطبيق يأتي فارغاً: يعمل بحساب Stremio الخاص بالمستخدم وإضافاته، ويشغّل فقط الروابط التي تعيدها تلك الإضافات.

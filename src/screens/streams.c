@@ -90,14 +90,25 @@ static int srow_cmp(const void *pa, const void *pb) { const SRow *a = pa, *b = p
   if (sortMode == SO_SIZE && a->c->mb != b->c->mb) { if (a->c->mb <= 0 || b->c->mb <= 0) return a->c->mb > 0 ? -1 : 1; return a->c->mb > b->c->mb ? -1 : 1; }
   return best_card_cmp(a->c, b->c); }
 static SRow rowsBuf[STORE_MAX + 8];
-/* OUSWISFLIX: the same file from two addons: the same release name (as the card says it) and the same size; a name too
-   short to be a release, no size, or nothing to play: never taken for another */
-static int same_key(const BestCard *c, char *out, size_t cap) {
-  if (!c || strlen(c->rel) < 8 || c->mb <= 0) return 0; size_t k = 0;
-  for (const char *p = c->rel; *p && k + 1 < cap; p++) out[k++] = (char)(*p >= 'A' && *p <= 'Z' ? *p + 32 : *p); out[k] = 0;
-  char sz[32]; if (c->mb >= 1024) snprintf(sz, sizeof sz, "|g%.1f", c->mb / 1024); else snprintf(sz, sizeof sz, "|m%.0f", c->mb);
-  snprintf(out + k, cap - k, "%s", sz); return 1; }
-static unsigned key_h(const char *k) { unsigned h = 2166136261u; for (; *k; k++) h = (h ^ (unsigned char)*k) * 16777619u; return h; }
+/* OUSWISFLIX: the same file from two addons, known as AIOStreams knows it (github.com/Viren070/AIOStreams, AGPL-3.0: its way,
+   written again here): by its file's name (its extension taken off, only its letters, digits and "+" kept, in small
+   letters), by its fingerprint (a torrent's infoHash and file, or the file's own hash), or by its details together (its
+   size within 10 %, its picture, its codec, HDR or Dolby Vision, 10-bit, its sound, its platform). Any one in common:
+   the same file. A name too short to be a release, no size: that key not made */
+#include <math.h>
+#include <strings.h>
+static unsigned key_h(const char *k) { unsigned h = 2166136261u; for (; *k; k++) h = (h ^ (unsigned char)*k) * 16777619u; return h ? h : 1; }
+static int file_keys(const Stream *s, const BestCard *c, unsigned out[3]) {
+  int n = 0; char b[300]; size_t k = 0; const char *nm = s->filename[0] ? s->filename : c ? c->rel : "";
+  const char *dot = strrchr(nm, '.'); static const char *const EXT[] = { "mkv", "mp4", "avi", "ts", "m2ts", "webm", "mov", "wmv", "flv", "m4v", "mpg", "mpeg", NULL };
+  size_t L = strlen(nm); const char *sp = strrchr(nm, ' '); /* (the card's name has spaces for dots: its last word the extension then) */
+  for (int e = 0; EXT[e]; e++) { if (dot && !strcasecmp(dot + 1, EXT[e])) { L = (size_t)(dot - nm); break; } if (!dot && sp && !strcasecmp(sp + 1, EXT[e])) { L = (size_t)(sp - nm); break; } }
+  b[k++] = 'f'; b[k++] = ':'; for (size_t i = 0; i < L && k + 1 < sizeof b; i++) { char ch = nm[i]; if ((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'z') || ch == '+') b[k++] = ch; else if (ch >= 'A' && ch <= 'Z') b[k++] = (char)(ch + 32); } b[k] = 0;
+  if (k >= 2 + 10) out[n++] = key_h(b);
+  if (!strncmp(s->url, "p2p://", 6)) { const char *q = s->url + 6; size_t hl = strcspn(q, "/?"); int idx = q[hl] == '/' ? atoi(q + hl + 1) : 0; if (hl >= 32 && hl < 64) { snprintf(b, sizeof b, "i:%.*s:%d", (int)hl, q, idx); for (char *p = b; *p; p++) if (*p >= 'A' && *p <= 'Z') *p += 32; out[n++] = key_h(b); } }
+  else if (s->hash[0]) { snprintf(b, sizeof b, "v:%s", s->hash); out[n++] = key_h(b); }
+  if (c && c->mb > 0 && c->resn) { int bucket = (int)floor(log(c->mb) / log(1.10)); snprintf(b, sizeof b, "d:%d|%d|%s|%d%d%d|%s|%d", bucket, c->resn, c->codec, c->hdr, c->dv, c->bit10, c->audio, c->plat); out[n++] = key_h(b); }
+  return n; }
 static void rebuild(void) {
   const Stream *sel = S.idx < S.n ? S.items[S.idx] : NULL; int selKind = S.idx < S.n ? S.kind[S.idx] : 0; double now = app_now();
   int n = 0; static double nw[MAXITEMS];
@@ -106,15 +117,16 @@ static void rebuild(void) {
   int nr = 0; for (int g = 0; g < S.ng; g++) { if (S.groups[g].resume) continue; for (int i = 0; i < S.groups[g].n && nr < STORE_MAX + 8; i++) if (passes(&S.groups[g].cards[i], g)) { rowsBuf[nr].s = &S.groups[g].items[i]; rowsBuf[nr].c = &S.groups[g].cards[i]; rowsBuf[nr].g = g; rowsBuf[nr].i = i; nr++; } }
   sortMode = S.sort; qsort(rowsBuf, nr, sizeof *rowsBuf, srow_cmp);
   int firstPlain = n; for (int i = 0; i < firstPlain; i++) { S.nalt[i] = 1; S.alt[i][0] = S.items[i]; S.altc[i][0] = S.card[i]; S.altg[i][0] = S.itemGroup[i]; }
-  static unsigned kh[MAXITEMS]; static char kb[MAXITEMS][48]; char key[300];
+  static unsigned ck[MAXITEMS][12]; static unsigned char nck[MAXITEMS];
   for (int r = 0; r < nr && n < MAXITEMS - 1; r++) {
     /* OUSWISFLIX: the same file from another addon: on the card that has it already (none taken away: each one played in turn) */
-    int has = rowsBuf[r].s->url[0] && same_key(rowsBuf[r].c, key, sizeof key), into = -1; unsigned h = has ? key_h(key) : 0;
-    if (has) for (int j = firstPlain; j < n && into < 0; j++) { if (kh[j] != h || S.nalt[j] >= MAXALT || strncmp(kb[j], key, sizeof kb[j] - 1)) continue;
-      int same = 0; for (int a = 0; a < S.nalt[j]; a++) if (S.altg[j][a] == rowsBuf[r].g) same = 1; if (!same) into = j; } /* (never two of one addon's on a card) */
-    if (into >= 0) { int a = S.nalt[into]++; S.alt[into][a] = rowsBuf[r].s; S.altc[into][a] = rowsBuf[r].c; S.altg[into][a] = rowsBuf[r].g; continue; }
+    unsigned fk[3]; int nk = rowsBuf[r].s->url[0] ? file_keys(rowsBuf[r].s, rowsBuf[r].c, fk) : 0, into = -1;
+    for (int j = firstPlain; j < n && into < 0 && nk; j++) { if (S.nalt[j] >= MAXALT) continue; int hit = 0; for (int a = 0; a < nck[j] && !hit; a++) for (int b = 0; b < nk; b++) if (ck[j][a] == fk[b]) { hit = 1; break; }
+      if (!hit) continue; int same = 0; for (int a = 0; a < S.nalt[j]; a++) if (S.altg[j][a] == rowsBuf[r].g) same = 1; if (!same) into = j; } /* (never two of one addon's on a card) */
+    if (into >= 0) { int a = S.nalt[into]++; S.alt[into][a] = rowsBuf[r].s; S.altc[into][a] = rowsBuf[r].c; S.altg[into][a] = rowsBuf[r].g;
+      for (int b = 0; b < nk && nck[into] < 12; b++) { int had = 0; for (int z = 0; z < nck[into]; z++) if (ck[into][z] == fk[b]) had = 1; if (!had) ck[into][nck[into]++] = fk[b]; } continue; } /* (its keys the card's too) */
     S.items[n] = rowsBuf[r].s; S.card[n] = rowsBuf[r].c; S.itemGroup[n] = rowsBuf[r].g; S.kind[n] = R_PLAIN; nw[n] = was_seen(S.items[n]) ? 0 : now; /* rows new to the list fade in (never pop) */
-    S.nalt[n] = 1; S.alt[n][0] = S.items[n]; S.altc[n][0] = S.card[n]; S.altg[n][0] = S.itemGroup[n]; kh[n] = h; snprintf(kb[n], sizeof kb[n], "%s", has ? key : ""); n++; }
+    S.nalt[n] = 1; S.alt[n][0] = S.items[n]; S.altc[n][0] = S.card[n]; S.altg[n][0] = S.itemGroup[n]; nck[n] = (unsigned char)nk; for (int b = 0; b < nk; b++) ck[n][b] = fk[b]; n++; }
   for (int j = firstPlain; j < n; j++) if (S.nalt[j] > 1) { /* the ready ones first (in the list's order), the card shown as its first */
     const Stream *as[MAXALT]; const BestCard *ac[MAXALT]; int ag[MAXALT], m = 0;
     for (int pass = 0; pass < 3; pass++) for (int a = 0; a < S.nalt[j]; a++) { int rd = S.altc[j][a]->ready; if ((pass == 0 && rd > 0) || (pass == 1 && rd == 0) || (pass == 2 && rd < 0)) { as[m] = S.alt[j][a]; ac[m] = S.altc[j][a]; ag[m] = S.altg[j][a]; m++; } }

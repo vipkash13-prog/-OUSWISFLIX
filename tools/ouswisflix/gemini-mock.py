@@ -27,7 +27,8 @@ ALT_PATH = {"groq": ("/groq/openai/v1/chat/completions", "/groq/openai/v1/models
 SUBKEY = {"subdl": "ouswisflix-emulator-subdl-stand-in-not-real", "subsource": "ouswisflix-emulator-subsource-stand-in-not-real"}
 FAIL = {"who": set(), "code": 429}
 def sub_zip():
-    srt = "1\n00:00:01,000 --> 00:00:04,000\nترجمة عربية تجريبية من الاختبار\n\n2\n00:00:05,000 --> 00:00:09,000\nسطر عربي ثاني من الاختبار\n\n"
+    # (a line every 4 s for the first 20 minutes: whenever the test chooses it, a line comes on screen soon)
+    srt = "".join("%d\n%02d:%02d:%02d,000 --> %02d:%02d:%02d,500\nترجمة عربية تجريبية من الاختبار %d\n\n" % (i + 1, (4 * i + 1) // 3600, (4 * i + 1) // 60 % 60, (4 * i + 1) % 60, (4 * i + 4) // 3600, (4 * i + 4) // 60 % 60, (4 * i + 4) % 60, i + 1) for i in range(300))
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w", zipfile.ZIP_STORED) as z: z.writestr("Mock.Arabic.S01E02.srt", srt.encode("utf-8"))
     return b.getvalue()
