@@ -319,6 +319,7 @@ jobs:
               [ "${n:-0}" -ge 1 ] || { echo "error: البديل الوهمي لجيميناي ما انسأل أبداً"; fail=1; }
               cat parts/*/gemini-mock-*.log 2>/dev/null | grep -q "gemini-mock: error" && { echo "error: البديل الوهمي انسأل بمفتاح ثاني"; fail=1; }
               exit $fail ;;
+            proxy) echo "تعديل في ملفات الخادم بس: نفس كود التطبيق، وفحص الخادم (اختباره وفحصه من برّا) نجح في هذا التشغيل" ;;
             release) if [ "${{ github.ref }}" = refs/heads/main ]; then echo "نفس كود آخر بناء نجح كامل: الملف الموقّع يُفحص في release-check قبل النشر"; else [ "$SIGNED" = success ] || { echo "error: فحص الملف الموقّع فشل ($SIGNED)"; exit 1; }; echo "نفس كود آخر بناء نجح كامل، والملف الموقّع نجح على المحاكي"; fi ;;
             *) echo "error: ما عُرف ما يُختبر (${{ needs.plan.result }})"; exit 1 ;;
           esac

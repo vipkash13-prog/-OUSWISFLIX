@@ -3,6 +3,8 @@
 # (on this branch, else on main; the build passed only when every test it had to run passed: so its code is tested).
 #   mode=release  only pkg/appinfo.json's version and release-notes/ changed: the same code as that build, so no
 #                 emulator walk again; the signed file alone is checked (tools/ouswisflix/release-check.sh)
+#   mode=proxy    only the app's own server changed (tools/ouswisflix/proxy/, tests/proxy/): the app's code is the same,
+#                 so no emulator walk; the server's own test and its check from outside (the proxy job) are enough
 #   mode=full     the emulator's six parts (emu-test.sh), each on its own emulator at the same time
 #   heavy=...     the long tests (emu-heavy.sh) whose code changed ("all": every one; "": none). The nightly run on
 #                 main (schedule) runs them all, whatever changed; so does a run with no build passed before it.
@@ -49,6 +51,9 @@ PY
   if [ "$same" = 1 ]; then out mode release; out heavy ""; echo "only the version and the release's description changed: the signed file checked, no emulator walk again"; exit 0; fi
   echo "pkg/appinfo.json changed beyond its version: the full test"
 fi
+
+# the app's own server alone (its code, its test): the app's code is the same, the proxy job tests and checks the server
+if [ -n "$CH" ] && ! echo "$CH" | grep -qvE '^(tools/ouswisflix/proxy/|tests/proxy/)'; then out mode proxy; out heavy ""; echo "only the app's own server changed: its test and its check from outside, no emulator walk"; exit 0; fi
 
 # the long tests whose code changed; a change to what they all stand on runs them all
 COMMON='^(src/core/(app|net|json|store|i18n|applog|logseal|logcreds|aichain|oxproxy)\.[ch]|tools/ouswisflix/proxy/|src/ui/(gfx|text|widgets|img|gl)\.[ch]|src/platform/|tools/build\.sh|tools/androidtv/|tools/ouswisflix/(ci-build\.sh|emu-heavy\.sh)|assets/i18n/)'
