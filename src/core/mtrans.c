@@ -4,7 +4,8 @@
 /* OUSWISFLIX: machine translation into Arabic of the words no source has in Arabic (descriptions, episode names).
    Asked only for what is on screen: mtrans_ar(text) gives the translation once it is in (from the device's store, or
    from the service), else the text itself and the text is queued (the latest asked first). Gemini (Google AI Studio)
-   first, with the user's key from the phone before the build's own (GEMINI_API_KEY); MyMemory (no key, short texts,
+   first, with the user's key from the phone (asked straight), else through the app's own server (core/oxproxy.h: the
+   key lives there, never in the app); MyMemory (no key, short texts,
    a small daily allowance) when Gemini has no key or is resting. Every translation is kept on the device. Never
    printed: the key goes in a header, never in an address. */
 #include "sbkeys.h"
@@ -17,6 +18,7 @@
 #include "core/i18n.h"
 #include "core/app.h"
 #include "core/aichain.h"
+#include "core/oxproxy.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,11 +40,16 @@ static const char *const MODELS[] = { "gemini-2.5-flash-lite", "gemini-2.0-flash
 static double modRest[8]; static unsigned char modGone[8];
 static int gem_model(double now) { for (int i = 0; i < NMOD; i++) { int k = (model + i) % NMOD; if (!modGone[k] && now >= modRest[k]) return k; } return -1; }
 
-/* ---- the key: the user's own (from the phone, gemini.key) first, else the build's ---- */
+/* ---- the key: the user's own (from the phone, gemini.key) first, else the app's server (OXP_KEY: no key in the app) ---- */
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER; static pthread_once_t once = PTHREAD_ONCE_INIT;
 static char key[128], builtin[128], keyPath[600]; static unsigned gen;
 /* OUSWISFLIX: Google's address, or the emulator test's stand-in in the emulator's build only (tools/build.sh SB_GEMINI_TESTBUILD) */
 const char *mtrans_gemini_base(void) { return SB_GEMINI_BASE; }
+/* OUSWISFLIX: one Gemini request's address and header for the key in use: the user's own straight to Google, else the
+   app's server with this TV's id (the server adds its key, and asks Groq and OpenRouter after Gemini itself) */
+void mtrans_gemini_req(const char *k, const char *model, char *url, size_t ucap, char *hd, size_t hcap) {
+  if (oxp_is(k)) { snprintf(url, ucap, "%s/gemini/v1beta/models/%s:generateContent", oxp_base(), model); oxp_hdr(hd, hcap); }
+  else { snprintf(url, ucap, "%s/v1beta/models/%s:generateContent", SB_GEMINI_BASE, model); snprintf(hd, hcap, "x-goog-api-key: %s", k); } }
 static void strip_ws(const char *in, char *out, size_t cap) { size_t o = 0; for (; *in && o + 1 < cap; in++) if (!isspace((unsigned char)*in)) out[o++] = *in; out[o] = 0; }
 static int key_ok(const char *k) { size_t n = strlen(k); if (n < 20 || n > 100) return 0; for (const char *p = k; *p; p++) if (!isalnum((unsigned char)*p) && *p != '-' && *p != '_') return 0; return 1; }
 static int key_from_phone(const char *raw) { /* the server thread: kept once Google answers it */
@@ -56,10 +63,7 @@ static int key_from_phone(const char *raw) { /* the server thread: kept once Goo
 static void init(void) {
   snprintf(keyPath, sizeof keyPath, "%s/gemini.key", store_data_dir());
   snprintf(dir, sizeof dir, "%s/cache", store_data_dir()); mkdir(dir, 0700); snprintf(dir, sizeof dir, "%s/cache/mt", store_data_dir()); mkdir(dir, 0700);
-#ifdef SBK_GEMINI_API_KEY_LEN
-  for (int i = 0; i < SBK_GEMINI_API_KEY_LEN && i + 1 < (int)sizeof builtin; i++) builtin[i] = (char)(SBK_GEMINI_API_KEY[i] ^ SBK_GEMINI_API_KEY_PAD[i % 32]);
-#endif
-  if (!key_ok(builtin)) builtin[0] = 0;
+  builtin[0] = 0; if (oxp_on()) snprintf(builtin, sizeof builtin, "%s", OXP_KEY); /* (OUSWISFLIX: no key in the app: its server's mark) */
   char own[200] = ""; FILE *f = fopen(keyPath, "rb"); if (f) { char t[200]; size_t n = fread(t, 1, sizeof t - 1, f); t[n] = 0; fclose(f); strip_ws(t, own, sizeof own); }
   pthread_mutex_lock(&mu); snprintf(key, sizeof key, "%s", key_ok(own) ? own : builtin); pthread_mutex_unlock(&mu);
   httpd_set_gemini_handler(key_from_phone);
@@ -125,7 +129,7 @@ static void pump(void) {
     cJSON_AddStringToObject(p, "text", pr); free(pr);
     cJSON *gc = cJSON_AddObjectToObject(rq, "generationConfig"); cJSON_AddNumberToObject(gc, "temperature", 0.2);
     char *body = cJSON_PrintUnformatted(rq); cJSON_Delete(rq); if (!body) return;
-    char url[300] = "", hd[220] = ""; if (gm >= 0) { snprintf(url, sizeof url, "%s/v1beta/models/%s:generateContent", SB_GEMINI_BASE, MODELS[gm]); curModel = gm; snprintf(hd, sizeof hd, "x-goog-api-key: %s", k); }
+    char url[300] = "", hd[220] = ""; if (gm >= 0) { mtrans_gemini_req(k, MODELS[gm], url, sizeof url, hd, sizeof hd); curModel = gm; }
     b->st = 2; cur = b; busy = 1; nextAt = now + GAP_GEM; if (!ai_post("mtrans", gm >= 0 ? url : NULL, gm >= 0 ? hd : NULL, body, 30000, gem_cb, NULL) && cur == b) { cur = NULL; busy = 0; b->st = 1; } memset(hd, 0, sizeof hd); free(body); return; }
   if (now >= mmRest && strlen(b->src) > 480) { b = NULL; for (int i = 0; i < NMT; i++) if (tab[i].st == 1 && now >= tab[i].retryAt && strlen(tab[i].src) <= 480 && (!b || tab[i].at > b->at)) b = &tab[i]; if (!b) return; } /* (a long one waits for Gemini: a short one goes meanwhile) */
   if (now >= mmRest && strlen(b->src) <= 480) { /* MyMemory: no key, short texts */

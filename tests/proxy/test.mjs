@@ -1,0 +1,86 @@
+// the app's own server (tools/ouswisflix/proxy/src/worker.js), driven with made-up services (no network, no real key):
+// node tests/proxy/test.mjs
+import worker, { Limits, forgetRests } from "../../tools/ouswisflix/proxy/src/worker.js";
+
+let fails = 0;
+const check = (c, what) => { if (c) console.log("ok: " + what); else { console.log("FAIL: " + what); fails++; } };
+const KEYS = { GEMINI_API_KEY: "gem-test-key-0123456789", GROQ_API_KEY: "groq-test-key-0123456789", OPENROUTER_API_KEY: "or-test-key-0123456789",
+  SUBDL_API_KEY: "subdl-test-key-0123", SUBSOURCE_API_KEY: "subsrc-test-key-0123", ADMIN_TOKEN: "admin-test-token-0123456789abcdef" };
+
+function fresh(extra) {
+  forgetRests();
+  const store = new Map();
+  const storage = { async get(k) { return store.get(k); }, async put(k, v) { if (typeof k === "object") for (const [a, b] of Object.entries(k)) store.set(a, b); else store.set(k, v); },
+    async delete(k) { for (const x of Array.isArray(k) ? k : [k]) store.delete(x); }, async list() { return new Map([...store]); } };
+  const env = { ...KEYS, ...(extra || {}) }; const lim = new Limits({ storage }, env);
+  env.LIMITS = { idFromName: () => "all", get: () => ({ fetch: (u, i) => lim.fetch(new Request(u, i)) }) };
+  return env;
+}
+// the services, made up: each call kept; FAIL says who fails and how
+let calls = [], FAIL = {};
+globalThis.fetch = async (url, init) => {
+  url = String(url); const h = new Headers(init && init.headers); calls.push({ url, h, body: init && init.body });
+  const who = url.includes("generativelanguage") ? "gemini" : url.includes("groq") ? "groq" : url.includes("openrouter") ? "openrouter" : url.includes("subdl") ? "subdl" : url.includes("subsource") ? "subsource" : "?";
+  if (FAIL[who]) return new Response(JSON.stringify({ error: { message: FAIL[who].msg || "Rate limit" } }), { status: FAIL[who].st });
+  if (who === "gemini") return Response.json({ candidates: [{ content: { parts: [{ text: "جواب جيميناي" }] } }] });
+  if (who === "groq" || who === "openrouter") return Response.json({ choices: [{ message: { content: "<think>x</think>```json\n[\"" + who + "\"]\n```" } }] });
+  if (who === "subdl") return Response.json({ status: true, subtitles: [{ language: "AR", url: "/subtitle/1.zip?api_key=" + KEYS.SUBDL_API_KEY }] });
+  if (who === "subsource") return url.endsWith("/download") ? new Response(new Uint8Array([80, 75, 3, 4, 1, 2]), { headers: { "content-type": "application/zip" } }) : Response.json({ data: [{ movieId: 7 }] });
+  return new Response("?", { status: 500 });
+};
+const DEV = "0123456789abcdef0123456789abcdef";
+const gbody = JSON.stringify({ contents: [{ parts: [{ text: "You translate film, TV and anime subtitles\n\n[\"a\"]" }] }], generationConfig: { temperature: 0.2, responseMimeType: "application/json" } });
+async function ask(env, path, o = {}) {
+  const r = await worker.fetch(new Request("https://x" + path, { method: o.method || (o.body ? "POST" : "GET"), body: o.body, headers: { ...(o.dev === null ? {} : { "x-ox-device": o.dev || DEV }), ...(o.h || {}) } }), env, {});
+  const buf = new Uint8Array(await r.arrayBuffer()); const text = new TextDecoder().decode(buf); let j = null; try { j = JSON.parse(text); } catch (e) {}
+  for (const v of Object.values(KEYS)) if (text.includes(v)) { console.log("FAIL: a key in the answer to " + path); fails++; }
+  return { st: r.status, j, text, buf };
+}
+
+let env = fresh();
+// only what the app asks
+check((await ask(env, "/gemini/v1beta/models/gemini-2.5-flash:generateContent", { body: gbody, dev: null })).st === 400, "no TV id: turned down");
+check((await ask(env, "/gemini/v1beta/models/gemini-9-ultra:generateContent", { body: gbody })).st === 404, "a model the app doesn't use: turned down");
+check((await ask(env, "/gemini/v1beta/models/gemini-2.5-flash:generateContent", { body: JSON.stringify({ contents: [{ parts: [{ text: "x" }] }], tools: [{ googleSearch: {} }] }) })).st === 400, "a request with more than the app sends: turned down");
+check((await ask(env, "/v1beta/models")).st === 404 && (await ask(env, "/subdl/api/v1/other")).st === 404, "another address: turned down");
+check((await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie&api_key=x")).st === 400, "SubDL with a parameter of its own: turned down");
+check((await ask(env, "/groq/openai/v1/chat/completions", { body: JSON.stringify({ model: "llama-4-paid", messages: [{ role: "user", content: "x" }] }) })).st === 400, "Groq with a model the app doesn't use: turned down");
+check((await ask(env, "/gemini/v1beta/models/gemini-2.5-flash:generateContent", { body: "x".repeat(130 * 1024) })).st === 413, "a request too long: turned down");
+check(calls.length === 0, "nothing turned down reached a service");
+// the chain
+calls = []; let r = await ask(env, "/gemini/v1beta/models/gemini-2.5-flash-lite:generateContent", { body: gbody });
+check(r.st === 200 && r.j.candidates[0].content.parts[0].text === "جواب جيميناي" && calls.length === 1 && calls[0].h.get("x-goog-api-key") === KEYS.GEMINI_API_KEY, "Gemini answers, with the server's key");
+FAIL = { gemini: { st: 429 } }; calls = []; r = await ask(env, "/gemini/v1beta/models/gemini-2.5-flash-lite:generateContent", { body: gbody });
+check(r.st === 200 && r.j.oxBy === "groq openai/gpt-oss-120b" && r.j.oxAfter === "Gemini 429" && r.j.candidates[0].content.parts[0].text === "[\"groq\"]", "Gemini 429: Groq answers, in Gemini's shape, no thinking, no fences");
+check(calls[1] && calls[1].h.get("authorization") === "Bearer " + KEYS.GROQ_API_KEY && JSON.parse(calls[1].body).messages[0].content.includes("Reply with valid JSON only"), "Groq asked with its key and the same question");
+FAIL = { gemini: { st: 429 }, groq: { st: 429 } }; r = await ask(env, "/gemini/v1beta/models/gemini-2.5-flash-lite:generateContent", { body: gbody });
+check(r.st === 200 && /^openrouter .*(:free|openrouter\/free)$/.test(r.j.oxBy), "Gemini and Groq failing: OpenRouter answers, a free model (" + (r.j && r.j.oxBy) + ")");
+FAIL = { gemini: { st: 429, msg: "Quota exceeded PerDay" }, groq: { st: 500 }, openrouter: { st: 500 } }; env = fresh(); r = await ask(env, "/gemini/v1beta/models/gemini-2.5-flash-lite:generateContent", { body: gbody });
+check(r.st === 429 && r.text.includes("PerDay"), "every one failing: Gemini's own failure back (the TV rests its model)");
+FAIL = { gemini: { st: 404 } }; env = fresh(); calls = []; r = await ask(env, "/gemini/v1beta/models/gemini-2.0-flash:generateContent", { body: gbody });
+check(r.st === 404 && calls.length === 1, "a Gemini model gone: back to the TV as it is (it asks its next)");
+FAIL = {};
+// the subtitles
+env = fresh(); calls = []; r = await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie&languages=AR,EN&subs_per_page=30");
+check(r.st === 200 && r.j.subtitles[0].url === "/subtitle/1.zip?api_key=" && calls[0].url.includes("api_key=" + KEYS.SUBDL_API_KEY), "SubDL: the key added here, taken out of the answer");
+r = await ask(env, "/subsource/api/v1/movies/search?searchType=imdb&imdb=tt0903747&season=1");
+check(r.st === 200 && calls[1].h.get("x-api-key") === KEYS.SUBSOURCE_API_KEY && r.j.data[0].movieId === 7, "Subsource's search with the server's key");
+r = await ask(env, "/subsource/api/v1/subtitles/9001/download");
+check(r.st === 200 && r.buf[0] === 80 && r.buf[1] === 75, "Subsource's file passed on as it comes");
+// the limits
+env = fresh({ DEVICE_DAILY: "3" }); for (let i = 0; i < 3; i++) await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie");
+r = await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie"); check(r.st === 429 && r.text.includes("PerDay"), "a TV's day spent: 429 (the TV rests an hour)");
+r = await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie", { dev: "f".repeat(32) }); check(r.st === 200, "another TV is not stopped by it");
+env = fresh({ GEMINI_DAILY: "1" }); calls = []; await ask(env, "/gemini/v1beta/models/gemini-2.5-flash-lite:generateContent", { body: gbody }); r = await ask(env, "/gemini/v1beta/models/gemini-2.5-flash-lite:generateContent", { body: gbody });
+check(r.st === 200 && r.j.oxBy.startsWith("groq") && r.j.oxAfter === "Gemini's day spent" && calls.filter((c) => c.url.includes("generativelanguage")).length === 1, "Gemini's day spent for the whole app: Groq takes it, Gemini not asked");
+// the owner's page
+env = fresh(); await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie");
+check((await ask(env, "/admin/stats", { dev: null })).st === 404 && (await ask(env, "/admin/stats", { h: { authorization: "Bearer wrong-token-of-the-same-length-x" } })).st === 404, "the owner's page: no way in without its token");
+const A = { authorization: "Bearer " + KEYS.ADMIN_TOKEN };
+r = await ask(env, "/admin/stats", { h: A, dev: null }); check(r.st === 200 && r.j.requests === 1 && r.j.devices === 1 && r.j.services.subdl === 1 && r.j.top[0].device === DEV && r.j.limits.DEVICE_DAILY === 200, "the day's counts: requests, TVs, each service");
+r = await ask(env, "/admin/block?device=" + DEV, { method: "POST", h: A, dev: null }); check(r.st === 200, "a TV stopped");
+r = await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie"); check(r.st === 403, "the stopped TV is turned down");
+r = await ask(env, "/admin/stats", { h: A, dev: null }); check(r.j.blocked.includes(DEV), "the stopped TVs listed");
+await ask(env, "/admin/unblock?device=" + DEV, { method: "POST", h: A, dev: null }); r = await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie"); check(r.st === 200, "the TV back on");
+r = await ask(env, "/health", { dev: null }); check(r.st === 200 && r.j.keys.gemini === true && r.j.keys.subsource === true && !r.text.includes("test-key"), "health: which keys, never a value");
+console.log(fails ? `${fails} FAILED` : "all passed"); process.exit(fails ? 1 : 0);

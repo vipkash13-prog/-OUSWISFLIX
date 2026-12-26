@@ -1,0 +1,72 @@
+name: إدارة خادم التطبيق
+
+# OUSWISFLIX: the owner's page of the app's own server (tools/ouswisflix/proxy), run by hand from GitHub (Actions >
+# «إدارة خادم التطبيق» > Run workflow): today's requests (in all, per service, the TVs that asked most), stopping a TV
+# by its id, or letting it back. The server's address and its owner's token come from the Cloudflare secrets, never printed.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'وش تبي'
+        type: choice
+        default: 'عدد الطلبات اليوم'
+        options:
+          - 'عدد الطلبات اليوم'
+          - 'إيقاف جهاز'
+          - 'إرجاع جهاز موقوف'
+      device:
+        description: 'رقم الجهاز (٣٢ حرفاً من «عدد الطلبات اليوم») للإيقاف أو الإرجاع'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  admin:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: خادم التطبيق
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACTION: ${{ inputs.action }}
+          DEVICE: ${{ inputs.device }}
+        run: |
+          set -euo pipefail
+          sub=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | python3 -c 'import json,sys; print((json.load(sys.stdin).get("result") or {}).get("subdomain") or "")')
+          [ -n "$sub" ] || { echo "error: ما لقيت عنوان الخادم"; exit 1; }
+          URL="https://ouswisflix-proxy.$sub.workers.dev"
+          TOK=$(printf 'ouswisflix-proxy-admin:%s' "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -c1-64); echo "::add-mask::$TOK"
+          dev=$(printf '%s' "$DEVICE" | tr -d ' ' | tr 'A-F' 'a-f')
+          case "$ACTION" in
+            'إيقاف جهاز'|'إرجاع جهاز موقوف')
+              printf '%s' "$dev" | grep -qE '^[0-9a-f]{32}$' || { echo "error: رقم الجهاز لازم يكون ٣٢ حرفاً (أرقام وحروف a إلى f)، تلقاه في «عدد الطلبات اليوم»"; exit 1; }
+              w=block; [ "$ACTION" = 'إرجاع جهاز موقوف' ] && w=unblock
+              r=$(curl -sS -m 20 -X POST -H "Authorization: Bearer $TOK" "$URL/admin/$w?device=$dev")
+              printf '%s' "$r" | grep -q '"ok":true' || { echo "error: الخادم ما قبل الطلب: $r"; exit 1; }
+              if [ "$w" = block ]; then m="تم إيقاف الجهاز $dev: كل طلباته للخادم تنرفض من الحين."; else m="رجع الجهاز $dev: طلباته تنقبل من الحين."; fi
+              echo "$m"; echo "$m" >> "$GITHUB_STEP_SUMMARY" ;;
+          esac
+          curl -sS -m 20 -H "Authorization: Bearer $TOK" "$URL/admin/stats" > stats.json
+          python3 - stats.json <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          if "day" not in d: print("error: الخادم ما رد بالعدد:", json.dumps(d, ensure_ascii=False)); sys.exit(1)
+          L = d["limits"]; S = d.get("services", {})
+          names = [("gemini", "جيميناي", "GEMINI_DAILY"), ("groq", "Groq", "GROQ_DAILY"), ("openrouter", "OpenRouter", "OPENROUTER_DAILY"), ("subdl", "SubDL", "SUBDL_DAILY"), ("subsource", "Subsource", "SUBSOURCE_DAILY")]
+          print("## طلبات خادم التطبيق اليوم (%s، اليوم يبدأ الساعة ٣ الفجر بتوقيت الرياض)\n" % d["day"])
+          print("- كل الطلبات من الأجهزة: **%d**" % d["requests"])
+          print("- عدد الأجهزة اللي طلبت اليوم: **%d**" % d["devices"])
+          print("- حد كل جهاز في اليوم: %d طلب، وحد كل عنوان إنترنت: %d\n" % (L["DEVICE_DAILY"], L["IP_DAILY"]))
+          print("| الخدمة | طلبات اليوم | الحد اليومي |\n|---|---|---|")
+          for k, n, lim in names: print("| %s | %d | %d |" % (n, S.get(k, 0), L[lim]))
+          print("\n### أكثر الأجهزة طلباً اليوم\n")
+          if d["top"]:
+              print("| رقم الجهاز | طلبات اليوم |\n|---|---|")
+              for t in d["top"]: print("| `%s` | %d |" % (t["device"], t["requests"]))
+          else: print("ما فيه طلبات اليوم.")
+          print("\n### الأجهزة الموقوفة\n")
+          print("\n".join("- `%s`" % b for b in d["blocked"]) if d["blocked"] else "ما فيه أجهزة موقوفة.")
+          PY

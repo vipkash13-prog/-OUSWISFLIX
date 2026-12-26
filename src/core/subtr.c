@@ -128,5 +128,5 @@ void subtr_tick(double t) {
   for (int i = start; i < nL && bN < batchMax && bN < 64; i++) { if (L[i].st) continue; int c = (int)strlen(L[i].src); if (bN && chars + c > MAXCH) break; bIdx[bN] = i; src[bN] = L[i].src; bN++; chars += c; }
   char *body = subtrfmt_request(src, bN); if (!body) { bN = 0; nextAt = now + GAP; return; }
   for (int i = 0; i < bN; i++) L[bIdx[i]].st = 1;
-  char url[300] = "", hd[220] = ""; if (gm >= 0) { snprintf(url, sizeof url, "%s/v1beta/models/%s:generateContent", mtrans_gemini_base(), MODELS[gm]); curModel = gm; snprintf(hd, sizeof hd, "x-goog-api-key: %s", key); } memset(key, 0, sizeof key);
+  char url[300] = "", hd[220] = ""; if (gm >= 0) { mtrans_gemini_req(key, MODELS[gm], url, sizeof url, hd, sizeof hd); curModel = gm; } /* (OUSWISFLIX: the user's key straight, else the app's server) */ memset(key, 0, sizeof key);
   busy = 1; nextAt = now + GAP; if (!ai_post("subtr", gm >= 0 ? url : NULL, gm >= 0 ? hd : NULL, body, 45000, on_answer, (void *)(uintptr_t)tok)) { busy = 0; unask(); } memset(hd, 0, sizeof hd); free(body); }

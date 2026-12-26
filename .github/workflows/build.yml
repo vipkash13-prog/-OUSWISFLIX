@@ -31,7 +31,81 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash tools/ouswisflix/ci-plan.sh
 
+  # the app's own server (tools/ouswisflix/proxy, Cloudflare Workers): the keys of Gemini, Groq, OpenRouter, SubDL and
+  # Subsource live there as its secrets, never in the app. Its code tested (tests/proxy/test.mjs, made-up services), its
+  # address found (the account's workers.dev), and it is deployed with its secrets on main, or on a branch that changes
+  # it (or when it isn't up yet); then checked from outside (which keys it has, yes or no; what it turns down)
+  proxy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      url: ${{ steps.u.outputs.url }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: اختبار كود الخادم
+        run: node tests/proxy/test.mjs
+      - name: عنوان الخادم
+        id: u
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "error: سرّا Cloudflare غير موجودين في المستودع"; exit 1; }
+          r=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain")
+          sub=$(printf '%s' "$r" | python3 -c 'import json,sys; d=json.load(sys.stdin); print((d.get("result") or {}).get("subdomain") or "")')
+          [ -n "$sub" ] || { echo "error: ما لقيت عنوان workers.dev في حساب Cloudflare (الرد: $(printf '%s' "$r" | python3 -c 'import json,sys; d=json.load(sys.stdin); print("; ".join(e.get("message","") for e in d.get("errors",[])) or "بلا عنوان")'))"; exit 1; }
+          echo "url=https://ouswisflix-proxy.$sub.workers.dev" >> "$GITHUB_OUTPUT"
+          echo "عنوان الخادم: https://ouswisflix-proxy.$sub.workers.dev"
+      - name: نشر الخادم وأسراره
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          URL: ${{ steps.u.outputs.url }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          SUBDL_API_KEY: ${{ secrets.SUBDL_API_KEY }}
+          SUBSOURCE_API_KEY: ${{ secrets.SUBSOURCE_API_KEY }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          up=$(curl -s -m 15 -o /dev/null -w '%{http_code}' "$URL/health" || true)
+          git fetch -q origin main || true
+          if [ "${{ github.ref }}" = refs/heads/main ]; then why="الفرع الرئيسي"
+          elif [ "$up" != 200 ]; then why="الخادم غير منشور بعد ($up)"
+          elif ! git diff --quiet origin/main HEAD -- tools/ouswisflix/proxy; then why="كود الخادم تغيّر في هذا الفرع"
+          else echo "الخادم منشور وكوده نفس كود الفرع الرئيسي: لا نشر"; exit 0; fi
+          echo "نشر الخادم: $why"
+          cd tools/ouswisflix/proxy
+          npx --yes wrangler@4.20.0 deploy
+          # the secrets: from the repository's, never printed; the owner's page token made from the Cloudflare token
+          ADMIN_TOKEN=$(printf 'ouswisflix-proxy-admin:%s' "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -c1-64); echo "::add-mask::$ADMIN_TOKEN"; export ADMIN_TOKEN
+          S="$RUNNER_TEMP/proxy-secrets.json"; ( umask 077; python3 -c 'import json,os; print(json.dumps({n: os.environ[n] for n in ("GEMINI_API_KEY","GROQ_API_KEY","OPENROUTER_API_KEY","SUBDL_API_KEY","SUBSOURCE_API_KEY","ADMIN_TOKEN") if os.environ.get(n)}))' > "$S" )
+          npx --yes wrangler@4.20.0 secret bulk "$S"; rm -f "$S"
+      - name: فحص الخادم من برّا
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          URL: ${{ steps.u.outputs.url }}
+        run: |
+          set -uo pipefail
+          for i in $(seq 1 30); do h=$(curl -s -m 10 "$URL/health"); printf '%s' "$h" | grep -q '"ok":true' && break; sleep 4; done
+          echo "الخادم: $h"
+          printf '%s' "$h" | python3 -c 'import json,sys; d=json.load(sys.stdin); k=d["keys"]; miss=[n for n in ("gemini","groq","openrouter","subdl","subsource") if not k.get(n)]; print("المفاتيح على الخادم: " + ("كلها موجودة" if not miss else "ناقص: " + ", ".join(miss))); sys.exit(1 if miss or not d.get("admin") else 0)' || { echo "error: الخادم ناقصه مفتاح"; exit 1; }
+          D="X-OX-Device: 00000000000000000000000000000000"
+          c1=$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$URL/v1beta/models")
+          c2=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -d '{"contents":[{"parts":[{"text":"x"}]}]}' "$URL/gemini/v1beta/models/gemini-2.5-flash-lite:generateContent")
+          c3=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -H "$D" -d '{"contents":[{"parts":[{"text":"x"}]}],"tools":[{"googleSearch":{}}]}' "$URL/gemini/v1beta/models/gemini-2.5-flash-lite:generateContent")
+          c4=$(curl -s -m 10 -o /dev/null -w '%{http_code}' -H "$D" "$URL/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie&api_key=x")
+          c5=$(curl -s -m 10 -o /dev/null -w '%{http_code}' "$URL/admin/stats")
+          echo "ما يرفضه الخادم: عنوان غريب $c1، بلا رقم جهاز $c2، طلب فيه زيادة $c3، معامل غريب $c4، صفحة المالك بلا رمز $c5"
+          [ "$c1" = 404 ] && [ "$c2" = 400 ] && [ "$c3" = 400 ] && [ "$c4" = 400 ] && [ "$c5" = 404 ] || { echo "error: الخادم قبل طلباً كان لازم يرفضه"; exit 1; }
+
   apk:
+    needs: proxy
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
@@ -82,14 +156,19 @@ jobs:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
           FANART_API_KEY: ${{ secrets.FANART_API_KEY }}
+          TORRENT_PIN: ${{ secrets.TORRENT_PIN }}
+          SB_PROXY_URL: ${{ needs.proxy.outputs.url }}   # (the app's own server: Gemini, Groq, OpenRouter, SubDL, Subsource through it; their keys never here)
+          SB_EXTRA_CFLAGS: -DSB_BUILD_NO=${{ github.run_number }}   # (the build's number in Settings > About)
+        run: bash tools/ouswisflix/ci-build.sh
+
+      - name: فحص خلو ملف التطبيق من مفاتيح الخدمات الخمس
+        env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           SUBDL_API_KEY: ${{ secrets.SUBDL_API_KEY }}
           SUBSOURCE_API_KEY: ${{ secrets.SUBSOURCE_API_KEY }}
-          TORRENT_PIN: ${{ secrets.TORRENT_PIN }}
-          SB_EXTRA_CFLAGS: -DSB_BUILD_NO=${{ github.run_number }}   # (the build's number in Settings > About)
-        run: bash tools/ouswisflix/ci-build.sh
+        run: python3 tools/ouswisflix/key-scan.py dist/*.apk
 
       - name: فحص الملف
         run: |

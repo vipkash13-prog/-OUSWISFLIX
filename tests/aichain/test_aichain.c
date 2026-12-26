@@ -16,6 +16,14 @@ static struct { char url[300], hdr[300], *body; NetCb cb; void *ud; } Q[16]; sta
 unsigned net_post_hdr_t(const char *url, const char *body, const char *ct, const char *hdr, int t, NetCb cb, void *ud) { (void)ct; (void)t;
   snprintf(Q[nq].url, 300, "%s", url); snprintf(Q[nq].hdr, 300, "%s", hdr); Q[nq].body = strdup(body); Q[nq].cb = cb; Q[nq].ud = ud; nq++; return (unsigned)nq; }
 static void reply(int st, const char *b) { nq--; NetCb cb = Q[nq].cb; void *ud = Q[nq].ud; free(Q[nq].body); cb(st, (const unsigned char *)b, b ? strlen(b) : 0, ud); }
+/* OUSWISFLIX: the app's own server (core/oxproxy.c), stood in: off unless a case turns it on */
+static int PX; static int seen[8], nseen;
+int oxp_on(void) { return PX; }
+int oxp_is(const char *k) { return k && !strcmp(k, "@ouswisflix-server"); }
+const char *oxp_base(void) { return "https://px"; }
+int oxp_url(const char *u) { return u && !strncmp(u, "https://px", 10); }
+void oxp_hdr(char *o, size_t c) { snprintf(o, c, "X-OX-Device: 0123"); }
+void oxp_seen(int st) { if (nseen < 8) seen[nseen++] = st; }
 #include "core/aichain.c"
 static int gotSt; static char got[4000];
 static void done(int st, const unsigned char *b, size_t n, void *ud) { (void)ud; gotSt = st; snprintf(got, sizeof got, "%.*s", (int)n, b ? (const char *)b : ""); }
@@ -57,4 +65,18 @@ int main(void) {
   const char *pb = "{\"contents\":[{\"parts\":[{\"text\":\"Translate this\"}]}],\"generationConfig\":{\"temperature\":0.2}}";
   ai_post("t", "G", "h", pb, 1000, done, NULL); reply(429, "{}"); CHECK(!strstr(Q[0].body, "JSON"), "no JSON asked: none in the question"); reply(200, "{\"choices\":[{\"message\":{\"content\":\"  \xd9\x86\xd8\xb5  \"}}]}");
   CHECK(strstr(got, "\"text\":\"\xd9\x86\xd8\xb5\""), "the plain answer trimmed");
+  /* 9 (OUSWISFLIX): the app's server: Groq and OpenRouter with its mark, Gemini through it: no key of the app's in a request */
+  NOW += 4000; for (int w = 0; w < AI_NALT; w++) { rest[w] = 0; for (int m = 0; m < 4; m++) { mrest[w][m] = 0; gone[w][m] = 0; } }
+  snprintf(key[AI_GROQ], 224, "@ouswisflix-server"); snprintf(key[AI_OPENROUTER], 224, "@ouswisflix-server"); nseen = 0;
+  ai_post("t", "https://px/gemini/v1beta/models/m:generateContent", "X-OX-Device: 0123", gbody, 1000, done, NULL);
+  reply(200, "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"[\\\"\xd8\xa3\\\"]\"}]}}],\"oxBy\":\"groq openai/gpt-oss-120b\",\"oxAfter\":\"Gemini 429\"}");
+  CHECK(gotSt == 200 && nq == 0 && nseen == 1 && seen[0] == 200, "through the server: its answer as it is, the server seen answering");
+  ai_post("t", "https://px/gemini/v1beta/models/m:generateContent", "X-OX-Device: 0123", gbody, 1000, done, NULL); reply(429, "{\"error\":{\"message\":\"PerDay\"}}");
+  CHECK(nq == 1 && strstr(Q[0].url, "/chat/completions") && strstr(Q[0].body, "deepseek") && strstr(Q[0].hdr, "Bearer sk-deepseek"), "the server's chain failed: Groq and OpenRouter not asked again, DeepSeek (the phone's key) straight");
+  reply(200, "{\"choices\":[{\"message\":{\"content\":\"[]\"}}]}");
+  key[AI_DEEPSEEK][0] = 0; ai_post("t", NULL, NULL, gbody, 1000, done, NULL);
+  CHECK(nq == 1 && !strcmp(Q[0].url, "https://px/groq/openai/v1/chat/completions") && !strcmp(Q[0].hdr, "X-OX-Device: 0123"), "Gemini resting: Groq through the server, this TV's id, no key");
+  reply(0, NULL); CHECK(nseen >= 2 && seen[nseen - 1] == 0, "no answer from the server: seen (the message)");
+  for (int i = 0; i < nq; i++) CHECK(!strstr(Q[i].hdr, "Bearer @"), "the server's mark never sent as a key");
+  while (nq) reply(503, NULL);
   printf(fails ? "%d FAILED\n" : "all passed\n", fails); return fails != 0; }

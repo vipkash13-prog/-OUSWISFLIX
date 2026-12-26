@@ -9,6 +9,7 @@
 #include "core/store.h"
 #include "core/httpd.h"
 #include "core/app.h"
+#include "core/oxproxy.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -42,7 +43,6 @@ static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER; static pthread_once_t onc
 static char key[AI_NALT][224], builtin[AI_NALT][224], path[AI_NALT][600]; static unsigned gen;
 static void strip_ws(const char *in, char *out, size_t cap) { size_t o = 0; for (; *in && o + 1 < cap; in++) if (!isspace((unsigned char)*in)) out[o++] = *in; out[o] = 0; }
 static int key_ok(const char *k) { size_t n = strlen(k); if (n < 20 || n > 190) return 0; for (const char *p = k; *p; p++) if (!isalnum((unsigned char)*p) && *p != '-' && *p != '_' && *p != '.') return 0; return 1; }
-static void unscramble(const unsigned char *s, const unsigned char *pad, int n, char *out, size_t cap) { size_t i = 0; for (; (int)i < n && i + 1 < cap; i++) out[i] = (char)(s[i] ^ pad[i % 32]); out[i] = 0; }
 /* the server thread: a key is kept once its own service answers it */
 static int key_from_phone(int w, const char *raw) {
   if (w < 0 || w >= AI_NALT) return 0; char k[220]; strip_ws(raw, k, sizeof k); if (!key_ok(k)) return 0;
@@ -52,14 +52,10 @@ static int key_from_phone(int w, const char *raw) {
   FILE *f = fopen(path[w], "wb"); if (!f) return 0; int ok = fwrite(k, 1, strlen(k), f) == strlen(k); if (fclose(f) != 0) ok = 0; if (!ok) return 0;
   pthread_mutex_lock(&mu); snprintf(key[w], sizeof key[w], "%s", k); gen++; rest[w] = 0; pthread_mutex_unlock(&mu); memset(k, 0, sizeof k); return 1; }
 static void init(void) {
-#ifdef SBK_GROQ_API_KEY_LEN
-  unscramble(SBK_GROQ_API_KEY, SBK_GROQ_API_KEY_PAD, SBK_GROQ_API_KEY_LEN, builtin[AI_GROQ], sizeof builtin[AI_GROQ]);
-#endif
-#ifdef SBK_OPENROUTER_API_KEY_LEN
-  unscramble(SBK_OPENROUTER_API_KEY, SBK_OPENROUTER_API_KEY_PAD, SBK_OPENROUTER_API_KEY_LEN, builtin[AI_OPENROUTER], sizeof builtin[AI_OPENROUTER]);
-#endif
-  builtin[AI_DEEPSEEK][0] = 0; /* (paid: never in a build) */
-  for (int w = 0; w < AI_NALT; w++) { if (!key_ok(builtin[w])) builtin[w][0] = 0; snprintf(path[w], sizeof path[w], "%s/%s", store_data_dir(), P[w].file);
+  /* OUSWISFLIX: no key of the app's in it: Groq and OpenRouter through the app's server (its mark, core/oxproxy.h) */
+  if (oxp_on()) { snprintf(builtin[AI_GROQ], sizeof builtin[AI_GROQ], "%s", OXP_KEY); snprintf(builtin[AI_OPENROUTER], sizeof builtin[AI_OPENROUTER], "%s", OXP_KEY); }
+  builtin[AI_DEEPSEEK][0] = 0; /* (paid: never in a build, nor on the server) */
+  for (int w = 0; w < AI_NALT; w++) { snprintf(path[w], sizeof path[w], "%s/%s", store_data_dir(), P[w].file);
     char own[220] = ""; FILE *f = fopen(path[w], "rb"); if (f) { char t[220]; size_t n = fread(t, 1, sizeof t - 1, f); t[n] = 0; fclose(f); strip_ws(t, own, sizeof own); }
     pthread_mutex_lock(&mu); snprintf(key[w], sizeof key[w], "%s", key_ok(own) ? own : builtin[w]); pthread_mutex_unlock(&mu); }
   httpd_set_aikey_handler(key_from_phone);
@@ -77,7 +73,7 @@ unsigned ai_alt_generation(void) { pthread_mutex_lock(&mu); unsigned g = gen; pt
 
 /* ---- one request through the chain ---- */
 typedef struct { char who[24]; char *gbody, *oprompt, *osys; double temp; int maxTok, json, timeout; NetCb cb; void *ud;
-  int gst; unsigned char *gresp; size_t glen; int w, m; char gfrom[24]; } Job;
+  int gst; unsigned char *gresp; size_t glen; int w, m; char gfrom[24]; int viaProxy, altProxy; } Job; /* viaProxy: Gemini asked through the app's server (it asked Groq and OpenRouter there after it); altProxy: this other one too */
 static void job_free(Job *j) { if (!j) return; free(j->gbody); free(j->oprompt); free(j->osys); free(j->gresp); free(j); }
 /* Gemini's request read once: its words (the system's apart), how warm, how long, and whether JSON is asked (its schema
    then written into the question: the others are given the same shape to answer in) */
@@ -108,7 +104,7 @@ static char *gemini_shape(const char *text) {
 static void finish(Job *j, int st, const unsigned char *b, size_t n) { NetCb cb = j->cb; void *ud = j->ud; job_free(j); if (cb) cb(st, b, n, ud); }
 static void ask_next(Job *j);
 static void on_alt(int st, const unsigned char *body, size_t len, void *ud) {
-  Job *j = ud; int w = j->w, m = j->m; double now = app_now();
+  Job *j = ud; int w = j->w, m = j->m; double now = app_now(); if (j->altProxy) oxp_seen(st);
   if (st == 200) { cJSON *r = net_json(body); const char *c = cJSON_GetStringValue(cJSON_GetObjectItem(cJSON_GetObjectItem(cJSON_GetArrayItem(cJSON_GetObjectItem(r, "choices"), 0), "message"), "content"));
     char *t = answer_text(c, j->json); net_json_free(r);
     if (t) { char *g = gemini_shape(t); free(t);
@@ -125,6 +121,7 @@ static void on_alt(int st, const unsigned char *body, size_t len, void *ud) {
 static void ask_next(Job *j) {
   double now = app_now();
   for (int w = 0; w < AI_NALT; w++) { char k[224]; if (!get_key(w, k, sizeof k) || now < rest[w]) continue; int m = model_now(w, now); if (m < 0) { memset(k, 0, sizeof k); continue; }
+    int px = oxp_is(k); if (px && j->viaProxy) { memset(k, 0, sizeof k); continue; } /* (OUSWISFLIX: the server already asked it after Gemini) */
     if (!j->oprompt && !read_request(j)) { memset(k, 0, sizeof k); break; }
     cJSON *rq = cJSON_CreateObject(); cJSON_AddStringToObject(rq, "model", P[w].m[m]); cJSON *ms = cJSON_AddArrayToObject(rq, "messages");
     if (j->osys) { cJSON *s = cJSON_CreateObject(); cJSON_AddStringToObject(s, "role", "system"); cJSON_AddStringToObject(s, "content", j->osys); cJSON_AddItemToArray(ms, s); }
@@ -132,8 +129,9 @@ static void ask_next(Job *j) {
     cJSON_AddNumberToObject(rq, "temperature", j->temp); if (j->maxTok > 0) cJSON_AddNumberToObject(rq, "max_tokens", j->maxTok);
     if (w == AI_GROQ && !strncmp(P[w].m[m], "openai/gpt-oss", 14)) cJSON_AddStringToObject(rq, "reasoning_effort", "low"); /* (its thinking short: the TV waits) */
     char *body = cJSON_PrintUnformatted(rq); cJSON_Delete(rq); if (!body) { memset(k, 0, sizeof k); break; }
-    char url[300], hd[260]; snprintf(url, sizeof url, "%s%s", P[w].base, P[w].path); snprintf(hd, sizeof hd, "Authorization: Bearer %s", k); memset(k, 0, sizeof k);
-    j->w = w; j->m = m; unsigned id = net_post_hdr_t(url, body, "application/json", hd, j->timeout, on_alt, j); memset(hd, 0, sizeof hd); free(body);
+    char url[300], hd[260]; if (px) { snprintf(url, sizeof url, "%s/%s%s", oxp_base(), P[w].name, P[w].path); oxp_hdr(hd, sizeof hd); } /* (OUSWISFLIX: the app's server, its key there) */
+    else { snprintf(url, sizeof url, "%s%s", P[w].base, P[w].path); snprintf(hd, sizeof hd, "Authorization: Bearer %s", k); } memset(k, 0, sizeof k);
+    j->w = w; j->m = m; j->altProxy = px; unsigned id = net_post_hdr_t(url, body, "application/json", hd, j->timeout, on_alt, j); memset(hd, 0, sizeof hd); free(body);
     if (id) return; mrest[w][m] = now + 30; }
   /* none of the others could take it: Gemini's own failure back to the caller (it rests its model, or waits) */
   if (j->gfrom[0] || j->gst) fprintf(stderr, "[ai] %s: none of the others answered\n", j->who);
@@ -141,8 +139,11 @@ static void ask_next(Job *j) {
 /* Gemini's answer: one with text goes back as it is; a refusal, a spent allowance, a key it won't take, no answer in
    time: the others, the same request */
 static void on_gemini(int st, const unsigned char *body, size_t len, void *ud) {
-  Job *j = ud;
+  Job *j = ud; if (j->viaProxy) oxp_seen(st);
   if (st == 200) { cJSON *r = net_json(body); const cJSON *c = cJSON_GetArrayItem(cJSON_GetObjectItem(r, "candidates"), 0); int text = 0; const cJSON *p;
+    const char *by = j->viaProxy ? cJSON_GetStringValue(cJSON_GetObjectItem(r, "oxBy")) : NULL; /* OUSWISFLIX: the server says who answered: told as the chain here tells it */
+    if (by && *by && strncmp(by, "gemini", 6)) { char nm[24] = "", md[96] = ""; sscanf(by, "%23s %95s", nm, md); const char *af = cJSON_GetStringValue(cJSON_GetObjectItem(r, "oxAfter"));
+      fprintf(stderr, "[ai] %s: answered by %s (%s)%s%s (on the app's server)\n", j->who, nm, md, af && *af ? " after " : "", af ? af : ""); }
     cJSON_ArrayForEach(p, cJSON_GetObjectItem(cJSON_GetObjectItem(c, "content"), "parts")) { const char *s = cJSON_GetStringValue(cJSON_GetObjectItem(p, "text")); if (s && *s && !cJSON_IsTrue(cJSON_GetObjectItem(p, "thought"))) text = 1; }
     net_json_free(r); if (text || !ai_alt_ready()) { finish(j, st, body, len); return; }
     snprintf(j->gfrom, sizeof j->gfrom, "Gemini refused"); }
@@ -153,6 +154,7 @@ static void on_gemini(int st, const unsigned char *body, size_t len, void *ud) {
 unsigned ai_post(const char *who, const char *geminiUrl, const char *geminiHdr, const char *geminiBody, int timeoutMs, NetCb cb, void *ud) {
   ai_init(); if (!geminiBody) return 0; Job *j = calloc(1, sizeof *j); if (!j) return 0; j->gbody = strdup(geminiBody); if (!j->gbody) { free(j); return 0; }
   snprintf(j->who, sizeof j->who, "%s", who ? who : "?"); j->timeout = timeoutMs > 0 ? timeoutMs : 30000; j->cb = cb; j->ud = ud;
+  j->viaProxy = geminiUrl && oxp_url(geminiUrl);
   if (geminiUrl && geminiHdr) { unsigned id = net_post_hdr_t(geminiUrl, geminiBody, "application/json", geminiHdr, timeoutMs, on_gemini, j); if (id) return id; snprintf(j->gfrom, sizeof j->gfrom, "Gemini not asked"); }
   if (!ai_alt_ready()) { job_free(j); return 0; }
   ask_next(j); return 1; }

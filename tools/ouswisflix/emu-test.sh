@@ -13,7 +13,20 @@ fail=0
 # Google: the emulator's build carries no real key and asks here (tools/build.sh SB_GEMINI_TESTBUILD), so no test
 # spends the owner's key or its daily allowance
 GMPORT=8091; python3 "$(dirname "$0")/gemini-mock.py" "$GMPORT" > "$OUT/../geminimock.log" 2>&1 &
-GMPID=$!; trap 'kill $GMPID 2>/dev/null' EXIT; sleep 1
+GMPID=$!
+# the app's own server (Gemini, Groq, OpenRouter, SubDL, Subsource: their keys there, never in the app): its own code
+# (tools/ouswisflix/proxy/local.mjs) run here with the test's stand-in keys, every service behind it the stand-in above;
+# the emulator's build asks it at 10.0.2.2:8092 (tools/build.sh). Its day's limits set high: one test run asks more than
+# a TV's day (the limits are tested on their own: tests/proxy/test.mjs)
+PXPORT=8092; PXPID=""
+px_start() {
+  GEMINI_API_KEY=ouswisflix-emulator-stand-in-key-not-real GROQ_API_KEY=ouswisflix-emulator-groq-stand-in-not-real OPENROUTER_API_KEY=ouswisflix-emulator-openrouter-stand-in-not-real \
+  SUBDL_API_KEY=ouswisflix-emulator-subdl-stand-in-not-real SUBSOURCE_API_KEY=ouswisflix-emulator-subsource-stand-in-not-real \
+  GEMINI_BASE="http://127.0.0.1:$GMPORT" GROQ_BASE="http://127.0.0.1:$GMPORT/groq" OPENROUTER_BASE="http://127.0.0.1:$GMPORT/openrouter" SUBDL_BASE="http://127.0.0.1:$GMPORT/subdl" SUBSOURCE_BASE="http://127.0.0.1:$GMPORT/subsource" \
+  DEVICE_DAILY=1000000 IP_DAILY=1000000 node "$(dirname "$0")/proxy/local.mjs" "$PXPORT" >> "$OUT/../proxy.log" 2>&1 &
+  PXPID=$!; for i in $(seq 1 20); do curl -s -m 2 -o /dev/null "http://127.0.0.1:$PXPORT/health" && return 0; sleep 0.5; done; echo "warning: the server's copy didn't start"; }
+px_stop() { [ -n "$PXPID" ] && kill "$PXPID" 2>/dev/null; wait "$PXPID" 2>/dev/null; PXPID=""; }
+trap 'kill $GMPID 2>/dev/null; [ -n "$PXPID" ] && kill $PXPID 2>/dev/null' EXIT; sleep 1; px_start
 shot() { [ "${SHOTQ:-0}" = 1 ] && return 0; adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null; echo "picture: $1"; }
 key() { adb shell input keyevent "$1"; sleep "${2:-1.2}"; }
 # the player's controls hide 5 s after the last key while the film plays, and a slow emulator can pass that while it
@@ -550,7 +563,17 @@ aiwalk() { # tag
   curl -s -m 5 "$M/mock/fail?who=gemini,groq,openrouter,deepseek" >/dev/null; mtk kept
   grep -q "\[mtrans\] probe in Arabic (kept on the device)" "$L" && echo "$t: every service failing: the same description still in Arabic, from the TV ($(grep -o 'translations kept on the device: [0-9]*' "$L" | head -1))" || { echo "error: $t: with every service failing, the description translated before came back in English"; fail=1; }
   curl -s -m 5 "$M/mock/fail?who=" >/dev/null
-  grep -hE "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-ai-*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the AI after Gemini"; fail=1; }
+  # the app's own server not answering at all (its copy stopped; DeepSeek, the phone's own key, made to fail too): the TV
+  # says so in Arabic, the subtitles stay as they are, a description translated before still comes in Arabic from the
+  # TV, and the app runs on; the server back after
+  curl -s -m 5 "$M/mock/fail?who=deepseek" >/dev/null; px_stop; aiplay down '\[proxy\] the server isn.t answering'; sleep 2; shot "$t-195-server-down"
+  grep -q "\[proxy\] no answer from the server (0)" "$L" && grep -q "\[proxy\] the server isn't answering (0): the Arabic message shown" "$L" && echo "$t: the server not answering: the Arabic message shown" || { echo "error: $t: with the server not answering, no message was shown"; fail=1; }
+  ! grep -q "\[subtr\] first lines in Arabic" "$L" && echo "$t: the server not answering: the subtitles stay as they are" || { echo "error: $t: the server not answering, yet machine Arabic came"; fail=1; }
+  if alive; then echo "$t: the app is running with the server not answering"; else echo "error: $t: the app stopped with the server not answering"; fail=1; fi
+  mtk down
+  grep -q "\[mtrans\] probe in Arabic (kept on the device)" "$L" && echo "$t: the server not answering: the description still in Arabic, from the TV" || { echo "error: $t: with the server not answering, the description translated before came back in English"; fail=1; }
+  px_start; curl -s -m 5 "$M/mock/fail?who=" >/dev/null
+  grep -hE "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-ai-*logcat.txt "$OUT"/$t-mt-down-logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the AI after Gemini"; fail=1; }
   if alive; then echo "$t: the app is running after the AI after Gemini"; else echo "error: $t: the app is not running after the AI after Gemini"; fail=1; fi
   if grep -lE "stand-in-not-real|stand-in-key-not-real|typed-on-the-phone|sk-not-the-test-key" "$OUT"/*logcat*.txt 2>/dev/null; then echo "error: $t: a key in the logs (above)"; fail=1; else echo "$t: no key in any of the logs"; fi
   adb shell am force-stop "$PKG"
@@ -767,6 +790,11 @@ gmn=$(grep -c "gemini-mock: .* answered" "$OUT/../geminimock.log" 2>/dev/null); 
 if [ "$PART" = all ]; then [ "${gmn:-0}" -ge 1 ] || { echo "error: Gemini's stand-in was never asked (the app asked elsewhere, or nothing)"; fail=1; }
 else cp "$OUT/../geminimock.log" "$OUT/gemini-mock-$PART.log" 2>/dev/null || : > "$OUT/gemini-mock-$PART.log"; fi
 grep -q "gemini-mock: error" "$OUT/../geminimock.log" && { echo "error: Gemini's stand-in was asked with another key"; fail=1; }
+# the app's own server's copy: what it was asked (never a key in its log), and no fault in it
+echo "the server's copy was asked $(grep -c '^proxy-local: ' "$OUT/../proxy.log" 2>/dev/null) times: $(grep -o '^proxy-local: [A-Z]* /[a-z]*' "$OUT/../proxy.log" | sort | uniq -c | tr -s ' ' | tr '\n' ';')"
+cp "$OUT/../proxy.log" "$OUT/proxy-local-$PART.log" 2>/dev/null || :
+grep -q "^proxy: a fault" "$OUT/../proxy.log" && { echo "error: the server's copy had a fault ($(grep -m1 '^proxy: a fault' "$OUT/../proxy.log"))"; fail=1; }
+grep -qE "stand-in-not-real|stand-in-key-not-real" "$OUT/../proxy.log" && { echo "error: a key in the server's log"; fail=1; }
 grep -hE "\[(mtrans|subtr|storyw)\] gemini [^ ]+: " "$OUT"/*logcat*.txt 2>/dev/null | head -5 | cut -c1-160
 if grep -lE "username=demo|password=demo|/demo/demo/" "$OUT"/*logcat*.txt 2>/dev/null; then echo "error: a link with the account's user name and password in the logs (above)"; fail=1; else echo "no link with the account's user name and password in this part's logs ($(ls "$OUT"/*logcat*.txt 2>/dev/null | wc -l) logs)"; fi
 

@@ -233,7 +233,7 @@ void storyw_tick(void) {
   const char *m = MODELS[S.model];
   if (!strncmp(m, "gemini-2.5", 10)) { cJSON *j = cJSON_Parse(body); cJSON *gc = cJSON_GetObjectItem(j, "generationConfig"); /* (the 2.5 models: no thinking for the names, the TV waits; a little for the bonds) */
     if (gc) { cJSON_AddNumberToObject(cJSON_AddObjectToObject(gc, "thinkingConfig"), "thinkingBudget", names ? 0 : 1024); char *b2 = cJSON_PrintUnformatted(j); if (b2) { free(body); body = b2; } } cJSON_Delete(j); }
-  char url[300], hd[220]; snprintf(url, sizeof url, "%s/v1beta/models/%s:generateContent", mtrans_gemini_base(), m); snprintf(hd, sizeof hd, "x-goog-api-key: %s", key); memset(key, 0, sizeof key);
+  char url[300], hd[220]; mtrans_gemini_req(key, m, url, sizeof url, hd, sizeof hd); /* (OUSWISFLIX: the user's key straight, else the app's server) */ memset(key, 0, sizeof key);
   S.busy = 1; fprintf(stderr, "[storyw] asking %s for %s%s\n", alt ? "the AI after Gemini" : m, names ? "the names" : "the bonds", !names && S.wiki ? " (with the Wikipedia page)" : ""); ai_post("storyw", alt ? NULL : url, alt ? NULL : hd, body, names ? NAMES_WAIT : BONDS_WAIT, on_ai, tok_ud()); free(body); }
 
 /* ---- an actor's other works ---- */

@@ -4,6 +4,7 @@
 #include "core/store.h"
 #include "core/httpd.h"
 #include "sbkeys.h"
+#include "core/oxproxy.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -26,15 +27,9 @@ static int key_from_phone(int w, const char *raw) {
   if (w < 0 || w > 1) return 0; char k[200]; strip_ws(raw, k, sizeof k); if (!key_ok(k) || !checked(w, k)) return 0;
   FILE *f = fopen(path[w], "wb"); if (!f) return 0; int ok = fwrite(k, 1, strlen(k), f) == strlen(k); if (fclose(f) != 0) ok = 0; if (!ok) return 0;
   pthread_mutex_lock(&mu); snprintf(key[w], sizeof key[w], "%s", k); gen++; pthread_mutex_unlock(&mu); return 1; }
-static void unscramble(const unsigned char *s, const unsigned char *pad, int n, char *out, size_t cap) { size_t i = 0; for (; (int)i < n && i + 1 < cap; i++) out[i] = (char)(s[i] ^ pad[i % 32]); out[i] = 0; }
 static void init(void) {
-#ifdef SBK_SUBDL_API_KEY_LEN
-  unscramble(SBK_SUBDL_API_KEY, SBK_SUBDL_API_KEY_PAD, SBK_SUBDL_API_KEY_LEN, builtin[0], sizeof builtin[0]);
-#endif
-#ifdef SBK_SUBSOURCE_API_KEY_LEN
-  unscramble(SBK_SUBSOURCE_API_KEY, SBK_SUBSOURCE_API_KEY_PAD, SBK_SUBSOURCE_API_KEY_LEN, builtin[1], sizeof builtin[1]);
-#endif
-  for (int w = 0; w < 2; w++) { if (!key_ok(builtin[w])) builtin[w][0] = 0; snprintf(path[w], sizeof path[w], "%s/%s", store_data_dir(), FILE_OF[w]);
+  /* OUSWISFLIX: no key of the app's in it: SubDL and Subsource through the app's server (its mark, core/oxproxy.h) */
+  for (int w = 0; w < 2; w++) { builtin[w][0] = 0; if (oxp_on()) snprintf(builtin[w], sizeof builtin[w], "%s", OXP_KEY); snprintf(path[w], sizeof path[w], "%s/%s", store_data_dir(), FILE_OF[w]);
     char own[200] = ""; FILE *f = fopen(path[w], "rb"); if (f) { char t[200]; size_t n = fread(t, 1, sizeof t - 1, f); t[n] = 0; fclose(f); strip_ws(t, own, sizeof own); }
     pthread_mutex_lock(&mu); snprintf(key[w], sizeof key[w], "%s", key_ok(own) ? own : builtin[w]); pthread_mutex_unlock(&mu); }
   httpd_set_subkey_handler(key_from_phone);

@@ -1,0 +1,25 @@
+# OUSWISFLIX: the app's own server on Cloudflare Workers (src/worker.js), deployed by the build
+# (.github/workflows/build.yml, the "proxy" job) with the repository's CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.
+# The services' keys are the worker's secrets, put by the same job from the repository's secrets; never written here.
+name = "ouswisflix-proxy"
+main = "src/worker.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "LIMITS"
+class_name = "Limits"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Limits"]
+
+# a day's limits (UTC's day: a new one at 03:00 in Riyadh). Change a number here and the next build on main puts it.
+[vars]
+DEVICE_DAILY = "200"      # requests a day from one TV (all the services together)
+IP_DAILY = "600"          # requests a day from one internet address (a TV that changes its id)
+GEMINI_DAILY = "4000"     # calls a day to each service, from every TV together
+GROQ_DAILY = "4000"
+OPENROUTER_DAILY = "900"
+SUBDL_DAILY = "3000"
+SUBSOURCE_DAILY = "3000"

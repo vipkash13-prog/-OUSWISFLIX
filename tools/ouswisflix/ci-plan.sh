@@ -51,7 +51,7 @@ PY
 fi
 
 # the long tests whose code changed; a change to what they all stand on runs them all
-COMMON='^(src/core/(app|net|json|store|i18n|applog|logseal|logcreds|aichain)\.[ch]|src/ui/(gfx|text|widgets|img|gl)\.[ch]|src/platform/|tools/build\.sh|tools/androidtv/|tools/ouswisflix/(ci-build\.sh|emu-heavy\.sh)|assets/i18n/)'
+COMMON='^(src/core/(app|net|json|store|i18n|applog|logseal|logcreds|aichain|oxproxy)\.[ch]|tools/ouswisflix/proxy/|src/ui/(gfx|text|widgets|img|gl)\.[ch]|src/platform/|tools/build\.sh|tools/androidtv/|tools/ouswisflix/(ci-build\.sh|emu-heavy\.sh)|assets/i18n/)'
 declare -A P=(
   [guide]='^(src/core/(xtguide|xtream|httpd|mtrans|live)\.[ch]|src/screens/(catpick|xlive|livehub|settings)\.[ch]|src/ui/qrcard\.[ch]|tools/ouswisflix/(xtream-mock|gemini-mock)\.py)'
   [rows]='^(src/screens/(board|pstudio|settings)\.[ch]|src/screens/homeedit\.h|src/core/(addons|adfill|homeslots|stremio)\.[ch]|tools/ouswisflix/addon-mock\.py)'
