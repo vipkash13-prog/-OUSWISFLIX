@@ -7,6 +7,7 @@
 #include "ui/img.h"
 #include "ui/icon.h"
 #include "ui/atlas.h"
+#include "core/arwords.h"
 #include "core/app.h"
 #include "core/keys.h"
 #include "core/i18n.h"
@@ -234,7 +235,7 @@ void card_prep(CardPrep *cp, const Item *it, int wide, const char *artOverride) 
   const char *c = strrchr(it->videoId, ':'); int ep = 0, se = 0;
   int anime = (!strncmp(it->videoId, "kitsu:", 6) || !strncmp(it->videoId, "mal:", 4) || !strncmp(it->videoId, "anilist:", 8)) && c && c > strchr(it->videoId, ':'); /* (an anime id, "kitsu:43806:7": no season, its last number the episode, as the title page reads it. From taljeri's #122) */
   if (c) { ep = atoi(c + 1); const char *p = c - 1; while (p > it->videoId && *p != ':') p--; if (*p == ':') se = atoi(p + 1); }
-  if (c && anime && ep > 0) snprintf(cp->lbl, sizeof cp->lbl, "%s  E%d", it->name, ep); else if (c && !anime && se >= 0) snprintf(cp->lbl, sizeof cp->lbl, "%s  S%d E%d", it->name, se, ep); else snprintf(cp->lbl, sizeof cp->lbl, "%s", it->name);
+  { char sx[32] = ""; if (c && anime && ep > 0) ar_se(sx, sizeof sx, -1, ep, NULL); else if (c && !anime && se >= 0) ar_se(sx, sizeof sx, se, ep, " "); snprintf(cp->lbl, sizeof cp->lbl, "%s%s%s", it->name, sx[0] ? "  " : "", sx); } /* (OUSWISFLIX: "م1 ح2" in Arabic) */
   if (it->left > 0) { if (it->left < 1) snprintf(cp->left, sizeof cp->left, "%s", T("Less than a minute left")); else { char r[32]; sb_fmt_runtime((int)(it->left + 0.5f) < 1 ? 1 : (int)(it->left + 0.5f), r, sizeof r); snprintf(cp->left, sizeof cp->left, "%s", T1("{t} left", "t", r)); }
     cp->leftW = text_width(cp->left, 22, 700, 0.2f) + 26; }
   else if (it->cw && it->newEp) { char nn[12]; snprintf(nn, sizeof nn, "%d", it->newEp); snprintf(cp->left, sizeof cp->left, "%s", it->newEp > 1 ? T1("{n} new episodes", "n", nn) : T("New episode")); cp->leftW = text_width(cp->left, 22, 700, 0.2f) + 26; }
