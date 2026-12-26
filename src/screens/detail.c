@@ -584,12 +584,22 @@ static int ox_dir_line(char *out, size_t cap) {
     if (n) { char t[600]; snprintf(t, sizeof t, "%s %s", T(k == 0 ? (is_series() ? "Writer:" : "Director:") : (is_series() ? "Director:" : "Writer:")), out); snprintf(out, cap, "%s", t); } }
   return n; }
 /* ---- OUSWISFLIX: Cast & more info: every name and fact, over the page (Back or OK closes it) ---- */
+static void face_none(float x, float y); static void face_wait(float cx, float cy); /* (OUSWISFLIX: the faces' placeholders, for the people's cards below) */
 static struct { int open; Tween a; char lines[8][700]; int n; } INF;
 static int inf_key(int k) { if (k == K_BACK || k == K_OK || k == K_LEFT || k == K_RIGHT) { INF.open = 0; tween_to(&INF.a, 0, 0.16f, EASE_CSS_EASE); app_overlay = NULL; } return 1; }
 static void inf_tick(float dt) { tween_tick(&INF.a, dt); }
 static void inf_draw(void) { float a = INF.a.v; if (a <= 0.003f) return; int rtl = app_rtl(), al = rtl ? ALIGN_RIGHT : ALIGN_LEFT; gfx_opacity_push(a);
   gfx_rect(0, 0, SB_W, SB_H, BLACK_A(215)); float x = rtl ? SB_W - 160 : 160, y = 150, w = SB_W - 320;
   text_draw(mname(), x, y, 52, 800, WHITE_A(255), -1, w, al); y += 100;
+  if (D.nppl > 0) { /* OUSWISFLIX: the people as cards: each one's TMDB photo (the faces' own code, as the page once drew them), their name, the part they play (the director and the writer too) */
+    float step = 160, fy = y;
+    for (int i = 0; i < D.nppl; i++) { Person *p = &D.ppl[i]; float cx = rtl ? x - i * step - 140 : x + i * step, fx = cx + 8;
+      int failed = p->img[0] && img_shaped_failed(p->img, 124, 124, 62, 2); GLuint t = p->img[0] && !failed ? img_get_shaped(p->img, 124, 124, 62, 2) : 0;
+      if (p->settled && (!p->img[0] || failed)) face_none(fx, fy); else if (!t) face_wait(fx + 62, fy + 62);
+      if (t) gfx_image(t, fx, fy, 124, 124, 0, WHITE_A(255), 0, 0, 1, 1);
+      int nl = text_draw_wrapped(p->name, cx + 70, fy + 124 + 12, 140, 2, 24, 600, WHITE_A(235), 0, ALIGN_CENTER, 29);
+      if (p->role[0]) text_draw(p->role, cx + 70, fy + 124 + 12 + (nl > 1 ? 58 : 29) + 4, 20, 500, WHITE_A(160), 0, 140, ALIGN_CENTER); }
+    y += 124 + 12 + 58 + 4 + text_line_height(20) + 36; }
   for (int i = 0; i < INF.n; i++) { int n = text_wrap_count(INF.lines[i], w, 3, 30, 500, 0); if (n > 3) n = 3; if (n < 1) n = 1; text_draw_wrapped(INF.lines[i], x, y, w, n, 30, 500, WHITE_A(225), 0, al, 44); y += n * 44 + 26; }
   gfx_opacity_pop(); }
 static Screen infScr = { NULL, NULL, inf_key, inf_tick, inf_draw, NULL, NULL, NULL };
