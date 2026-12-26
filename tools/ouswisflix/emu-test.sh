@@ -684,6 +684,18 @@ srcwalk() { # tag
   grep "\[streams\] the list:" "$L" | tail -1 | grep -q "sorted by Quality" && echo "$t: the sort kept for next time" || { echo "error: $t: the sort wasn't kept"; fail=1; }
   key DPAD_UP; key DPAD_UP; key DPAD_CENTER; key DPAD_UP; key DPAD_CENTER 2; adb logcat -d > "$L" 2>/dev/null
   grep "\[streams\] the list:" "$L" | tail -1 | grep -q "sorted by Best" && echo "$t: back to best first" || { echo "error: $t: back to Best didn't take"; fail=1; }
+  # Back in the list: up to the filters at once; then every filter by the remote: each shows what it should, "All" everything; Back there: closed
+  srcopen; key DPAD_DOWN; key DPAD_DOWN; key BACK; adb logcat -d > "$L" 2>/dev/null
+  grep -q "\[streams\] Back: up to the filters" "$L" && ! grep -q "\[streams\] the sheet closed" "$L" && echo "$t: Back in the list: up to the filters, the page still open" || { echo "error: $t: Back in the list didn't go up to the filters"; fail=1; }
+  flt() { # name want-count keys...
+    local nm="$1" want="$2" got; shift 2; for k in "$@"; do key "$k"; done; sleep 1; got=$(adb logcat -d | grep "\[streams\] the list:" | tail -1 | grep -o "the list: [0-9]* streams, sorted by [A-Za-z-]*, filter [0-9]*")
+    [ "$(echo "$got" | grep -o "the list: [0-9]*" | grep -o "[0-9]*")" = "$want" ] && echo "$t: the filter $nm: $want of 5 ($got)" || { echo "error: $t: the filter $nm: want $want, got: $got"; fail=1; }; }
+  flt ready 3 DPAD_LEFT DPAD_CENTER; flt 4K 1 DPAD_LEFT DPAD_CENTER; flt 1080p 2 DPAD_LEFT DPAD_CENTER
+  flt "platform (Netflix)" 1 DPAD_LEFT DPAD_CENTER DPAD_DOWN DPAD_CENTER
+  key DPAD_LEFT; key DPAD_CENTER; shot "$t-187-sources-addons"; flt "add-on (its list's first)" 1 DPAD_CENTER
+  flt "Arabic dub" 1 DPAD_LEFT DPAD_CENTER; flt "Arabic subtitles" 2 DPAD_LEFT DPAD_CENTER
+  flt "All again" 5 DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_CENTER
+  key BACK; adb logcat -d > "$L" 2>/dev/null; grep -q "\[streams\] the sheet closed" "$L" && echo "$t: Back on the filters: the page closed" || { echo "error: $t: Back on the filters didn't close the page"; fail=1; }
   grep -hE "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash on the sources page"; fail=1; }
   kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"; adb shell "run-as $PKG rm -f files/test.env files/data/ox-show.json" 2>/dev/null
 }
