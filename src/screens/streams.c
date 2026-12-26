@@ -47,7 +47,7 @@ static struct {
   Group groups[MAXG]; int ng; unsigned tok; int loading; double t; char key[160];
   char type[16], id[SB_ID], vid[SB_VID], title[256], ep[400];
   int filter, chipIdx; int chips[MAXG + 1]; int nchips; QT chipsX;
-  int sort, filt, plat, pop, popIdx, popN, popV[16]; /* OUSWISFLIX: the sort (best, quality, size, addon), the filter (all, ready, 4K, 1080p, a platform, Arabic dub, Arabic subtitles) and its platform: kept; the open list (1 sort, 2 platform) */
+  int sort, filt, plat, pop, popIdx, popN, popV[16], moved; /* OUSWISFLIX: the sort (best, quality, size, addon), the filter (all, ready, 4K, 1080p, a platform, Arabic dub, Arabic subtitles) and its platform: kept; the open list (1 sort, 2 platform) */
   const Stream *items[MAXITEMS]; const BestCard *card[MAXITEMS]; int itemGroup[MAXITEMS], kind[MAXITEMS]; int n, idx; QT listY; Nudge nudge; FPill pill;
   float itemH[MAXITEMS], itemY[MAXITEMS], headY[MAXITEMS]; int laid; double nwAt[MAXITEMS]; double enterAt; /* the rows rise in one after another from here (opening, a new filter) */
   const Stream *seen[MAXITEMS]; int nseen; char bestSum[192], resumeSum[192]; int bestShown;
@@ -104,6 +104,7 @@ static void rebuild(void) {
   S.n = n; S.nseen = 0; for (int i = 0; i < n && S.nseen < MAXITEMS; i++) S.seen[S.nseen++] = S.items[i];
   int k = -1; if (sel) for (int i = 0; i < S.n; i++) if (S.items[i] == sel && S.kind[i] == selKind) k = i;
   S.idx = k >= 0 ? k : (S.idx < S.n ? S.idx : (S.n ? S.n - 1 : 0)); S.laid = 0;
+  if (!S.moved) S.idx = 0; /* (OUSWISFLIX: not moved yet: the focus on the first card, the best, as the streams come in and sort) */
 }
 static int ordN;
 static void add(const Stream *arr, int n, int gIdx, const char *gName, int resume) {
@@ -154,7 +155,7 @@ void streams_show(const char *type, const char *id, const char *vid, const char 
   snprintf(S.key, sizeof S.key, "%s", k); S.t = app_now(); S.n = 0; S.idx = 0; S.nseen = 0; S.bestShown = 0; groups_clear(); snprintf(S.type, sizeof S.type, "%s", type); snprintf(S.id, sizeof S.id, "%s", id); snprintf(S.vid, sizeof S.vid, "%s", vid);
   S.filter = -1; S.sort = atoi(store_get("srcSort", "0")); S.filt = atoi(store_get("srcFilter", "0")); S.plat = atoi(store_get("srcPlat", "-1")); S.pop = 0; /* (OUSWISFLIX: the last sort and filter) */
   if (S.sort < 0 || S.sort >= NSORT) S.sort = 0; if (S.filt < 0 || S.filt >= NFILT) S.filt = 0; if (S.plat >= best_plat_n()) S.plat = -1; render_chips(); S.chipIdx = S.filt;
-  S.tok++; S.loading = 1; qt_set(&S.chipsX, 0); qt_set(&S.listY, 0);
+  S.tok++; S.loading = 1; S.moved = 0; qt_set(&S.chipsX, 0); qt_set(&S.listY, 0);
   Stream r; if (sb_resume_stream(id, vid, &r)) { Stream x = r; /* (it keeps its addon: played again, it is remembered as that addon's, not as "Last used") */ snprintf(x.name, sizeof x.name, "%s", T("Resume last stream")); S.resumeSum[0] = 0; { BestRate br; memset(&br, 0, sizeof br); best_rate(&r, NULL, -1, 100, &br); snprintf(S.resumeSum, sizeof S.resumeSum, "%s", br.sum); } /* its specs laid out as the best fit's are */
     add(&x, 1, 0, T("Last used"), 1); }
   else rebuild();
@@ -249,6 +250,7 @@ static int key(int k) {
     else if (k == K_UP) S.zone = 4;
     else if (k == K_BACK) streams_close(0);
     return 1; }
+  S.moved = 1; /* (a key on the list: the focus stays where it is put, the list sorting under it) */
   if (k == K_DOWN) { if (S.idx < S.n - 1) S.idx++; else nudge_start(&S.nudge, k); }
   else if (k == K_UP) { if (S.idx > 0) S.idx--; else S.zone = 1; }
   else if (k == K_RIGHT) nudge_start(&S.nudge, k);
@@ -377,7 +379,7 @@ static void draw_card(int i, float x0, float y, int f, float nx, int rtl) {
   gfx_rrect(qx, qy, QB_W, qh, 16, gold ? RGBA(120, 92, 16, 230) : WHITE_A(20));
   const char *big = c && c->res[0] ? (!strcmp(c->res, "SD") ? T("SD (quality)") : c->res) : c && c->cam ? "CAM" : "\xe2\x80\x93";
   const char *sub = c && c->codec[0] ? c->codec : c && (c->hdr || c->dv) ? (c->dv ? "DV" : "HDR") : "";
-  int bpx = strlen(big) > 5 ? 30 : 40; float bh = text_line_height(bpx), sh2 = sub[0] ? text_line_height(20) + 4 : 0, by = qy + (qh - bh - sh2) / 2;
+  int bpx = 40; while (bpx > 26 && text_width(big, bpx, 700, 0) > QB_W - 14) bpx -= 2; /* (as big as fits: "1080p" whole) */ float bh = text_line_height(bpx), sh2 = sub[0] ? text_line_height(20) + 4 : 0, by = qy + (qh - bh - sh2) / 2;
   text_draw(big, qx + QB_W / 2, by, bpx, 700, gold ? RGB(255, 214, 102) : WHITE_A(250), 0, QB_W - 12, ALIGN_CENTER);
   if (sub[0]) text_draw(sub, qx + QB_W / 2, by + bh + 4, 20, 700, gold ? RGBA(255, 214, 102, 210) : WHITE_A(170), 0.5f, QB_W - 12, ALIGN_CENTER);
   /* badges, the name, the size and addon */

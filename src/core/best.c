@@ -357,7 +357,7 @@ void best_card(const Stream *s, double durMin, BestCard *c) {
   c->mb = size_mb(t); if (!c->mb && s->size > 0) c->mb = s->size / 1048576.0;
   { char rl[256]; rel_name(s, rl, sizeof rl); if (!rl[0]) { const char *p = s->title; size_t n = strcspn(p, "\n"); snprintf(rl, sizeof rl, "%.*s", (int)(n < 250 ? n : 250), p); }
     if (!rl[0]) { size_t n = strcspn(s->name, "\n"); snprintf(rl, sizeof rl, "%.*s", (int)(n < 250 ? n : 250), s->name); }
-    size_t k = 0; for (size_t i = 0; rl[i] && k + 1 < sizeof c->rel; i++) { char ch = rl[i]; if ((ch == '.' || ch == '_') && !(i > 0 && is_dig((unsigned char)rl[i - 1]) && is_dig((unsigned char)rl[i + 1]))) ch = ' '; c->rel[k++] = ch; } c->rel[k] = 0; }
+    size_t k = 0; for (size_t i = 0; rl[i] && k + 1 < sizeof c->rel; i++) { char ch = rl[i]; if ((ch == '.' || ch == '_') && !(ch == '.' && i > 0 && is_dig((unsigned char)rl[i - 1]) && is_dig((unsigned char)rl[i + 1]) && !is_dig((unsigned char)rl[i + 2]) && (i < 2 || !is_dig((unsigned char)rl[i - 2])))) ch = ' '; /* ("5.1", "DDP5.1" kept; "2010.1080p" spaced) */ c->rel[k++] = ch; } c->rel[k] = 0; }
   /* where it goes: ready (a direct file, not said to be still downloading) first, then still downloading, then torrents,
      torrents with few seeds, camera recordings, and what can't play here (a web page) last */
   c->group = !s->url[0] ? 5 : c->cam ? 4 : c->few ? 3 : c->p2p ? 2 : c->ready < 0 ? 1 : 0;
