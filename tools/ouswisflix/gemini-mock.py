@@ -8,8 +8,14 @@ OUSWISFLIX: the AI after Gemini (core/aichain.c) asks here too, each with its ow
 (OpenAI's chat): Groq (/groq/...), OpenRouter (/openrouter/...) and DeepSeek (/deepseek/..., with the key the test
 types on the phone's page: DeepSeek is never built in). The test makes any of them fail (/mock/fail?who=gemini,groq
 &code=429; who= empty: none fails) to see the next one take the same question.
+OUSWISFLIX: the app's own server (tools/ouswisflix/proxy) keeps those keys now, never the app: in the emulator's test the
+server's own code runs on this machine (proxy/local.mjs) with the same stand-in keys, and asks here as it asks the real
+services; so does it for SubDL (/subdl/...) and Subsource (/subsource/...), answered here with a made-up Arabic
+subtitle (a .zip from /subfile/...). SubDL's list gives its files' addresses with the key in them, as the real one
+does: the server has to take it out, and a file asked here with the key still in it is logged as an error.
 Usage: gemini-mock.py <port>"""
-import json, sys
+import io, json, sys, zipfile
+from urllib.parse import urlparse, parse_qs
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8091
@@ -18,7 +24,13 @@ ALT = {"groq": "ouswisflix-emulator-groq-stand-in-not-real", "openrouter": "ousw
        "deepseek": "ouswisflix-emulator-deepseek-typed-on-the-phone"}
 ALT_PATH = {"groq": ("/groq/openai/v1/chat/completions", "/groq/openai/v1/models"), "openrouter": ("/openrouter/api/v1/chat/completions", "/openrouter/api/v1/key"),
             "deepseek": ("/deepseek/chat/completions", "/deepseek/models")}
+SUBKEY = {"subdl": "ouswisflix-emulator-subdl-stand-in-not-real", "subsource": "ouswisflix-emulator-subsource-stand-in-not-real"}
 FAIL = {"who": set(), "code": 429}
+def sub_zip():
+    srt = "1\n00:00:01,000 --> 00:00:04,000\nترجمة عربية تجريبية من الاختبار\n\n2\n00:00:05,000 --> 00:00:09,000\nسطر عربي ثاني من الاختبار\n\n"
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_STORED) as z: z.writestr("Mock.Arabic.S01E02.srt", srt.encode("utf-8"))
+    return b.getvalue()
 AR = "٠١٢٣٤٥٦٧٨٩"
 def ar(n): return "".join(AR[int(d)] for d in str(n))
 
@@ -63,7 +75,31 @@ class H(BaseHTTPRequestHandler):
     def alt_key_ok(self, who):
         if self.headers.get("Authorization", "") == "Bearer " + ALT[who]: return True
         print("gemini-mock: error: a %s request with another key (not the test's stand-in)" % who, flush=True); return False
+    def send_zip(self):
+        b = sub_zip(); self.send_response(200); self.send_header("Content-Type", "application/zip"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    def subs(self):
+        """SubDL's and Subsource's stand-ins (asked by the server's copy with their stand-in keys); None: not theirs"""
+        u = urlparse(self.path); q = parse_qs(u.query)
+        if u.path.startswith("/subfile/"):
+            if q.get("api_key", [""])[0]: print("gemini-mock: error: a subtitle file asked with the SubDL key in its address (the server didn't take it out)", flush=True)
+            print("gemini-mock: subtitle file sent (%s)" % u.path[9:], flush=True); self.send_zip(); return True
+        if u.path == "/subdl/api/v1/subtitles":
+            if q.get("api_key", [""])[0] != SUBKEY["subdl"]: print("gemini-mock: error: a SubDL request with another key", flush=True); return self.send(200, {"status": False, "error": "invalid api key"}) or True
+            host = "http://10.0.2.2:%d" % PORT; k = SUBKEY["subdl"]
+            print("gemini-mock: subdl: the list answered (%s)" % q.get("type", ["?"])[0], flush=True)
+            return self.send(200, {"status": True, "subtitles": [
+                {"release_name": "Mock Arabic Release", "name": "mock", "lang": "arabic", "language": "AR", "url": host + "/subfile/subdl-ar.zip?api_key=" + k},
+                {"release_name": "Mock English Release", "name": "mock", "lang": "english", "language": "EN", "url": host + "/subfile/subdl-en.zip?api_key=" + k}]}) or True
+        if u.path.startswith("/subsource/api/v1/"):
+            if self.headers.get("X-API-Key", "") != SUBKEY["subsource"]: print("gemini-mock: error: a Subsource request with another key", flush=True); return self.send(401, {"message": "invalid key"}) or True
+            rest = u.path[len("/subsource/api/v1/"):]
+            if rest == "movies/search": print("gemini-mock: subsource: the search answered", flush=True); return self.send(200, {"data": [{"movieId": 4242, "title": "Mock"}]}) or True
+            if rest == "subtitles": print("gemini-mock: subsource: the list answered", flush=True); return self.send(200, {"data": [{"subtitleId": "9001", "language": "arabic", "releaseInfo": "Mock Arabic Release S01E02", "files": 1}]}) or True
+            if rest == "subtitles/9001/download": print("gemini-mock: subsource: the file sent", flush=True); self.send_zip(); return True
+            return self.send(404, {"message": "not found"}) or True
+        return None
     def do_GET(self):
+        if self.subs(): return
         if self.path.startswith("/tmdb-not-to-be-called"):   # (OUSWISFLIX: the Arabic store's test: a TV with no TMDB key asks TMDB nothing)
             print("gemini-mock: error: TMDB was called in a run with no TMDB key (%s)" % self.path.split("?")[0], flush=True); return self.send(404, {})
         if self.path.startswith("/mock/fail"):

@@ -31,7 +31,8 @@ ynew() { # tag type imdb name point(sNeM|done) shot
   if alive; then echo "$t: the app is running after the Story World of «$nm»"; else echo "error: $t: the app is not running after the Story World of «$nm»"; fail=1; fi
 }
 
-# Arabic subtitles from the built-in sources (OpenSubtitles, SubDL, Subsource: the keys from the build's secrets): a film,
+# Arabic subtitles from the built-in sources (OpenSubtitles; SubDL and Subsource through the app's own server, its test copy
+# with the test's stand-ins behind it: emu-test.sh px_start, gemini-mock.py): a film,
 # a series' episode and a Live TV film (its IMDb number from the TMDB number the stand-in server gives), each with
 # Arabic subtitles found and on, machine Arabic never on beside them; then a film with English subtitles inside the file
 # only: machine Arabic from those (Gemini's lines when its allowance lets: said, not failed)

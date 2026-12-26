@@ -7,6 +7,7 @@
 #include "core/addons.h"
 #include "core/stremio.h"
 #include "core/subkeys.h"
+#include "core/oxproxy.h"
 #include <zlib.h>
 #include <strings.h>
 #include <stdio.h>
@@ -216,7 +217,9 @@ static void *job_main(void *a) { plat_thread_background(5);
   SubJob *j = a;
   if (j->os == 2 || j->os == 3) { builtin_list(j); job_finish(j); return NULL; } /* (OUSWISFLIX: SubDL, Subsource) */
   { char fetch[SB_SUB_URL + 200], hint[16] = ""; snprintf(fetch, sizeof fetch, "%s", j->url); char *fr = strstr(fetch, "#e="); if (fr) { snprintf(hint, sizeof hint, "%s", fr + 3); *fr = 0; } /* (OUSWISFLIX: a pack's episode, never sent) */
-    if (!strncmp(fetch, "subsrc://", 9)) { char k[160], hd[220], u[300]; if (subkeys_get(SK_SUBSRC, k, sizeof k)) { snprintf(hd, sizeof hd, "X-API-Key: %s", k); snprintf(u, sizeof u, "https://api.subsource.net/api/v1/subtitles/%s/download", fetch + 9); j->body = net_fetch_sync_hdr(u, hd, &j->len, &j->status, 20000); } }
+    if (!strncmp(fetch, "subsrc://", 9)) { char k[160], hd[220], u[300]; if (subkeys_get(SK_SUBSRC, k, sizeof k)) { int px = oxp_is(k); /* (OUSWISFLIX: the user's key straight, else the app's server) */
+        if (px) { oxp_hdr(hd, sizeof hd); snprintf(u, sizeof u, "%s/subsource/api/v1/subtitles/%s/download", oxp_base(), fetch + 9); } else { snprintf(hd, sizeof hd, "X-API-Key: %s", k); snprintf(u, sizeof u, "https://api.subsource.net/api/v1/subtitles/%s/download", fetch + 9); }
+        j->body = net_fetch_sync_hdr(u, hd, &j->len, &j->status, 20000); if (px) oxp_seen(j->status); memset(k, 0, sizeof k); } }
     else j->body = net_fetch_sync(fetch, &j->len, &j->status, 20000); /* one addon's limit: the others never wait for it */
     if (j->body && j->len > 4 && !j->list && j->body[0] == 'P' && j->body[1] == 'K' && j->body[2] == 3 && j->body[3] == 4) { size_t n = 0; unsigned char *f = zip_pick(j->body, j->len, hint[0] ? hint : NULL, &n); free(j->body); j->body = f; j->len = n; if (!f) fprintf(stderr, "[subs] a .zip with no subtitle for this%s\n", hint[0] ? " episode" : ""); } }
   if (j->os) {} /* read on the main thread (on_list) */
@@ -300,22 +303,23 @@ static void builtin_list(SubJob *j) {
   char type[16] = "", imdb[24] = ""; int se = 0, ep = 0; sscanf(j->url, "%15s %23[^:]:%d:%d", type, imdb, &se, &ep); int tv = ep > 0 || !strcmp(type, "series");
   j->got = calloc(48, sizeof *j->got); if (!j->got) return; char k[160]; if (strncmp(imdb, "tt", 2) || !subkeys_get(j->os == 2 ? SK_SUBDL : SK_SUBSRC, k, sizeof k)) { j->status = 0; return; }
   char hint[16] = ""; if (ep > 0) snprintf(hint, sizeof hint, "#e=S%02dE%02d", se, ep); int per[2] = { 0, 0 }; const char *who = j->os == 2 ? "SubDL" : "Subsource";
-  if (j->os == 2) { char u[600]; size_t len = 0; int st = 0;
-    if (tv && ep > 0) snprintf(u, sizeof u, "https://api.subdl.com/api/v1/subtitles?api_key=%s&imdb_id=%s&type=tv&season_number=%d&episode_number=%d&languages=AR,EN&subs_per_page=30", k, imdb, se, ep);
-    else snprintf(u, sizeof u, "https://api.subdl.com/api/v1/subtitles?api_key=%s&imdb_id=%s&type=movie&languages=AR,EN&subs_per_page=30", k, imdb);
-    unsigned char *b = net_fetch_sync(u, &len, &st, 10000); memset(u, 0, sizeof u); j->status = st; cJSON *js = st == 200 && b ? cJSON_Parse((const char *)b) : NULL; free(b);
+  int px = oxp_is(k); char pxh[80] = ""; if (px) oxp_hdr(pxh, sizeof pxh); /* (OUSWISFLIX: no key of the user's: the app's server, its key there) */
+  if (j->os == 2) { char u[600], kq[200]; size_t len = 0; int st = 0; if (px) snprintf(kq, sizeof kq, "%s/subdl/api/v1/subtitles?", oxp_base()); else snprintf(kq, sizeof kq, "https://api.subdl.com/api/v1/subtitles?api_key=%s&", k);
+    if (tv && ep > 0) snprintf(u, sizeof u, "%simdb_id=%s&type=tv&season_number=%d&episode_number=%d&languages=AR,EN&subs_per_page=30", kq, imdb, se, ep);
+    else snprintf(u, sizeof u, "%simdb_id=%s&type=movie&languages=AR,EN&subs_per_page=30", kq, imdb);
+    unsigned char *b = px ? net_fetch_sync_hdr(u, pxh, &len, &st, 10000) : net_fetch_sync(u, &len, &st, 10000); memset(u, 0, sizeof u); memset(kq, 0, sizeof kq); if (px) oxp_seen(st); j->status = st; cJSON *js = st == 200 && b ? cJSON_Parse((const char *)b) : NULL; free(b);
     const cJSON *arr = js_arr(js, "subtitles"), *s; if (js) j->status = 1000;
     if (arr) cJSON_ArrayForEach(s, arr) { if (j->ngot >= 48) break; char t[600], lg[40]; jtext(s, "language", lg, sizeof lg); const char *l3 = lang3(lg); if (!l3) l3 = lang3(jtext(s, "lang", lg, sizeof lg)); if (!l3) continue;
       int li = !strcmp(l3, "eng"); if (++per[li] > 12) continue; jtext(s, "url", t, sizeof t); if (!*t) continue; { char *qm = strchr(t, '?'); if (qm) *qm = 0; } /* (its address comes with the key in it: never kept, never shown; the file comes without it) */
       SubEntry *e = &j->got[j->ngot++]; entry_lang(e, l3); snprintf(e->url, sizeof e->url, "%s%s%s", t[0] == '/' ? "https://dl.subdl.com" : "", t, hint);
       snprintf(e->addon, sizeof e->addon, "SubDL"); e->from = SUB_FALLBACK; e->order = 1; e->n = per[li]; jtext(s, "release_name", t, sizeof t); if (!*t) jtext(s, "name", t, sizeof t); snprintf(e->rel, sizeof e->rel, "%s", t); }
     cJSON_Delete(js); }
-  else { char hd[220], u[400]; snprintf(hd, sizeof hd, "X-API-Key: %s", k); size_t len = 0; int st = 0;
-    if (tv) snprintf(u, sizeof u, "https://api.subsource.net/api/v1/movies/search?searchType=imdb&imdb=%s&season=%d", imdb, se > 0 ? se : 1); else snprintf(u, sizeof u, "https://api.subsource.net/api/v1/movies/search?searchType=imdb&imdb=%s", imdb);
-    unsigned char *b = net_fetch_sync_hdr(u, hd, &len, &st, 10000); j->status = st; cJSON *js = st == 200 && b ? cJSON_Parse((const char *)b) : NULL; free(b);
+  else { char hd[220], u[400], sb[200]; if (px) { snprintf(hd, sizeof hd, "%s", pxh); snprintf(sb, sizeof sb, "%s/subsource", oxp_base()); } else { snprintf(hd, sizeof hd, "X-API-Key: %s", k); snprintf(sb, sizeof sb, "https://api.subsource.net"); } size_t len = 0; int st = 0;
+    if (tv) snprintf(u, sizeof u, "%s/api/v1/movies/search?searchType=imdb&imdb=%s&season=%d", sb, imdb, se > 0 ? se : 1); else snprintf(u, sizeof u, "%s/api/v1/movies/search?searchType=imdb&imdb=%s", sb, imdb);
+    unsigned char *b = net_fetch_sync_hdr(u, hd, &len, &st, 10000); j->status = st; if (px) oxp_seen(st); cJSON *js = st == 200 && b ? cJSON_Parse((const char *)b) : NULL; free(b);
     char mid[32] = ""; { const cJSON *d = js_arr(js, "data"); const cJSON *f = d ? cJSON_GetArrayItem(d, 0) : NULL; if (f) jtext(f, "movieId", mid, sizeof mid); } cJSON_Delete(js);
-    if (*mid) { snprintf(u, sizeof u, "https://api.subsource.net/api/v1/subtitles?movieId=%s&language=arabic&limit=100", mid); /* (a series: the season's page; its episode picked below) */
-      len = 0; st = 0; b = net_fetch_sync_hdr(u, hd, &len, &st, 10000); j->status = st; js = st == 200 && b ? cJSON_Parse((const char *)b) : NULL; free(b); if (js) j->status = 1000;
+    if (*mid) { snprintf(u, sizeof u, "%s/api/v1/subtitles?movieId=%s&language=arabic&limit=100", sb, mid); /* (a series: the season's page; its episode picked below) */
+      len = 0; st = 0; b = net_fetch_sync_hdr(u, hd, &len, &st, 10000); j->status = st; if (px) oxp_seen(st); js = st == 200 && b ? cJSON_Parse((const char *)b) : NULL; free(b); if (js) j->status = 1000;
       const cJSON *arr = js_arr(js, "data"), *s;
       if (arr) cJSON_ArrayForEach(s, arr) { if (j->ngot >= 48) break; char id[32], rel[300], lg[40]; jtext(s, "subtitleId", id, sizeof id); if (!*id) jtext(s, "id", id, sizeof id); if (!*id) continue; jtext(s, "language", lg, sizeof lg); if (*lg && !lang3(lg)) continue;
         jtext(s, "releaseInfo", rel, sizeof rel); if (!*rel) jtext(s, "release_name", rel, sizeof rel);

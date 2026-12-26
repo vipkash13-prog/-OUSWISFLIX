@@ -446,6 +446,6 @@ static void tr_tick(void) {
   cJSON *rq = cJSON_CreateObject(), *cs = cJSON_AddArrayToObject(rq, "contents"), *c = cJSON_CreateObject(), *ps = cJSON_AddArrayToObject(c, "parts"), *pp = cJSON_CreateObject(); cJSON_AddItemToArray(cs, c); cJSON_AddItemToArray(ps, pp);
   cJSON_AddStringToObject(pp, "text", pr); free(pr); cJSON *gc = cJSON_AddObjectToObject(rq, "generationConfig"); cJSON_AddNumberToObject(gc, "temperature", 0.2);
   char *body = cJSON_PrintUnformatted(rq); cJSON_Delete(rq); if (!body) return;
-  char url[400] = "", hd[220] = ""; if (gm >= 0) { snprintf(url, sizeof url, "%s/v1beta/models/%s:generateContent", mtrans_gemini_base(), MODELS[gm]); snprintf(hd, sizeof hd, "x-goog-api-key: %s", key); curModel = gm; } memset(key, 0, sizeof key);
+  char url[400] = "", hd[220] = ""; if (gm >= 0) { mtrans_gemini_req(key, MODELS[gm], url, sizeof url, hd, sizeof hd); curModel = gm; } /* (OUSWISFLIX: the user's key straight, else the app's server) */ memset(key, 0, sizeof key);
   trBusy = 1; trNext = now + 2.0; if (!ai_post("guide", gm >= 0 ? url : NULL, gm >= 0 ? hd : NULL, body, 40000, tr_cb, NULL)) { trBusy = 0; for (int i = 0; i < NPEND; i++) if (pend[i].st == 2) pend[i].st = 1; nbatch = 0; }
   memset(hd, 0, sizeof hd); free(body); }

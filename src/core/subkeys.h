@@ -1,6 +1,6 @@
 /* OUSWISFLIX: the keys of the built-in subtitle sources SubDL and Subsource: the user's own (from the phone, checked
-   with the source before it is kept) first, else the build's (SUBDL_API_KEY, SUBSOURCE_API_KEY, scrambled in
-   sbkeys.h). Never printed, never in an address that is logged. Any thread. */
+   with the source before it is kept, asked straight) first, else the app's own server's mark (OXP_KEY, core/oxproxy.h:
+   the keys live on the server, never in the app). Never printed, never in an address that is logged. Any thread. */
 #ifndef SB_SUBKEYS_H
 #define SB_SUBKEYS_H
 enum { SK_SUBDL = 0, SK_SUBSRC = 1 };

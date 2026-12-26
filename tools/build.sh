@@ -68,16 +68,18 @@ if os.path.isfile(src):
 def arr(name):
     v = kv.get(name, '').encode(); pad = hashlib.sha256(b'sb:' + name.encode()).digest()
     return 'static const unsigned char SBK_%s[] = { %s0 }, SBK_%s_PAD[32] = { %s };\n#define SBK_%s_LEN %d\n' % (name, ''.join('%d,' % (c ^ pad[i % 32]) for i, c in enumerate(v)), name, ','.join(str(x) for x in pad), name, len(v))
-# OUSWISFLIX: the emulator's build (SB_GEMINI_TESTBUILD=1, tools/ouswisflix/ci-build.sh) never carries the owner's
-# Gemini key: a stand-in key, and Gemini asked at the test's own stand-in on the emulator's host
-# (tools/ouswisflix/gemini-mock.py), which answers with made-up replies; every other build asks Google with the keys file's key
+# OUSWISFLIX: the keys of Gemini, Groq, OpenRouter, SubDL and Subsource are never built in, whatever the keys file says:
+# they live on the app's own server (tools/ouswisflix/proxy, Cloudflare Workers), which the app asks with this TV's id
+# (core/oxproxy.c). Its address: SB_PROXY_URL (the build machine, from the deployed worker). The emulator's build
+# (SB_GEMINI_TESTBUILD=1, tools/ouswisflix/ci-build.sh) asks the test's own copy of the server on the emulator's host
+# (tools/ouswisflix/proxy/local.mjs, the test's stand-in keys, every service the test's stand-in gemini-mock.py), so
+# no test spends the owner's keys. DeepSeek is paid: never built in, nor on the server (only a key from the phone).
 gtest = os.environ.get('SB_GEMINI_TESTBUILD') == '1'
-if gtest: kv['GEMINI_API_KEY'] = 'ouswisflix-emulator-stand-in-key-not-real'
-# OUSWISFLIX: the AI after Gemini (core/aichain.c): Groq's and OpenRouter's keys built in like Gemini's (the emulator's build:
-# stand-ins, asked at the same test stand-in); DeepSeek is paid: never built in, whatever the keys file says
-if gtest: kv['GROQ_API_KEY'] = 'ouswisflix-emulator-groq-stand-in-not-real'; kv['OPENROUTER_API_KEY'] = 'ouswisflix-emulator-openrouter-stand-in-not-real'
-kv.pop('DEEPSEEK_API_KEY', None)
-body = '/* made by tools/build.sh from the private keys file: never commit */\n' + arr('TRAKT_CLIENT_ID') + arr('TMDB_API_KEY') + arr('FANART_API_KEY') + arr('GEMINI_API_KEY') + arr('SUBDL_API_KEY') + arr('SUBSOURCE_API_KEY') + arr('GROQ_API_KEY') + arr('OPENROUTER_API_KEY')
+for n in ('GEMINI_API_KEY', 'GROQ_API_KEY', 'OPENROUTER_API_KEY', 'SUBDL_API_KEY', 'SUBSOURCE_API_KEY', 'DEEPSEEK_API_KEY'): kv.pop(n, None)
+proxy = 'http://10.0.2.2:8092' if gtest else os.environ.get('SB_PROXY_URL', '').strip().rstrip('/')
+if proxy and not ((proxy.startswith('https://') or proxy == 'http://10.0.2.2:8092') and all(c.isalnum() or c in ':/.-_' for c in proxy)): print('== warning: SB_PROXY_URL is not an https address: no server in this build'); proxy = ''
+body = '/* made by tools/build.sh from the private keys file: never commit */\n' + arr('TRAKT_CLIENT_ID') + arr('TMDB_API_KEY') + arr('FANART_API_KEY')
+body += '#define SB_PROXY_BASE "%s"\n' % proxy
 # the crash relay's address (tools/crashrelay): CRASH_URL in the keys file, or $SB_CRASH_URL; the TV's builds only
 # (the TVs: webOS and Android TV; another target only when asked for, a test. SB_CRASH_URL set but empty: off, a build for tests)
 crash = os.environ['SB_CRASH_URL'] if 'SB_CRASH_URL' in os.environ else (kv.get('CRASH_URL', '') if sys.argv[3] == 'webos' or (sys.argv[3] in ('atv-arm64', 'atv-armv7') and os.environ.get('SB_CRASH_SEND') == '1') else '')
@@ -89,8 +91,7 @@ body += '#define SB_GEMINI_BASE "%s"\n' % ('http://10.0.2.2:8091' if gtest else 
 body += '#define SB_ARDATA_BASE "%s"\n' % ('' if gtest else 'https://raw.githubusercontent.com/vipkash13-prog/-OUSWISFLIX/ar-data')
 if gtest: body += '#define SB_TESTBUILD 1\n'
 body += '#define SB_GROQ_BASE "%s"\n#define SB_OPENROUTER_BASE "%s"\n#define SB_DEEPSEEK_BASE "%s"\n' % (('http://10.0.2.2:8091/groq', 'http://10.0.2.2:8091/openrouter', 'http://10.0.2.2:8091/deepseek') if gtest else ('https://api.groq.com', 'https://openrouter.ai', 'https://api.deepseek.com'))
-print('== the AI after Gemini: %s' % ('the test\'s stand-in keys and made-up replies (the owner\'s keys not in this build)' if gtest else 'Groq %s, OpenRouter %s, DeepSeek only a key from the phone' % ('with the keys file\'s key' if kv.get('GROQ_API_KEY') else 'no key in this build', 'with the keys file\'s key' if kv.get('OPENROUTER_API_KEY') else 'no key in this build')))
-print('== Gemini: %s' % ('the emulator test\'s stand-in key and made-up replies (the owner\'s key not in this build)' if gtest else 'Google, with the keys file\'s key' if kv.get('GEMINI_API_KEY') else 'no key in this build'))
+print('== Gemini, Groq, OpenRouter, SubDL, Subsource: %s (no key of theirs in this build; DeepSeek only a key from the phone)' % ('the test\'s own copy of the server, the test\'s stand-ins behind it' if gtest else 'through the app\'s server' if proxy else 'no server address: none without the user\'s own key'))
 # OUSWISFLIX: the torrent lock's code (TORRENT_PIN, 6 digits): only its salted PBKDF2-HMAC-SHA256 hash goes in, never
 # the code (core/tpin.c checks against it). The salt is the app's own, the same every build, so a TV that was given the
 # code keeps it across updates; a new code is a new hash and is asked for again. No code (or not 6 digits): no lock.
@@ -109,7 +110,7 @@ print('== the torrent lock test code: %s' % ('built in (the emulator build only)
 print('== torrent lock: %s' % ('on (only its hash built in)' if tp else 'off (no TORRENT_PIN)'))
 body += '#define SB_RELEASE %d\n' % (1 if os.environ.get('SB_RELEASE') else 0) # (tools/release.sh: a build for people; development switches off)
 if not os.path.isfile(out) or open(out).read() != body: open(out, 'w').write(body)
-print('== keys built in: %s' % (', '.join(n for n in ('TRAKT_CLIENT_ID', 'TMDB_API_KEY', 'FANART_API_KEY', 'GEMINI_API_KEY', 'SUBDL_API_KEY', 'SUBSOURCE_API_KEY', 'GROQ_API_KEY', 'OPENROUTER_API_KEY') if kv.get(n)) or 'none (%s)' % src))
+print('== keys built in: %s' % (', '.join(n for n in ('TRAKT_CLIENT_ID', 'TMDB_API_KEY', 'FANART_API_KEY') if kv.get(n)) or 'none (%s)' % src))
 print('== crash reports: %s' % ('on (to the relay in the keys file)' if crash else 'off (no CRASH_URL)')) # (the address never printed: it stays in the private keys file)
 # the account entries' secret (SBX_G1, SBX_G2...: one per generation): never whole in the binary. A table of 256
 # bytes that look random, and per generation two index rows and a correction row: byte i of the secret is
