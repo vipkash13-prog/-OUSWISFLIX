@@ -28,13 +28,26 @@ DEBRID = {  # path prefix: (name, manifest, delay s, stream maker)
         lambda i: {"name": "[RD+] Torrentio\n%s" % ("2160p" if i == 0 else "1080p"), "title": "Big.Buck.Bunny.%d\n👤 %d 💾 2.%d GB ⚙️ ThePirateBay" % (i, 10 + i, i), "url": FILM,
                    "behaviorHints": {"bingeGroup": "torrentio|%d" % i, "filename": "Big.Buck.Bunny.%d.mkv" % i}}),
 }
+# "showcase" (a third argument): five addons each giving one stream written as real ones are, for the sources page's cards
+# (the picture's size, ready or not, Arabic dub and subtitles, the platform, HDR, the sound, a camera recording, few seeds)
+SHOW = sys.argv[3] == "showcase" if len(sys.argv) > 3 else False
+SHOWCASE = [
+  ("Torrentio RD", "/show/torrentio-rd", {"name": "[RD+] Torrentio\n4k DV | HDR", "title": "Inception.2010.2160p.UHD.BluRay.REMUX.DV.HDR.HEVC.TrueHD.Atmos.7.1-FGT\n👤 120 💾 58.2 GB ⚙️ ThePirateBay\nSubs: Arabic, English", "url": FILM}),
+  ("Store | RD", "/show/store-rd", {"name": "Store | RD ⚡\n1080p", "title": "Inception.2010.1080p.SHAHID.WEB-DL.Arabic.Dubbed.HEVC.DD5.1.Arabic.Subs\n💾 3.4 GB", "url": FILM}),
+  ("StremThru Torz", "/show/torz", {"name": "[RD+] StremThru Torz\n1080p", "title": "Inception.2010.1080p.NF.WEB-DL.DDP5.1.x264\n💾 11.7 GB", "url": FILM}),
+  ("Comet RD", "/show/comet", {"name": "[RD download] Comet\n720p", "title": "Inception.2010.720p.AMZN.WEBRip.AAC2.0.x264\n💾 1.1 GB", "url": FILM}),
+  ("Torrentio", "/show/torrentio", {"name": "Torrentio\nCAM", "title": "Inception.2010.HDCAM\n👤 3 💾 0.9 GB ⚙️ 1337x", "infoHash": "08ada5a7a6183aae1e09d831df6748d566095a10", "fileIdx": 0}),
+]
 def plain_man(n): return {"id": "test.plain.%d" % n, "version": "1.0.0", "name": "Plain %d" % n, "resources": ["stream"], "types": ["movie", "series"], "catalogs": [], "idPrefixes": ["tt"]}
 def entry(url, m): return {"transportUrl": url, "transportName": "http", "manifest": m, "flags": {}}
 addons = [entry("https://v3-cinemeta.strem.io/manifest.json", {"id": "com.linvo.cinemeta", "version": "3.0.0", "name": "Cinemeta", "resources": ["catalog", "meta", "addon_catalog"], "types": ["movie", "series"], "catalogs": []})]
-addons += [entry(BASE + "/plain/%d/manifest.json" % n, plain_man(n)) for n in range(1, NPLAIN + 1)]
-addons += [entry(BASE + p + "/manifest.json", d[1]) for p, d in DEBRID.items()]
+def show_man(name, path): return {"id": "show" + path.replace("/", "."), "version": "1.0.0", "name": name, "resources": ["stream"], "types": ["movie", "series"], "catalogs": [], "idPrefixes": ["tt"]}
+if SHOW: addons += [entry(BASE + path + "/manifest.json", show_man(name, path)) for name, path, _ in SHOWCASE]
+else:
+  addons += [entry(BASE + "/plain/%d/manifest.json" % n, plain_man(n)) for n in range(1, NPLAIN + 1)]
+  addons += [entry(BASE + p + "/manifest.json", d[1]) for p, d in DEBRID.items()]
 with open(LIST, "w") as f: json.dump(addons, f)
-print("stream-mock: %d addons giving streams (%d plain, then %s); the longest address %d characters" % (NPLAIN + len(DEBRID), NPLAIN, ", ".join(d[0] for d in DEBRID.values()), max(len(a["transportUrl"]) for a in addons)), flush=True)
+print(("stream-mock: showcase: %s" % ", ".join(x[0] for x in SHOWCASE)) if SHOW else ("stream-mock: %d addons giving streams (%d plain, then %s); the longest address %d characters" % (NPLAIN + len(DEBRID), NPLAIN, ", ".join(d[0] for d in DEBRID.values()), max(len(a["transportUrl"]) for a in addons))), flush=True)
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -52,6 +65,10 @@ class H(BaseHTTPRequestHandler):
                     print("stream-mock: %s asked for %s (its answer in %d s)" % (name, rest, delay), flush=True); time.sleep(delay)
                     return self.send(200, {"streams": [mk(i) for i in range(5)]})
                 return self.send(404, {})
+        for name, path, st in SHOWCASE:
+            if p.startswith(path + "/"):
+                if p.endswith("/manifest.json"): return self.send(200, show_man(name, path))
+                if "/stream/" in p: print("stream-mock: %s asked (showcase)" % name, flush=True); return self.send(200, {"streams": [st]})
         if p.startswith("/plain/"):
             n = p.split("/")[2]
             if p.endswith("/manifest.json"): return self.send(200, plain_man(int(n)))

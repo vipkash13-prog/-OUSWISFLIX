@@ -309,12 +309,90 @@ void best_facts(const Stream *s, const TvCaps *c, double mbps, double durMin, Be
   else if (mute) snprintf(f->warn, sizeof f->warn, "%s", dts ? T("DTS sound: this TV can\xe2\x80\x99t play it") : T("This TV can\xe2\x80\x99t play this video\xe2\x80\x99s sound (DTS or TrueHD)"));
   else if (need > 0 && cap > 0 && need > cap) snprintf(f->warn, sizeof f->warn, "%s", T("Too heavy for your internet speed"));
 }
+/* ---- OUSWISFLIX: the sources page's cards, and "best first" ---------------------------------------------------- */
+static const char *TS(const char *en) { char k[96]; snprintf(k, sizeof k, "%s (sources)", en); const char *t = T(k); return strcmp(t, k) ? t : en; } /* OUSWISFLIX: the sources page's own words (a key of their own: the same English word elsewhere keeps its own translation) */
+static const struct { const char *tok; int cs; const char *word; } PLAT[] = { /* cs: written in capitals only (a short word that is also English) */
+  { "NF", 1, "Netflix" }, { "AMZN", 0, "Amazon" }, { "DSNP", 0, "Disney+" }, { "ATVP", 0, "Apple TV+" }, { "HMAX", 0, "Max" }, { "MAX", 1, "Max" }, { "HULU", 0, "Hulu" },
+  { "SHAHID", 0, "Shahid" }, { "OSN", 1, "OSN" }, { "STARZPLAY", 0, "STARZPLAY" }, { "VIU", 0, "Viu" }, { "CR", 1, "Crunchyroll" },
+  { "BLURAY", 0, "Blu-ray" }, { "BLU-RAY", 0, "Blu-ray" }, { "BDRIP", 0, "Blu-ray" }, { "BRRIP", 0, "Blu-ray" }, { "BDREMUX", 0, "Blu-ray" }, { "REMUX", 0, "Blu-ray" } };
+#define NPLAT ((int)(sizeof PLAT / sizeof PLAT[0]))
+static const char *const PLATW[] = { "Netflix", "Amazon", "Disney+", "Apple TV+", "Max", "Hulu", "Shahid", "OSN", "STARZPLAY", "Viu", "Crunchyroll", "Blu-ray" };
+int best_plat_n(void) { return (int)(sizeof PLATW / sizeof PLATW[0]); }
+const char *best_plat_en(int i) { return i >= 0 && i < best_plat_n() ? PLATW[i] : ""; }
+const char *best_plat_word(int i) { return i >= 0 && i < best_plat_n() ? TS(PLATW[i]) : ""; }
+const char *best_debrid_word(const char *c) { return !strcmp(c, "RD") ? TS("Real-Debrid") : !strcmp(c, "AD") ? TS("AllDebrid") : !strcmp(c, "PM") ? TS("Premiumize") : !strcmp(c, "TB") ? TS("TorBox") : !strcmp(c, "DL") ? TS("Debrid-Link") : !strcmp(c, "ED") ? TS("EasyDebrid") : ""; }
+static int alnum_(unsigned char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'); }
+/* the word in the text with a non-letter, non-digit on each side; cs: as written, else in any case */
+static int tok_in(const char *t, const char *w, int cs) { size_t n = strlen(w);
+  for (const char *p = t; *p; p++) { if (p > t && alnum_((unsigned char)p[-1])) continue; size_t i = 0; for (; i < n; i++) { char a = p[i], b = w[i]; if (!a) return 0; if (!cs) { if (a >= 'a' && a <= 'z') a -= 32; } if (a != b) break; }
+    if (i == n && !alnum_((unsigned char)p[n])) return 1; } return 0; }
+static int has_ar_word(const char *l) { return has_word(l, "arabic") || has_word(l, "arab") || has_word(l, "ara") || strstr(l, "\xd8\xb9\xd8\xb1\xd8\xa8\xd9\x8a") != NULL; } /* (arabic, arab, ara, "عربي") */
+void best_card(const Stream *s, double durMin, BestCard *c) {
+  memset(c, 0, sizeof *c); c->plat = -1; const TvCaps *cp = best_caps(); if (!cp) cp = &FALLBACK; double mbps = best_net_mbps(); if (durMin <= 0) durMin = 110;
+  char t[2048], l[2048], raw[1400]; best_stream_info(s, t, sizeof t); lower(t, l, sizeof l); blank(l, "._-[]()|");
+  snprintf(raw, sizeof raw, "%s %s %s", s->name, s->title, s->filename); /* (as written: the platforms' capitals) */
+  snprintf(c->res, sizeof c->res, "%s", best_res_of(t)); c->resn = res_n(c->res);
+  if (has_word(l, "x265") || has_word(l, "h265") || has_word(l, "hevc") || strstr(l, "h 265")) snprintf(c->codec, sizeof c->codec, "HEVC");
+  else if (has_word(l, "av1")) snprintf(c->codec, sizeof c->codec, "AV1");
+  else if (has_word(l, "x264") || has_word(l, "h264") || strstr(l, "h 264") || has_word(l, "avc")) snprintf(c->codec, sizeof c->codec, "x264");
+  char hd[32]; best_hdr_of(t, hd, sizeof hd); c->dv = !strncmp(hd, "DV", 2); c->hdr = strstr(hd, "HDR") != NULL || strstr(hd, "HLG") != NULL;
+  c->bit10 = has_word(l, "10bit") || strstr(l, "10 bit") != NULL;
+  { char au[32]; best_audio_of(t, au, sizeof au); /* "EAC3 Atmos 5.1" read as the card says it: "Atmos 5.1", "DD+ 5.1", "DTS 7.1", "TrueHD", "AAC 2.0" */
+    const char *ch = NULL; for (const char *p = au; *p; p++) if (p[0] >= '1' && p[0] <= '9' && p[1] == '.' && (p == au || p[-1] == ' ')) ch = p;
+    const char *k = strstr(au, "Atmos") ? "Atmos" : !strncmp(au, "TrueHD", 6) ? "TrueHD" : !strncmp(au, "DTS", 3) ? "DTS" : !strncmp(au, "EAC3", 4) ? "DD+" : !strncmp(au, "AC3", 3) ? "DD" : !strncmp(au, "AAC", 3) ? "AAC" : !strncmp(au, "FLAC", 4) ? "FLAC" : !strncmp(au, "Opus", 4) ? "Opus" : "";
+    if (*k || ch) snprintf(c->audio, sizeof c->audio, "%s%s%.3s", k, *k && ch ? " " : "", ch ? ch : ""); }
+  c->p2p = s->p2p; c->seeds = c->p2p ? seeds_of(t) : -1; c->few = c->p2p && c->seeds >= 0 && c->seeds < 8;
+  { static const char *CAM[] = { "cam", "camrip", "hdcam", "hdts", "telesync", "telecine", "screener", "dvdscr" }; for (size_t i = 0; i < sizeof CAM / sizeof CAM[0]; i++) if (has_word(l, CAM[i])) c->cam = 1; }
+  if (!c->p2p) { char nt[1400], r2[1400]; snprintf(r2, sizeof r2, "%s %s", s->name, s->title); lower(r2, nt, sizeof nt);
+    if (strstr(nt, "\xe2\x8f\xb3") || strstr(nt, "download]") || strstr(nt, "uncached") || strstr(nt, "not cached") || strstr(nt, "needs to download")) c->ready = -1; /* (⏳, "[RD download]", "uncached") */
+    else { int plus = 0; for (const char *p = r2; p[0] && p[1] && p[2]; p++) if (p[0] >= 'A' && p[0] <= 'Z' && p[1] >= 'A' && p[1] <= 'Z' && p[2] == '+' && (p == r2 || !alnum_((unsigned char)p[-1]))) plus = 1;
+      if (strstr(nt, "\xe2\x9a\xa1") || plus || has_word(nt, "cached") || has_word(nt, "instant")) c->ready = 1; } /* (⚡, "[RD+]", "cached") */
+    static const char *const DB[] = { "RD", "AD", "PM", "TB", "DL", "ED" }; char r3[400]; snprintf(r3, sizeof r3, "%s %s", s->addon, s->name);
+    for (size_t i = 0; i < sizeof DB / sizeof DB[0] && !c->debrid[0]; i++) if (tok_in(r3, DB[i], 1)) snprintf(c->debrid, sizeof c->debrid, "%s", DB[i]); } /* ("[RD+]", "Store | RD", "Torrentio RD": the service, as its two capitals say) */
+  { int dubw = has_word(l, "dub") || has_word(l, "dubbed") || has_word(l, "dubs") || strstr(l, "\xd9\x85\xd8\xaf\xd8\xa8\xd9\x84\xd8\xac") || strstr(l, "\xd8\xaf\xd8\xa8\xd9\x84\xd8\xac\xd8\xa9"); /* (مدبلج, دبلجة) */
+    c->dub = (dubw && has_ar_word(l)) || strstr(l, "\xd9\x85\xd8\xaf\xd8\xa8\xd9\x84\xd8\xac") != NULL;
+    int subw = has_word(l, "sub") || has_word(l, "subs") || has_word(l, "subbed") || has_word(l, "subtitle") || has_word(l, "subtitles") || has_word(l, "subtitled");
+    c->arsub = (subw && has_ar_word(l)) || has_word(l, "arsub") || has_word(l, "arsubs") || strstr(l, "\xd9\x85\xd8\xaa\xd8\xb1\xd8\xac\xd9\x85") != NULL || strstr(l, "\xd8\xaa\xd8\xb1\xd8\xac\xd9\x85\xd8\xa9 \xd8\xb9\xd8\xb1\xd8\xa8\xd9\x8a\xd8\xa9") != NULL; } /* (مترجم, ترجمة عربية) */
+  for (int i = 0; i < NPLAT && c->plat < 0; i++) if (tok_in(raw, PLAT[i].tok, PLAT[i].cs)) for (int j = 0; j < best_plat_n(); j++) if (!strcmp(PLATW[j], PLAT[i].word)) { c->plat = j; break; }
+  c->mb = size_mb(t); if (!c->mb && s->size > 0) c->mb = s->size / 1048576.0;
+  { char rl[256]; rel_name(s, rl, sizeof rl); if (!rl[0]) { const char *p = s->title; size_t n = strcspn(p, "\n"); snprintf(rl, sizeof rl, "%.*s", (int)(n < 250 ? n : 250), p); }
+    if (!rl[0]) { size_t n = strcspn(s->name, "\n"); snprintf(rl, sizeof rl, "%.*s", (int)(n < 250 ? n : 250), s->name); }
+    size_t k = 0; for (size_t i = 0; rl[i] && k + 1 < sizeof c->rel; i++) { char ch = rl[i]; if ((ch == '.' || ch == '_') && !(ch == '.' && i > 0 && is_dig((unsigned char)rl[i - 1]) && is_dig((unsigned char)rl[i + 1]) && !is_dig((unsigned char)rl[i + 2]) && (i < 2 || !is_dig((unsigned char)rl[i - 2])))) ch = ' '; /* ("5.1", "DDP5.1" kept; "2010.1080p" spaced) */ c->rel[k++] = ch; } c->rel[k] = 0; }
+  /* where it goes: ready (a direct file, not said to be still downloading) first, then still downloading, then torrents,
+     torrents with few seeds, camera recordings, and what can't play here (a web page) last */
+  c->group = !s->url[0] ? 5 : c->cam ? 4 : c->few ? 3 : c->p2p ? 2 : c->ready < 0 ? 1 : 0;
+  BestRate r; int res = 0; c->playable = s->url[0] && rate(s, cp, mbps, durMin, &r, &res);
+  int mx = cp->maxRes ? cp->maxRes : 1080, rr = c->resn ? c->resn : 720;
+  c->tier = rr <= mx ? (rr == mx ? 0 : 1 + (mx - rr)) : 100000 + rr;
+  if (c->playable) { c->sc = r.sc; c->need = r.need; c->mute = r.mute; c->fits = !r.nodec && r.need * (s->p2p ? 1.6 : 1.15) <= r.cap; } else { c->sc = -1e6; c->fits = 0; } }
+int best_card_cmp(const BestCard *a, const BestCard *b) {
+  if (a->group != b->group) return a->group - b->group;
+  if (a->playable != b->playable) return b->playable - a->playable;
+  if (a->fits != b->fits) return b->fits - a->fits;                     /* what this TV and its line play */
+  if (a->tier != b->tier) return a->tier < b->tier ? -1 : 1;             /* the TV's own picture size first, then the next one down */
+  if (!a->fits && a->need != b->need) return a->need < b->need ? -1 : 1; /* (nothing fits: the lightest first, as the pick did) */
+  int aa = a->dub ? 0 : a->arsub ? 1 : 2, ab = b->dub ? 0 : b->arsub ? 1 : 2; if (aa != ab) return aa - ab; /* dubbed in Arabic, then Arabic subtitles */
+  if (a->mute != b->mute) return a->mute - b->mute;
+  if (a->sc != b->sc) return a->sc > b->sc ? -1 : 1;
+  return a->ord - b->ord; }
+
 /* The TV's own resolution first (never above it), lower pictures only after it, and only among streams the line
    carries without buffering: a file's average bitrate (its size over the running time) plus headroom must fit the
    speed measured when the setting was switched on: 15% for a direct (debrid) file, a steady line the player buffers
    ahead on (30% kept an 80 GB remux off a 100 Mbit/s TV that measures 90), 60% for a torrent, whose swarm is uneven. The first resolution with such a stream wins (its
    best one); when nothing fits anywhere, the lightest stream at the TV's resolution. */
+/* OUSWISFLIX: the automatic best stream is the first of the sources page's "best first" (best_card_cmp) among the streams
+   that can play here at all: ready first, the TV's own picture its line carries, Arabic before the rest (the owner: the
+   same order the page shows). c and mbps given (a test, a phone's ask): the older pick below, as it was */
+static const Stream *best_pick_old(const Stream *const *list, int n, double durMin, const TvCaps *c, double mbps, BestRate *out);
 const Stream *best_pick(const Stream *const *list, int n, double durMin, const TvCaps *c, double mbps, BestRate *out) {
+  if (c || mbps >= 0) return best_pick_old(list, n, durMin, c, mbps, out);
+  int bi = -1; BestCard bc, k;
+  for (int i = 0; i < n; i++) { if (!list[i] || !list[i]->url[0]) continue; best_card(list[i], durMin, &k); k.ord = i; if (!k.playable) continue; if (bi < 0 || best_card_cmp(&k, &bc) < 0) { bi = i; bc = k; } }
+  if (bi < 0) return NULL;
+  if (out) { BestRate r; memset(&r, 0, sizeof r); best_rate(list[bi], NULL, -1, durMin, &r); r.s = list[bi]; *out = r; }
+  return list[bi]; }
+static const Stream *best_pick_old(const Stream *const *list, int n, double durMin, const TvCaps *c, double mbps, BestRate *out) {
   if (!c) { c = best_caps(); if (!c) c = &FALLBACK; }
   if (mbps < 0) mbps = best_net_mbps();
   if (durMin <= 0) durMin = 100;
