@@ -25,6 +25,10 @@
     <!-- the TV's own remote service (Google TV boxes): its presence tells a phone it can open the app that way -->
     <queries>
         <package android:name="com.google.android.tv.remote.service" />
+        <!-- OUSWISFLIX: the TV's speech engine, for the Arabic auto-dub (Android 11 and later find it only when asked for) -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
 
     <application

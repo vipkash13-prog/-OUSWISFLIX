@@ -135,7 +135,7 @@ jobs:
           gh api -X DELETE "repos/$R/git/refs/heads/ci-test-release" >/dev/null 2>&1 || true   # (the one-off branch that published build 12)
           echo "https://github.com/$R/releases/download/ouswisflix-test/OUSWISFLIX.apk"
 
-  # the emulator's test in four parts at once, each on an emulator of its own (tools/ouswisflix/emu-test.sh <part>)
+  # the emulator's test in six parts at once, each on an emulator of its own (tools/ouswisflix/emu-test.sh <part>)
   emu:
     needs: [apk, plan]
     if: needs.plan.outputs.mode == 'full'
@@ -144,7 +144,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [home-player, live-guide, story-subs, addons-torrent]
+        part: [home-player, live-guide, story-subs, story-world, addons-torrent, ai-debrid]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -211,7 +211,7 @@ jobs:
           path: relshots
           retention-days: 1
 
-  # the four parts together: every one passed (or the signed file alone, above), their pictures to ci-shots, the checks
+  # the six parts together: every one passed (or the signed file alone, above), their pictures to ci-shots, the checks
   # over all of them; a nightly run that failed opens an issue
   emulator:
     needs: [apk, plan, emu, signed-check]
@@ -235,8 +235,8 @@ jobs:
           case "$MODE" in
             full) [ "$EMU" = success ] || { echo "error: قسم أو أكثر من اختبار المحاكي فشل ($EMU)"; exit 1; }
               fail=0
-              if grep -lE "username=demo|password=demo|/demo/demo/" parts/*/*logcat*.txt; then echo "error: رابط فيه اسم المستخدم وكلمة المرور في السجلات (فوق)"; fail=1; else echo "لا رابط فيه اسم المستخدم وكلمة المرور في أي سجل ($(ls parts/*/*logcat*.txt | wc -l) سجلاً من الأقسام الأربعة)"; fi
-              n=$(cat parts/*/gemini-mock-*.log 2>/dev/null | grep -c "gemini-mock: .* answered" || true); echo "البديل الوهمي لجيميناي جاوب $n سؤالاً في الأقسام الأربعة"
+              if grep -lE "username=demo|password=demo|/demo/demo/" parts/*/*logcat*.txt; then echo "error: رابط فيه اسم المستخدم وكلمة المرور في السجلات (فوق)"; fail=1; else echo "لا رابط فيه اسم المستخدم وكلمة المرور في أي سجل ($(ls parts/*/*logcat*.txt | wc -l) سجلاً من الأقسام الستة)"; fi
+              n=$(cat parts/*/gemini-mock-*.log 2>/dev/null | grep -c "gemini-mock: .* answered" || true); echo "البديل الوهمي لجيميناي جاوب $n سؤالاً في الأقسام الستة"
               [ "${n:-0}" -ge 1 ] || { echo "error: البديل الوهمي لجيميناي ما انسأل أبداً"; fail=1; }
               cat parts/*/gemini-mock-*.log 2>/dev/null | grep -q "gemini-mock: error" && { echo "error: البديل الوهمي انسأل بمفتاح ثاني"; fail=1; }
               exit $fail ;;
@@ -251,7 +251,7 @@ jobs:
           ls parts/*/*.png >/dev/null 2>&1 || exit 0
           command -v convert >/dev/null || { sudo apt-get update -qq || true; sudo apt-get install -y -qq imagemagick >/dev/null || true; } # (a package source down: ffmpeg below instead)
           mkdir -p pub && for f in parts/*/*.png; do [ -f "$f" ] || continue; o="pub/$(basename "${f%.png}").jpg"; if command -v convert >/dev/null; then convert "$f" -resize 1280x720 -quality 82 "$o"; else ffmpeg -y -loglevel error -i "$f" -vf scale=1280:-2 -q:v 4 "$o"; fi; done
-          for d in home-player live-guide story-subs addons-torrent; do for f in parts/ouswisflix-shots-$d/*-logcat.txt; do [ -f "$f" ] || continue; o="pub/$(basename "$f")"; [ -e "$o" ] && o="pub/$d-$(basename "$f")"; cp "$f" "$o"; done; done   # (a log two parts both keep: the second one named by its part)
+          for d in home-player live-guide story-subs story-world addons-torrent ai-debrid; do for f in parts/ouswisflix-shots-$d/*-logcat.txt; do [ -f "$f" ] || continue; o="pub/$(basename "$f")"; [ -e "$o" ] && o="pub/$d-$(basename "$f")"; cp "$f" "$o"; done; done   # (a log two parts both keep: the second one named by its part)
           cd pub && git init -q -b ci-shots && git config user.name ci && git config user.email ci@users.noreply.github.com
           echo "run ${{ github.run_id }} · ${{ github.sha }}" > RUN.txt && git add -A && git commit -qm "صور تشغيل ${{ github.run_id }}"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" ci-shots
