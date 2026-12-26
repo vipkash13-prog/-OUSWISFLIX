@@ -3,7 +3,7 @@
 # (on this branch, else on main; the build passed only when every test it had to run passed: so its code is tested).
 #   mode=release  only pkg/appinfo.json's version and release-notes/ changed: the same code as that build, so no
 #                 emulator walk again; the signed file alone is checked (tools/ouswisflix/release-check.sh)
-#   mode=full     the emulator's four parts (emu-test.sh), each on its own emulator at the same time
+#   mode=full     the emulator's six parts (emu-test.sh), each on its own emulator at the same time
 #   heavy=...     the long tests (emu-heavy.sh) whose code changed ("all": every one; "": none). The nightly run on
 #                 main (schedule) runs them all, whatever changed; so does a run with no build passed before it.
 # Writes mode=, heavy=, base= to $GITHUB_OUTPUT (or prints them). Needs the repository's whole history (fetch-depth 0).
@@ -13,6 +13,14 @@ EV="${GITHUB_EVENT_NAME:-push}"; HEAD=$(git rev-parse HEAD)
 out() { echo "$1=$2"; [ -n "${GITHUB_OUTPUT:-}" ] && echo "$1=$2" >> "$GITHUB_OUTPUT"; return 0; }
 
 if [ "$EV" = schedule ]; then out mode full; out heavy all; out base none; echo "the nightly run: every test, the long ones too"; exit 0; fi
+
+# a merge into main whose code is exactly that of the merged branch's last commit, which passed in full before the merge:
+# the same code, so no emulator walk again (as a release: the signed file checked before it is published)
+if [ "$BR" = main ] && [ "$EV" = push ] && p2=$(git rev-parse -q --verify "HEAD^2" 2>/dev/null) && [ "$(git rev-parse "HEAD^{tree}")" = "$(git rev-parse "$p2^{tree}")" ]; then
+  okn=$(gh api "repos/$R/actions/workflows/build.yml/runs?head_sha=$p2&status=success&per_page=1" --jq '.workflow_runs[0].run_number // empty' 2>/dev/null || true)
+  if [ -n "$okn" ]; then out mode release; out heavy ""; out base "$p2"; echo "a merge whose code is exactly the branch's that passed in full (build $okn on ${p2:0:7}): the emulator's test not again"; exit 0; fi
+  echo "a merge of ${p2:0:7}: no build passed in full on it: tested as usual"
+fi
 
 # the last build that passed in full, its commit in this one's history
 base=""

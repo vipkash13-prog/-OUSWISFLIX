@@ -619,6 +619,43 @@ dbwalk() { # tag
 # of them every night on main); unset, as on a computer, every one
 . "$(dirname "$0")/emu-heavy.sh"
 HEAVY="${HEAVY-all}"
+# the Arabic auto-dub (screens/player.c dub_*, core/dubtts.c) with the stand-in speech engine (SB_TTS_FAKE): a series with
+# Arabic subtitles (tools/ouswisflix/fixtures/sample-ar.srt): each line read in its time, what is between brackets and
+# signs never read, a long line in a short time read faster, the film's sound down while it speaks and back to normal
+# when the dub is turned off and when the player closes; kept for the series; no Arabic voice: the card with the steps
+dubwalk() { # tag
+  local t="$1" L srt="https://raw.githubusercontent.com/vipkash13-prog/-OUSWISFLIX/${GITHUB_SHA:-main}/tools/ouswisflix/fixtures/sample-ar.srt|ara"
+  dubplay() { # name extra-env seconds
+    adb shell am force-stop "$PKG"; adb logcat -c
+    local e="SB_SKIP_LOGIN=1;SB_PLAY=https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4;SB_PLAY_TITLE=Sample;SB_PLAY_TYPE=series;SB_PLAY_ID=tt0903747;SB_PLAY_VID=tt0903747:1:1;SB_PLAY_SUBS=$srt$2"
+    adb shell "run-as $PKG sh -c 'echo \"$e\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$e'" >/dev/null
+    sleep "$3"; L="$OUT/$t-dub-$1-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[dub\]" "$L" | head -16 | cut -c1-200; }
+  # on: the lines read in their time, the sound down; the player closed: the voice stops, the sound back to normal
+  dubplay on ";SB_TTS_FAKE=1;SB_DUB_ON=1" 70; shot "$t-200-dub-on"
+  key BACK 2; key BACK 2; key BACK 2; sleep 3; adb logcat -d > "$L" 2>/dev/null
+  local rd; rd=$(grep -c "\[dub\] the stand-in read" "$L")
+  grep -q "\[dub\] the voice ready: 2 Arabic voices" "$L" && echo "$t: the dub on: the TV's voice ready (the stand-in, two Arabic voices)" || { echo "error: $t: the dub's voice wasn't ready"; fail=1; }
+  [ "${rd:-0}" -ge 4 ] && echo "$t: $rd Arabic lines read aloud in their time" || { echo "error: $t: the Arabic lines weren't read aloud ($rd)"; fail=1; }
+  grep "\[dub\] the stand-in read" "$L" | grep -q "صباح الخير" && ! grep "\[dub\] the stand-in read" "$L" | grep -qE "موسيقى|رياح|يضحك|♪|<i>|\\\\an8" && echo "$t: what is between brackets and the signs not read" || { echo "error: $t: a bracket or a sign was read, or the first line not"; fail=1; }
+  grep "\[dub\] the stand-in read (rate 1\.[1-9]" "$L" | grep -q "سطر طويل" && echo "$t: a long line in a short time read faster ($(grep -o 'stand-in read (rate [0-9.]*' "$L" | sort -u | tr '\n' ' '))" || { echo "error: $t: the long line wasn't read faster"; fail=1; }
+  grep -q "\[dub\] the film's sound down to 25%" "$L" && echo "$t: the film's sound down to a quarter while the voice speaks" || { echo "error: $t: the film's sound didn't go down"; fail=1; }
+  grep -q "\[subs\] first line on screen" "$L" && echo "$t: the subtitles still on the screen" || { echo "error: $t: no subtitles on the screen with the dub"; fail=1; }
+  grep -q "\[dub\] the player closed" "$L" && grep "\[dub\] the film's sound" "$L" | tail -1 | grep -q "back to 100%" && ! sed -n '/\[dub\] the player closed/,$p' "$L" | grep -q "\[dub\] the stand-in read" && echo "$t: the player closed: the voice stopped, the film's sound back to normal" || { echo "error: $t: the sound wasn't back to normal as the player closed"; fail=1; }
+  # kept for the series: on again by itself; turned off: the sound back to normal, nothing read after it
+  dubplay kept ";SB_TTS_FAKE=1;SB_DUB_OFF_AT=40" 70; shot "$t-201-dub-off"
+  grep -q "\[dub\] on for this series (kept)" "$L" && echo "$t: the dub kept for this series: on by itself" || { echo "error: $t: the dub wasn't kept for the series"; fail=1; }
+  if grep -q "\[dub\] turned off now" "$L"; then
+    grep "\[dub\] the film's sound" "$L" | tail -1 | grep -q "back to 100%" && ! sed -n '/\[dub\] turned off now/,$p' "$L" | grep -q "\[dub\] the stand-in read" && echo "$t: turned off: the film's sound back to normal, nothing read after" || { echo "error: $t: turned off, the sound not back to normal or still reading"; fail=1; }
+  else echo "error: $t: the dub wasn't turned off"; fail=1; fi
+  dubplay off ";SB_TTS_FAKE=1" 35
+  ! grep -q "\[dub\] on" "$L" && ! grep -q "\[dub\] the stand-in read" "$L" && echo "$t: turned off, it stays off for this series" || { echo "error: $t: the dub came back on after it was turned off"; fail=1; }
+  # no Arabic voice on the TV: the card with the steps, OK opens the speech settings
+  dubplay novoice ";SB_TTS_FAKE=none;SB_DUB_ON=1" 30; shot "$t-202-dub-no-voice"; key DPAD_CENTER 2; adb logcat -d > "$L" 2>/dev/null
+  grep -q "\[dub\] no Arabic voice on this TV: the card" "$L" && grep -q "\[dub\] the TV's speech settings opened" "$L" && echo "$t: no Arabic voice: the card with the steps, its button opens the speech settings" || { echo "error: $t: no Arabic voice: no card, or its button didn't open the settings"; fail=1; }
+  grep -hE "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-dub-*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the dub"; fail=1; }
+  adb shell am force-stop "$PKG"
+}
+
 heavy() { case " $HEAVY " in *" all "*|*" $1 "*) return 0;; esac; echo "skipped: the long test «$1»: its code unchanged since the last build that passed in full (run every night on main)"; return 1; }
 storynew() { ynew ar series tt38647499 'Taşacak Bu Deniz' s2e12 143-story-tasacak; ynew ar series tt33043892 'Dexter: Resurrection' done 144-story-dexter; ynew ar movie tt0120338 'Titanic' done 145-story-titanic; ynew ar series tt7035576 'Al Hayba' done 146-story-alhayba; }
 
@@ -647,23 +684,27 @@ live_setup() { echo "== Live TV's account, as the walks after it found it"; SHOT
 # episode; Home's rows counted from it), with their checks again, their pictures taken by their own part
 play_setup() { echo "== the films played, as the walks after them found the TV"; SHOTQ=1; pwalk ar; swalk ar; SHOTQ=0; }
 
-# the part of the test this emulator runs: four at once in CI (.github/workflows/build.yml), each on an emulator of its
+# the part of the test this emulator runs: six at once in CI (.github/workflows/build.yml), each on an emulator of its
 # own; "all" (the default) every walk on one, in the order they always ran
 PART="${3:-all}"; echo "== the test's part: $PART (the long tests: ${HEAVY:-none})"
 case "$PART" in
   all)
     english; arabic
     start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
-    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; aiwalk ar; dbwalk ar
+    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; aiwalk ar; dbwalk ar; dubwalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
     english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar ;;
   live-guide)      # a series in the player, Home's rows and the old layout, Live TV, two channels at once, its full guide
     arabic; start; SHOTQ=1; pwalk ar; SHOTQ=0; swalk ar; hwalk ar; owalk ar; lwalk ar; lstart ar; dwalk ar; heavy guide && gdwalk ar ;;
-  story-subs)      # the remote's arrows, the genres, machine Arabic and the subtitle sources, the Story World
-    arabic; start; play_setup; rwalk ar; gwalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar; ywalk ar; heavy storynew && storynew ;;
-  addons-torrent)  # the rows kept, What's new, the torrent lock, the addons, the AI after Gemini, debrid addons' streams, 200 catalogs
-    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar; aiwalk ar; dbwalk ar; heavy rows && cwalk ar ;;
+  story-subs)      # the remote's arrows, the genres, machine Arabic and the subtitle sources
+    arabic; start; play_setup; rwalk ar; gwalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar ;;
+  story-world)     # the Story World, the Arabic auto-dub
+    arabic; start; play_setup; live_setup; ywalk ar; heavy storynew && storynew; dubwalk ar ;;
+  addons-torrent)  # the rows kept, What's new, the torrent lock, the addons
+    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar ;;
+  ai-debrid)       # the AI after Gemini, debrid addons' streams, 200 catalogs
+    arabic; start; play_setup; live_setup; aiwalk ar; dbwalk ar; heavy rows && cwalk ar ;;
   *) echo "error: no such part of the test: $PART"; exit 1 ;;
 esac
 
@@ -672,7 +713,7 @@ adb exec-out run-as "$PKG" cat files/data/latin.txt > "$OUT/$PART-latin-logcat.t
 echo "lines in English letters alone on the screens (Arabic): $(sort -u "$OUT/$PART-latin-logcat.txt" 2>/dev/null | wc -l)"
 
 # Gemini was only ever the test's stand-in: its questions answered there, none with another key (a part alone keeps its
-# log for the check over all four: some parts never ask it)
+# log for the check over all six: some parts never ask it)
 gmn=$(grep -c "gemini-mock: .* answered" "$OUT/../geminimock.log" 2>/dev/null); echo "Gemini's stand-in answered ${gmn:-0} questions: $(grep -o 'gemini-mock: [a-z ]* answered' "$OUT/../geminimock.log" | sort | uniq -c | tr -s ' ' | tr '\n' ';')"
 if [ "$PART" = all ]; then [ "${gmn:-0}" -ge 1 ] || { echo "error: Gemini's stand-in was never asked (the app asked elsewhere, or nothing)"; fail=1; }
 else cp "$OUT/../geminimock.log" "$OUT/gemini-mock-$PART.log" 2>/dev/null || : > "$OUT/gemini-mock-$PART.log"; fi

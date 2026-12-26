@@ -1,0 +1,16 @@
+{
+ "Arabic auto-dub": "دبلجة عربية آلية",
+ "Works with Arabic subtitles only": "تشتغل مع الترجمة العربية فقط",
+ "No Arabic voice on this TV": "ما فيه صوت عربي في هذا التلفزيون",
+ "1. Open the TV's settings, then Device Preferences, Language and input, Text-to-speech output.": "١. افتح إعدادات التلفزيون، ثم «إعدادات الجهاز»، ثم «اللغة والإدخال»، ثم «إخراج تحويل النص إلى كلام».",
+ "2. Choose Speech Services by Google, then Install voice data, and download Arabic.": "٢. اختر «خدمات الكلام من Google»، ثم «تثبيت بيانات الصوت»، ونزّل «العربية».",
+ "3. Come back and turn on Arabic auto-dub from the audio menu.": "٣. ارجع للتطبيق وشغّل «دبلجة عربية آلية» من قائمة الصوت.",
+ "Open settings": "فتح الإعدادات",
+ "Arabic auto-dub voice": "صوت الدبلجة العربية الآلية",
+ "The TV's Arabic voices: listen to each one and choose": "أصوات التلفزيون العربية: اسمع كل واحد واختر",
+ "Voice {n}": "صوت {n}",
+ "Listen": "اسمع",
+ "Hello, this is the voice of the Arabic auto-dub.": "مرحباً، هذا صوت الدبلجة العربية الآلية.",
+ "Open the TV's speech settings": "فتح إعدادات النطق في التلفزيون",
+ "For more voices: the TV's settings, Speech, Speech Services by Google, Arabic, download more voices": "لأصوات أكثر: إعدادات التلفزيون ← النطق ← خدمات جوجل للنطق ← العربية ← نزّل أصوات إضافية"
+}
