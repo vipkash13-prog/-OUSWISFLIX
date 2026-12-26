@@ -92,7 +92,7 @@ jobs:
           URL: ${{ steps.u.outputs.url }}
         run: |
           set -uo pipefail
-          for i in $(seq 1 30); do h=$(curl -s -m 10 "$URL/health"); printf '%s' "$h" | grep -q '"ok":true' && break; sleep 4; done
+          for i in $(seq 1 40); do h=$(curl -s -m 10 "$URL/health"); printf '%s' "$h" | grep -q '"subsource":true' && printf '%s' "$h" | grep -q '"admin":true' && break; sleep 5; done   # (the secrets reach the server a little after they are put)
           echo "الخادم: $h"
           printf '%s' "$h" | python3 -c 'import json,sys; d=json.load(sys.stdin); k=d["keys"]; miss=[n for n in ("gemini","groq","openrouter","subdl","subsource") if not k.get(n)]; print("المفاتيح على الخادم: " + ("كلها موجودة" if not miss else "ناقص: " + ", ".join(miss))); sys.exit(1 if miss or not d.get("admin") else 0)' || { echo "error: الخادم ناقصه مفتاح"; exit 1; }
           D="X-OX-Device: 00000000000000000000000000000000"
