@@ -360,7 +360,18 @@ static void pw_tick(void) { if (!P.pw.on) return; VidState pv = video_state(); d
    counted against this TV (core/best.c). A stream picked by hand keeps its choice: OK tries the next */
 static char autoUrl[SB_URL_MAX], autoVid[SB_VID]; static int autoTries, fmtRefNow; /* fmtRefNow: set by fail_reason (0x100: refused for its format, | the format blamed) */
 static void try_next(void);
+/* OUSWISFLIX: the same file from more than one addon (one card on the sources page): played from the first, and when it
+   doesn't play, the same file from the next addon by itself, as many as there are */
+static void play_stream(const Stream *s, const char *vid, double startAt);
+static Stream *dupAlt; static int dupN, dupAt, dupGo; static char dupVid[SB_VID];
+void player_same_file(const Stream *alts, int n, const char *vid) {
+  free(dupAlt); dupAlt = NULL; dupN = dupAt = dupGo = 0; if (!alts || n <= 1 || !vid) return;
+  dupAlt = malloc((size_t)n * sizeof *dupAlt); if (!dupAlt) return; memcpy(dupAlt, alts, (size_t)n * sizeof *dupAlt); dupN = n; snprintf(dupVid, sizeof dupVid, "%s", vid); }
+static void dup_tick(void) { if (!dupGo || !P.open || P.closing) return; dupGo = 0; if (dupAt < dupN) play_stream(&dupAlt[dupAt], dupVid, 0); }
 static void fail(const char *t) { if (live_title() && !P.isTrailer && P.open && !P.closing && live_failover(P.id, P.st.url[0] ? P.st.url : P.url)) { fprintf(stderr, "[player] %s: the channel's next stream instead\n", t); video_unload(); P.live = 0; P.quiet = 1; return; } /* a channel: another of its streams first */
+  if (dupN && dupAt + 1 < dupN && !P.isTrailer && P.open && !P.closing && !strcmp(dupVid, P.vid) && !strcmp(dupAlt[dupAt].url, P.st.url)) { /* OUSWISFLIX: the same file from the next addon */
+    dupAt++; fprintf(stderr, "[player] %s: the same file from the next addon, %s (%d of %d)\n", t, dupAlt[dupAt].addon, dupAt + 1, dupN);
+    toast(T1("It didn\xe2\x80\x99t play: the same file from {a}", "a", dupAlt[dupAt].addon), 2600, NULL); video_unload(); P.live = 0; dupGo = 1; return; }
   fprintf(stderr, "[player] %s | %s %s %s\n", t, P.type, P.id, P.vid); P.failed = 1; if (live_title()) live_reach_set(P.id, -1); /* (a channel that would not play: off air) */ video_unload(); P.live = 0;
   P.canNext = P.st.url[0] && strcmp(P.type, "other") && !P.isTrailer; if (P.canNext) best_skip(P.st.url); /* OK picks the best of the others */
   { int ref = fmtRefNow; fmtRefNow = 0;
@@ -522,7 +533,10 @@ static unsigned cueTimesGen; /* bumped when the lines' times change in place (Au
 /* The chosen subtitle's progress. A token per choice (an answer for an earlier choice is dropped); while its lines
    load, the tray shows a spinner on it; a file that cannot be read says so. Each choice and its first line on screen
    go to the log ([subs]), so the TV's log tells what happened. */
-static struct { unsigned tok; double at, checkAt, waitAt; int wait, tv, mkv, failed, shown, retry, ready; } SL; /* waitAt: since when the reader is behind the playhead */
+static struct { unsigned tok; double at, checkAt, waitAt, loadVt; int wait, tv, mkv, failed, shown, retry, ready; } SL; /* waitAt: since when the reader is behind the playhead; loadVt (OUSWISFLIX): the film's time when a file's lines came in */
+/* OUSWISFLIX: the Arabic subtitles this film tried that didn't work (didn't load, or loaded and showed nothing): never
+   picked again by itself for this film (ar_fallback, auto_sub) */
+static struct { unsigned h[96]; int n; } AF;
 static char *extAss; static unsigned extAssTok; /* the downloaded subtitle when it is SubStation: the file whole, for styled drawing (valid for SL.tok == extAssTok) */
 static int embKind[16];            /* the listed embedded tracks: 1 plain text, 2 SubStation, 3 pictures (PGS, VobSub, DVB: the TV draws them), 0 unknown (the TV's list) */
 static char embTag[16][8];         /* each one's format as its row's tag ("ASS", "PGS", "VobSub", "DVB"; "" plain), from the file's own tracks */
@@ -572,7 +586,7 @@ static void sub_tag_url_(const char *u, char *tag, size_t cap) {
   if (!d) return; size_t l = (size_t)(u + n - d); if (l >= sizeof e) return; for (size_t k = 0; k < l; k++) e[k] = (char)tolower((unsigned char)d[k]); e[l] = 0;
   snprintf(tag, cap, "%s", !strcmp(e, "ass") || !strcmp(e, "ssa") ? "ASS" : !strcmp(e, "sup") ? "PGS" : !strcmp(e, "idx") || !strcmp(e, "sub") ? "VobSub" : ""); }
 static void sub_begin(void) { SL.tok++; SL.at = SL.waitAt = now_(); SL.checkAt = 0; SL.wait = 1; SL.tv = SL.mkv = SL.failed = SL.shown = SL.retry = SL.ready = 0; }
-static void sub_reset(void) { probesFilm = 0; unsigned t = SL.tok + 1; memset(&SL, 0, sizeof SL); SL.tok = t; memset(embKind, 0, sizeof embKind); memset(embTag, 0, sizeof embTag); }
+static void sub_reset(void) { probesFilm = 0; AF.n = 0; unsigned t = SL.tok + 1; memset(&SL, 0, sizeof SL); SL.tok = t; memset(embKind, 0, sizeof embKind); memset(embTag, 0, sizeof embTag); }
 static void tv_text_again(void) { P.txtAgainAt = 0; P.txtAgain = SL.tv && !strncmp(P.curSub, "emb:", 4) ? atoi(P.curSub + 4) + 1 : 0; } /* the same file loaded again in the film (the torrent again, the fallback URL): a new stream starts with no subtitle track of its own */
 static int tv_has_text(int n) { VidTrack t[24]; int k = video_text_tracks(t, 24); for (int i = 0; i < k; i++) if (t[i].idx == n) return 1; return 0; }
 static const char *play_url(void); /* (the address the TV loads: the app's relay or the file's own; below) */
@@ -586,12 +600,14 @@ static struct { int on, said, emb; char lang[24]; Cue *cues; int n; double built
 static void mt_stop(void) { if (!MT.on) return; MT.on = 0; subtr_end(); subs_free(MT.cues, MT.n); MT.cues = NULL; MT.n = 0; MT.emb = -1; fprintf(stderr, "[subs] machine Arabic off\n"); }
 static void subs_off(void) { mt_stop(); picPend = 0; sync_stop(0); snprintf(P.curSub, sizeof P.curSub, "off"); subs_free(P.cues, P.ncues); P.cues = NULL; P.ncues = 0; sub_begin(); SL.wait = 0; video_select_text(-1); if (mkv) mkv_select(mkv, -1); fprintf(stderr, "[subs] off\n"); refresh_tray(4); }
 static void set_ext_sub(int list, const SubEntry *e);
+static int ar_fallback(const char *why);
 static void on_sub_cues(int status_, Cue *cues, int n, void *ud) {
   if (!P.open || (unsigned)(uintptr_t)ud != SL.tok || strncmp(P.curSub, "ext:", 4)) { subs_free(cues, n); return; } /* another choice since */
-  if (n > 0) { subs_free(P.cues, P.ncues); P.cues = cues; P.ncues = n; SL.wait = 0; free(extAss); extAss = subs_take_script(); extAssTok = SL.tok; if (extAss && !ass_seen(P.curSub + 4)) { fmt_add(url_h(P.curSub + 4))->kind = 2; } /* (styled: its row says so from now on) */ fprintf(stderr, "[subs] external: %d lines read in %.1f s\n", n, now_() - SL.at); if (MT.on) subtr_begin(P.cues, P.ncues); /* (machine Arabic: its lines from these) */ refresh_tray(4); return; }
+  if (n > 0) { subs_free(P.cues, P.ncues); P.cues = cues; P.ncues = n; SL.wait = 0; SL.loadVt = video_time() - P.subDelay; free(extAss); extAss = subs_take_script(); extAssTok = SL.tok; if (extAss && !ass_seen(P.curSub + 4)) { fmt_add(url_h(P.curSub + 4))->kind = 2; } /* (styled: its row says so from now on) */ fprintf(stderr, "[subs] external: %d lines read in %.1f s\n", n, now_() - SL.at); if (MT.on) subtr_begin(P.cues, P.ncues); /* (machine Arabic: its lines from these) */ refresh_tray(4); return; }
   subs_free(cues, n);
   if (status_ <= 0 && !SL.retry) { SL.retry = 1; fprintf(stderr, "[subs] external: no answer, asking once more\n"); subs_load_lang(P.curSub + 4, P.pick.lang, on_sub_cues, (void *)(uintptr_t)SL.tok); return; } /* one network hiccup */
   fprintf(stderr, "[subs] external: failed (HTTP %d, %s)\n", status_, status_ >= 200 && status_ < 300 ? "nothing readable in it" : "no file");
+  if (!MT.on && lang_match(P.pick.lang, "ara") && ar_fallback("didn't load")) return; /* OUSWISFLIX: the next Arabic one by itself */
   toast(T("Couldn’t load these subtitles"), 3000, NULL);
   mt_stop(); snprintf(P.curSub, sizeof P.curSub, "off"); SL.wait = 0; refresh_tray(4); /* the tray tells the truth: nothing is on */
 }
@@ -616,13 +632,16 @@ static int mt_src(int *list, int *idx) { int bl = 0, bi = -1, bs = -1;
   if (mkv && P.mkvTracksOk) for (int i = 0; i < P.nEmb && i < 16; i++) { const VidTrack *t = &P.emb[i]; if (embKind[i] != 1 && embKind[i] != 2) continue; if (mt_is_ar(t->lang)) continue; /* OUSWISFLIX: the file's own text tracks (read here: in sync with the film) */
     int sc = (t->forced ? 0 : 100) + (lang_match(t->lang, "eng") ? 20 : 0) + 5; if (sc > bs) { bs = sc; bl = 3; bi = i; } }
   if (bi < 0) return 0; if (list) *list = bl; if (idx) *idx = bi; return 1; }
-static int mt_offer(void) { return !P.isTrailer && (MT.on || (!mt_any_arabic() && mt_src(NULL, NULL))); } /* (its row: only where no Arabic subtitle is there) */
+static int mt_offer(void) { return !P.isTrailer; } /* (OUSWISFLIX: its row always there, Arabic subtitles or not; nothing to translate from: said when it is chosen) */
 static int mt_auto_ok(void) { return !P.isTrailer && !MT.on && !P.extLoading && !P.adxLoading && !mt_any_arabic() && mt_src(NULL, NULL) && mtrans_has_key(); }
 static void set_emb_sub(int n);
 static void mt_start(int byHand) {
   int keep = !strncmp(P.curSub, "ext:", 4) && P.pick.list && !mt_is_ar(P.pick.lang), li = 0, ix = -1; /* (a subtitle in another language on: that one) */
   int keepEmb = -1; if (!keep && !strncmp(P.curSub, "emb:", 4) && SL.mkv && !SL.tv && mkv) { int en = atoi(P.curSub + 4); for (int i = 0; i < P.nEmb && i < 16; i++) if (P.emb[i].idx == en && (embKind[i] == 1 || embKind[i] == 2) && !mt_is_ar(P.emb[i].lang)) keepEmb = i; } /* (the file's own track in another language on: that one) */
-  if (!keep && keepEmb < 0 && !mt_src(&li, &ix)) return;
+  if (!keep && keepEmb < 0 && !mt_src(&li, &ix)) { /* OUSWISFLIX: no subtitle in another language to translate from: said plainly */
+    if (byHand) { int loading = P.extLoading || P.adxLoading; fprintf(stderr, "[subs] machine Arabic: no subtitle in another language to translate from%s\n", loading ? " yet (the lists still coming)" : "");
+      toast(loading ? T("The subtitles are still coming: machine translation needs one in another language, try again in a moment") : T("No subtitle in another language to translate from: machine translation can't start"), 4500, NULL); }
+    return; }
   if (keepEmb >= 0) { li = 3; ix = keepEmb; }
   else if (!keep && li == 3) set_emb_sub(P.emb[ix].idx);
   else if (!keep) set_ext_sub(li, li == 1 ? &P.ext[ix] : &P.adx[ix]);
@@ -631,6 +650,34 @@ static void mt_start(int byHand) {
   if (!mtrans_has_key()) { fprintf(stderr, "[subs] machine Arabic: no Gemini key, the original subtitles on\n"); toast(T("Machine translation needs a Gemini key: the original subtitles show"), 4000, NULL); return; }
   MT.on = 1; MT.said = 0; MT.builtAt = 0; if (MT.emb < 0 && P.ncues && !SL.wait) subtr_begin(P.cues, P.ncues); /* (else once its lines are read: on_sub_cues; the file's own track: mt_tick, as its lines are read) */
   fprintf(stderr, "[subs] machine Arabic on (%s), from %s%s\n", byHand ? "chosen" : "by itself", MT.lang, MT.emb >= 0 ? " (the file's own subtitles)" : ""); refresh_tray(4); }
+/* OUSWISFLIX: an Arabic subtitle that didn't load, or loaded and showed nothing: the next Arabic one (the file's own text
+   tracks, then the lists), by itself, the film playing on; every Arabic one tried: machine Arabic; a small notice each time.
+   0: nothing else to try (the caller says it failed, as before) */
+static unsigned af_key(const char *kind, const char *a, const char *b) { char k[SB_SUB_URL + 120]; snprintf(k, sizeof k, "%s|%s|%s", kind, a, b ? b : ""); return url_h(k); }
+static unsigned af_emb(int idx) { char n[16]; snprintf(n, sizeof n, "%d", idx); return af_key("e", n, NULL); }
+static int af_has(unsigned k) { for (int i = 0; i < AF.n; i++) if (AF.h[i] == k) return 1; return 0; }
+static int af_tried_ext(const SubEntry *e) { return AF.n && af_has(af_key("x", e->url, e->addon)); }
+static int af_tried_emb(int idx) { return AF.n && af_has(af_emb(idx)); }
+static int ar_fallback(const char *why) {
+  if (P.isTrailer || MT.on) return 0; unsigned k;
+  if (!strncmp(P.curSub, "emb:", 4)) k = af_emb(atoi(P.curSub + 4)); else if (!strncmp(P.curSub, "ext:", 4) && P.pick.list) k = af_key("x", P.curSub + 4, P.pick.addon); else return 0;
+  if (!af_has(k) && AF.n < 96) AF.h[AF.n++] = k;
+  fprintf(stderr, "[subs] the Arabic subtitle %s (%d tried): the next Arabic one by itself\n", why, AF.n);
+  if (P.mkvTracksOk && mkv) for (int j = 0; j < P.nEmb && j < 16; j++) if ((embKind[j] == 1 || embKind[j] == 2) && mt_is_ar(P.emb[j].lang) && !af_tried_emb(P.emb[j].idx)) {
+    toast(T("These subtitles didn't work: the next Arabic ones are on"), 2500, NULL); P.autoSubDone = 1; set_emb_sub(P.emb[j].idx); return 1; }
+  for (int l = 1; l <= 2; l++) { const SubEntry *L = l == 1 ? P.ext : P.adx; int n = l == 1 ? P.nExt : P.nAdx;
+    for (int i = 0; i < n; i++) if (L[i].url[0] && mt_is_ar(L[i].lang) && !af_tried_ext(&L[i])) { toast(T("These subtitles didn't work: the next Arabic ones are on"), 2500, NULL); P.autoSubDone = 1; set_ext_sub(l, &L[i]); return 1; } }
+  if (mt_src(NULL, NULL) && mtrans_has_key()) { fprintf(stderr, "[subs] every Arabic subtitle tried: machine Arabic\n"); toast(T("No Arabic subtitle worked: machine translation is on"), 2500, NULL); mt_start(0); return MT.on; }
+  fprintf(stderr, "[subs] every Arabic subtitle tried, nothing to translate from\n"); return 0; }
+/* OUSWISFLIX: an Arabic file whose lines came in but none showed while the film played past several of them (its times
+   off, or nothing drawable in it): taken as not working, the next one by itself */
+static void af_tick(void) {
+  if (MT.on || P.isTrailer || !P.ncues || SL.wait || SL.shown || strncmp(P.curSub, "ext:", 4) || !P.pick.list || !lang_match(P.pick.lang, "ara") || video_state() != VID_PLAYING || video_settling()) return;
+  static double at; if (now_() - at < 1) return; at = now_();
+  double t = video_time() - P.subDelay; if (t < SL.loadVt) { SL.loadVt = t; return; } /* (a seek back: counted from there) */
+  int passed = 0; for (int i = 0; i < P.ncues; i++) if (P.cues[i].s >= SL.loadVt && P.cues[i].e <= t && P.cues[i].t && P.cues[i].t[0]) passed++;
+  if (passed >= 4 && now_() - SL.at > 20) { fprintf(stderr, "[subs] the Arabic subtitle's lines came in (%d) but none showed while %d of them passed\n", P.ncues, passed);
+    if (!ar_fallback("showed nothing")) { SL.shown = 1; toast(T("Couldn’t load these subtitles"), 3000, NULL); } } }
 /* the file's own track: its lines read so far, in order (the list grows as the file is read: begun again as it does,
    the lines already in Arabic kept by line) */
 static int cue_by_s(const void *a, const void *b) { double x = ((const Cue *)a)->s, y = ((const Cue *)b)->s; return x < y ? -1 : x > y; }
@@ -798,7 +845,7 @@ static void sub_check(void) {
   else if (!st && !SL.wait && !SL.failed) { SL.wait = 1; SL.waitAt = now_(); refresh_tray(4); } /* after a seek, or the reader fell behind: reading the new spot */
   else if (st < 0 && !SL.failed) { SL.failed = 1; SL.wait = 0;
     if (tv_has_text(n)) { if (!SL.tv) video_select_text(n); SL.tv = 1; fprintf(stderr, "[subs] embedded #%d: the file can't be read here (%s): the TV draws it\n", n, mkv_error(mkv)); }
-    else { fprintf(stderr, "[subs] embedded #%d: the file can't be read here (%s)\n", n, mkv_error(mkv)); toast(T("Subtitle extraction failed"), 3000, NULL); snprintf(P.curSub, sizeof P.curSub, "off"); mkv_select(mkv, -1); }
+    else { fprintf(stderr, "[subs] embedded #%d: the file can't be read here (%s)\n", n, mkv_error(mkv)); if (!MT.on && k >= 0 && lang_match(P.emb[k].lang, "ara") && ar_fallback("can't be read")) return; /* OUSWISFLIX: the next Arabic one by itself */ toast(T("Subtitle extraction failed"), 3000, NULL); snprintf(P.curSub, sizeof P.curSub, "off"); mkv_select(mkv, -1); }
     refresh_tray(4); }
   else if (!st && SL.wait && !SL.tv && now_() - SL.waitAt > 6 && k >= 0 && embKind[k] == 1 && tv_has_text(n)) { SL.tv = 1; video_select_text(n); fprintf(stderr, "[subs] embedded #%d %s: the TV draws it meanwhile\n", n, SL.ready ? "fell behind the playhead (the server slow or busy)" : "still being read"); } /* (mid-film too: lines read fine for an hour, then a busy server held the reader back and they waited, loading, until it caught up) */
 }
@@ -877,6 +924,7 @@ static void show_pref_aud(const char *lang, const char *name) {
   fprintf(stderr, "[audio] %s for this show\n", asSettings ? "as the settings say" : "kept");
 }
 static const char *aud_want(void) { const char *al = js_str(show_pref(), "al", NULL); if (al && *al) return al; return aud_setting(); }
+static int af_tried_ext(const SubEntry *e); static int af_tried_emb(int idx); /* (OUSWISFLIX: below) */
 static void auto_sub_(void);
 static void auto_sub(void) { inAuto = 1; auto_sub_(); inAuto = 0; } /* (what set_emb_sub parks from here is the app's own choice) */
 static int picWait; /* (the automatic choice waits for the picture decoders to be looked for: tried again then) */
@@ -891,18 +939,18 @@ static void auto_sub_(void) {
   again:;
   if (!strcmp(pk, "ext") && (P.nExt || P.nAdx)) { /* this show's file from an addon: the same addon first, the language */
     for (int pass = 0; pass < 2; pass++) { if (pass && (*pn ? P.adxLoading : P.extLoading) && !P.sameWaitOver) { if (!P.sameWaitAt) P.sameWaitAt = now_() + 10; return; } /* (any addon's file in that language only once the list that may hold the same addon's is in, or 10 s on) */
-      for (int i = 0; i < P.nAdx; i++) if (lang_match(P.adx[i].lang, w) && (pass || !strcmp(P.adx[i].addon, pn))) { P.autoSubDone = 1; set_ext_sub(2, &P.adx[i]); sync_auto_arm(); return; }
-      for (int i = 0; i < P.nExt; i++) if (lang_match(P.ext[i].lang, w) && (pass || !strcmp(P.ext[i].addon, pn))) { P.autoSubDone = 1; set_ext_sub(1, &P.ext[i]); sync_auto_arm(); return; } }
+      for (int i = 0; i < P.nAdx; i++) if (lang_match(P.adx[i].lang, w) && !af_tried_ext(&P.adx[i]) && (pass || !strcmp(P.adx[i].addon, pn))) { P.autoSubDone = 1; set_ext_sub(2, &P.adx[i]); sync_auto_arm(); return; }
+      for (int i = 0; i < P.nExt; i++) if (lang_match(P.ext[i].lang, w) && !af_tried_ext(&P.ext[i]) && (pass || !strcmp(P.ext[i].addon, pn))) { P.autoSubDone = 1; set_ext_sub(1, &P.ext[i]); sync_auto_arm(); return; } }
     if (P.extLoading || P.adxLoading) return; } /* (the lists still coming) */
   int txt = 0; for (int j = 0; j < P.nEmb && j < 16; j++) if (embKind[j] == 1 || embKind[j] == 2) txt = 1; /* (a picture track chosen by itself only where the file has no text one, and once the TV lists it: as before they were listed) */
-  if (!strcmp(pk, "emb") && *pn) for (int pt = 0; pt < 2; pt++) for (int j = 0; j < P.nEmb; j++) if (lang_match(P.emb[j].lang, w) && !strcmp(P.emb[j].name, pn) && (j >= 16 || embKind[j] != 3 ? !pt : pt && (pics_ours(j) || !P.dts.conv) && !(P.emb[j].idx >= 0 && P.emb[j].idx < 32 && (P.picGaveUp >> P.emb[j].idx & 1)))) { P.autoSubDone = 1; set_emb_sub(P.emb[j].idx); return; } /* the same track by its name */
+  if (!strcmp(pk, "emb") && *pn) for (int pt = 0; pt < 2; pt++) for (int j = 0; j < P.nEmb; j++) if (lang_match(P.emb[j].lang, w) && !af_tried_emb(P.emb[j].idx) && !strcmp(P.emb[j].name, pn) && (j >= 16 || embKind[j] != 3 ? !pt : pt && (pics_ours(j) || !P.dts.conv) && !(P.emb[j].idx >= 0 && P.emb[j].idx < 32 && (P.picGaveUp >> P.emb[j].idx & 1)))) { P.autoSubDone = 1; set_emb_sub(P.emb[j].idx); return; } /* the same track by its name */
   int fo = want_forced(), em = -1;
-  for (int j = 0; j < P.nEmb; j++) if ((j >= 16 || embKind[j] != 3 || (!txt && !(P.emb[j].idx >= 0 && P.emb[j].idx < 32 && (P.picGaveUp >> P.emb[j].idx & 1)) && (pics_ours(j) || (!P.dts.conv && (tv_has_text(P.emb[j].idx) || pics_lg())))) /* (LG: chosen now, the TV handed it once it lists it, let go after 10 s if it never does; a conversion moves it here) */) && lang_match(P.emb[j].lang, w) && (!fo || emb_forced(&P.emb[j])) && (em < 0 || (emb_comm(&P.emb[em]) && !emb_comm(&P.emb[j])) || (emb_comm(&P.emb[em]) == emb_comm(&P.emb[j]) && !fo && emb_forced(&P.emb[em]) && !emb_forced(&P.emb[j])))) em = j; /* (a commentary track only when nothing else is there) */ /* (All subtitles: a full track over a forced one, flagged or only named so: an anime's "Songs & Signs" listed first showed no dialogue) */
+  for (int j = 0; j < P.nEmb; j++) if ((j >= 16 || embKind[j] != 3 || (!txt && !(P.emb[j].idx >= 0 && P.emb[j].idx < 32 && (P.picGaveUp >> P.emb[j].idx & 1)) && (pics_ours(j) || (!P.dts.conv && (tv_has_text(P.emb[j].idx) || pics_lg())))) /* (LG: chosen now, the TV handed it once it lists it, let go after 10 s if it never does; a conversion moves it here) */) && !af_tried_emb(P.emb[j].idx) && lang_match(P.emb[j].lang, w) && (!fo || emb_forced(&P.emb[j])) && (em < 0 || (emb_comm(&P.emb[em]) && !emb_comm(&P.emb[j])) || (emb_comm(&P.emb[em]) == emb_comm(&P.emb[j]) && !fo && emb_forced(&P.emb[em]) && !emb_forced(&P.emb[j])))) em = j; /* (a commentary track only when nothing else is there) */ /* (All subtitles: a full track over a forced one, flagged or only named so: an anime's "Songs & Signs" listed first showed no dialogue) */
   if (em >= 0) { P.autoSubDone = 1; set_emb_sub(P.emb[em].idx); return; } /* embedded wins: it is in sync with the file */
   if (!P.embKnown && !P.embWaitOver) { if (!P.embWaitAt) P.embWaitAt = now_() + 8; return; } /* the file's own tracks get 8 s to show up first */
   for (int pass = 0; pass < 2; pass++) { /* the variant asked for first (Brazilian for Brazilian, European for European), then any */
-    for (int i = 0; i < P.nExt; i++) if (lang_match(P.ext[i].lang, w) && (!fo || P.ext[i].forced) && (pass || variant_ok(P.ext[i].lang, w))) { P.autoSubDone = 1; set_ext_sub(1, &P.ext[i]); sync_auto_arm(); return; }
-    for (int i = 0; i < P.nAdx; i++) if (lang_match(P.adx[i].lang, w) && (!fo || P.adx[i].forced) && (pass || variant_ok(P.adx[i].lang, w))) { P.autoSubDone = 1; set_ext_sub(2, &P.adx[i]); sync_auto_arm(); return; } }
+    for (int i = 0; i < P.nExt; i++) if (lang_match(P.ext[i].lang, w) && !af_tried_ext(&P.ext[i]) && (!fo || P.ext[i].forced) && (pass || variant_ok(P.ext[i].lang, w))) { P.autoSubDone = 1; set_ext_sub(1, &P.ext[i]); sync_auto_arm(); return; }
+    for (int i = 0; i < P.nAdx; i++) if (lang_match(P.adx[i].lang, w) && !af_tried_ext(&P.adx[i]) && (!fo || P.adx[i].forced) && (pass || variant_ok(P.adx[i].lang, w))) { P.autoSubDone = 1; set_ext_sub(2, &P.adx[i]); sync_auto_arm(); return; } }
   if (*pk && !P.extLoading && !P.adxLoading && *want_sub() && !lang_match(w, want_sub())) { /* this show's language not in this episode, every list in: the settings' */
     fprintf(stderr, "[subs] no %s for this show here: the settings' %s\n", w, want_sub()); pk = ""; pn = ""; w = want_sub(); goto again; }
   if (lang_match(w, "ara") && mt_auto_ok()) mt_start(0); /* OUSWISFLIX: Arabic wanted, none anywhere, every list in: machine Arabic */
@@ -955,6 +1003,12 @@ static void load_ext_subs(int n) { if (!P.type[0] || !P.vid[0] || P.isTrailer) r
   if (getenv("SB_PLAY_SUBS")) { SubEntry *l = calloc(16, sizeof *l); int k = 0; char b[4096]; snprintf(b, sizeof b, "%s", getenv("SB_PLAY_SUBS")); /* development: "url,url,..." as the external list */
     for (char *u = strtok(b, ","); u && k < 16; u = strtok(NULL, ",")) { char *lg = strchr(u, '|'); if (lg) *lg++ = 0; /* (OUSWISFLIX: "url|ara": a file in another language than English) */ snprintf(l[k].lang, sizeof l[k].lang, "%s", lg && *lg ? lg : "eng"); snprintf(l[k].name, sizeof l[k].name, "%s", lg && *lg ? lg : "English"); snprintf(l[k].url, sizeof l[k].url, "%s", u); l[k].n = k + 1; l[k].from = SUB_FALLBACK; k++; }
     P.subReq++; on_subs(l, k, 1, (void *)(uintptr_t)P.subReq); return; }
+  if (strncmp(svid, "tt", 2) && !P.name[0] && !*js_str(P.meta, "name", "") && strncmp(P.id, "tmdb:", 5) && n < 3) { P.extTry = n; P.extRetryAt = now_() + 3; return; } /* OUSWISFLIX: its name not in yet (its page still coming): a moment more */
+  if (strncmp(svid, "tt", 2)) { /* OUSWISFLIX: no IMDb number (some addons' series): the built-in sources looked through by its name and year */
+    const char *ri = js_str(P.meta, "releaseInfo", js_str(P.meta, "year", "")); int yr = 0; for (const char *c = ri; *c && !yr; c++) if (c[0] >= '1' && c[0] <= '2' && isdigit((unsigned char)c[1]) && isdigit((unsigned char)c[2]) && isdigit((unsigned char)c[3])) yr = atoi(c);
+    if (!yr) { const cJSON *y = cJSON_GetObjectItem(P.meta, "year"); if (cJSON_IsNumber(y)) yr = y->valueint; } if (!yr && P.year[0]) yr = atoi(P.year);
+    char tm[24] = ""; if (!strncmp(P.id, "tmdb:", 5)) snprintf(tm, sizeof tm, "%.*s", (int)strcspn(P.id + 5, ":"), P.id + 5);
+    const char *nm = P.name[0] ? P.name : js_str(P.meta, "name", ""); if (nm[0] || tm[0]) { subs_name_hint(nm, yr, tm, P.season, P.episode); fprintf(stderr, "[subs] no IMDb number: the built-in sources by name and year (\"%s\" %d)\n", nm, yr); } }
   P.extTry = n; P.subReq++; subs_list(sty, svid, on_subs, (void *)(uintptr_t)P.subReq); }
 static void load_addon_subs(int n) { if (!P.type[0] || !P.vid[0] || P.isTrailer || getenv("SB_PLAY_SUBS")) return;
   char sty[16], svid[SB_VID]; if (!sub_ids(sty, sizeof sty, svid, sizeof svid)) { xtSubAdx = n; return; } xtSubAdx = -1;
@@ -2100,6 +2154,9 @@ static void tray_data(void) {
       { char *p = strstr(x->th, "image.tmdb.org/t/p/"); if (p) { p += 19; char *q = strchr(p, '/'); if (q) { char rest[512]; snprintf(rest, sizeof rest, "%s", q); snprintf(p, 512 - (p - x->th), "w300%s", rest); } } }
       x->on = !strcmp(js_str(e, "id", ""), P.vid);
       if (sp) { int k = 0, w = 0; const cJSON *q; cJSON_ArrayForEach(q, P.videos) { if (q == e) { w = k < WATCH_MAX && wf[k]; break; } k++; } x->hid = !x->on && (!ep_unaired(e) || (*js_str(e, "thumbnail", "") && spoil_blurable(x->th))) && spoil_hidden(P.id, js_str(e, "id", ""), w, P.next.has ? P.next.vid : NULL); } } /* (no still: nothing to blur, never a grey card) */
+    { static char seen[400]; char sig[400]; size_t sl = (size_t)snprintf(sig, sizeof sig, "tabs: "); for (int q = 0; q < P.tray.ntabs && sl < sizeof sig; q++) sl += (size_t)snprintf(sig + sl, sizeof sig - sl, "%s\"%s\"", q ? ", " : "", P.tray.tabs[q]);
+      if (sl < sizeof sig) sl += (size_t)snprintf(sig + sl, sizeof sig - sl, "; episodes: "); for (int q = 0; q < P.tray.n && q < 3 && sl < sizeof sig; q++) sl += (size_t)snprintf(sig + sl, sizeof sig - sl, "%s\"%s\"", q ? ", " : "", P.tray.row[q].lb);
+      if (strcmp(sig, seen)) { snprintf(seen, sizeof seen, "%s", sig); fprintf(stderr, "[player] the episodes tray: %s\n", sig); } } /* (OUSWISFLIX: what it shows, once each time it changes: the tests read it) */
   } else if (t.kind == 2 || t.kind == 5) {
     if (t.kind == 2) snprintf(P.tray.title, 300, "%s", T("Sources"));
     srcs_begin(t.kind == 5 ? P.tray.epvid : P.vid); src_tabs(); src_rows();
@@ -3034,6 +3091,10 @@ void player_away(int behind) {
   if (!P.open || P.closing) return;
   awayHold = 1; if (!paused() && video_state() == VID_PLAYING) { video_pause(); save_progress(1); fprintf(stderr, "[player] behind another app: paused at %.0f s\n", video_time()); } }
 void player_tick(float dt) {
+  dup_tick(); /* OUSWISFLIX: the same file from the next addon, after a failure */
+  { static unsigned at; const char *pm = getenv("SB_SUBS_PICK_MT"); /* OUSWISFLIX (tests only): the machine Arabic row chosen as the subtitles' list does, once every list is in */
+    if (pm && *pm && P.open && !P.isTrailer && at != P.subReq && !P.extLoading && !P.adxLoading && now_() - P.openedAt > 20) { at = P.subReq;
+      fprintf(stderr, "[subs] (test) the machine Arabic row offered: %s; chosen\n", mt_offer() ? "yes" : "no"); if (!MT.on) mt_start(1); if (MT.on) show_pref_sub(); } }
   { static char seen[SB_ID]; if (P.open && !strncmp(P.id, "xtl:", 4) && strcmp(seen, P.id)) { snprintf(seen, sizeof seen, "%s", P.id); extern void xlive_note_playing(int); extern void xt_recent_add(int); int s = atoi(P.id + 4); xlive_note_playing(s); xt_recent_add(s); } else if (!P.open) seen[0] = 0; } /* OUSWISFLIX: a Live TV channel now playing: the last channel and Recent follow */
   speed_tick(); taste_watch_tick(dt); dub_tick(); dubcard_tick(dt); /* OUSWISFLIX: the Arabic auto-dub */
   if (awayHold && (!P.open || P.closing)) awayHold = 0;
@@ -3111,7 +3172,7 @@ void player_tick(float dt) {
   if (ctx_playing_soon && video_state() == VID_PLAYING) { ctx_playing_soon = 0; ctx_playing(); }
   if (!P.isTrailer && video_state() == VID_PLAYING && now_() - P.hdrAt >= 2) { P.hdrAt = now_(); char h[24] = ""; video_hdr(h, sizeof h); if (!h[0]) snprintf(h, sizeof h, "?"); /* the TV's own report, followed through the film: one string a change */
     if (strcmp(h, P.hdrNow) && P.hdrN < 6) { char tt[16]; fmt_time(video_time(), tt, sizeof tt); size_t l = strlen(P.hdrTrail); snprintf(P.hdrTrail + l, sizeof P.hdrTrail - l, "%s%s from %s", l ? ", " : "", h, tt); snprintf(P.hdrNow, sizeof P.hdrNow, "%s", h); P.hdrN++; } } /* (the converted stream plays: the reports' line says so) */
-  sub_check(); ass_sync(); pics_sync(); fmt_probe_tick(); mt_tick();
+  sub_check(); ass_sync(); pics_sync(); fmt_probe_tick(); mt_tick(); af_tick();
   sp_hold(P.dts.conv == 1); /* (a conversion opening: the previews wait until its stream plays) */
   if (P.pw.on && P.dts.conv) pw_end("a conversion: the film first"); /* (no previews-first wait while converting) */
   sk_tick(); loc_apply();
@@ -3320,7 +3381,7 @@ static void pics_draw(void) {
   subDrew = 1; }
 static void draw_subs_lines(void) {
   float bottom = P.subB.v; /* the page's bottom: 8 %, above the controls (420), the seek bar (200) or an open tray (62 %), gliding 0.3 s */
-  if (asssubs_on() && (asssubs_ready() || demoAssOurs)) { (void)sub_style(); asssubs_draw(); subDrew = asssubs_visible(); return; } /* styled (libass): the viewer's brightness handed to its lines too (sub_style); between its lines the style's sample may show */
+  if (asssubs_on() && (asssubs_ready() || demoAssOurs)) { (void)sub_style(); asssubs_draw(); subDrew = asssubs_visible(); if (subDrew && !SL.shown && !demoAssOurs) { SL.shown = 1; fprintf(stderr, "[subs] first styled line on screen %.1f s after the choice\n", now_() - SL.at); } return; } /* styled (libass): the viewer's brightness handed to its lines too (sub_style); between its lines the style's sample may show */
   /* (styled and its first frame not come yet, the file's fonts still loading: the lines plain meanwhile, as Plain draws them; never both) */
   if (picsubs_on()) { pics_draw(); return; } /* (pictures drawn here) */
   if (!strncmp(P.curSub, "emb:", 4) && SL.mkv && !SL.tv && mkv) { /* the file's own lines (the TV draws them while it holds the track) */

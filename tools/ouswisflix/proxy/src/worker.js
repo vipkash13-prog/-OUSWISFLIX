@@ -148,6 +148,7 @@ async function oneOther(env, p, bodyText) {
 
 // ---- the subtitles ----
 const IMDB = /^tt\d{5,10}$/, NUM = /^\d{1,4}$/, ID = /^[A-Za-z0-9_-]{1,40}$/;
+const NAME = /^[^\u0000-\u001f\u007f]{1,150}$/u, YEAR = /^(19|20|21)\d\d$/, TMDB = /^\d{1,9}$/; // (a work with no IMDb number: by its name and year, or its TMDB number)
 function onlyParams(u, allowed) { // every parameter known and its value of the right shape, else null
   const out = new URLSearchParams();
   for (const [k, v] of u.searchParams) { const re = allowed[k]; if (!re || !re.test(v)) return null; out.set(k, v); }
@@ -157,8 +158,8 @@ async function passText(env, r) {
   return new Response(scrub(env, r.body || "{}"), { status: r.status || 502, headers: { "content-type": "application/json; charset=utf-8" } });
 }
 async function subdl(env, u) {
-  const q = onlyParams(u, { imdb_id: IMDB, type: /^(movie|tv)$/, season_number: NUM, episode_number: NUM, languages: /^(AR|EN|AR,EN|EN,AR)$/, subs_per_page: /^([1-9]|[12]\d|30)$/ });
-  if (!q || !q.get("imdb_id") || !q.get("type")) return err(400, "not a request the app makes");
+  const q = onlyParams(u, { imdb_id: IMDB, film_name: NAME, year: YEAR, tmdb_id: TMDB, type: /^(movie|tv)$/, season_number: NUM, episode_number: NUM, languages: /^(AR|EN|AR,EN|EN,AR)$/, subs_per_page: /^([1-9]|[12]\d|30)$/ });
+  if (!q || !(q.get("imdb_id") || q.get("film_name") || q.get("tmdb_id")) || !q.get("type")) return err(400, "not a request the app makes");
   if (!env.SUBDL_API_KEY) return err(503, "no key on the server");
   if (!(await use(env, "subdl"))) return err(429, "the app's SubDL allowance for today is spent (PerDay)");
   const r = await up(`${subdlBase(env)}/api/v1/subtitles?api_key=${encodeURIComponent(env.SUBDL_API_KEY)}&${q}`, { method: "GET" }, 15000);
@@ -168,7 +169,8 @@ async function subsource(env, u, rest3) {
   if (!env.SUBSOURCE_API_KEY) return err(503, "no key on the server");
   let target;
   if (rest3 === "movies/search") {
-    const q = onlyParams(u, { searchType: /^imdb$/, imdb: IMDB, season: NUM }); if (!q || !q.get("imdb") || q.get("searchType") !== "imdb") return err(400, "not a request the app makes");
+    const q = onlyParams(u, { searchType: /^(imdb|text)$/, imdb: IMDB, q: NAME, season: NUM });
+    if (!q || !(q.get("searchType") === "imdb" ? q.get("imdb") && !q.get("q") : q.get("q") && !q.get("imdb"))) return err(400, "not a request the app makes");
     target = `/api/v1/movies/search?${q}`;
   } else if (rest3 === "subtitles") {
     const q = onlyParams(u, { movieId: ID, language: /^(arabic|english)$/, limit: /^([1-9]\d?|100)$/ }); if (!q || !q.get("movieId")) return err(400, "not a request the app makes");

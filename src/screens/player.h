@@ -7,6 +7,7 @@
 #include "core/trailer.h"
 void player_init(void);
 void player_play(const Stream *s, const char *type, const char *id, const char *vid, int fromStart);
+void player_same_file(const Stream *alts, int n, const char *vid); /* OUSWISFLIX: the same file from other addons, in order: the next one tried by itself when one doesn't play (n < 2: none) */
 /* the title's art at once, before anything plays (a trailer being found: type "other", trailerName for its tag); then
    player_status / player_fail say how it goes on the art, player_close takes it away, and player_play starts behind it.
    player_waiting: that art is up and still waiting (Back closes it) */

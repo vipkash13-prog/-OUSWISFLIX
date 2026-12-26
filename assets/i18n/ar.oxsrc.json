@@ -40,5 +40,13 @@
  "EasyDebrid (sources)": "إيزي ديبريد",
  "All add-ons": "كل الإضافات",
  "Streams · {a} · {n}": "المصادر · {a} · {n} مصدر",
- "The app's server isn't answering now: what is kept on the TV shows meanwhile": "خادم التطبيق ما يرد الحين، ونعرض لك المحفوظ على الجهاز"
+ "The app's server isn't answering now: what is kept on the TV shows meanwhile": "خادم التطبيق ما يرد الحين، ونعرض لك المحفوظ على الجهاز",
+ "These subtitles didn't work: the next Arabic ones are on": "الترجمة ما اشتغلت، شغّلنا الترجمة العربية اللي بعدها",
+ "No Arabic subtitle worked: machine translation is on": "ما اشتغلت أي ترجمة عربية، شغّلنا الترجمة الآلية",
+ "No subtitle in another language to translate from: machine translation can't start": "ما فيه ترجمة بلغة ثانية نترجم منها، فما تقدر تشتغل الترجمة الآلية",
+ "The subtitles are still coming: machine translation needs one in another language, try again in a moment": "الترجمات لسا توصل، والترجمة الآلية تحتاج ترجمة بلغة ثانية، جرّب بعد شوي",
+ "Available in {n} add-ons (sources, two)": "متوفر في إضافتين",
+ "Available in {n} add-ons (sources)": "متوفر في {n} إضافات",
+ "Available in {n} add-ons (sources, 11+)": "متوفر في {n} إضافة",
+ "It didn’t play: the same file from {a}": "ما اشتغل، نجرّب نفس الملف من {a}"
 }
