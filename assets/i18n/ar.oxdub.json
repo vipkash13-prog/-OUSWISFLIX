@@ -7,7 +7,10 @@
  "3. Come back and turn on Arabic auto-dub from the audio menu.": "٣. ارجع للتطبيق وشغّل «دبلجة عربية آلية» من قائمة الصوت.",
  "Open settings": "فتح الإعدادات",
  "Arabic auto-dub voice": "صوت الدبلجة العربية الآلية",
- "When the TV has more than one Arabic voice: a man's or a woman's": "إذا التلفزيون فيه أكثر من صوت عربي: صوت رجل أو صوت امرأة",
- "Male voice": "صوت رجل",
- "Female voice": "صوت امرأة"
+ "The TV's Arabic voices: listen to each one and choose": "أصوات التلفزيون العربية: اسمع كل واحد واختر",
+ "Voice {n}": "صوت {n}",
+ "Listen": "اسمع",
+ "Hello, this is the voice of the Arabic auto-dub.": "مرحباً، هذا صوت الدبلجة العربية الآلية.",
+ "Open the TV's speech settings": "فتح إعدادات النطق في التلفزيون",
+ "For more voices: the TV's settings, Speech, Speech Services by Google, Arabic, download more voices": "لأصوات أكثر: إعدادات التلفزيون ← النطق ← خدمات جوجل للنطق ← العربية ← نزّل أصوات إضافية"
 }

@@ -1,3 +1,4 @@
+#include "core/dubtts.h"
 #include "core/arwords.h"
 #include "core/taste.h"
 /* Settings: one grid 1600 wide, the categories as plain rows on the left (grouped by task, Log out on its own at
@@ -110,6 +111,7 @@ int settings_player_choices(const char *k, const char **v, const char **lb, int 
 static int lookList, openLookList; /* Appearance as the plain list (else two rows: Home Studio, All options as a list) */
 #define NCAT 13 /* (OUSWISFLIX: + Live TV) */
 static Setting profS[PROF_MAX + 2]; /* Profiles: each one (its editor), Add, Ask at start (screens/whos.c) */
+static int dubvBuilt; /* OUSWISFLIX: the Arabic auto-dub's voices put in their row (dubv_tick) */
 static Setting lookAcc, lookB[4], playBase[17], playS[13], audS[7], lookS[10], langS[44], langOpt, keyS[20], liveS[120], traktS[6], acctS[1], supS[10];
 static Setting *addonS; static int addonCap; /* (OUSWISFLIX: one row per addon on the account, however many: the list grows with it) */
 static Cat cats[NCAT]; static int ncat;
@@ -384,8 +386,8 @@ static void build(void) {
     if (!store_get("audOrigDone", NULL)) { if (strcmp(store_get("enableDefaultAudioTrack", "false"), "true")) store_set("defaultAudioTrack", "orig"); store_set("audOrigDone", "1"); } /* (once: the switch off was the original track) */
     set_s(&audS[0], "defaultAudioTrack", "Default audio language", "", AUDO, NLANGOPTS, "orig"); }
   set_s(&audS[3], "dtsMode", "DTS sound", "Auto finds out what this TV plays. Convert if you are not sure. Off leaves it to the TV", DTSM, 3, "auto");
-  { static const Opt DV[] = { { "auto", "Automatic" }, { "male", "Male voice" }, { "female", "Female voice" } }; /* OUSWISFLIX: the Arabic auto-dub's voice, when the TV has more than one Arabic voice */
-    set_s(&audS[4], "dubVoice", "Arabic auto-dub voice", "When the TV has more than one Arabic voice: a man's or a woman's", DV, 3, "auto"); }
+  { static const Opt DV[] = { { "auto", "Automatic" } }; /* OUSWISFLIX: the Arabic auto-dub's voice: every Arabic voice the TV has (dubv_tick), each with Listen */
+    set_s(&audS[4], "dubVoice", "Arabic auto-dub voice", "The TV's Arabic voices: listen to each one and choose", DV, 1, "auto"); dubvBuilt = 0; }
   set_s(&audS[5], "uiSound", "Interface sounds", "A soft click as you move between titles", OO, 2, "true");
   { int v = atoi(store_get("uiSoundVol", "10")); if (v > 40) store_set("uiSoundVol", "40"); else if (v % 5 || v < 5) { char b[8]; snprintf(b, sizeof b, "%d", v < 5 ? 5 : (v + 2) / 5 * 5); store_set("uiSoundVol", b); } } /* (a level from before, or a phone's: the nearest one here, 40 at most) */
   set_s(&audS[6], "uiSoundVol", "Interface sound level", "Of the TV\xe2\x80\x99s volume", UIVOL, 8, "10"); audS[6].sub = 1; /* (under the sounds, while they are on: play_layout) */
@@ -493,7 +495,29 @@ static void ab_tick(void) {
   else snprintf(d, sizeof d, "%s", T("Play starts the best stream for this TV and your internet speed"));
   if (strcmp(playBase[4].ds, d)) { snprintf(playBase[4].ds, sizeof playBase[4].ds, "%s", d); playBase[4].raw = 0; play_layout(); S.dirty = 1; }
 }
+/* OUSWISFLIX: the Arabic auto-dub's voice: every Arabic voice the TV's speech engine has, "Voice 1", "Voice 2"..., each with
+   Listen (a short sentence in that voice); the one chosen kept (its name: screens/player.c reads it). One voice only: how to get
+   more, and a button that opens the TV's speech settings. The engine started once the audio page is open. */
+static int dubvStarted; static char dubvLb[12][48];
+static int dubv_is_voice(const Setting *o, int j) { return !strcmp(o->k, "dubVoice") && j < o->nopts && strcmp(o->opts[j].v, "auto") && strcmp(o->opts[j].v, "__ttsset"); }
+static int dubv_listen(const Setting *o, int j) {
+  if (!dubv_is_voice(o, j)) return 0; dubtts_voice(o->opts[j].v); dubtts_speak(T("Hello, this is the voice of the Arabic auto-dub."), 1.0f);
+  fprintf(stderr, "[dub] listening to %s (%s)\n", o->opts[j].lb, o->opts[j].v); return 1; }
+static void dubv_tick(void) {
+  if (dubvBuilt || ncat <= 0 || cats[S.shown].opts != audS) return;
+  if (!dubvStarted) { dubvStarted = 1; dubtts_start(); return; }
+  int st = dubtts_state(); if (st == DUBTTS_STARTING) return; dubvBuilt = 1; Setting *s = &audS[4];
+  char nm[12][96], g[12]; int n = st == DUBTTS_READY ? dubtts_voices(nm, g, 10) : 0, k = 0;
+  char all[700] = ""; for (int i = 0; i < n; i++) { size_t L = strlen(all); snprintf(all + L, sizeof all - L, "%s%s", i ? ", " : "", nm[i]); }
+  fprintf(stderr, "[dub] Arabic voices in the TV's speech engine: %d%s%s%s\n", n, n ? " (" : "", all, n ? ")" : "");
+  if (!n) return; /* (no Arabic voice: the row as it was; the player's card tells how to get one) */
+  for (int i = 0; i < n; i++) { char d[8]; snprintf(d, sizeof d, "%d", i + 1); snprintf(dubvLb[k], sizeof dubvLb[k], "%s", T1("Voice {n}", "n", d)); snprintf(s->dynS[k], 64, "%s", nm[i]); s->dyn[k].v = s->dynS[k]; s->dyn[k].lb = dubvLb[k]; k++; }
+  if (n == 1) { snprintf(dubvLb[k], sizeof dubvLb[k], "%s", T("Open the TV's speech settings")); snprintf(s->dynS[k], 64, "__ttsset"); s->dyn[k].v = s->dynS[k]; s->dyn[k].lb = dubvLb[k]; k++;
+    snprintf(s->ds, sizeof s->ds, "%s", "For more voices: the TV's settings, Speech, Speech Services by Google, Arabic, download more voices"); }
+  s->opts = s->dyn; s->nopts = k; s->d = s->dynS[0]; /* (none chosen yet: the first voice) */
+  const char *cur = store_get("dubVoice", ""); int known = 0; for (int i = 0; i < n; i++) if (!strcmp(cur, nm[i])) known = 1; if (!known) s->d = s->dynS[0]; }
 static void set_val(Setting *o, const char *v, int dir) {
+  if (!strcmp(o->k, "dubVoice") && !strcmp(v, "__ttsset")) { dubtts_settings(); fprintf(stderr, "[dub] the TV's speech settings asked for from Settings\n"); return; } /* OUSWISFLIX: one Arabic voice only: the button that opens the TV's speech settings */
   if (!strcmp(o->k, "__profAsk")) { int on = !strcmp(v, "true"); if (on != profiles_ask_at_start()) { profiles_set_ask_at_start(on); sound_play(SND_TOGGLE); orbs_pulse(ORB_DONE, 0.45f); } return; } /* (kept in the account's list of profiles, not a setting) */
   if (strcmp(store_get(o->k, o->d ? o->d : ""), v)) { sound_play(SND_TOGGLE); orbs_pulse(ORB_DONE, is_switch(o) ? 0.45f : 0.3f); } /* a switch or a choice: its own tone, and the glows feel it */
   if (!strcmp(o->k, "autoBest") && !strcmp(v, "true") && !best_on()) { if (!best_speed_busy()) { best_caps_probe(NULL, NULL); best_speed_run(on_speed, NULL); } return; }
@@ -642,6 +666,7 @@ static int key(int k) {
   if (S.zone == 2) { Setting *o = &cats[S.cat].opts[S.idx];
     if (k == K_UP) { if (S.pick > 0) S.pick--; else nudge_start(&S.nudge, k); }
     else if (k == K_DOWN) { if (S.pick < o->nopts - 1) S.pick++; else nudge_start(&S.nudge, k); }
+    else if (k == K_RIGHT && dubv_listen(o, S.pick)) {} /* OUSWISFLIX: a voice of the Arabic auto-dub: Listen */
     else if (k == K_RIGHT) nudge_start(&S.nudge, k);
     else if (k == K_OK) { const char *v = o->opts[S.pick].v; close_pick(); set_val(o, v, 0); return 1; }
     else if (k == K_LEFT || k == K_BACK) { close_pick(); return 1; }
@@ -734,6 +759,7 @@ static Tween catFk[32], catCk[32]; /* a category: focused / the one shown while 
 static Tween pnH; /* the panel's height */
 #define GO_PNH ((CLY - WY) + HEADH + 18 + CLW * 9 / 16 + 30) /* (the picture, and as much under it as beside it) */
 static void tick(float dt) {
+  dubv_tick(); /* OUSWISFLIX: the Arabic auto-dub's voices, once the audio page is open */
   for (int i = 0; i < ncat; i++) rows_room(cats[i].n); rows_room(1); /* (OUSWISFLIX: room for every page's rows before any is used) */
   { float want = ncat && cats[S.shown].go ? GO_PNH : fminf(COLH, (CLY - WY) + S.optTot); if (want < 200) want = 200;
     if (S.zone == 2 && S.cat < ncat && S.idx < cats[S.cat].n && cats[S.cat].opts) want = fminf(COLH, (PKY - WY) + cats[S.cat].opts[S.idx].nopts * 72.0f - 4 + 30); /* (choices open over it: the panel as tall as they are) */ /* (every page: the panel as tall as what it holds, the column's height at most: a longer page scrolls in it) */ tween_set(&pnH, want); (void)dt; } /* (at once: the panel is the page's size the moment it shows, never growing or shrinking in view) */
@@ -1299,6 +1325,8 @@ static void draw(void) {
       const char *lb = !strcmp(o->k, "uiLang") ? o->opts[j].lb : T(o->opts[j].lb); char lbb[128]; if (!strcmp(o->k, "subsFontAr")) { snprintf(lbb, sizeof lbb, "%s  \xd9\x85\xd8\xb1\xd8\xad\xd8\xa8\xd8\xa7", lb); lb = lbb; } /* (an Arabic font: its sample beside its name) */
       line(lb, (rtl ? clx + CLW - 24 : clx + 24) + nx + ex, y + ny, 68, 28, font_wt(o, o->opts[j].v, on ? 600 : 400), f ? SACC_FG : on ? WHITE_A(255) : WHITE_A(209), 0, CLW - 48 - 40, al);
       if (on) icon_draw("check", (rtl ? clx + 24 + 2 : clx + CLW - 24 - 2 - 28) + nx + ex, y + 20 + ny, 28, f ? SACC_FG : ACC3);
+      if (dubv_is_voice(o, j)) { const char *ll = T("Listen"); float lw = text_width(ll, 22, 600, 0) + 40, lx = rtl ? clx + 24 + 44 : clx + CLW - 24 - 44 - lw; /* OUSWISFLIX: a voice: its Listen button (Right) */
+        gfx_rrect(lx + nx + ex, y + 14 + ny, lw, 40, 20, f ? BLACK_A(40) : WHITE_A(24)); text_draw(ll, lx + lw / 2 + nx + ex, y + 14 + ny + (40 - text_line_height(22)) / 2, 22, 600, f ? SACC_FG : WHITE_A(220), 0, 0, ALIGN_CENTER); }
       gfx_opacity_pop(); }
     gfx_offset_pop();
     edge_fades(clx, PKY, CLW, PKH, S.pickY.v < -0.5f, o->nopts * 72.0f - ROWGAP + 28 + S.pickY.v > PKH + 2);

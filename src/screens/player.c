@@ -708,9 +708,11 @@ static void dub_tick(void) {
   if (DB.asked && st < 0) { DB.asked = 0; DB.on = 0; char k[SB_ID + 8]; dub_key(k, sizeof k); store_set(k, "0"); fprintf(stderr, "[dub] no Arabic voice on this TV: the card with the steps\n"); dub_card_open(); refresh_tray(3); refresh_tray(4); return; }
   if (st != DUBTTS_READY) return;
   if (DB.asked) { DB.asked = 0; /* the voice the settings ask for (a man's or a woman's), when the TV has more than one */
-    char nm[8][96], g[8]; int n = dubtts_voices(nm, g, 8); const char *want = store_get("dubVoice", "auto"); int pick = -1;
-    if (n > 1 && strcmp(want, "auto")) for (int i = 0; i < n && pick < 0; i++) if (g[i] == want[0]) pick = i;
-    if (pick >= 0) dubtts_voice(nm[pick]); fprintf(stderr, "[dub] the voice ready: %d Arabic voice%s%s%s\n", n, n == 1 ? "" : "s", pick >= 0 ? ", chosen: " : "", pick >= 0 ? nm[pick] : ""); }
+    char nm[12][96], g[12]; int n = dubtts_voices(nm, g, 10); const char *want = store_get("dubVoice", ""); int pick = -1; /* (Settings keeps the chosen voice by its name) */
+    for (int i = 0; i < n && pick < 0; i++) if (!strcmp(nm[i], want)) pick = i;
+    if (pick < 0 && n > 0) pick = 0; if (pick >= 0) dubtts_voice(nm[pick]); /* (none chosen, or not on this TV any more: the first, as Settings shows it) */
+    char all[700] = ""; for (int i = 0; i < n; i++) { size_t L = strlen(all); snprintf(all + L, sizeof all - L, "%s%s", i ? ", " : "", nm[i]); }
+    fprintf(stderr, "[dub] the voice ready: %d Arabic voice%s in the TV's speech engine (%s)%s%s\n", n, n == 1 ? "" : "s", all, pick >= 0 ? ", chosen: " : "", pick >= 0 ? nm[pick] : ""); }
   if (DB.ducked && !dubtts_speaking()) { if (!DB.quietAt) DB.quietAt = now_(); else if (now_() - DB.quietAt > 0.3) { DB.ducked = 0; DB.quietAt = 0; video_set_volume(100, 700); fprintf(stderr, "[dub] the film's sound back to 100%%\n"); } } /* (up softly, a breath after the voice) */
   if (video_state() != VID_PLAYING || P.seekT >= 0) { if (dubtts_speaking()) dub_quiet(300); return; } /* (paused or seeking: the voice stops, the sound comes back) */
   if (!dub_arabic()) return;
