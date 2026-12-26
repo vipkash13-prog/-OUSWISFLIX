@@ -379,7 +379,7 @@ static void prompt_place(float *right, float *bottom) { player_studio_prompt_pla
 static void next_draw(float a) {
   if (a <= 0.003f) return; double t = app_now() - PS.nextAt; float right, bottom; prompt_place(&right, &bottom);
   static char art0[640]; if (!art0[0]) snprintf(art0, sizeof art0, "%s", demo_art("demo2.bg.webp")); const char *art = pstudio_scene(1) ? pstudio_scene(1) : art0; /* (a scene of the title itself where it has them) */
-  NextCardSpec nc = { T("Next episode"), T("Next episode"), "S1 E2", "Paper Moons", "Two rival illustrators share one small studio for a summer, and one very large deadline.", art, PS.cmp.v, -1, 0 };
+  NextCardSpec nc = { T("Next episode"), T("Next episode"), "S1 E2", T("Paper Moons"), T("Two rival illustrators share one small studio for a summer, and one very large deadline."), /* (OUSWISFLIX: the sample in Arabic) */ art, PS.cmp.v, -1, 0 };
   if (strcmp(store_get("bingeWatch", "true"), "false") && strcmp(store_get("enableNextVideo", "true"), "false")) { double ct = fmod(t, 13.0); nc.autoK = player_studio_fill((ct - 0.8) / 10); nc.autoLeft = (int)(10 - (ct - 0.8) + 0.999); if (nc.autoLeft > 10) nc.autoLeft = 10; if (nc.autoLeft < 0) nc.autoLeft = 0; } /* (it starts by itself: counting down, as in the player) */
   float in = ease_apply(EASE_OUT, clampf((float)(t / 0.3), 0, 1));
   gfx_opacity_push(a * in); gfx_offset_push(0, 20 * (1 - in)); ui_next_card(right, bottom, 1, &nc, NULL, NULL, NULL, NULL); gfx_offset_pop(); gfx_opacity_pop(); }

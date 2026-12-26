@@ -12,5 +12,6 @@ void mtrans_key_clear(void);
 const char *mtrans_gemini_base(void); /* OUSWISFLIX: where Gemini is asked (Google; the emulator's build: the test's stand-in) */
 int  mtrans_key_get(char *out, unsigned cap); /* OUSWISFLIX: the key in use (the user's, else the build's) for the subtitles' translation (core/subtr.c): 1 when there is one */
 unsigned mtrans_generation(void);
+void mtrans_probe(void); /* OUSWISFLIX (tests: SB_MT_PROBE="an English text"): asked as a screen asks it, every frame; its Arabic told once, and whether it was kept on the device or came from a service */
 unsigned mtrans_arrived(void); /* how many translations came in so far: a page that keeps its words made once makes them again when it moves */
 #endif

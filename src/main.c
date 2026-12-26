@@ -92,6 +92,7 @@ static void on_crash(int sig, siginfo_t *si, void *uc) {
   _exit(4);
 }
 #endif
+#include "core/mtrans.h"
 #include "core/castlink.h"
 #include "core/applog.h"
 #include "core/crashrep.h"
@@ -494,6 +495,7 @@ int main(int argc, char **argv) {
       if (lt == 0 && frame == 90) { live_refresh(1); lt = 1; fprintf(stderr, "[live] test: %d live catalogs\n", live_catalogs()); }
       else if (lt == 1 && SDL_GetTicks() > 9000) { for (int c = 0; c < live_catalogs(); c++) { const LiveCh *ch; int n = live_catalog(c, NULL, &ch); if (n > 0) { fprintf(stderr, "[live] test: catalog %d, %d channels\n", c, n); Item t; live_item(&ch[0], &t); live_start(&t, NULL, 0, 0); lt = 2; break; } } }
       else if (lt == 2 && getenv("SB_LIVE_ZAP") && SDL_GetTicks() > 21000) { live_zap(1); lt = 9; } }
+    mtrans_probe(); /* OUSWISFLIX (tests only: SB_MT_PROBE) */
     if (devStreamsAt && frame == devStreamsAt) { const char *o = getenv("SB_OPEN"), *c = o ? strchr(o + 8, ':') : NULL; if (c) detail_open_streams(c + 1); devStreamsAt = 0; } /* (SB_OPEN="streams:...": the sources, the page up) */
     if (frame == (getenv("SB_OPEN_AT") ? atoi(getenv("SB_OPEN_AT")) : 120) && getenv("SB_OPEN")) { /* development: SB_OPEN="detail:movie:tt0241527" | "lib" | "coll:t1241" opens that screen */
       const char *o = getenv("SB_OPEN"); DetailParams dp; memset(&dp, 0, sizeof dp);

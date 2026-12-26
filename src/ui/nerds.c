@@ -8,6 +8,7 @@
 #include "ui/img.h"
 #include "ui/asssubs.h"
 #include "core/app.h"
+#include "core/i18n.h"
 #include "core/store.h"
 #include "core/net.h"
 #include "core/update.h"
@@ -63,22 +64,22 @@ static void refresh(void) {
   nlines = 0;
   int rss, swp; plat_mem_self(&rss, &swp); int tot = plat_mem_total_mb(), fr = plat_mem_free_mb();
   char totS[24]; if (tot > 0) snprintf(totS, sizeof totS, "%d MB", tot); else snprintf(totS, sizeof totS, "?");
-  add("RAM", "app %d MB of %s", rss, totS);
-  if (swp > 0) add("swap", "%d MB of the app's", swp);
-  add("TV free", "%d MB", fr);
-  add("pictures", "%d of %d MB", img_used_mb(), img_budget_mb());
-  long tb, pb; int tn; gfx_mem(&tb, &tn, &pb); add("GPU", "%ld MB in %d textures (%ld kept)", tb >> 20, tn, pb >> 20);
-  if (diskData >= 0 && diskTotal > 0) { char a[24], f[24], t[24]; add("storage", "%s the app's · %s free of %s", sz(diskData, a, sizeof a), sz(diskFree, f, sizeof f), sz(diskTotal, t, sizeof t)); }
-  else add("storage", "reading…");
+  add(T("RAM"), T("app %d MB of %s"), rss, totS);
+  if (swp > 0) add(T("swap"), T("%d MB of the app's"), swp);
+  add(T("TV free"), T("%d MB"), fr);
+  add(T("pictures"), T("%d of %d MB"), img_used_mb(), img_budget_mb());
+  long tb, pb; int tn; gfx_mem(&tb, &tn, &pb); add(T("GPU"), T("%ld MB in %d textures (%ld kept)"), tb >> 20, tn, pb >> 20);
+  if (diskData >= 0 && diskTotal > 0) { char a[24], f[24], t[24]; add(T("storage"), T("%s the app's · %s free of %s"), sz(diskData, a, sizeof a), sz(diskFree, f, sizeof f), sz(diskTotal, t, sizeof t)); }
+  else add(T("storage"), "%s", T("reading…"));
   float fps, p50, p95, worst, late; frames_live(&fps, &p50, &p95, &worst, &late);
-  add("frames", "%.0f fps · %.1f / %.1f ms · worst %.0f", fps, p50, p95, worst);
-  add("late", "%.1f %% of the last 240", late);
-  add("work", "%.1f ms a frame · %d calls · %d quads", cpuN ? cpuSum / cpuN : 0, lastCalls, lastQuads); cpuSum = 0; cpuN = 0;
+  add(T("frames"), T("%.0f fps · %.1f / %.1f ms · worst %.0f"), fps, p50, p95, worst);
+  add(T("late"), T("%.1f %% of the last 240"), late);
+  add(T("work"), T("%.1f ms a frame · %d calls · %d quads"), cpuN ? cpuSum / cpuN : 0, lastCalls, lastQuads); cpuSum = 0; cpuN = 0;
   static const char *SN[] = { "sign-in", "home", "discover", "library", "title", "similar", "search", "settings" };
-  add("screen", "%s · %d requests", (unsigned)SCR < 8 ? SN[SCR] : "?", net_pending());
-  Uint32 up = SDL_GetTicks() / 1000; add("app", "%s · up %u:%02u:%02u", update_current(), up / 3600, up / 60 % 60, up % 60);
+  add(T("screen"), T("%s · %d requests"), (unsigned)SCR < 8 ? T(SN[SCR]) : "?", net_pending());
+  Uint32 up = SDL_GetTicks() / 1000; add(T("app"), T("%s · up %u:%02u:%02u"), update_current(), up / 3600, up / 60 % 60, up % 60);
   if (player_open()) { char pl[6][120]; int n = player_nerd_lines(pl, 6);
-    for (int i = 0; i < n; i++) { char *sp = strstr(pl[i], "  "); if (sp) { *sp = 0; add(pl[i], "%s", sp + 2); } else add("", "%s", pl[i]); } }
+    for (int i = 0; i < n; i++) { char *sp = strstr(pl[i], "  "); if (sp) { *sp = 0; add(T(pl[i]), "%s", sp + 2); } else add("", "%s", pl[i]); } }
 }
 void nerds_draw(void) {
   if (!nerds_on()) return;
@@ -89,7 +90,7 @@ void nerds_draw(void) {
   int rtl = app_rtl(); if (rtl) x = 40;
   if (player_open()) { x = rtl ? SB_W - 40 - W : 40; y = 40; } /* (in the player: the free top corner, away from its clock and its trays) */
   gfx_rrect(x, y, W, h, 18, RGBA(8, 8, 12, 214)); gfx_ring(x, y, W, h, 18, 1, WHITE_A(36));
-  text_draw("STATS FOR NERDS", x + PAD, y + PAD, 17, 800, ACC3, 1.6f, 0, ALIGN_LEFT);
+  text_draw(T("STATS FOR NERDS"), x + PAD, y + PAD, 17, 800, ACC3, 1.6f, 0, ALIGN_LEFT);
   for (int i = 0; i < nlines; i++) { float ly = y + PAD + 34 + i * LH;
     text_draw(lines[i][0], x + PAD, ly, 19, 600, WHITE_A(140), 0, LW - 8, ALIGN_LEFT);
     text_draw(lines[i][1], x + PAD + LW, ly, 19, 500, WHITE_A(240), 0, W - 2 * PAD - LW, ALIGN_LEFT); }

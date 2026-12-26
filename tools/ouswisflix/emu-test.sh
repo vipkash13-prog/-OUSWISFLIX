@@ -536,6 +536,20 @@ aiwalk() { # tag
   # (the first to ask finds every one failing, the subtitles or a description: after it the others rest, and Gemini's own failure goes back at once)
   grep -qE "\[ai\] [a-z]+: none of the others answered" "$L" && ! grep -q "\[subtr\] first lines in Arabic" "$L" && echo "$t: every one made to fail: the subtitles stay as they are" || { echo "error: $t: with every one failing, the chain didn't end as it should"; fail=1; }
   curl -s -m 5 "$M/mock/fail?who=" >/dev/null
+  # a description translated once by the AI is kept on the TV (core/mtrans.c, cache/mt: never cut down by the cache's cap,
+  # gone only with the app's data): asked again with every service failing, it still comes in Arabic, from the TV
+  local PR="A quiet lighthouse keeper finds an old letter that changes everything for the whole village"
+  mtk() { # round
+    adb shell am force-stop "$PKG"; adb logcat -c; local e="SB_SKIP_LOGIN=1;SB_MT_PROBE=$PR"
+    adb shell "run-as $PKG sh -c 'echo \"$e\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$e'" >/dev/null
+    for i in $(seq 1 60); do adb logcat -d | grep -q '\[mtrans\] probe in Arabic' && break; sleep 1; done
+    sleep 15   # (the app's start finished before it is stopped: stopped in its first seconds, the next open shows the last start's log instead)
+    L="$OUT/$t-mt-$1-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[mtrans\] (probe|translations kept)" "$L" | head -3 | cut -c1-160; }
+  mtk asked
+  grep -q "\[mtrans\] probe in Arabic (from a service)" "$L" && echo "$t: a description translated by the AI the first time" || { echo "error: $t: the description wasn't translated the first time"; fail=1; }
+  curl -s -m 5 "$M/mock/fail?who=gemini,groq,openrouter,deepseek" >/dev/null; mtk kept
+  grep -q "\[mtrans\] probe in Arabic (kept on the device)" "$L" && echo "$t: every service failing: the same description still in Arabic, from the TV ($(grep -o 'translations kept on the device: [0-9]*' "$L" | head -1))" || { echo "error: $t: with every service failing, the description translated before came back in English"; fail=1; }
+  curl -s -m 5 "$M/mock/fail?who=" >/dev/null
   grep -hE "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-ai-*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the AI after Gemini"; fail=1; }
   if alive; then echo "$t: the app is running after the AI after Gemini"; else echo "error: $t: the app is not running after the AI after Gemini"; fail=1; fi
   if grep -lE "stand-in-not-real|stand-in-key-not-real|typed-on-the-phone|sk-not-the-test-key" "$OUT"/*logcat*.txt 2>/dev/null; then echo "error: $t: a key in the logs (above)"; fail=1; else echo "$t: no key in any of the logs"; fi
@@ -652,6 +666,10 @@ case "$PART" in
     arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar; aiwalk ar; dbwalk ar; heavy rows && cwalk ar ;;
   *) echo "error: no such part of the test: $PART"; exit 1 ;;
 esac
+
+# what is still in English on the screens the walks went through, in Arabic (ui/text.c: a test start only): listed, never a failure
+adb exec-out run-as "$PKG" cat files/data/latin.txt > "$OUT/$PART-latin-logcat.txt" 2>/dev/null; [ -s "$OUT/$PART-latin-logcat.txt" ] || adb exec-out run-as "$PKG" cat files/latin.txt > "$OUT/$PART-latin-logcat.txt" 2>/dev/null
+echo "lines in English letters alone on the screens (Arabic): $(sort -u "$OUT/$PART-latin-logcat.txt" 2>/dev/null | wc -l)"
 
 # Gemini was only ever the test's stand-in: its questions answered there, none with another key (a part alone keeps its
 # log for the check over all four: some parts never ask it)

@@ -437,7 +437,7 @@ static void sheet(float sel, float hp, int upTo, float cur, float bestK) {
     text_draw(yr, x0, y, 24, 500, WHITE_A(199), 0, LWS - 300, ALIGN_LEFT); }
   /* the addon tabs, All underlined */
   static const char *TB[3] = { "All", "Addon 1", "Addon 2" }, *TN[3] = { "6", "4", "2" }; float cx = x0;
-  for (int i = 0; i < 3; i++) { const char *l = i ? TB[i] : T(TB[i]); float w = 44 + text_width(l, 24, 600, 0) + 10 + text_width(TN[i], 24, 600, 0), ty = 200 + (56 - text_line_height(24)) / 2;
+  for (int i = 0; i < 3; i++) { const char *l = T(TB[i]); /* (OUSWISFLIX: "Addon 1" in Arabic too) */ float w = 44 + text_width(l, 24, 600, 0) + 10 + text_width(TN[i], 24, 600, 0), ty = 200 + (56 - text_line_height(24)) / 2;
     float lw = text_draw(l, cx + 22, ty, 24, 600, i ? WHITE_A(191) : WHITE_A(255), 0, 0, ALIGN_LEFT); text_draw(TN[i], cx + 22 + lw + 10, ty, 24, 600, col_alpha(i ? WHITE_A(191) : WHITE_A(255), 0.66f), 0, 0, ALIGN_LEFT);
     if (!i) gfx_rrect(cx + 20, 200 + 61, w - 40, 4, 2, acc_a(0.9f)); cx += w + 6; }
   char tvl[64]; const TvCaps *c = best_caps(); snprintf(tvl, sizeof tvl, "%dp", c && c->maxRes ? (c->maxRes >= 2160 ? 2160 : 1080) : 1080);
@@ -450,7 +450,7 @@ static void sheet(float sel, float hp, int upTo, float cur, float bestK) {
     { "1080p", "Film.2024.1080p.WEB-DL.HEVC.EAC3.5.1\n4.1 GB  \xc2\xb7  1412 seeds", NULL, -1 },
     { "720p", "Film.2024.720p.WEB.x264.AAC\n1.1 GB  \xc2\xb7  3 seeds", T("Only 3 seeds: slow to start"), 2 } };
   y = 294; float ys[6], hs[6];
-  for (int i = 0; i < 6; i++) { if (i == 1) { text_draw("Addon 1", x0 + 22, y + 26, 24, 600, WHITE_A(184), 0, LWS - 44, ALIGN_LEFT); y += 26 + text_line_height(24) + 10; }
+  for (int i = 0; i < 6; i++) { if (i == 1) { text_draw(T("Addon 1"), x0 + 22, y + 26, 24, 600, WHITE_A(184), 0, LWS - 44, ALIGN_LEFT); y += 26 + text_line_height(24) + 10; }
     int nd = R[i].ds[0] ? text_wrap_count(R[i].ds, LWS - 48, 6, 26, 400, 0) : 0, out = R[i].by >= 0 && R[i].by <= upTo; float h = 18 + 35 + 8 + nd * 37 + (out ? 37 : 0) + 20; ys[i] = y; hs[i] = h; y += h + 8; }
   for (int i = 0; i < 6; i++) gfx_rrect(x0, ys[i], LWS, hs[i], 18, WHITE_A(14));
   if (sel >= 0) { int a = (int)sel; float f = sel - a; int b = a < 5 ? a + 1 : 5; float py = ys[a] + (ys[b] - ys[a]) * f, ph = hs[a] + (hs[b] - hs[a]) * f;
@@ -572,7 +572,7 @@ static void osd(float a, const char *fb, const char *peers, float usbLit) {
   static const char *CH[3] = { "4K", "HDR10", "EAC3 5.1" }; float cx = bx;
   for (int i = 0; i < 3; i++) { float w = 40 + text_width(CH[i], 24, i ? 600 : 800, i ? 0 : 0.5f); gfx_rrect(cx, infTop, w, 46, 23, RGBA(10, 12, 22, 140)); gfx_ring(cx, infTop, w, 46, 23, 2, WHITE_A(56));
     text_draw(CH[i], cx + 20, infTop + (46 - text_line_height(24)) / 2, 24, i ? 600 : 800, WHITE_A(255), i ? 0 : 0.5f, 0, ALIGN_LEFT); cx += w + 12; }
-  { const char *mt[2] = { yr, T1("via {a}", "a", "Addon 1") }; float x = bx, dw = text_width("\xe2\x80\xa2", 25, 400, 0); /* year \xe2\x80\xa2 via its addon */
+  { const char *mt[2] = { yr, T1("via {a}", "a", T("Addon 1")) }; float x = bx, dw = text_width("\xe2\x80\xa2", 25, 400, 0); /* year \xe2\x80\xa2 via its addon */
     for (int i = 0; i < 2; i++) { if (!mt[i][0]) continue; if (x > bx) { text_draw("\xe2\x80\xa2", x + 14, mtTop, 25, 400, WHITE_A(128), 0, 0, ALIGN_LEFT); x += 14 + dw + 14; } x += text_draw(mt[i], x, mtTop, 25, 500, WHITE_A(191), 0, 0, ALIGN_LEFT); } }
   /* the bar */
   float tx = bx + 132 + 20, tw = W0 - 2 * bx - 2 * (132 + 20), p = 0.62f + 0.002f * (float)fmod(app_now(), 10);
@@ -617,7 +617,7 @@ static void subs_tray(float open, float tab, int col, float row) {
     char h2[64]; snprintf(h2, sizeof h2, "%s", CT[c]); text_upper(h2, sizeof h2);
     text_draw(h2, colX + 18, colTop + 12, 21, 800, cur ? ACC2 : WHITE_A(184), 1.8f, CPx - 46, ALIGN_LEFT);
     int n = c == 0 ? (tab < 0.5f ? 3 : 4) : c == 1 ? 3 : c == 2 ? 3 : 4; float cinX = colX + 10 + 4, iy = colTop + 6 + 6 + L18 + 14 + 2;
-    for (int i = 0; i < n; i++) { const char *l = c == 0 ? (tab < 0.5f ? T(A0[i]) : T(A1[i])) : c == 1 ? T("English") : c == 2 ? T(C0[i]) : D0[i], *sub = c == 1 ? (tab < 0.5f ? B0[i] : B1[i]) : NULL;
+    for (int i = 0; i < n; i++) { const char *l = c == 0 ? (tab < 0.5f ? T(A0[i]) : T(A1[i])) : c == 1 ? T("English") : c == 2 ? T(C0[i]) : T(D0[i]), *sub = c == 1 ? (tab < 0.5f ? B0[i] : T(B1[i])) : NULL; /* (OUSWISFLIX: all in Arabic: its seconds as they are) */
       float ih = sub ? 24 + 24 * 1.25f + 2 + text_line_height(21) : 30 + 24 * 1.25f;
       float k = cur ? 1 - fabsf(i - row) : 0; k = k < 0 ? 0 : k; int on = (c == 0 && i == (tab < 0.5f ? 1 : 0)) || (c == 1 && i == 0 && !cur);
       gfx_rrect(cinX + 6, iy, CPWx, ih, 20, col_mix(WHITE_A(18), WHITE_A(41), k)); if (k > 0.01f) { gfx_clip_push(cinX + 6, iy, 4, ih); gfx_rrect(cinX + 6, iy, CPWx, ih, 20, col_alpha(ACC2, k)); gfx_clip_pop(); } /* the focused entry: its plate lighter, the accent at its edge */

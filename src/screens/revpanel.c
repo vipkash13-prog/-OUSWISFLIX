@@ -6,6 +6,7 @@
 #include "screens/revpanel.h"
 #include "screens/detail.h"
 #include "screens/sheet.h"
+#include "core/epname.h"
 #include "core/app.h"
 #include "core/keys.h"
 #include "core/i18n.h"
@@ -176,7 +177,7 @@ static void layout(void) {
   /* the words on the left */
   const char *nm = js_str(m, "locName", NULL); if (!nm || !*nm) nm = js_str(m, "name", R.it.name);
   if (is_ep()) { snprintf(n, sizeof n, "%d", R.episode); snprintf(s, sizeof s, "%d", R.season); snprintf(R.tag, sizeof R.tag, "%s", T1("Episode {n}", "n", n)); text_upper(R.tag, sizeof R.tag);
-    const char *en = js_str(v, "name", js_str(v, "title", R.it.epName)); snprintf(R.title, sizeof R.title, "%s%s%s", T2("S{s}E{e}", "s", s, "e", n), *en ? "  \xc2\xb7  " : "", en);
+    const char *en = js_str(v, "name", js_str(v, "title", R.it.epName)); if (ep_generic(en)) en = ""; /* (OUSWISFLIX) */ snprintf(R.title, sizeof R.title, "%s%s%s", T2("S{s}E{e}", "s", s, "e", n), *en ? "  \xc2\xb7  " : "", en);
     char d[64], rt[32] = ""; date_of(js_str(v, "released", js_str(v, "firstAired", NULL)), d, sizeof d); int mn = sb_runtime_min(js_str(v, "runtime", "")); if (mn) sb_fmt_runtime(mn, rt, sizeof rt);
     snprintf(R.info, sizeof R.info, "%s%s%s", rt, rt[0] && d[0] ? "  \xc2\xb7  " : "", d);
     snprintf(R.syn, sizeof R.syn, "%s", js_str(v, "overview", js_str(v, "description", "")));

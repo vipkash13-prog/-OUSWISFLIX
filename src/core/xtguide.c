@@ -391,7 +391,8 @@ static void *tr_loader(void *arg) { (void)arg; low_priority(); FILE *f = fopen(t
       if (n >= cap) { int nc = cap ? cap * 2 : 1024; TrE *na = realloc(a, sizeof(TrE) * (size_t)nc); if (!na) break; a = na; cap = nc; } a[n].h = strtoull(line, NULL, 16); a[n].t = strdup(t); if (a[n].t) n++; } fclose(f); }
   pthread_mutex_lock(&tmu); trLoaded = a; nLoaded = n; loadedReady = 1; pthread_mutex_unlock(&tmu); return NULL; }
 static void tr_init(void) {
-  if (trInit) return; trInit = 1; tr = calloc(NTR, sizeof(TrE)); char d[640]; snprintf(d, sizeof d, "%s/cache", store_data_dir()); mkdir(d, 0700); snprintf(trPath, sizeof trPath, "%s/cache/xtguide_ar.tsv", store_data_dir());
+  if (trInit) return; trInit = 1; tr = calloc(NTR, sizeof(TrE)); char d[640]; snprintf(d, sizeof d, "%s/cache", store_data_dir()); mkdir(d, 0700); snprintf(d, sizeof d, "%s/cache/keep", store_data_dir()); mkdir(d, 0700); snprintf(trPath, sizeof trPath, "%s/cache/keep/xtguide_ar.tsv", store_data_dir());
+  { char old[640]; snprintf(old, sizeof old, "%s/cache/xtguide_ar.tsv", store_data_dir()); struct stat ks; if (stat(trPath, &ks) != 0) rename(old, trPath); else remove(old); } /* OUSWISFLIX: the guide's machine Arabic in a folder of its own: the cache's cap (core/store.c) cuts only the files at its top, so what was translated once stays until the app's data is cleared (the old place's file moved there) */
   pthread_t th; if (pthread_create(&th, NULL, tr_loader, NULL) == 0) pthread_detach(th); else loadedReady = 1; }
 static void tr_keep(unsigned long long h, const char *t) { /* in memory and on the TV */
   char c[1600]; size_t o = 0; for (const char *p = t; *p && o + 1 < sizeof c; p++) c[o++] = *p == '\n' || *p == '\r' || *p == '\t' ? ' ' : *p; c[o] = 0;

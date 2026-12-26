@@ -1,6 +1,8 @@
 /* The title page: cover art, logo, meta, the facts, the synopsis and the faces, the buttons, seasons and episodes.
    Buttons + seasons + episodes are one block that slides up over the synopsis as you go down. */
 #include "screens/detail.h"
+#include "core/arwords.h"
+#include "core/epname.h"
 #include "core/traktwatch.h"
 #include "ui/spoil.h"
 #include "core/credits.h"
@@ -75,6 +77,11 @@ static int is_series(void) {
 }
 static const char *film_vid(void) { const char *dv = js_str(js_obj(D.meta, "behaviorHints"), "defaultVideoId", NULL); return dv && *dv ? dv : D.p.it.id; }
 static const char *mname(void) { const char *n = js_str(D.meta, "locName", NULL); if (!n || !*n) n = js_str(D.meta, "name", NULL); return n ? n : D.p.it.name; }
+/* OUSWISFLIX: in Arabic, a logo that isn't the work's own Arabic one (from the store, Fanart.tv or TMDB: "locLogo") is not
+   shown when its Arabic name is known: the name instead, as the page writes a name with no logo */
+static int latin_logo_hidden(void) {
+  if (strcmp(i18n_lang(), "ar")) return 0; const char *ll = js_str(D.meta, "locLogo", NULL); if (ll && *ll && !strcmp(ll, D.logoUrl)) return 0;
+  for (const unsigned char *p = (const unsigned char *)mname(); *p; p++) if (*p >= 0xd8 && *p <= 0xdb) return 1; return 0; }
 
 /* ---- watched ---- */
 static void load_watched(void) {
@@ -376,7 +383,7 @@ static void ep_make(EpRec *r, int i) {
   r->tag[0] = 0; r->tagW = 0;
   if (r->unrel) { if (r->rel[0]) snprintf(r->tag, sizeof r->tag, "%s", T1("Upcoming · {d}", "d", r->rel)); else snprintf(r->tag, sizeof r->tag, "%s", T("Upcoming")); r->tagW = text_width(r->tag, 22, 600, 0.2f) + 50; } /* (sentence case, on dark glass: see draw_ep) */
   r->res = !strcmp(js_str(v, "id", ""), D.resVid);
-  const char *nm = js_str(v, "name", js_str(v, "title", NULL)); r->nm = nm && *nm ? nm : NULL; if (nm && *nm) snprintf(r->title, sizeof r->title, "%d. %s", r->epNum, nm); else { char n[16]; snprintf(n, sizeof n, "%d", r->epNum); snprintf(r->title, sizeof r->title, "%d. %s", r->epNum, T1("Episode {n}", "n", n)); }
+  const char *nm = js_str(v, "name", js_str(v, "title", NULL)); if (ep_generic(nm)) nm = NULL; /* (OUSWISFLIX: "Episode 10" is no name) */ r->nm = nm && *nm ? nm : NULL; if (nm && *nm) snprintf(r->title, sizeof r->title, "%d. %s", r->epNum, nm); else { char n[16]; snprintf(n, sizeof n, "%d", r->epNum); snprintf(r->title, sizeof r->title, "%s", T1("Episode {n}", "n", n)); }
   { char rt[32] = ""; int mn = sb_runtime_min(js_str(v, "runtime", "")); if (mn) sb_fmt_runtime(mn, rt, sizeof rt); else snprintf(rt, sizeof rt, "%s", js_str(v, "runtime", "")); snprintf(r->info, sizeof r->info, "%s%s%s", r->rel, r->rel[0] && rt[0] ? "  ·  " : "", rt); }
   r->ov = js_str(v, "overview", js_str(v, "description", ""));
   if (!*r->ov && r->unrel) { if (r->rel[0]) snprintf(r->ovb, sizeof r->ovb, "%s", T1("Expected air date: {d}", "d", r->rel)); else snprintf(r->ovb, sizeof r->ovb, "%s", T("Air date to be announced.")); r->ov = r->ovb; }
@@ -514,8 +521,8 @@ static void ep_label(const char *vid, char *out, size_t cap) {
   if (ep) { se = cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(ep, "season")) ? (int)js_num(ep, "season", -1) : -1; en = (int)js_num(ep, "episode", js_num(ep, "number", -1)); }
   else { const char *c = strrchr(vid, ':'); int anime = !strncmp(vid, "kitsu:", 6) || !strncmp(vid, "mal:", 4) || !strncmp(vid, "anilist:", 8);
     if (c) { en = atoi(c + 1); const char *p = c - 1; while (p > vid && *p != ':') p--; if (!anime && *p == ':') se = atoi(p + 1); } }
-  if (en > 0 && se >= 0) snprintf(out, cap, "S%d · E%d", se, en); else if (en > 0) snprintf(out, cap, "E%d", en);
-  if (ep) { const char *n = js_str(ep, "name", js_str(ep, "title", "")); if (*n) { size_t l = strlen(out); snprintf(out + l, cap - l, "%s%s", l ? "  ·  " : "", n); } }
+  if (en > 0 && se >= 0) ar_se(out, cap, se, en, " \xc2\xb7 "); else if (en > 0) ar_se(out, cap, -1, en, NULL); /* (OUSWISFLIX: "م2 · ح4" in Arabic) */
+  if (ep) { const char *n = js_str(ep, "name", js_str(ep, "title", "")); if (*n && !ep_generic(n)) { size_t l = strlen(out); snprintf(out + l, cap - l, "%s%s", l ? "  ·  " : "", n); } }
 }
 void detail_open_streams(const char *vid) { if (revpanel_page_k() > 0) revpanel_page_close(); /* (the reviews risen: they let down first, the list is the page's) */ char lbl[400]; ep_label(vid, lbl, sizeof lbl); streams_show(D.p.it.type, ID(), vid, mname(), lbl); }
 static const Item *focused(void) {
@@ -577,12 +584,22 @@ static int ox_dir_line(char *out, size_t cap) {
     if (n) { char t[600]; snprintf(t, sizeof t, "%s %s", T(k == 0 ? (is_series() ? "Writer:" : "Director:") : (is_series() ? "Director:" : "Writer:")), out); snprintf(out, cap, "%s", t); } }
   return n; }
 /* ---- OUSWISFLIX: Cast & more info: every name and fact, over the page (Back or OK closes it) ---- */
+static void face_none(float x, float y); static void face_wait(float cx, float cy); /* (OUSWISFLIX: the faces' placeholders, for the people's cards below) */
 static struct { int open; Tween a; char lines[8][700]; int n; } INF;
 static int inf_key(int k) { if (k == K_BACK || k == K_OK || k == K_LEFT || k == K_RIGHT) { INF.open = 0; tween_to(&INF.a, 0, 0.16f, EASE_CSS_EASE); app_overlay = NULL; } return 1; }
 static void inf_tick(float dt) { tween_tick(&INF.a, dt); }
 static void inf_draw(void) { float a = INF.a.v; if (a <= 0.003f) return; int rtl = app_rtl(), al = rtl ? ALIGN_RIGHT : ALIGN_LEFT; gfx_opacity_push(a);
   gfx_rect(0, 0, SB_W, SB_H, BLACK_A(215)); float x = rtl ? SB_W - 160 : 160, y = 150, w = SB_W - 320;
   text_draw(mname(), x, y, 52, 800, WHITE_A(255), -1, w, al); y += 100;
+  if (D.nppl > 0) { /* OUSWISFLIX: the people as cards: each one's TMDB photo (the faces' own code, as the page once drew them), their name, the part they play (the director and the writer too) */
+    float step = 160, fy = y;
+    for (int i = 0; i < D.nppl; i++) { Person *p = &D.ppl[i]; float cx = rtl ? x - i * step - 140 : x + i * step, fx = cx + 8;
+      int failed = p->img[0] && img_shaped_failed(p->img, 124, 124, 62, 2); GLuint t = p->img[0] && !failed ? img_get_shaped(p->img, 124, 124, 62, 2) : 0;
+      if (p->settled && (!p->img[0] || failed)) face_none(fx, fy); else if (!t) face_wait(fx + 62, fy + 62);
+      if (t) gfx_image(t, fx, fy, 124, 124, 0, WHITE_A(255), 0, 0, 1, 1);
+      int nl = text_draw_wrapped(p->name, cx + 70, fy + 124 + 12, 140, 2, 24, 600, WHITE_A(235), 0, ALIGN_CENTER, 29);
+      if (p->role[0]) text_draw(p->role, cx + 70, fy + 124 + 12 + (nl > 1 ? 58 : 29) + 4, 20, 500, WHITE_A(160), 0, 140, ALIGN_CENTER); }
+    y += 124 + 12 + 58 + 4 + text_line_height(20) + 36; }
   for (int i = 0; i < INF.n; i++) { int n = text_wrap_count(INF.lines[i], w, 3, 30, 500, 0); if (n > 3) n = 3; if (n < 1) n = 1; text_draw_wrapped(INF.lines[i], x, y, w, n, 30, 500, WHITE_A(225), 0, al, 44); y += n * 44 + 26; }
   gfx_opacity_pop(); }
 static Screen infScr = { NULL, NULL, inf_key, inf_tick, inf_draw, NULL, NULL, NULL };
@@ -877,7 +894,7 @@ static void draw(void) {
       gfx_scale_pop(); gfx_offset_pop(); gfx_opacity_pop(); } }
   /* head: the logo or the name (which waits unseen up to 0.9 s for the logo), the meta line */
   int drewLogo = 0; float nameH = (DC.nameN ? DC.nameN : 1) * 78 * 1.04f;
-  if (D.logoUrl[0]) { float asp; GLuint t = img_get(D.logoUrl, 520, 175, &asp);
+  if (D.logoUrl[0] && !latin_logo_hidden()) { float asp; GLuint t = img_get(D.logoUrl, 520, 175, &asp);
     if (t) { if (!D.logoSeen) { D.logoSeen = 1; if (now - D.openAt > 0.05) timer_start(&D.logoIn, 0.3f); } /* a logo that came late fades in */
       float w = 520, h = w / asp; if (h > 175) { h = 175; w = h * asp; } float la = D.logoIn.on ? 1 - powf(1 - timer_x(&D.logoIn), 3) : 1; { char ak[80]; snprintf(ak, sizeof ak, "logo:%s", ID()); if (sx_arrived(ak)) la = 1; } /* it came over from the last page: no fade of its own */
       { char sk[80]; snprintf(sk, sizeof sk, "logo:%s", ID()); sx_image(sk, t, rtl ? lx - w : lx, y, w, h, 0, WHITE_A((int)(255 * la)), 0, 0, 1, 1); } y += h; drewLogo = 1; }

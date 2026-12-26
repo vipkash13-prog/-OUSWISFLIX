@@ -1,5 +1,6 @@
 #include "platform/plat.h"
 #include <pthread.h>
+#include "core/arwords.h"
 #include "core/notify.h"
 #include "core/stremio.h"
 #include "core/scrobble.h"
@@ -78,7 +79,7 @@ static void on_login(int st, const unsigned char *b, size_t n, void *ud) {
   CbBox *x = ud; cJSON *j = st == 200 ? net_json(b) : NULL; const cJSON *r = js_obj(j, "result");
   const char *ak = js_str(r, "authKey", NULL);
   if (ak) { store_set("authKey", ak); const cJSON *u = js_obj(r, "user"); if (u) store_set_node("user", cJSON_Duplicate(u, 1)); profiles_account_enter(sb_user_id()); store_flush(); x->cb(1, NULL, x->ud); }
-  else { const cJSON *e = js_obj(j, "error"); x->cb(0, js_str(e, "message", st ? "Sign-in failed" : "No connection"), x->ud); }
+  else { const cJSON *e = js_obj(j, "error"); x->cb(0, ar_err(js_str(e, "message", st ? "Sign-in failed" : "No connection")), x->ud); } /* (OUSWISFLIX: the server's English in Arabic) */
   net_json_free(j); free(x);
 }
 void sb_login(const char *email, const char *password, SbCb cb, void *ud) {
@@ -155,7 +156,7 @@ void sb_sync_addons(void (*cb)(int, void *), void *ud) {
   ChBox *x = malloc(sizeof *x); x->cb = cb; x->ud = ud; net_post_json(STREMIO_API "/api/addonCollectionGet", body, on_addons, x); free(body);
 }
 /* ---- catalogs ------------------------------------------------------------------------------ */
-static const char *type_label(const char *t) { return !strcmp(t, "movie") ? T("Movies") : !strcmp(t, "series") ? T("Series") : t; }
+static const char *type_label(const char *t) { static char b[4][96]; static int bi; if (!strcmp(t, "movie")) return T("Movies"); if (!strcmp(t, "series")) return T("Series"); const char *a = ar_cat_words(t, b[bi & 3], sizeof b[0]); if (a) { bi++; return a; } return t; } /* (OUSWISFLIX: an addon's own type, "tv", "anime", in Arabic) */
 static void def_url(CatalogDef *d) { snprintf(d->url, sizeof d->url, "%s%s%s.json", d->path, d->extra[0] ? "/" : "", d->extra); addon_q_add(d->url, sizeof d->url, d->q); }
 static void def_q(CatalogDef *d, const char *q) { copy_str(d->q, sizeof d->q, q); def_url(d); } /* (the addon's query after each URL: #107) */
 static void def_set(CatalogDef *d, const char *title, const char *type, const char *path, const char *extra, int skip, const char *key) {
@@ -176,7 +177,7 @@ static void ox_cat_title(const char *nm, char *out, size_t cap) {
   if (!strcasecmp(pv, "Netflix")) pv[0] = 0;
   if (!rest[0]) { snprintf(rest, sizeof rest, "%s", pv); pv[0] = 0; }
   if (strcmp(i18n_lang(), "ar")) { if (pv[0]) snprintf(out, cap, "%s - %s", pv, rest); else snprintf(out, cap, "%s", rest); return; }
-  char r2[200]; if (!strncasecmp(rest, "Top 10 ", 7)) snprintf(r2, sizeof r2, "%s", T1("Top 10 in {c}", "c", T(rest + 7))); else if (!strcasecmp(rest, "Top 10")) snprintf(r2, sizeof r2, "%s", T("Top 10 badge")); else snprintf(r2, sizeof r2, "%s", T(rest));
+  char r2[200]; if (!strncasecmp(rest, "Top 10 ", 7)) snprintf(r2, sizeof r2, "%s", T1("Top 10 in {c}", "c", T(rest + 7))); else if (!strcasecmp(rest, "Top 10")) snprintf(r2, sizeof r2, "%s", T("Top 10 badge")); else { const char *t = T(rest); char aw[200]; const char *a = t == rest ? ar_cat_words(rest, aw, sizeof aw) : NULL; snprintf(r2, sizeof r2, "%s", a ? a : t); } /* (a name with no translation of its own: its words in Arabic, "Popular Movies") */
   if (pv[0]) snprintf(out, cap, "%s", T2("{r} on {p}", "r", r2, "p", T(pv))); else snprintf(out, cap, "%s", r2); }
 static int board_defs(CatalogDef *out, int max, int from) {
   int n = 0, seen = 0; cJSON *a = sb_addons(); const cJSON *ad; if (!a) return 0; int ai = 0;
@@ -282,7 +283,7 @@ int sb_disc_cats(const char *type, CatalogDef *out, char (*addon)[64], int max) 
       if (n < max && disc_cat_ok(cat, ex, sizeof ex) && !strcmp(js_str(cat, "type", ""), type)) {
         char key[48], path[SB_ADDON_REQ], te[96], ie[300]; const char *nm = js_str(cat, "name", ""), *cid = js_str(cat, "id", "");
         snprintf(key, sizeof key, "dc%d_%d", ai, ci); addon_urlenc(type, te, sizeof te); addon_urlenc(cid, ie, sizeof ie); snprintf(path, sizeof path, "%s/catalog/%s/%s", base, te, ie);
-        def_set(&out[n], *nm ? nm : cid, type, path, ex, addon_cat_extra(cat, "skip", NULL, NULL, NULL), key); def_q(&out[n], aq);
+        { char onm[200]; ox_cat_title(*nm ? nm : cid, onm, sizeof onm); def_set(&out[n], onm, type, path, ex, addon_cat_extra(cat, "skip", NULL, NULL, NULL), key); } def_q(&out[n], aq); /* (OUSWISFLIX: its name as Home says it: in Arabic) */
         if (addon) copy_str(addon[n], 64, js_str(js_obj(ad, "manifest"), "name", "")); n++; }
       ci++; }
     ai++; }
@@ -332,7 +333,7 @@ int sb_disc_defs_f(CatalogDef *out, int max, const char *type, const char *genre
     if (cats) cJSON_ArrayForEach(cat, cats) { const char *ct = js_str(cat, "type", ""), *cid = js_str(cat, "id", ""); const cJSON *opts = NULL;
       if (n < max && *cid && type_ok(ct, type) && addon_cat_extra(cat, "genre", NULL, &opts, NULL) && opts && has_opt(opts, genre) && addon_cat_accepts(cat, G, 1)) {
         char ex[200] = "", title[96], key[48], path[SB_ADDON_REQ], te[96], ie[300]; const char *nm = js_str(cat, "name", ""); addon_extra_add(ex, sizeof ex, "genre", genre);
-        snprintf(title, sizeof title, "%s%s%s", nm, *nm ? " · " : "", type_label(ct)); snprintf(key, sizeof key, "f%d_%d", ai, ci);
+        { char onm[200]; ox_cat_title(nm, onm, sizeof onm); snprintf(title, sizeof title, "%s%s%s", onm, *onm ? " · " : "", type_label(ct)); } snprintf(key, sizeof key, "f%d_%d", ai, ci); /* (OUSWISFLIX: in Arabic, as Home) */
         addon_urlenc(ct, te, sizeof te); addon_urlenc(cid, ie, sizeof ie); snprintf(path, sizeof path, "%s/catalog/%s/%s", base, te, ie);
         def_set(&out[n], title, ct, path, ex, addon_cat_extra(cat, "skip", NULL, NULL, NULL), key); def_q(&out[n], aq); n++; }
       ci++; }
@@ -512,7 +513,7 @@ int sb_search_defs(const char *q, CatalogDef *out, int max) {
     if (cats) cJSON_ArrayForEach(cat, cats) { const char *ctype = js_str(cat, "type", NULL), *cid = js_str(cat, "id", NULL);
       if (!ctype || !cid || !addon_cat_accepts(cat, SN, 1) || n >= max) continue;
       char path[SB_ADDON_REQ], te[96], ie[300], ex[300] = ""; addon_urlenc(ctype, te, sizeof te); addon_urlenc(cid, ie, sizeof ie); snprintf(path, sizeof path, "%s/catalog/%s/%s", base, te, ie);
-      addon_extra_add(ex, sizeof ex, "search", q); def_set(&out[n], js_str(cat, "name", ""), ctype, path, ex, 0, ""); def_q(&out[n], aq); n++; } }
+      addon_extra_add(ex, sizeof ex, "search", q); { char onm[200]; ox_cat_title(js_str(cat, "name", ""), onm, sizeof onm); def_set(&out[n], onm, ctype, path, ex, 0, ""); } /* (OUSWISFLIX: in Arabic, as Home) */ def_q(&out[n], aq); n++; } }
   /* no addon that searches (signed out: none installed; or every one switched off): Cinemeta's own, as Home and Discover
      fall back to it (its suggestions came, and a search then asked nobody: a blank page) */
   if (!n) { const char *ty[2] = { "movie", "series" }; for (int i = 0; i < 2 && n < max; i++) { char ex[300] = "", path[200], key[16]; addon_extra_add(ex, sizeof ex, "search", q); snprintf(path, sizeof path, CINEMETA "/catalog/%s/top", ty[i]); snprintf(key, sizeof key, "sc_%d", i);

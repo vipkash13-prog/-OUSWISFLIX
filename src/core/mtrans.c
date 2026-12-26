@@ -134,6 +134,7 @@ static void pump(void) {
   /* OUSWISFLIX: nothing can take it now (both resting): it waits for the first that can, never given up for the visit */
 }
 
+static unsigned long long probeH; static int probeDev; /* (SB_MT_PROBE: the probe's text, and whether its Arabic came from the device) */
 const char *mtrans_ar(const char *src) {
   if (!src || !*src || strcmp(i18n_lang(), "ar") || has_arabic(src) || !has_letters(src) || strlen(src) > 4000) return src;
   mtrans_init();
@@ -141,7 +142,15 @@ const char *mtrans_ar(const char *src) {
   for (int i = 0; i < NMT; i++) { Mt *m = &tab[i]; if (!m->st) { if (!fr) fr = m; continue; } if (m->h == h && !strcmp(m->src, src)) { e = m; break; } if (m->st != 2 && (!old || m->at < old->at)) old = m; }
   double now = app_now();
   if (!e) { e = fr ? fr : old; if (!e) return src; free(e->src); free(e->dst); memset(e, 0, sizeof *e); e->h = h; e->src = strdup(src); if (!e->src) return src;
-    char *t = load(e); if (t) { e->dst = t; e->st = 3; } else { e->st = 1; e->qAt = now; } }
+    char *t = load(e); if (t) { e->dst = t; e->st = 3; if (h == probeH) probeDev = 1; } else { e->st = 1; e->qAt = now; } }
   e->at = now; pump();
   return e->st == 3 && e->dst ? e->dst : src;
 }
+/* OUSWISFLIX (tests only, SB_MT_PROBE): how many translations the device keeps (each one its own file in cache/mt: never
+   cut down by the cache's cap, gone only with the app's data), then the probe's text asked every frame until its Arabic */
+#include <dirent.h>
+void mtrans_probe(void) {
+  static int said, counted; const char *p = getenv("SB_MT_PROBE"); if (!p || !*p || said || strcmp(i18n_lang(), "ar")) return;
+  mtrans_init(); if (!counted) { counted = 1; int n = 0; DIR *d = opendir(dir); struct dirent *de; if (d) { while ((de = readdir(d))) if (de->d_name[0] != '.') n++; closedir(d); } fprintf(stderr, "[mtrans] translations kept on the device: %d\n", n); }
+  probeH = fnv(p); const char *r = mtrans_ar(p);
+  if (r != p) { said = 1; fprintf(stderr, "[mtrans] probe in Arabic (%s): %s\n", probeDev ? "kept on the device" : "from a service", r); } }

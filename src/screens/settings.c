@@ -1,3 +1,4 @@
+#include "core/arwords.h"
 #include "core/taste.h"
 /* Settings: one grid 1600 wide, the categories as plain rows on the left (grouped by task, Log out on its own at
    the end), the focused category's settings on a see-through panel beside them; one accent highlight glides from
@@ -161,7 +162,7 @@ static int addon_opts(void) {
     Setting *s = addon_row(n); if (!s) break; n++; set_s(s, key, nm, "", OO, 2, "true"); s->raw = 1;
     char ds[200] = ""; const char *ver = js_str(m, "version", ""); if (*ver) snprintf(ds, sizeof ds, "v%s", ver);
     const cJSON *ts = js_arr(m, "types"); const cJSON *t; int first = 1; cJSON_ArrayForEach(t, ts) { if (!cJSON_IsString(t)) continue; const char *x = t->valuestring; char cap[32]; snprintf(cap, sizeof cap, "%s", x); if (cap[0] >= 'a' && cap[0] <= 'z') cap[0] -= 32;
-      const char *lb = !strcmp(x, "movie") ? T("Movies") : !strcmp(x, "series") ? T("Series") : T(cap);
+      char aw[96]; const char *lb = !strcmp(x, "movie") ? T("Movies") : !strcmp(x, "series") ? T("Series") : T(cap); if (lb == cap) { const char *a = ar_cat_words(x, aw, sizeof aw); if (a) lb = a; } /* (OUSWISFLIX: an addon's other types in Arabic) */
       size_t L = strlen(ds); snprintf(ds + L, sizeof ds - L, "%s%s", first ? (L ? "   " : "") : " · ", lb); first = 0; }
     if (js_bool(js_obj(m, "behaviorHints"), "adult", 0)) { size_t L = strlen(ds); snprintf(ds + L, sizeof ds - L, "%s%s", L ? "   " : "", T("Adult content")); } /* the manifest's own warning */
     if (sb_addon_on(a)) snprintf(s->ds, sizeof s->ds, "%s", ds);
@@ -820,7 +821,7 @@ static float pv_compact(void) {
 static void pv_next(float x, float y, float w, float h, double t) {
   float s = 0.16f; gfx_clip_push(x, y, w, h);
   pv_corner("demo1.bg.webp", x, y, w, h, 1); gfx_rrect(x, y, w, h, PVR_R, BLACK_A(118)); pv_frame_edge(x, y, w, h);
-  NextCardSpec nc = { T("Next episode"), T("Next episode"), "S1 E2", "Paper Moons", "Two rival illustrators share one small studio for a summer, and one very large deadline.", demo_art("demo2.bg.webp"), pv_compact(), -1, 0 };
+  NextCardSpec nc = { T("Next episode"), T("Next episode"), "S1 E2", T("Paper Moons"), T("Two rival illustrators share one small studio for a summer, and one very large deadline."), /* (OUSWISFLIX: the sample in Arabic) */ demo_art("demo2.bg.webp"), pv_compact(), -1, 0 };
   int autoNext = strcmp(store_get("bingeWatch", "true"), "false") && strcmp(store_get("enableNextVideo", "true"), "false");
   double ct = fmod(t, 13.0); if (autoNext) { nc.autoK = pv_ease((ct - 0.8) / 10); nc.autoLeft = (int)(10 - (ct - 0.8) + 0.999); if (nc.autoLeft > 10) nc.autoLeft = 10; }
   float in = pv_ease(t / 0.55); gfx_opacity_push(in); gfx_offset_push(14 * (1 - in), 0);
@@ -1060,10 +1061,11 @@ static void preview_look(float x, float y, float w, float h) {
 }
 /* About: the app's icon, name, version and update state, then what the new version brings */
 #define AB_ICO 140.0f
+#define AB_TM (1.0f + 22 + 72) /* OUSWISFLIX: the TMDB line under the head: its rule, its gap, the logo's height */
 static float about_hd(void) { float b = text_line_height(46) + 4 + text_line_height(28) + 14 + 16 + text_line_height(26); return b > AB_ICO ? b : AB_ICO; } /* the head: icon and words, centred */
 static float about_h(void) {
   static float h; static unsigned ser = ~0u; static const char *lang; if (ser == update_serial() && lang == i18n_lang()) return h; /* measured once per change, not per frame */
-  ser = update_serial(); lang = i18n_lang(); int n = update_note_count(); h = 28 + about_hd() + 28; if (n) { h += 22 + 20 + text_line_height(26) + 12; for (int i = 0; i < n; i++) h += text_wrap_count(update_note(i), CLW - 60 - 24, 3, 26, 400, 0) * 34 + 8; } return h; }
+  ser = update_serial(); lang = i18n_lang(); int n = update_note_count(); h = 28 + about_hd() + 28 + AB_TM; if (n) { h += 22 + 20 + text_line_height(26) + 12; for (int i = 0; i < n; i++) h += text_wrap_count(update_note(i), CLW - 60 - 24, 3, 26, 400, 0) * 34 + 8; } return h; }
 static void wn_focus(int a, int b) { (void)a; (void)b; S.zone = 1; wnBtn = 1; }
 static void wn_act(int a, int b) { (void)a; (void)b; welcome_show_whatsnew(); }
 static void preview_about(float x, float y, float w) {
@@ -1082,8 +1084,14 @@ static void preview_about(float x, float y, float w) {
     if (f) { lglass_accent(wx, ty, ww, sh, sh / 2, 1); } else { gfx_rrect(wx, ty, ww, sh, sh / 2, WHITE_A(14)); gfx_ring(wx, ty, ww, sh, sh / 2, 1, WHITE_A(46)); }
     icon_draw("g_spark", wx + 18, ty + sh / 2 - 13, 26, f ? ACC_FG : ACC2); text_draw(wl, wx + 18 + 26 + 10, ty + sh / 2 - text_line_height(26) / 2.0f, 26, 700, f ? ACC_FG : WHITE_A(240), 0, 0, ALIGN_LEFT);
     hit_add(wx, ty, ww, sh, wn_focus, wn_act, 0, 0); }
+  { /* OUSWISFLIX: TMDB, where the titles' names, pictures and descriptions come from: its logo and its line (its terms ask it) */
+    float ty2 = y + 28 + about_hd() + 22; gfx_rect(x + 30, ty2, w - 60, 1, WHITE_A(20)); ty2 += 1 + 22;
+    static char tm[1100]; if (!tm[0]) snprintf(tm, sizeof tm, "file://%s/tmdb.png", plat_asset_dir());
+    float lx = rtl ? x + w - 30 - 72 : x + 30, tasp; GLuint tt = img_get(tm, 256, 256, &tasp); if (tt) gfx_image(tt, lx, ty2, 72, 72, 0, WHITE_A(255), 0, 0, 1, 1);
+    const char *tl = T("This app uses the TMDB API but is not endorsed or certified by TMDB"); float tw2 = w - 60 - 72 - 24;
+    int k = text_wrap_count(tl, tw2, 2, 26, 500, 0); text_draw_wrapped(tl, rtl ? lx - 24 : lx + 72 + 24, ty2 + 36 - k * 34 / 2.0f + (34 - text_line_height(26)) / 2, tw2, 2, 26, 500, WHITE_A(204), 0, al, 34); }
   int n = update_note_count(); if (!n) return;
-  float ny = y + 28 + about_hd() + 22; gfx_rect(x + 30, ny, w - 60, 1, WHITE_A(20)); ny += 20;
+  float ny = y + 28 + about_hd() + 22 + AB_TM; gfx_rect(x + 30, ny, w - 60, 1, WHITE_A(20)); ny += 20;
   text_draw(T1("What’s new in {v}", "v", av), rtl ? x + w - 30 : x + 30, ny, 26, 600, WHITE_A(230), 0, w - 60, al); ny += text_line_height(26) + 12;
   for (int i = 0; i < n; i++) { const char *nt = update_note(i); float lw = w - 60 - 24; int k = text_wrap_count(nt, lw, 3, 26, 400, 0);
     gfx_circle(rtl ? x + w - 30 - 6 : x + 30 + 6, ny + 17, 3.5f, WHITE_A(140));

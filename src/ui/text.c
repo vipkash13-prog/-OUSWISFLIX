@@ -706,8 +706,20 @@ static void draw_flags(const SbLine *l, float X, float Y, uint32_t color, float 
     float fx = gfx_mirrored() ? X + l->w - 2.0f / sscale - l->flagX[i] - s : X + 2.0f / sscale + l->flagX[i], fy = Y + l->baseline + l->flagY[i];
     unsigned a = color >> 24; if (fl || fr) a = (unsigned)(a * strip_fade_at(X + 2.0f / sscale + l->flagX[i] + s / 2, x0, room, fl, fr) + 0.5f); if (!a) continue;
     gfx_image(t, fx, fy, s, s, 0, (a << 24) | 0xffffffu, 0, 0, 1, 1); } }
+/* OUSWISFLIX (tests only: a test start, SB_SKIP_LOGIN, in Arabic): every line drawn in Latin letters alone, once, to
+   files/latin.txt: the test lists what is still in English on the screens its walks went through */
+static void latin_note(const char *s) {
+  static int on = -1; static FILE *f; static unsigned seen[4096]; static int nseen;
+  if (on == 0) return; if (on < 0) { on = getenv("SB_SKIP_LOGIN") != NULL; if (!on) return; }
+  if (strcmp(i18n_lang(), "ar") || nseen >= 3000) return;
+  int run = 0, latin = 0; for (const unsigned char *p = (const unsigned char *)s; *p; p++) { if (*p >= 0xd8 && *p <= 0xdb) return; /* (any Arabic letter: not English) */
+    if ((*p | 32) >= 'a' && (*p | 32) <= 'z') { if (++run >= 3) latin = 1; } else run = 0; }
+  if (!latin) return; unsigned h = 2166136261u; for (const unsigned char *p = (const unsigned char *)s; *p; p++) h = (h ^ *p) * 16777619u; if (!h) h = 1;
+  unsigned i = h & 4095; while (seen[i]) { if (seen[i] == h) return; i = (i + 1) & 4095; } seen[i] = h; nseen++;
+  if (!f) { char pth[1100]; snprintf(pth, sizeof pth, "%s/latin.txt", plat_data_dir()); f = fopen(pth, "a"); if (!f) { on = 0; return; } }
+  char one[200]; size_t k = 0; for (const char *p = s; *p && k + 1 < sizeof one; p++) one[k++] = *p == '\n' ? ' ' : *p; one[k] = 0; fprintf(f, "%s\n", one); fflush(f); }
 float text_draw_hfade(const char *utf8, float x, float y, int px, int weight, uint32_t color, float tracking, float maxW, float x0, float room, int fl, int fr) {
-  if (!utf8 || !*utf8) return 0; const SbLine *l = text_line(utf8, px, weight, tracking, maxW); if (!l) return 0;
+  if (!utf8 || !*utf8) return 0; latin_note(utf8); const SbLine *l = text_line(utf8, px, weight, tracking, maxW); if (!l) return 0;
   float bx = x - 2.0f / sscale, W = (float)l->w, H = (float)l->h; if (W <= 0 || !l->tex) return l->width;
   y -= l->top;
   float z = STRIP_ZONE < room / 3 ? STRIP_ZONE : room / 3; if (z < 1) z = 1; float zl = fl ? x0 + z : -1e9f, zr = fr ? x0 + room - z : 1e9f; unsigned ca = color >> 24;
@@ -722,7 +734,7 @@ float text_draw_hfade(const char *utf8, float x, float y, int px, int weight, ui
   return l->width;
 }
 float text_draw(const char *utf8, float x, float y, int px, int weight, uint32_t color, float tracking, float maxW, int align) {
-  if (!utf8 || !*utf8) return 0;
+  if (!utf8 || !*utf8) return 0; latin_note(utf8);
   const SbLine *l = text_line(utf8, px, weight, tracking, maxW);
   if (!l) return 0;
   { int r = uiRtl && !gfx_mirrored(); if (align == ALIGN_START) align = r ? ALIGN_RIGHT : ALIGN_LEFT; else if (align == ALIGN_END) align = r ? ALIGN_LEFT : ALIGN_RIGHT; } /* (mirrored: laid out left to right, the mirror turns it) */
@@ -812,7 +824,7 @@ int text_wrapped_ready(const char *utf8, float maxW, int maxLines, int px, int w
   return ok;
 }
 int text_draw_wrapped(const char *utf8, float x, float y, float maxW, int maxLines, int px, int weight, uint32_t color, float tracking, int align, float lineHeight) {
-  const char *lines[12]; int ell; if (!utf8 || !*utf8) return 0;
+  const char *lines[12]; int ell; if (!utf8 || !*utf8) return 0; latin_note(utf8);
   int nl = wrap_cached(utf8, maxW, maxLines > 12 ? 12 : maxLines, px, weight, tracking, lines, &ell);
   /* a paragraph shows whole: lines past the frame's budget come from the text thread a frame or two later, and a
      first line drawn alone made the rest pop in under it; nothing is drawn until every line is in */

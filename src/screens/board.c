@@ -3,6 +3,8 @@
 #include "screens/homeedit.h"
 #include "ui/strip.h"
 #include "screens/btrailer.h"
+#include "core/epname.h"
+#include "core/arwords.h"
 #include "core/notify.h"
 #include "core/live.h"
 #include "core/store.h"
@@ -908,8 +910,8 @@ static int desc_ready(Board *b, const char *d) { int st = b->kind == 0 ? style_s
   { int px, n; float lh; const char *t; cl_desc_fit(d, cl_desc_room(b), &px, &lh, &n, &t); return text_wrapped_ready(t, HERO_W, n, px, 400, 0); } }
 /* an episode's "S2 E4" (a series' card in Continue Watching or Upcoming) */
 static void ep_tag(const Item *it, char *out, size_t cap) { out[0] = 0; if (live_type(it->type) || (!it->cw && it->airAt <= 0)) return; const char *c = strrchr(it->videoId, ':'); if (!c) return;
-  int ep = atoi(c + 1); if ((!strncmp(it->videoId, "kitsu:", 6) || !strncmp(it->videoId, "mal:", 4) || !strncmp(it->videoId, "anilist:", 8)) && c > strchr(it->videoId, ':')) { if (ep > 0) snprintf(out, cap, "E%d", ep); return; } /* (an anime id, "kitsu:43806:7": no season, as its card says) */
-  const char *p = c - 1; while (p > it->videoId && *p != ':') p--; if (*p == ':') snprintf(out, cap, "S%d E%d", atoi(p + 1), ep); }
+  int ep = atoi(c + 1); if ((!strncmp(it->videoId, "kitsu:", 6) || !strncmp(it->videoId, "mal:", 4) || !strncmp(it->videoId, "anilist:", 8)) && c > strchr(it->videoId, ':')) { if (ep > 0) ar_se(out, cap, -1, ep, NULL); return; } /* (an anime id, "kitsu:43806:7": no season, as its card says) */
+  const char *p = c - 1; while (p > it->videoId && *p != ':') p--; if (*p == ':') ar_se(out, cap, atoi(p + 1), ep, " "); } /* (OUSWISFLIX: "م2 ح4" in Arabic) */
 /* the title put in: its card, its place in its row, the line over its name (its row in capitals, an episode's number
    and time left; a Top 10 its rank) */
 static void hero_kick(Board *b) {
@@ -1499,7 +1501,7 @@ void board_playing_mark(float x, float y, float h, float a) {
    pill with its value; OK on one opens its list under it */
 static int curOpt; static char optType[16][16]; /* the list's choice in use; the types behind the type list */
 static int disc_genres(char (*out)[48], int max, int *req) { return disc_cat_genres(out, max, req); }
-static const char *type_txt(const char *t) { return !strcmp(t, "*") ? T("All") : !strcmp(t, "movie") ? T("Films") : !strcmp(t, "series") ? T("Series") : t; }
+static const char *type_txt(const char *t) { static char aw[4][96]; static int ai; if (!strcmp(t, "*")) return T("All"); if (!strcmp(t, "movie")) return T("Films"); if (!strcmp(t, "series")) return T("Series"); const char *a = ar_cat_words(t, aw[ai & 3], sizeof aw[0]); if (a) { ai++; return a; } return t; } /* (OUSWISFLIX: an addon's other types in Arabic, "tv", "anime") */
 static const char *chip_txt(int i, char *buf, size_t cap) {
   if (FL.open && FL.which == i && FL.idx >= 0 && FL.idx < FL.n) { /* open: the choice the highlight is on (a catalog without its addon) */
     if (i == 1) { static CatalogDef cs[64]; int nc = disc_cats(cs, NULL, 64); if (FL.idx < nc) { snprintf(buf, cap, "%s", cs[FL.idx].title); return buf; } }
@@ -2933,8 +2935,8 @@ static int st_sample_of(const char *id, const char *vid, SampleEp *S) {
   cJSON_ArrayForEach(v, vs) { int se = (int)js_num(v, "season", 0); if (se < 1) continue; const char *nm = js_str(v, "name", js_str(v, "title", "")), *ov = js_str(v, "overview", js_str(v, "description", "")), *th = js_str(v, "thumbnail", "");
     int sc = (*nm && strncasecmp(nm, "Episode", 7) ? 2 : 0) + (strlen(ov) > 40 ? 4 : 0) + (*th ? 4 : 0) + (vid && *vid && !strcmp(js_str(v, "id", ""), vid) ? 1 : 0); if (sc > bs) { bs = sc; best = v; } if (sc >= 11) break; }
   if (!best || bs < 10) return 0; /* (one with its own title, story and still) */
-  char tag[32] = ""; int se = (int)js_num(best, "season", 0), ep = (int)js_num(best, "episode", js_num(best, "number", 0)); if (ep > 0) snprintf(tag, sizeof tag, "S%d E%d  \xc2\xb7  ", se, ep);
-  snprintf(S->title, sizeof S->title, "%s%s", tag, js_str(best, "name", js_str(best, "title", ""))); snprintf(S->ov, sizeof S->ov, "%s", js_str(best, "overview", js_str(best, "description", ""))); snprintf(S->th, sizeof S->th, "%s", js_str(best, "thumbnail", ""));
+  char tag[32] = ""; int se = (int)js_num(best, "season", 0), ep = (int)js_num(best, "episode", js_num(best, "number", 0)); if (ep > 0) { ar_se(tag, sizeof tag, se, ep, " "); size_t tl = strlen(tag); snprintf(tag + tl, sizeof tag - tl, "  \xc2\xb7  "); }
+  { const char *bn = js_str(best, "name", js_str(best, "title", "")); if (ep_generic(bn)) { bn = ""; size_t tl = strlen(tag); if (tl >= 6) tag[tl - 6] = 0; } snprintf(S->title, sizeof S->title, "%s%s", tag, bn); } /* (OUSWISFLIX: "Episode 4" no name) */ snprintf(S->ov, sizeof S->ov, "%s", js_str(best, "overview", js_str(best, "description", ""))); snprintf(S->th, sizeof S->th, "%s", js_str(best, "thumbnail", ""));
   snprintf(S->sid, sizeof S->sid, "%s", id); S->ok = 1; fprintf(stderr, "[home] studio: the spoiler sample is %s %s\n", id, tag); return 1; }
 static const SampleEp *st_sample(Board *b) {
   static SampleEp S; static double tryAt; const Item *f = focused_of(b);
