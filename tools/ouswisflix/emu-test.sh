@@ -543,6 +543,7 @@ aiwalk() { # tag
     adb shell am force-stop "$PKG"; adb logcat -c; local e="SB_SKIP_LOGIN=1;SB_MT_PROBE=$PR"
     adb shell "run-as $PKG sh -c 'echo \"$e\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$e'" >/dev/null
     for i in $(seq 1 60); do adb logcat -d | grep -q '\[mtrans\] probe in Arabic' && break; sleep 1; done
+    sleep 15   # (the app's start finished before it is stopped: stopped in its first seconds, the next open shows the last start's log instead)
     L="$OUT/$t-mt-$1-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[mtrans\] (probe|translations kept)" "$L" | head -3 | cut -c1-160; }
   mtk asked
   grep -q "\[mtrans\] probe in Arabic (from a service)" "$L" && echo "$t: a description translated by the AI the first time" || { echo "error: $t: the description wasn't translated the first time"; fail=1; }

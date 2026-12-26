@@ -12,4 +12,6 @@ const char *ar_res(const char *r);
    timeout, a wrong key, not found, a busy or broken server, no connection, a file this TV can't play); a message that
    is not an error, or not English alone, as it is */
 const char *ar_err(const char *msg);
+/* an episode's short mark: "S2 E4" ("S2 · E4", "S2:E4" by its sep), "E7" with no season (se < 0); in Arabic "م2 ح4", "ح7" */
+void ar_se(char *out, size_t cap, int se, int ep, const char *sep);
 #endif

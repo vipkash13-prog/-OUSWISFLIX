@@ -283,7 +283,7 @@ int sb_disc_cats(const char *type, CatalogDef *out, char (*addon)[64], int max) 
       if (n < max && disc_cat_ok(cat, ex, sizeof ex) && !strcmp(js_str(cat, "type", ""), type)) {
         char key[48], path[SB_ADDON_REQ], te[96], ie[300]; const char *nm = js_str(cat, "name", ""), *cid = js_str(cat, "id", "");
         snprintf(key, sizeof key, "dc%d_%d", ai, ci); addon_urlenc(type, te, sizeof te); addon_urlenc(cid, ie, sizeof ie); snprintf(path, sizeof path, "%s/catalog/%s/%s", base, te, ie);
-        def_set(&out[n], *nm ? nm : cid, type, path, ex, addon_cat_extra(cat, "skip", NULL, NULL, NULL), key); def_q(&out[n], aq);
+        { char onm[200]; ox_cat_title(*nm ? nm : cid, onm, sizeof onm); def_set(&out[n], onm, type, path, ex, addon_cat_extra(cat, "skip", NULL, NULL, NULL), key); } def_q(&out[n], aq); /* (OUSWISFLIX: its name as Home says it: in Arabic) */
         if (addon) copy_str(addon[n], 64, js_str(js_obj(ad, "manifest"), "name", "")); n++; }
       ci++; }
     ai++; }
@@ -333,7 +333,7 @@ int sb_disc_defs_f(CatalogDef *out, int max, const char *type, const char *genre
     if (cats) cJSON_ArrayForEach(cat, cats) { const char *ct = js_str(cat, "type", ""), *cid = js_str(cat, "id", ""); const cJSON *opts = NULL;
       if (n < max && *cid && type_ok(ct, type) && addon_cat_extra(cat, "genre", NULL, &opts, NULL) && opts && has_opt(opts, genre) && addon_cat_accepts(cat, G, 1)) {
         char ex[200] = "", title[96], key[48], path[SB_ADDON_REQ], te[96], ie[300]; const char *nm = js_str(cat, "name", ""); addon_extra_add(ex, sizeof ex, "genre", genre);
-        snprintf(title, sizeof title, "%s%s%s", nm, *nm ? " · " : "", type_label(ct)); snprintf(key, sizeof key, "f%d_%d", ai, ci);
+        { char onm[200]; ox_cat_title(nm, onm, sizeof onm); snprintf(title, sizeof title, "%s%s%s", onm, *onm ? " · " : "", type_label(ct)); } snprintf(key, sizeof key, "f%d_%d", ai, ci); /* (OUSWISFLIX: in Arabic, as Home) */
         addon_urlenc(ct, te, sizeof te); addon_urlenc(cid, ie, sizeof ie); snprintf(path, sizeof path, "%s/catalog/%s/%s", base, te, ie);
         def_set(&out[n], title, ct, path, ex, addon_cat_extra(cat, "skip", NULL, NULL, NULL), key); def_q(&out[n], aq); n++; }
       ci++; }
@@ -513,7 +513,7 @@ int sb_search_defs(const char *q, CatalogDef *out, int max) {
     if (cats) cJSON_ArrayForEach(cat, cats) { const char *ctype = js_str(cat, "type", NULL), *cid = js_str(cat, "id", NULL);
       if (!ctype || !cid || !addon_cat_accepts(cat, SN, 1) || n >= max) continue;
       char path[SB_ADDON_REQ], te[96], ie[300], ex[300] = ""; addon_urlenc(ctype, te, sizeof te); addon_urlenc(cid, ie, sizeof ie); snprintf(path, sizeof path, "%s/catalog/%s/%s", base, te, ie);
-      addon_extra_add(ex, sizeof ex, "search", q); def_set(&out[n], js_str(cat, "name", ""), ctype, path, ex, 0, ""); def_q(&out[n], aq); n++; } }
+      addon_extra_add(ex, sizeof ex, "search", q); { char onm[200]; ox_cat_title(js_str(cat, "name", ""), onm, sizeof onm); def_set(&out[n], onm, ctype, path, ex, 0, ""); } /* (OUSWISFLIX: in Arabic, as Home) */ def_q(&out[n], aq); n++; } }
   /* no addon that searches (signed out: none installed; or every one switched off): Cinemeta's own, as Home and Discover
      fall back to it (its suggestions came, and a search then asked nobody: a blank page) */
   if (!n) { const char *ty[2] = { "movie", "series" }; for (int i = 0; i < 2 && n < max; i++) { char ex[300] = "", path[200], key[16]; addon_extra_add(ex, sizeof ex, "search", q); snprintf(path, sizeof path, CINEMETA "/catalog/%s/top", ty[i]); snprintf(key, sizeof key, "sc_%d", i);

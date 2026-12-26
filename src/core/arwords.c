@@ -142,3 +142,9 @@ const char *ar_err(const char *msg) {
   if (http_code(msg, 500, 599) || has(msg, "unavailable") || has(msg, "bad gateway") || has(msg, "internal")) return T("The server isn\xe2\x80\x99t working right now. Try later");
   if (has(msg, "load") || has(msg, "open") || has(msg, "play") || has(msg, "stream")) return T("This source could not be played. Try another source");
   return T("Something went wrong on the server. Try again"); }
+
+/* ---- an episode's short mark ------------------------------------------------------------------------------------ */
+void ar_se(char *out, size_t cap, int se, int ep, const char *sep) {
+  if (!out || !cap) return; int ar = is_ar(); const char *S = ar ? "\xd9\x85" : "S", *E = ar ? "\xd8\xad" : "E";
+  if (ar && sep && !strcmp(sep, ":")) sep = " "; /* (Arabic: a space between them, as "م2 ح4") */
+  if (se >= 0) snprintf(out, cap, "%s%d%s%s%d", S, se, sep ? sep : " ", E, ep); else snprintf(out, cap, "%s%d", E, ep); }

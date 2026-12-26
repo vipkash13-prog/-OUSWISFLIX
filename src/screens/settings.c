@@ -821,7 +821,7 @@ static float pv_compact(void) {
 static void pv_next(float x, float y, float w, float h, double t) {
   float s = 0.16f; gfx_clip_push(x, y, w, h);
   pv_corner("demo1.bg.webp", x, y, w, h, 1); gfx_rrect(x, y, w, h, PVR_R, BLACK_A(118)); pv_frame_edge(x, y, w, h);
-  NextCardSpec nc = { T("Next episode"), T("Next episode"), "S1 E2", "Paper Moons", "Two rival illustrators share one small studio for a summer, and one very large deadline.", demo_art("demo2.bg.webp"), pv_compact(), -1, 0 };
+  NextCardSpec nc = { T("Next episode"), T("Next episode"), "S1 E2", T("Paper Moons"), T("Two rival illustrators share one small studio for a summer, and one very large deadline."), /* (OUSWISFLIX: the sample in Arabic) */ demo_art("demo2.bg.webp"), pv_compact(), -1, 0 };
   int autoNext = strcmp(store_get("bingeWatch", "true"), "false") && strcmp(store_get("enableNextVideo", "true"), "false");
   double ct = fmod(t, 13.0); if (autoNext) { nc.autoK = pv_ease((ct - 0.8) / 10); nc.autoLeft = (int)(10 - (ct - 0.8) + 0.999); if (nc.autoLeft > 10) nc.autoLeft = 10; }
   float in = pv_ease(t / 0.55); gfx_opacity_push(in); gfx_offset_push(14 * (1 - in), 0);

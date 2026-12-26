@@ -1,6 +1,7 @@
 /* The title page: cover art, logo, meta, the facts, the synopsis and the faces, the buttons, seasons and episodes.
    Buttons + seasons + episodes are one block that slides up over the synopsis as you go down. */
 #include "screens/detail.h"
+#include "core/arwords.h"
 #include "core/epname.h"
 #include "core/traktwatch.h"
 #include "ui/spoil.h"
@@ -515,8 +516,8 @@ static void ep_label(const char *vid, char *out, size_t cap) {
   if (ep) { se = cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(ep, "season")) ? (int)js_num(ep, "season", -1) : -1; en = (int)js_num(ep, "episode", js_num(ep, "number", -1)); }
   else { const char *c = strrchr(vid, ':'); int anime = !strncmp(vid, "kitsu:", 6) || !strncmp(vid, "mal:", 4) || !strncmp(vid, "anilist:", 8);
     if (c) { en = atoi(c + 1); const char *p = c - 1; while (p > vid && *p != ':') p--; if (!anime && *p == ':') se = atoi(p + 1); } }
-  if (en > 0 && se >= 0) snprintf(out, cap, "S%d · E%d", se, en); else if (en > 0) snprintf(out, cap, "E%d", en);
-  if (ep) { const char *n = js_str(ep, "name", js_str(ep, "title", "")); if (*n) { size_t l = strlen(out); snprintf(out + l, cap - l, "%s%s", l ? "  ·  " : "", n); } }
+  if (en > 0 && se >= 0) ar_se(out, cap, se, en, " \xc2\xb7 "); else if (en > 0) ar_se(out, cap, -1, en, NULL); /* (OUSWISFLIX: "م2 · ح4" in Arabic) */
+  if (ep) { const char *n = js_str(ep, "name", js_str(ep, "title", "")); if (*n && !ep_generic(n)) { size_t l = strlen(out); snprintf(out + l, cap - l, "%s%s", l ? "  ·  " : "", n); } }
 }
 void detail_open_streams(const char *vid) { if (revpanel_page_k() > 0) revpanel_page_close(); /* (the reviews risen: they let down first, the list is the page's) */ char lbl[400]; ep_label(vid, lbl, sizeof lbl); streams_show(D.p.it.type, ID(), vid, mname(), lbl); }
 static const Item *focused(void) {
