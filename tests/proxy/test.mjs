@@ -73,11 +73,16 @@ r = await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie"); chec
 r = await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie", { dev: "f".repeat(32) }); check(r.st === 200, "another TV is not stopped by it");
 env = fresh({ GEMINI_DAILY: "1" }); calls = []; await ask(env, "/gemini/v1beta/models/gemini-2.5-flash-lite:generateContent", { body: gbody }); r = await ask(env, "/gemini/v1beta/models/gemini-2.5-flash-lite:generateContent", { body: gbody });
 check(r.st === 200 && r.j.oxBy.startsWith("groq") && r.j.oxAfter === "Gemini's day spent" && calls.filter((c) => c.url.includes("generativelanguage")).length === 1, "Gemini's day spent for the whole app: Groq takes it, Gemini not asked");
+// one internet address for many TVs (a phone network): no limit by address, each TV its own day
+env = fresh(); let ok = 0; for (let i = 0; i < 700; i++) { const d = i.toString(16).padStart(32, "0"); if ((await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie", { dev: d, h: { "cf-connecting-ip": "1.2.3.4" } })).st === 200) ok++; }
+check(ok === 700, "700 requests from many TVs on one address: none turned down (" + ok + ")");
+env = fresh(); ok = 0; for (let i = 0; i < 801; i++) if ((await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie")).st === 200) ok++;
+check(ok === 800, "one TV's day: 800 requests, the next turned down (" + ok + ")");
 // the owner's page
 env = fresh(); await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie");
 check((await ask(env, "/admin/stats", { dev: null })).st === 404 && (await ask(env, "/admin/stats", { h: { authorization: "Bearer wrong-token-of-the-same-length-x" } })).st === 404, "the owner's page: no way in without its token");
 const A = { authorization: "Bearer " + KEYS.ADMIN_TOKEN };
-r = await ask(env, "/admin/stats", { h: A, dev: null }); check(r.st === 200 && r.j.requests === 1 && r.j.devices === 1 && r.j.services.subdl === 1 && r.j.top[0].device === DEV && r.j.limits.DEVICE_DAILY === 200, "the day's counts: requests, TVs, each service");
+r = await ask(env, "/admin/stats", { h: A, dev: null }); check(r.st === 200 && r.j.requests === 1 && r.j.devices === 1 && r.j.services.subdl === 1 && r.j.top[0].device === DEV && r.j.limits.DEVICE_DAILY === 800 && !("IP_DAILY" in r.j.limits), "the day's counts: requests, TVs, each service");
 r = await ask(env, "/admin/block?device=" + DEV, { method: "POST", h: A, dev: null }); check(r.st === 200, "a TV stopped");
 r = await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie"); check(r.st === 403, "the stopped TV is turned down");
 r = await ask(env, "/admin/stats", { h: A, dev: null }); check(r.j.blocked.includes(DEV), "the stopped TVs listed");

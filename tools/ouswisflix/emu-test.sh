@@ -23,7 +23,7 @@ px_start() {
   GEMINI_API_KEY=ouswisflix-emulator-stand-in-key-not-real GROQ_API_KEY=ouswisflix-emulator-groq-stand-in-not-real OPENROUTER_API_KEY=ouswisflix-emulator-openrouter-stand-in-not-real \
   SUBDL_API_KEY=ouswisflix-emulator-subdl-stand-in-not-real SUBSOURCE_API_KEY=ouswisflix-emulator-subsource-stand-in-not-real \
   GEMINI_BASE="http://127.0.0.1:$GMPORT" GROQ_BASE="http://127.0.0.1:$GMPORT/groq" OPENROUTER_BASE="http://127.0.0.1:$GMPORT/openrouter" SUBDL_BASE="http://127.0.0.1:$GMPORT/subdl" SUBSOURCE_BASE="http://127.0.0.1:$GMPORT/subsource" \
-  DEVICE_DAILY=1000000 IP_DAILY=1000000 node "$(dirname "$0")/proxy/local.mjs" "$PXPORT" >> "$OUT/../proxy.log" 2>&1 &
+  DEVICE_DAILY=1000000 node "$(dirname "$0")/proxy/local.mjs" "$PXPORT" >> "$OUT/../proxy.log" 2>&1 &
   PXPID=$!; for i in $(seq 1 20); do curl -s -m 2 -o /dev/null "http://127.0.0.1:$PXPORT/health" && return 0; sleep 0.5; done; echo "warning: the server's copy didn't start"; }
 px_stop() { [ -n "$PXPID" ] && kill "$PXPID" 2>/dev/null; wait "$PXPID" 2>/dev/null; PXPID=""; }
 trap 'kill $GMPID 2>/dev/null; [ -n "$PXPID" ] && kill $PXPID 2>/dev/null' EXIT; sleep 1; px_start

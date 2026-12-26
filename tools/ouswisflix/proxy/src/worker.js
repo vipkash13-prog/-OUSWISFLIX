@@ -11,7 +11,7 @@
 //   GET  /health                                              which keys the server has (yes or no, never a value)
 //   GET  /admin/stats, POST /admin/block?device=, POST /admin/unblock?device=   the owner's (ADMIN_TOKEN)
 // Every request carries the TV's own id (X-OX-Device, 32 hex letters, made once on the TV). Limits (the Limits Durable
-// Object): a day's requests per TV (DEVICE_DAILY) and per address (IP_DAILY), and a day's calls per service
+// Object): a day's requests per TV (DEVICE_DAILY), and a day's calls per service
 // (GEMINI_DAILY, GROQ_DAILY, OPENROUTER_DAILY, SUBDL_DAILY, SUBSOURCE_DAILY); a stopped TV is turned down. The day is
 // UTC's (a new one at 03:00 in Riyadh). No key, and no TV's whole id, is ever logged.
 
@@ -23,7 +23,7 @@ const ALT = [
   { name: "openrouter", base: (e) => e.OPENROUTER_BASE || "https://openrouter.ai", path: "/api/v1/chat/completions", key: "OPENROUTER_API_KEY", models: OR_M },
 ];
 const SECRETS = ["GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "SUBDL_API_KEY", "SUBSOURCE_API_KEY", "ADMIN_TOKEN"];
-export const DEFAULTS = { DEVICE_DAILY: 200, IP_DAILY: 600, GEMINI_DAILY: 4000, GROQ_DAILY: 4000, OPENROUTER_DAILY: 900, SUBDL_DAILY: 3000, SUBSOURCE_DAILY: 3000 };
+export const DEFAULTS = { DEVICE_DAILY: 800, GEMINI_DAILY: 4000, GROQ_DAILY: 4000, OPENROUTER_DAILY: 900, SUBDL_DAILY: 3000, SUBSOURCE_DAILY: 3000 };
 const MAX_BODY = 128 * 1024;
 const geminiBase = (e) => e.GEMINI_BASE || "https://generativelanguage.googleapis.com";
 const subdlBase = (e) => e.SUBDL_BASE || "https://api.subdl.com";
@@ -230,8 +230,7 @@ async function handle(req, env) {
       if (!Object.keys(rq).every((k) => ["model", "messages", "temperature", "max_tokens", "reasoning_effort"].includes(k)) || !route.p.models.includes(rq.model) || !Array.isArray(rq.messages) || !rq.messages.length) return err(400, "not a request the app makes");
     }
   }
-  const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || "local";
-  const t = await lim(env, "/take", { dev, ip });
+  const t = await lim(env, "/take", { dev });
   if (!t.ok) { console.log(`proxy: TV ${short(dev)}: ${t.code} (${t.why})`); return err(t.code, t.message); }
   if (route.kind === "gemini") return geminiChain(env, route.model, bodyText, rq);
   if (route.kind === "alt") return oneOther(env, route.p, bodyText);
@@ -265,12 +264,11 @@ export class Limits {
     const k = (t, id) => `${day}|${t}|${id}`, get = async (key) => (await this.s.get(key)) || 0, env = this.env;
     const out = (o) => new Response(JSON.stringify(o), { headers: { "content-type": "application/json" } });
     if (u.pathname === "/take") {
-      const dev = String(q.dev || ""), ip = String(q.ip || "");
+      const dev = String(q.dev || "");
       if (await this.s.get("b|" + dev)) return out({ ok: false, code: 403, why: "stopped", message: "this TV is stopped by the app's owner" });
-      const dn = await get(k("d", dev)), inn = await get(k("i", ip)), tot = await get(k("t", "all"));
+      const dn = await get(k("d", dev)), tot = await get(k("t", "all"));
       if (dn >= num(env.DEVICE_DAILY, DEFAULTS.DEVICE_DAILY)) return out({ ok: false, code: 429, why: "TV's day", message: "this TV's daily limit is reached (PerDay)" });
-      if (inn >= num(env.IP_DAILY, DEFAULTS.IP_DAILY)) return out({ ok: false, code: 429, why: "address's day", message: "this address's daily limit is reached (PerDay)" });
-      await this.s.put({ [k("d", dev)]: dn + 1, [k("i", ip)]: inn + 1, [k("t", "all")]: tot + 1 });
+      await this.s.put({ [k("d", dev)]: dn + 1, [k("t", "all")]: tot + 1 });
       return out({ ok: true });
     }
     if (u.pathname === "/use") {

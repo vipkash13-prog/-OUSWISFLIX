@@ -16,8 +16,7 @@ new_sqlite_classes = ["Limits"]
 
 # a day's limits (UTC's day: a new one at 03:00 in Riyadh). Change a number here and the next build on main puts it.
 [vars]
-DEVICE_DAILY = "200"      # requests a day from one TV (all the services together)
-IP_DAILY = "600"          # requests a day from one internet address (a TV that changes its id)
+DEVICE_DAILY = "800"      # requests a day from one TV (all the services together)
 GEMINI_DAILY = "4000"     # calls a day to each service, from every TV together
 GROQ_DAILY = "4000"
 OPENROUTER_DAILY = "900"

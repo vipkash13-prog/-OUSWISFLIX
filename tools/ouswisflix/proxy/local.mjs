@@ -16,7 +16,7 @@ const storage = {
 const env = {};
 for (const n of ["GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "SUBDL_API_KEY", "SUBSOURCE_API_KEY", "ADMIN_TOKEN",
   "GEMINI_BASE", "GROQ_BASE", "OPENROUTER_BASE", "SUBDL_BASE", "SUBSOURCE_BASE",
-  "DEVICE_DAILY", "IP_DAILY", "GEMINI_DAILY", "GROQ_DAILY", "OPENROUTER_DAILY", "SUBDL_DAILY", "SUBSOURCE_DAILY"]) if (process.env[n]) env[n] = process.env[n];
+  "DEVICE_DAILY", "GEMINI_DAILY", "GROQ_DAILY", "OPENROUTER_DAILY", "SUBDL_DAILY", "SUBSOURCE_DAILY"]) if (process.env[n]) env[n] = process.env[n];
 const limits = new Limits({ storage }, env);
 env.LIMITS = { idFromName: () => "all", get: () => ({ fetch: (u, init) => limits.fetch(new Request(u, init)) }) };
 
