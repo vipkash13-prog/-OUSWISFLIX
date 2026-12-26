@@ -692,9 +692,14 @@ srcwalk() { # tag
     [ "$(echo "$got" | grep -o "the list: [0-9]*" | grep -o "[0-9]*")" = "$want" ] && echo "$t: the filter $nm: $want of 5 ($got)" || { echo "error: $t: the filter $nm: want $want, got: $got"; fail=1; }; }
   flt ready 3 DPAD_LEFT DPAD_CENTER; flt 4K 1 DPAD_LEFT DPAD_CENTER; flt 1080p 2 DPAD_LEFT DPAD_CENTER
   flt "platform (Netflix)" 1 DPAD_LEFT DPAD_CENTER DPAD_DOWN DPAD_CENTER
-  key DPAD_LEFT; key DPAD_CENTER; shot "$t-187-sources-addons"; flt "add-on (its list's first)" 1 DPAD_CENTER
   flt "Arabic dub" 1 DPAD_LEFT DPAD_CENTER; flt "Arabic subtitles" 2 DPAD_LEFT DPAD_CENTER
-  flt "All again" 5 DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_CENTER
+  flt "All again" 5 DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_RIGHT DPAD_CENTER
+  # "Sort by" lists the addons by name: one chosen: its streams only, the filters on it; "All add-ons" everything again
+  key DPAD_UP; key DPAD_CENTER; for i in 1 2 3 4 5; do key DPAD_DOWN 0.6; done; shot "$t-187-sources-addons"; key DPAD_CENTER 2
+  local ad; ad=$(adb logcat -d | grep "\[streams\] the list:" | tail -1 | grep -o ", add-on .*" | sed 's/^, add-on //')
+  [ -n "$ad" ] && [ "$(adb logcat -d | grep '\[streams\] the list:' | tail -1 | grep -o 'the list: [0-9]*' | grep -o '[0-9]*')" = 1 ] && echo "$t: one addon chosen in Sort by ($ad): its stream only" || { echo "error: $t: choosing an addon in Sort by didn't narrow the list ($(adb logcat -d | grep '\[streams\] the list:' | tail -1 | cut -c1-160))"; fail=1; }
+  local wr=0; of "$ad" | grep -q " ready" && wr=1; key DPAD_DOWN; flt "ready, on $ad" "$wr" DPAD_LEFT DPAD_CENTER; flt "All, on $ad" 1 DPAD_RIGHT DPAD_CENTER
+  key DPAD_UP; key DPAD_CENTER; for i in 1 2 3 4; do key DPAD_DOWN 0.6; done; flt "All add-ons" 5 DPAD_CENTER
   key BACK; adb logcat -d > "$L" 2>/dev/null; grep -q "\[streams\] the sheet closed" "$L" && echo "$t: Back on the filters: the page closed" || { echo "error: $t: Back on the filters didn't close the page"; fail=1; }
   grep -hE "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash on the sources page"; fail=1; }
   kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"; adb shell "run-as $PKG rm -f files/test.env files/data/ox-show.json" 2>/dev/null

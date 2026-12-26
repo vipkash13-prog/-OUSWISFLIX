@@ -47,7 +47,7 @@ static struct {
   Group groups[MAXG]; int ng; unsigned tok; int loading; double t; char key[160];
   char type[16], id[SB_ID], vid[SB_VID], title[256], ep[400];
   int filter, chipIdx; int chips[MAXG + 1]; int nchips; QT chipsX;
-  int sort, filt, plat, pop, popIdx, popN, popV[MAXG + 2], moved; char addonName[96]; unsigned rowsGen; /* OUSWISFLIX: the sort (best, quality, size, addon), the filter (all, ready, 4K, 1080p, a platform, Arabic dub, Arabic subtitles) and its platform: kept; the open list (1 sort, 2 platform) */
+  int sort, filt, plat, pop, popIdx, popN, popV[MAXG + 8], moved; char addonName[96]; unsigned rowsGen; /* OUSWISFLIX: the sort (best, quality, size, addon), the filter (all, ready, 4K, 1080p, a platform, Arabic dub, Arabic subtitles) and its platform: kept; the open list (1 sort, 2 platform) */
   const Stream *items[MAXITEMS]; const BestCard *card[MAXITEMS]; int itemGroup[MAXITEMS], kind[MAXITEMS]; int n, idx; QT listY; Nudge nudge; FPill pill;
   float itemH[MAXITEMS], itemY[MAXITEMS], headY[MAXITEMS]; int laid; double nwAt[MAXITEMS]; double enterAt; /* the rows rise in one after another from here (opening, a new filter) */
   const Stream *seen[MAXITEMS]; int nseen; char bestSum[192], resumeSum[192]; int bestShown;
@@ -67,15 +67,18 @@ static void groups_clear(void) { for (int g = 0; g < S.ng; g++) { free(S.groups[
 /* OUSWISFLIX: the filters over the list (the addons' tabs before: an addon is now in each card, and a sort): every stream
    in "All", the others only narrow it (nothing taken away); the sort and the filter kept for next time */
 static const char *TS(const char *en) { char k[96]; snprintf(k, sizeof k, "%s (sources)", en); const char *t = T(k); return strcmp(t, k) ? t : en; } /* OUSWISFLIX: the sources page's own words (a key of their own: the same English word elsewhere keeps its own translation) */
-enum { F_ALL, F_READY, F_4K, F_1080, F_PLAT, F_DUB, F_SUB, F_ADDON, NFILT }; /* (the numbers kept: the filter is kept by its number) */
-static const int CHIPORD[NFILT] = { F_ALL, F_READY, F_4K, F_1080, F_PLAT, F_ADDON, F_DUB, F_SUB }; /* the filters' order on the screen: "Add-on" beside "Platform" */
+enum { F_ALL, F_READY, F_4K, F_1080, F_PLAT, F_DUB, F_SUB, NFILT }; /* (the numbers kept: the filter is kept by its number) */
+static const int CHIPORD[NFILT] = { F_ALL, F_READY, F_4K, F_1080, F_PLAT, F_DUB, F_SUB };
+#define PV_ALLADD 1000   /* "Sort by"'s list: "All add-ons", then each addon (PV_ADD + its group): the list narrowed to one addon, the filters on it */
+#define PV_ADD 2000
 static int chip_pos(int f) { for (int i = 0; i < NFILT; i++) if (CHIPORD[i] == f) return i; return 0; }
 enum { SO_BEST, SO_QUALITY, SO_SIZE, SO_ADDON, NSORT };
 static const char *const SORTW[NSORT] = { "Best", "Quality", "Size", "Add-on" };
 static void render_chips(void) { S.chipsLaid = 0; S.nchips = NFILT; for (int i = 0; i < NFILT; i++) S.chips[i] = CHIPORD[i]; if (S.chipIdx >= NFILT) S.chipIdx = 0; }
 static int was_seen(const Stream *s) { for (int i = 0; i < S.nseen; i++) if (S.seen[i] == s) return 1; return 0; }
 static int passes(const BestCard *c, int g) {
-  switch (S.filt) { case F_ADDON: return !strcmp(S.groups[g].name, S.addonName); case F_READY: return c->ready > 0; case F_4K: return !strcmp(c->res, "4K"); case F_1080: return !strcmp(c->res, "1080p");
+  if (S.addonName[0] && strcmp(S.groups[g].name, S.addonName)) return 0; /* (one addon chosen in "Sort by": its streams only) */
+  switch (S.filt) { case F_READY: return c->ready > 0; case F_4K: return !strcmp(c->res, "4K"); case F_1080: return !strcmp(c->res, "1080p");
     case F_PLAT: return S.plat < 0 ? c->plat >= 0 : c->plat == S.plat; case F_DUB: return c->dub; case F_SUB: return c->arsub; default: return 1; } }
 typedef struct { const Stream *s; const BestCard *c; int g, i; } SRow;
 static int sortMode;
@@ -126,7 +129,7 @@ static void card_words(const BestCard *c, char *out, size_t cap) {
   snprintf(out, cap, "%s%s%s%s%s%s%s%s%s%s%s%s%s", c->res[0] ? c->res : "?", c->codec[0] ? " " : "", c->codec, c->ready > 0 ? " ready" : c->ready < 0 ? " not-ready" : "", c->dub ? " ar-dub" : "", c->arsub ? " ar-subs" : "",
     c->plat >= 0 ? " plat:" : "", c->plat >= 0 ? best_plat_en(c->plat) : "", c->hdr ? " HDR" : "", c->dv ? " DV" : "", c->cam ? " cam" : "", c->few ? " few-seeds" : "", c->p2p ? " torrent" : ""); }
 static void log_order(void) {
-  int sh = 0; char b[160]; fprintf(stderr, "[streams] the list: %d streams, sorted by %s, filter %d\n", S.n, SORTW[S.sort], S.filt);
+  int sh = 0; char b[160]; fprintf(stderr, "[streams] the list: %d streams, sorted by %s, filter %d%s%s\n", S.n, SORTW[S.sort], S.filt, S.addonName[0] ? ", add-on " : "", S.addonName);
   for (int i = 0; i < S.n && sh < 8; i++) if (S.kind[i] == R_PLAIN && S.card[i]) { card_words(S.card[i], b, sizeof b); fprintf(stderr, "[streams] %d) %s · %s\n", ++sh, b, S.items[i]->addon); }
   if (S.sort == SO_BEST && S.filt == F_ALL) { static const Stream *list[MAXITEMS]; int m = 0, first = -1; for (int i = 0; i < S.n; i++) if (S.kind[i] == R_PLAIN) { if (first < 0 && S.card[i] && S.card[i]->playable) first = i; list[m++] = S.items[i]; }
     BestRate r; const Stream *bp = m ? best_pick(list, m, best_dur(sb_meta_cached(S.type, S.id), S.type), NULL, -1, &r) : NULL;
@@ -156,7 +159,7 @@ void streams_show(const char *type, const char *id, const char *vid, const char 
   if (!strcmp(k, S.key) && (S.loading || S.ng) && app_now() - S.t < 600) { render_chips(); rebuild(); return; }
   snprintf(S.key, sizeof S.key, "%s", k); S.t = app_now(); S.n = 0; S.idx = 0; S.nseen = 0; S.bestShown = 0; groups_clear(); snprintf(S.type, sizeof S.type, "%s", type); snprintf(S.id, sizeof S.id, "%s", id); snprintf(S.vid, sizeof S.vid, "%s", vid);
   S.filter = -1; S.sort = atoi(store_get("srcSort", "0")); S.filt = atoi(store_get("srcFilter", "0")); S.plat = atoi(store_get("srcPlat", "-1")); S.pop = 0; /* (OUSWISFLIX: the last sort and filter) */
-  if (S.sort < 0 || S.sort >= NSORT) S.sort = 0; if (S.filt < 0 || S.filt >= NFILT) S.filt = 0; if (S.plat >= best_plat_n()) S.plat = -1; render_chips(); S.chipIdx = chip_pos(S.filt); snprintf(S.addonName, sizeof S.addonName, "%s", store_get("srcAddon", ""));
+  if (S.sort < 0 || S.sort >= NSORT) S.sort = 0; if (S.filt < 0 || S.filt >= NFILT) S.filt = 0; if (S.plat >= best_plat_n()) S.plat = -1; render_chips(); S.chipIdx = chip_pos(S.filt); S.addonName[0] = 0; /* (every addon: one is chosen for this title only) */
   S.tok++; S.loading = 1; S.moved = 0; qt_set(&S.chipsX, 0); qt_set(&S.listY, 0);
   Stream r; if (sb_resume_stream(id, vid, &r)) { Stream x = r; /* (it keeps its addon: played again, it is remembered as that addon's, not as "Last used") */ snprintf(x.name, sizeof x.name, "%s", T("Resume last stream")); S.resumeSum[0] = 0; { BestRate br; memset(&br, 0, sizeof br); best_rate(&r, NULL, -1, 100, &br); snprintf(S.resumeSum, sizeof S.resumeSum, "%s", br.sum); } /* its specs laid out as the best fit's are */
     add(&x, 1, 0, T("Last used"), 1); }
@@ -212,16 +215,16 @@ static Item ep_item(void) { Item it; memset(&it, 0, sizeof it); snprintf(it.id, 
 static void ep_toggle(void) { Item it = ep_item(); sound_play(SND_TOGGLE); lib_toggle_watched(&it, js_arr(sb_meta_cached(S.type, S.id), "videos")); app_refresh_boards(); if (SCR == SCR_DETAIL) { extern void detail_refresh_watched(void); detail_refresh_watched(); } } /* (the episodes under the sheet ticked at once, not on the page's next visit) */
 static void ep_act(int a, int b) { (void)a; (void)b; S.zone = 2; ep_toggle(); }
 /* OUSWISFLIX: choosing a filter, a sort or a platform: applied, kept, the list from its top */
-static void apply(void) { char b[8]; snprintf(b, sizeof b, "%d", S.sort); store_set("srcSort", b); snprintf(b, sizeof b, "%d", S.filt); store_set("srcFilter", b); snprintf(b, sizeof b, "%d", S.plat); store_set("srcPlat", b); store_set("srcAddon", S.addonName);
+static void apply(void) { char b[8]; snprintf(b, sizeof b, "%d", S.sort); store_set("srcSort", b); snprintf(b, sizeof b, "%d", S.filt); store_set("srcFilter", b); snprintf(b, sizeof b, "%d", S.plat); store_set("srcPlat", b);
   S.idx = 0; S.enterAt = app_now(); S.chipsLaid = 0; rebuild(); log_order(); }
 static void pop_open(int which) { S.pop = which; S.popN = 0;
-  if (which == 1) { for (int i = 0; i < NSORT; i++) S.popV[S.popN++] = i; S.popIdx = S.sort; }
-  else if (which == 3) { S.popIdx = 0; for (int g = 0; g < S.ng && S.popN < MAXG + 1; g++) if (!S.groups[g].resume && S.groups[g].n) { if (S.filt == F_ADDON && !strcmp(S.groups[g].name, S.addonName)) S.popIdx = S.popN; S.popV[S.popN++] = g; } } /* (OUSWISFLIX: the addons, each with how many streams) */
+  if (which == 1) { for (int i = 0; i < NSORT; i++) S.popV[S.popN++] = i; S.popIdx = S.sort; /* the sorts, then "All add-ons" and every addon by its name (OUSWISFLIX) */
+    S.popV[S.popN++] = PV_ALLADD; for (int g = 0; g < S.ng && S.popN < MAXG + 7; g++) if (!S.groups[g].resume && S.groups[g].n) S.popV[S.popN++] = PV_ADD + g; }
   else { S.popV[S.popN++] = -1; S.popIdx = 0; int have[32] = { 0 }; for (int g = 0; g < S.ng; g++) for (int i = 0; i < S.groups[g].n; i++) if (S.groups[g].cards[i].plat >= 0) have[S.groups[g].cards[i].plat]++;
     for (int i = 0; i < best_plat_n() && S.popN < 16; i++) if (have[i]) { if (i == S.plat) S.popIdx = S.popN; S.popV[S.popN++] = i; } }
   sound_focus(); }
-static void pop_choose(int i) { if (i < 0 || i >= S.popN) return; if (S.pop == 1) S.sort = S.popV[i]; else if (S.pop == 3) { S.filt = F_ADDON; snprintf(S.addonName, sizeof S.addonName, "%s", S.groups[S.popV[i]].name); S.chipIdx = chip_pos(F_ADDON); } else { S.filt = F_PLAT; S.plat = S.popV[i]; S.chipIdx = chip_pos(F_PLAT); } S.pop = 0; sound_play(SND_TOGGLE); apply(); }
-static void filt_choose(int f) { if (f == F_PLAT) { pop_open(2); return; } if (f == F_ADDON) { pop_open(3); return; } S.filt = f; S.chipIdx = chip_pos(f); sound_play(SND_TOGGLE); apply(); }
+static void pop_choose(int i) { if (i < 0 || i >= S.popN) return; if (S.pop == 1) { int v = S.popV[i]; if (v < NSORT) S.sort = v; else if (v == PV_ALLADD) S.addonName[0] = 0; else snprintf(S.addonName, sizeof S.addonName, "%s", S.groups[v - PV_ADD].name); } else { S.filt = F_PLAT; S.plat = S.popV[i]; S.chipIdx = chip_pos(F_PLAT); } S.pop = 0; sound_play(SND_TOGGLE); apply(); }
+static void filt_choose(int f) { if (f == F_PLAT) { pop_open(2); return; } S.filt = f; S.chipIdx = chip_pos(f); sound_play(SND_TOGGLE); apply(); }
 static int key(int k) {
   /* closed, yet still given the keys (a sheet left as the overlay after it closed: the tester's freeze on webOS 10, Back
      twice after a torrent episode, then every OK toggled the episode's Watched pill unseen and Back did nothing): it
@@ -315,9 +318,8 @@ static void spinner(float cx, float cy) {
 }
 /* OUSWISFLIX: the filters' words ("📺 Platform ▾", or the platform chosen) */
 static void chip_text(int pos, char *lbl, size_t lc, char *cnt, size_t cc) { cnt[0] = 0; (void)cc; int i = CHIPORD[pos];
-  static const char *const W[NFILT] = { "All", "\xe2\x9a\xa1 Ready", "4K", "1080p", NULL, "\xf0\x9f\x8e\x99\xef\xb8\x8f Arabic dub", "\xf0\x9f\x92\xac Arabic subtitles", NULL };
-  if (i == F_ADDON) snprintf(lbl, lc, "\xf0\x9f\xa7\xa9 %s \xe2\x96\xbe", S.filt == F_ADDON && S.addonName[0] ? S.addonName : TS("Add-on")); /* ("🧩 Add-on ▾", or the one chosen) */
-  else if (i == F_PLAT) snprintf(lbl, lc, "\xf0\x9f\x93\xba %s \xe2\x96\xbe", S.filt == F_PLAT && S.plat >= 0 ? best_plat_word(S.plat) : TS("Platform")); else snprintf(lbl, lc, "%s", i == F_4K || i == F_1080 ? W[i] : T(W[i])); }
+  static const char *const W[NFILT] = { "All", "\xe2\x9a\xa1 Ready", "4K", "1080p", NULL, "\xf0\x9f\x8e\x99\xef\xb8\x8f Arabic dub", "\xf0\x9f\x92\xac Arabic subtitles" };
+  if (i == F_PLAT) snprintf(lbl, lc, "\xf0\x9f\x93\xba %s \xe2\x96\xbe", S.filt == F_PLAT && S.plat >= 0 ? best_plat_word(S.plat) : TS("Platform")); else snprintf(lbl, lc, "%s", i == F_4K || i == F_1080 ? W[i] : T(W[i])); }
 static float chipX[NFILT], chipW[NFILT], sortBX, sortBW;
 static void draw_chip_row(float x0, float y, int rtl) {
   float x = 0; float xs[MAXG + 1], *ws = S.chW;
@@ -355,14 +357,15 @@ static void draw_sort_btn(float x0, float y, int rtl) {
 static void draw_pop(int rtl) {
   if (!S.pop) return; int vis = S.popN < 9 ? S.popN : 9, first = S.popIdx - vis / 2; if (first > S.popN - vis) first = S.popN - vis; if (first < 0) first = 0; /* (a long list: nine at a time, the focus kept in them) */
   float w = 480, ih = 64, h = vis * ih + 20, px, py;
-  if (S.pop == 1) { px = rtl ? sortBX : sortBX + sortBW - w; py = 52 + 30 + 6 + 66; } else { int cp = chip_pos(S.pop == 3 ? F_ADDON : F_PLAT); float cx = chipX[cp], cw = chipW[cp]; px = rtl ? cx + cw - w : cx; py = CHIPS_Y + 66; }
+  if (S.pop == 1) { px = rtl ? sortBX : sortBX + sortBW - w; py = 52 + 30 + 6 + 66; } else { int cp = chip_pos(F_PLAT); float cx = chipX[cp], cw = chipW[cp]; px = rtl ? cx + cw - w : cx; py = CHIPS_Y + 66; }
   if (px < sheet_x() + 16) px = sheet_x() + 16; if (px + w > sheet_x() + SW - 16) px = sheet_x() + SW - 16 - w;
   hit_shield(px, py, w, h); gfx_shadow(px, py + 12, w, h, 20, 40, BLACK_A(140)); gfx_rrect(px, py, w, h, 20, RGBA(30, 28, 38, 250)); gfx_ring(px, py, w, h, 20, 1, WHITE_A(36));
   int cnt[32] = { 0 }; if (S.pop == 2) for (int g = 0; g < S.ng; g++) for (int i = 0; i < S.groups[g].n; i++) if (S.groups[g].cards[i].plat >= 0) cnt[S.groups[g].cards[i].plat]++;
-  for (int i = first; i < first + vis; i++) { float iy = py + 10 + (i - first) * ih; int f = i == S.popIdx, on = S.pop == 1 ? S.popV[i] == S.sort : S.pop == 3 ? (S.filt == F_ADDON && !strcmp(S.groups[S.popV[i]].name, S.addonName)) : (S.filt == F_PLAT && S.popV[i] == S.plat);
+  for (int i = first; i < first + vis; i++) { float iy = py + 10 + (i - first) * ih; int f = i == S.popIdx, on = S.pop == 1 ? (S.popV[i] < NSORT ? S.popV[i] == S.sort : S.popV[i] == PV_ALLADD ? !S.addonName[0] : !strcmp(S.groups[S.popV[i] - PV_ADD].name, S.addonName)) : (S.filt == F_PLAT && S.popV[i] == S.plat);
     hit_add(px, iy, w, ih, pop_focus, pop_act, i, 0);
+    if (S.pop == 1 && S.popV[i] == PV_ALLADD && i > first) gfx_rect(px + 24, iy - 1, w - 48, 1, WHITE_A(40)); /* (the addons under the sorts) */
     if (f) gfx_rrect(px + 8, iy, w - 16, ih, 14, ACC | 0xff000000u);
-    char lb[96], n[16] = ""; if (S.pop == 1) snprintf(lb, sizeof lb, "%s", TS(SORTW[S.popV[i]])); else if (S.pop == 3) { snprintf(lb, sizeof lb, "%s", S.groups[S.popV[i]].name); snprintf(n, sizeof n, "%d", S.groups[S.popV[i]].n); } else if (S.popV[i] < 0) snprintf(lb, sizeof lb, "%s", T("All platforms")); else { snprintf(lb, sizeof lb, "%s", best_plat_word(S.popV[i])); snprintf(n, sizeof n, "%d", cnt[S.popV[i]]); }
+    char lb[96], n[16] = ""; if (S.pop == 1) snprintf(lb, sizeof lb, "%s", S.popV[i] < NSORT ? TS(SORTW[S.popV[i]]) : S.popV[i] == PV_ALLADD ? T("All add-ons") : S.groups[S.popV[i] - PV_ADD].name); else if (S.popV[i] < 0) snprintf(lb, sizeof lb, "%s", T("All platforms")); else { snprintf(lb, sizeof lb, "%s", best_plat_word(S.popV[i])); snprintf(n, sizeof n, "%d", cnt[S.popV[i]]); }
     uint32_t fg = f ? ACC_FG : WHITE_A(235); float ty = iy + (ih - text_line_height(26)) / 2;
     text_draw(lb, rtl ? px + w - 32 : px + 32, ty, 26, on ? 700 : 500, fg, 0, w - 140, rtl ? ALIGN_RIGHT : ALIGN_LEFT);
     if (n[0]) text_draw(n, rtl ? px + 32 : px + w - 32, ty, 24, 500, col_alpha(fg, 0.6f), 0, 0, rtl ? ALIGN_LEFT : ALIGN_RIGHT);
@@ -465,7 +468,8 @@ static void draw(void) {
   gfx_clip_push(rtl ? sx + SW - 1 : sx, 1, 1, SB_H - 2); gfx_ring(bx, 0, bw, SB_H, 32, 1, WHITE_A(18)); gfx_clip_pop(); /* its inner edge */
   float x0 = sx + PADX, lx = rtl ? x0 + LW : x0; int al = rtl ? ALIGN_RIGHT : ALIGN_LEFT;
   float y = 52; char hl[160]; { int na = 0; for (int g = 0; g < S.ng; g++) if (S.groups[g].n && !S.groups[g].resume) na++; char n1[16], n2[16]; snprintf(n1, sizeof n1, "%d", count()); snprintf(n2, sizeof n2, "%d", na); /* OUSWISFLIX: "Streams · 214 from 12 add-ons" */
-    if (count()) snprintf(hl, sizeof hl, "%s", T2("Streams \xc2\xb7 {n} from {a} add-ons", "n", n1, "a", n2)); else snprintf(hl, sizeof hl, "%s", T("Streams")); }
+    if (S.addonName[0]) { int an = 0; for (int g = 0; g < S.ng; g++) if (!S.groups[g].resume && !strcmp(S.groups[g].name, S.addonName)) an += S.groups[g].n; snprintf(n1, sizeof n1, "%d", an); snprintf(hl, sizeof hl, "%s", T2("Streams \xc2\xb7 {a} \xc2\xb7 {n}", "a", S.addonName, "n", n1)); } /* (OUSWISFLIX: the addon chosen, by its name) */
+    else if (count()) snprintf(hl, sizeof hl, "%s", T2("Streams \xc2\xb7 {n} from {a} add-ons", "n", n1, "a", n2)); else snprintf(hl, sizeof hl, "%s", T("Streams")); }
   float hw = text_draw(hl, lx, y + (30 - text_line_height(24)) / 2, 24, 600, WHITE_A(184), 0, 0, al);
   if (S.spA.v > 0.001f) { gfx_opacity_push(S.spA.v); spinner(rtl ? lx - hw - 14 - 10 : lx + hw + 14 + 10, y + 15 + 1); gfx_opacity_pop(); }
   if (S.leftA.v > 0.001f && S.left[0]) { /* beside the spinner, quietly: how many addons are still to answer */
