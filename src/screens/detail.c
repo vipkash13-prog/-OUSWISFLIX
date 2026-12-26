@@ -77,6 +77,11 @@ static int is_series(void) {
 }
 static const char *film_vid(void) { const char *dv = js_str(js_obj(D.meta, "behaviorHints"), "defaultVideoId", NULL); return dv && *dv ? dv : D.p.it.id; }
 static const char *mname(void) { const char *n = js_str(D.meta, "locName", NULL); if (!n || !*n) n = js_str(D.meta, "name", NULL); return n ? n : D.p.it.name; }
+/* OUSWISFLIX: in Arabic, a logo that isn't the work's own Arabic one (from the store, Fanart.tv or TMDB: "locLogo") is not
+   shown when its Arabic name is known: the name instead, as the page writes a name with no logo */
+static int latin_logo_hidden(void) {
+  if (strcmp(i18n_lang(), "ar")) return 0; const char *ll = js_str(D.meta, "locLogo", NULL); if (ll && *ll && !strcmp(ll, D.logoUrl)) return 0;
+  for (const unsigned char *p = (const unsigned char *)mname(); *p; p++) if (*p >= 0xd8 && *p <= 0xdb) return 1; return 0; }
 
 /* ---- watched ---- */
 static void load_watched(void) {
@@ -879,7 +884,7 @@ static void draw(void) {
       gfx_scale_pop(); gfx_offset_pop(); gfx_opacity_pop(); } }
   /* head: the logo or the name (which waits unseen up to 0.9 s for the logo), the meta line */
   int drewLogo = 0; float nameH = (DC.nameN ? DC.nameN : 1) * 78 * 1.04f;
-  if (D.logoUrl[0]) { float asp; GLuint t = img_get(D.logoUrl, 520, 175, &asp);
+  if (D.logoUrl[0] && !latin_logo_hidden()) { float asp; GLuint t = img_get(D.logoUrl, 520, 175, &asp);
     if (t) { if (!D.logoSeen) { D.logoSeen = 1; if (now - D.openAt > 0.05) timer_start(&D.logoIn, 0.3f); } /* a logo that came late fades in */
       float w = 520, h = w / asp; if (h > 175) { h = 175; w = h * asp; } float la = D.logoIn.on ? 1 - powf(1 - timer_x(&D.logoIn), 3) : 1; { char ak[80]; snprintf(ak, sizeof ak, "logo:%s", ID()); if (sx_arrived(ak)) la = 1; } /* it came over from the last page: no fade of its own */
       { char sk[80]; snprintf(sk, sizeof sk, "logo:%s", ID()); sx_image(sk, t, rtl ? lx - w : lx, y, w, h, 0, WHITE_A((int)(255 * la)), 0, 0, 1, 1); } y += h; drewLogo = 1; }
