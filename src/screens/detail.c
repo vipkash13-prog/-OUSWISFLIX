@@ -1,6 +1,7 @@
 /* The title page: cover art, logo, meta, the facts, the synopsis and the faces, the buttons, seasons and episodes.
    Buttons + seasons + episodes are one block that slides up over the synopsis as you go down. */
 #include "screens/detail.h"
+#include "core/epname.h"
 #include "core/traktwatch.h"
 #include "ui/spoil.h"
 #include "core/credits.h"
@@ -376,7 +377,7 @@ static void ep_make(EpRec *r, int i) {
   r->tag[0] = 0; r->tagW = 0;
   if (r->unrel) { if (r->rel[0]) snprintf(r->tag, sizeof r->tag, "%s", T1("Upcoming · {d}", "d", r->rel)); else snprintf(r->tag, sizeof r->tag, "%s", T("Upcoming")); r->tagW = text_width(r->tag, 22, 600, 0.2f) + 50; } /* (sentence case, on dark glass: see draw_ep) */
   r->res = !strcmp(js_str(v, "id", ""), D.resVid);
-  const char *nm = js_str(v, "name", js_str(v, "title", NULL)); r->nm = nm && *nm ? nm : NULL; if (nm && *nm) snprintf(r->title, sizeof r->title, "%d. %s", r->epNum, nm); else { char n[16]; snprintf(n, sizeof n, "%d", r->epNum); snprintf(r->title, sizeof r->title, "%d. %s", r->epNum, T1("Episode {n}", "n", n)); }
+  const char *nm = js_str(v, "name", js_str(v, "title", NULL)); if (ep_generic(nm)) nm = NULL; /* (OUSWISFLIX: "Episode 10" is no name) */ r->nm = nm && *nm ? nm : NULL; if (nm && *nm) snprintf(r->title, sizeof r->title, "%d. %s", r->epNum, nm); else { char n[16]; snprintf(n, sizeof n, "%d", r->epNum); snprintf(r->title, sizeof r->title, "%s", T1("Episode {n}", "n", n)); }
   { char rt[32] = ""; int mn = sb_runtime_min(js_str(v, "runtime", "")); if (mn) sb_fmt_runtime(mn, rt, sizeof rt); else snprintf(rt, sizeof rt, "%s", js_str(v, "runtime", "")); snprintf(r->info, sizeof r->info, "%s%s%s", r->rel, r->rel[0] && rt[0] ? "  ·  " : "", rt); }
   r->ov = js_str(v, "overview", js_str(v, "description", ""));
   if (!*r->ov && r->unrel) { if (r->rel[0]) snprintf(r->ovb, sizeof r->ovb, "%s", T1("Expected air date: {d}", "d", r->rel)); else snprintf(r->ovb, sizeof r->ovb, "%s", T("Air date to be announced.")); r->ov = r->ovb; }

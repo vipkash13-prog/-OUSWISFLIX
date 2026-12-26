@@ -1,6 +1,7 @@
 /* The card menu (hold OK on any card or episode): a glass card as tall as its options, centred on its side, the
    accent highlight gliding under the focus. */
 #include "screens/streams.h"
+#include "core/epname.h"
 #include "core/traktwatch.h"
 #include "screens/livehub.h"
 #include "core/notify.h"
@@ -261,8 +262,8 @@ void cwmenu_show(const Item *it) {
   snprintf(M.kind, sizeof M.kind, "%s", T(!strcmp(it->type, "series") ? "Series" : "Movie"));
   M.sub[0] = 0; const char *c = strrchr(it->videoId, ':');
   int anime = (!strncmp(it->videoId, "kitsu:", 6) || !strncmp(it->videoId, "mal:", 4) || !strncmp(it->videoId, "anilist:", 8)) && c && c > strchr(it->videoId, ':'); /* (an anime id has no season: "Episode 7", never "Season 43806 · Episode 7". From taljeri's #122) */
-  if (c && anime) { int en = atoi(c + 1); if (en > 0) { char e[12]; snprintf(e, sizeof e, "%d", en); snprintf(M.sub, sizeof M.sub, "%s", T1("Episode {n}", "n", e)); if (it->epName[0]) { size_t l = strlen(M.sub); snprintf(M.sub + l, sizeof M.sub - l, "  ·  %s", it->epName); } } }
-  else if (c) { const char *p = c - 1; while (p > it->videoId && *p != ':') p--; if (*p == ':') { char s[8], e[8]; snprintf(s, sizeof s, "%d", atoi(p + 1)); snprintf(e, sizeof e, "%d", atoi(c + 1)); snprintf(M.sub, sizeof M.sub, "%s", T2("Season {s} · Episode {e}", "s", s, "e", e)); if (it->epName[0]) { size_t l = strlen(M.sub); snprintf(M.sub + l, sizeof M.sub - l, "  ·  %s", it->epName); } } }
+  if (c && anime) { int en = atoi(c + 1); if (en > 0) { char e[12]; snprintf(e, sizeof e, "%d", en); snprintf(M.sub, sizeof M.sub, "%s", T1("Episode {n}", "n", e)); if (it->epName[0] && !ep_generic(it->epName)) { size_t l = strlen(M.sub); snprintf(M.sub + l, sizeof M.sub - l, "  ·  %s", it->epName); } } }
+  else if (c) { const char *p = c - 1; while (p > it->videoId && *p != ':') p--; if (*p == ':') { char s[8], e[8]; snprintf(s, sizeof s, "%d", atoi(p + 1)); snprintf(e, sizeof e, "%d", atoi(c + 1)); snprintf(M.sub, sizeof M.sub, "%s", T2("Season {s} · Episode {e}", "s", s, "e", e)); if (it->epName[0] && !ep_generic(it->epName)) { size_t l = strlen(M.sub); snprintf(M.sub + l, sizeof M.sub - l, "  ·  %s", it->epName); } } }
   if (live_type(it->type)) { /* a channel: play it, pick its stream, keep it in Live now or not */
     snprintf(M.kind, sizeof M.kind, "%s", T("Live"));
     add(A_PLAY, "play", T("Play")); add(A_CHSTREAMS, "play", T("Streams"));

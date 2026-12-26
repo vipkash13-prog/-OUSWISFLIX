@@ -4,6 +4,7 @@
    once when the setting is switched on. Each stream is read from its own text: resolution, HDR, audio,
    source, size (with the running time: its bitrate), seeds. Debrid files are taken at the best quality the
    TV and the line carry, torrents need live peers. The scoring is the web app's, number for number. */
+#include "core/arwords.h"
 #include "core/best.h"
 #include "core/i18n.h"
 #include <stdio.h>
@@ -281,7 +282,7 @@ void best_facts(const Stream *s, const TvCaps *c, double mbps, double durMin, Be
   /* the languages it names (as the score reads them), three at most; "Multi" when it says so and names none */
   char lg[32] = ""; { LangSet m = langs_named(t, l); int n = 0; size_t o = 0; for (int i = 0; i < NLANG && n < 3; i++) if (m & (1ull << i)) { o += snprintf(lg + o, sizeof lg - o, "%s%s", n ? " " : "", LANG2[i]); n++; }
     if (!n && (has_word(l, "multi") || has_word(l, "dual"))) snprintf(lg, sizeof lg, "Multi"); }
-  const char *parts[4]; int np = 0; if (*rl) parts[np++] = rl; if (hd[0]) parts[np++] = hd; if (au[0]) parts[np++] = au; if (lg[0]) parts[np++] = lg;
+  const char *parts[4]; int np = 0; if (*rl) parts[np++] = ar_res(rl); if (hd[0]) parts[np++] = hd; if (au[0]) parts[np++] = au; if (lg[0]) parts[np++] = !strcmp(lg, "Multi") ? T("Multi") : lg; /* (OUSWISFLIX: SD and Multi in Arabic) */
   { size_t k = 0; for (int i = 0; i < np; i++) k += snprintf(f->facts + k, k < sizeof f->facts ? sizeof f->facts - k : 0, "%s%s", i ? "  \xc2\xb7  " : "", parts[i]); }
   double mb = size_mb(t); if (!mb && s->size > 0) mb = s->size / 1048576.0; int p2p = s->p2p, sd = p2p ? seeds_of(t) : -1;
   { char sz[24] = "", so[48]; if (mb >= 1024) { char g[16]; to_fixed1(mb / 1024, g, sizeof g); snprintf(sz, sizeof sz, "\xe2\x80\x8e%s GB", g); } else if (mb > 0) snprintf(sz, sizeof sz, "\xe2\x80\x8e%.0f MB", floor(mb + 0.5)); /* (a left-to-right mark first: in a right-to-left line the figure and its unit stay "61.7 GB") */

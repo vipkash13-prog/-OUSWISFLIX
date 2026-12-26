@@ -1,3 +1,5 @@
+#include "core/arwords.h"
+#include "core/epname.h"
 #include "core/tpin.h"
 #include "core/xtream.h"
 #include "core/taste.h"
@@ -289,7 +291,7 @@ static const char *loading_line(const char *st) {
 static char statusNext[400]; static double statusAt; static int statusPend;
 static double status_hold(void) { double h = status[0] ? 1.2 + 0.035 * strlen(status) : 0; return h > 3 ? 3 : h; }
 static void status_apply(const char *t) { snprintf(status, sizeof status, "%s", t); statusAt = now_(); statusPend = 0; }
-static void set_status(const char *t) { const char *n = t ? t : ""; if (!strcmp(n, status)) { statusPend = 0; return; }
+static void set_status(const char *t) { const char *n = ar_err(t ? t : ""); /* (OUSWISFLIX: an English error from the stream or its server, in Arabic) */ if (!strcmp(n, status)) { statusPend = 0; return; }
   if (P.failed || !P.open || P.live || wl_same_but_digits(n, status) || now_() - statusAt >= status_hold()) { status_apply(n); return; } /* (held only on the loading screen: never into the film) */
   snprintf(statusNext, sizeof statusNext, "%s", n); statusPend = 1; }
 static void status_tick(void) { if (statusPend && (P.live || now_() - statusAt >= status_hold())) status_apply(statusNext); }
@@ -1991,8 +1993,8 @@ static void tray_data(void) {
     for (int i = 1; i < ne; i++) for (int j = i; j > 0 && js_num(eps[j - 1], "episode", 0) > js_num(eps[j], "episode", 0); j--) { const cJSON *tmp = eps[j]; eps[j] = eps[j - 1]; eps[j - 1] = tmp; }
     time_t nowT = time(NULL);
     static int wf[WATCH_MAX]; int sp = spoil_mode(); cJSON *wl = sp ? lib_get(P.id) : NULL; memset(wf, 0, sizeof wf); if (wl || (sp && tw_on())) lib_ep_watched_map(wl, P.videos, wf); /* (spoilers: what is watched, once per tray; a show not in the Library: nothing watched, hidden as on its page) */
-    for (int i = 0; i < ne && P.tray.n < MAXROW; i++) { const cJSON *e = eps[i]; TItem *x = add_item(P.tray.row, &P.tray.n, MAXROW, 2); x->v = e; int en = (int)js_num(e, "episode", 0); const char *nm = js_str(e, "name", js_str(e, "title", NULL));
-      if (nm) snprintf(x->lb, 200, "%d. %s", en, nm); else { char n[8]; snprintf(n, sizeof n, "%d", en); snprintf(x->lb, 200, "%d. %s", en, T1("Episode {n}", "n", n)); }
+    for (int i = 0; i < ne && P.tray.n < MAXROW; i++) { const cJSON *e = eps[i]; TItem *x = add_item(P.tray.row, &P.tray.n, MAXROW, 2); x->v = e; int en = (int)js_num(e, "episode", 0); const char *nm = js_str(e, "name", js_str(e, "title", NULL)); if (ep_generic(nm)) nm = NULL; /* (OUSWISFLIX: "Episode 10" is no name) */
+      if (nm) snprintf(x->lb, 200, "%d. %s", en, nm); else { char n[8]; snprintf(n, sizeof n, "%d", en); snprintf(x->lb, 200, "%s", T1("Episode {n}", "n", n)); }
       const char *rel = js_str(e, "released", js_str(e, "firstAired", "")); int y, m, d; char ds[32] = ""; if (sscanf(rel, "%d-%d-%d", &y, &m, &d) == 3) snprintf(ds, sizeof ds, "%d/%d/%d", d, m, y);
       int up = 0; if (strlen(rel) >= 10) { struct tm tm; memset(&tm, 0, sizeof tm); if (sscanf(rel, "%d-%d-%d", &tm.tm_year, &tm.tm_mon, &tm.tm_mday) == 3) { tm.tm_year -= 1900; tm.tm_mon--; up = timegm(&tm) > nowT; } }
       if (up) snprintf(x->sub, 120, "%s", T1("Upcoming · {d}", "d", ds)); else snprintf(x->sub, 120, "%s", ds);
@@ -2313,7 +2315,7 @@ static void fill_from_meta(void) {
       cJSON_ArrayForEach(v, P.videos) { if (ce >= 0 && (int)js_num(v, "episode", -1) == ce + 1) { nxt = v; break; } if (seen && !after) after = v; if (v == cur) seen = 1; }
       if (!nxt) nxt = after; }
     if (nxt) { const char *rel = js_str(nxt, "released", ""); struct tm tm; memset(&tm, 0, sizeof tm); if (strlen(rel) >= 10 && sscanf(rel, "%d-%d-%d", &tm.tm_year, &tm.tm_mon, &tm.tm_mday) == 3) { tm.tm_year -= 1900; tm.tm_mon--; if (timegm(&tm) > time(NULL)) nxt = NULL; } } /* not out yet */
-    if (cur) snprintf(P.epTitle, sizeof P.epTitle, "%s", js_str(cur, "name", js_str(cur, "title", "")));
+    if (cur) snprintf(P.epTitle, sizeof P.epTitle, "%s", js_str(cur, "name", js_str(cur, "title", ""))); if (ep_generic(P.epTitle)) P.epTitle[0] = 0; /* (OUSWISFLIX: "Episode 10" is no name: "Season 1 Episode 10" alone) */
     if (nxt) { P.next.has = 1; snprintf(P.next.vid, 80, "%s", js_str(nxt, "id", "")); if (js_num(nxt, "season", -1) >= 0) snprintf(P.next.se, 32, "S%d · E%d", (int)js_num(nxt, "season", 0), (int)js_num(nxt, "episode", 0)); else if (js_num(nxt, "episode", -1) >= 0) snprintf(P.next.se, 32, "E%d", (int)js_num(nxt, "episode", 0)); else P.next.se[0] = 0; snprintf(P.next.title, 256, "%s", js_str(nxt, "name", js_str(nxt, "title", ""))); snprintf(P.next.thumb, 512, "%s", js_str(nxt, "thumbnail", "")); snprintf(P.next.ov, 600, "%s", js_str(nxt, "overview", js_str(nxt, "description", ""))); }
   } else if (P.type[0] && strcmp(P.type, "other")) P.sim = 1;
 }
@@ -2658,7 +2660,7 @@ void player_cast_chips(void *arr) { cJSON *a = arr; if (!a || !P.open || P.closi
 /* the stream in a few words, for a phone's remote ("1080p · HDR10 · DDP 5.1"): the decoder's HDR and the playing track's sound once known, the stream's name before */
 void player_cast_info(char *out, int cap) { out[0] = 0; if (!P.open || P.closing || P.isTrailer || cap < 2) return; char hdr[32], codec[48], chs[8], au[64]; int n = 0;
   play_av(hdr, sizeof hdr, codec, sizeof codec, chs, sizeof chs); snprintf(au, sizeof au, "%s%s%s%s", !strncmp(codec, "EAC3", 4) ? "DDP" : codec, !strncmp(codec, "EAC3", 4) ? codec + 4 : "", codec[0] && chs[0] ? " " : "", codec[0] ? chs : ""); /* (the phone says DDP) */
-  const char *parts[3] = { P.res && *P.res ? P.res : "", hdr, au }; for (int i = 0; i < 3; i++) if (parts[i][0] && n < cap - 1) n += snprintf(out + n, (size_t)(cap - n), "%s%s", n ? " \xc2\xb7 " : "", parts[i]); }
+  const char *parts[3] = { P.res && *P.res ? ar_res(P.res) : "", hdr, au }; /* (OUSWISFLIX: SD in Arabic) */ for (int i = 0; i < 3; i++) if (parts[i][0] && n < cap - 1) n += snprintf(out + n, (size_t)(cap - n), "%s%s", n ? " \xc2\xb7 " : "", parts[i]); }
 /* what plays, for a phone's remote: its type, id and episode ("" when nothing) */
 void player_cast_ident(char *type, int tc, char *id, int ic, char *vid, int vc) { type[0] = id[0] = vid[0] = 0; if (!P.open || P.closing || P.isTrailer) return; snprintf(type, (size_t)tc, "%s", P.type); snprintf(id, (size_t)ic, "%s", P.id); snprintf(vid, (size_t)vc, "%s", P.vid); }
 int player_cast_state(double *pos, double *du, char *title, int cap) {
@@ -2787,7 +2789,7 @@ static void info_update(void) {
   else if (!strncmp(P.curSub, "ext:", 4)) { int i = sub_row(1, P.ext, P.nExt); if (i >= 0) { const char *ln = lang_name(P.ext[i].lang); snprintf(sub, sizeof sub, "%s · %s", *ln ? ln : T(P.ext[i].name), T("External")); }
     if ((i = sub_row(2, P.adx, P.nAdx)) >= 0) { const char *ln = lang_name(P.adx[i].lang); snprintf(sub, sizeof sub, "%s · %s", *ln ? ln : T(P.adx[i].name), P.adx[i].addon); } }
   struct { const char *t, *icon; int bold, sep; } nw[8]; int n = 0;
-  if (P.res && *P.res) { nw[n].t = P.res; nw[n].icon = NULL; nw[n].bold = 1; nw[n++].sep = 0; }
+  if (P.res && *P.res) { nw[n].t = ar_res(P.res); nw[n].icon = NULL; nw[n].bold = 1; nw[n++].sep = 0; }
   if (fmt[0]) { nw[n].t = fmt; nw[n].icon = NULL; nw[n].bold = 0; nw[n++].sep = 0; }
   if (P.sizeTxt[0]) { nw[n].t = P.sizeTxt; nw[n].icon = NULL; nw[n].bold = 0; nw[n++].sep = 0; }
   if (n && (aud[0] || sub[0])) { nw[n].t = "|"; nw[n].icon = NULL; nw[n].bold = 0; nw[n++].sep = 1; }
@@ -2807,7 +2809,7 @@ static void loc_apply(void) {
   if (P.locDone || P.isTrailer || strcmp(P.type, "series")) return;
   int st = tmdb_state(P.type, P.id, 0); if (st == TMDB_PENDING) return; P.locDone = 1; if (st != TMDB_READY) return;
   const TmdbLoc *L = tmdb_loc(P.type, P.id, 0); if (!L) return; const char *nm, *ov;
-  if (P.season > 0 && P.episode > 0 && tmdb_episode(L, P.season, P.episode, &nm, &ov) && *nm) snprintf(P.epTitle, sizeof P.epTitle, "%s", nm);
+  if (P.season > 0 && P.episode > 0 && tmdb_episode(L, P.season, P.episode, &nm, &ov) && *nm && !ep_generic(nm)) snprintf(P.epTitle, sizeof P.epTitle, "%s", nm);
   if (P.next.has) { int s = 0, e = 0; const char *c = strrchr(P.next.vid, ':'); if (c && c > P.next.vid) { const char *q = c - 1; while (q > P.next.vid && *q != ':') q--; s = atoi(q + 1); e = atoi(c + 1); }
     if (tmdb_episode(L, s, e, &nm, &ov)) { if (*nm) snprintf(P.next.title, sizeof P.next.title, "%s", nm); if (*ov) snprintf(P.next.ov, sizeof P.next.ov, "%s", ov); } }
 }

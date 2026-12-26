@@ -29,7 +29,24 @@ OUSWISFLIX is a modified version of Stremio Origin for Android TV (GPL-3.0). It 
 
 يُبنى آلياً على GitHub Actions من الملف [.github/workflows/build.yml](.github/workflows/build.yml) عبر [tools/ouswisflix/ci-build.sh](tools/ouswisflix/ci-build.sh)، ويُختبر التثبيت والتشغيل والتنقل بالريموت على محاكٍ عبر [tools/ouswisflix/emu-test.sh](tools/ouswisflix/emu-test.sh).
 
-التوقيع بمفتاح محفوظ في أسرار المستودع: `RELEASE_KEYSTORE_BASE64` و`RELEASE_KEYSTORE_PASS` (واختيارياً `RELEASE_KEY_ALIAS` و`RELEASE_KEY_PASS`). مفاتيح اختيارية تُدمج في التطبيق: `TMDB_API_KEY` و`TRAKT_CLIENT_ID`.
+## المفاتيح
+
+كل المفاتيح محفوظة في أسرار المستودع، ولا يُكتب أي منها في الكود ولا يظهر في السجلات. هذه أسماؤها فقط:
+
+- التوقيع: `RELEASE_KEYSTORE_BASE64` و`RELEASE_KEYSTORE_PASS`، واختيارياً `RELEASE_KEY_ALIAS` و`RELEASE_KEY_PASS`.
+- معلومات الأعمال وصورها: `TMDB_API_KEY` و`FANART_API_KEY`.
+- Trakt: `TRAKT_CLIENT_ID`.
+- الترجمة الآلية بالذكاء الاصطناعي، بالترتيب: `GEMINI_API_KEY` ثم `GROQ_API_KEY` ثم `OPENROUTER_API_KEY` (النماذج المجانية فقط). مفتاح DeepSeek لا يُدمج في التطبيق أبداً، ويُضاف من صفحة الجوال فقط.
+- مصادر الترجمات: `SUBDL_API_KEY` و`SUBSOURCE_API_KEY`.
+- قفل التورنت: `TORRENT_PIN` (لا يدخل التطبيق إلا مُشفّراً بملح).
+
+كل المفاتيح اختيارية ما عدا مفاتيح التوقيع.
+
+## TMDB
+
+هذا التطبيق يستخدم واجهة TMDB، وغير معتمد منها.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ## شكر
 

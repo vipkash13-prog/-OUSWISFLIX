@@ -1,6 +1,7 @@
 #include "screens/livepeek.h"
 #include "screens/btrailer.h"
 #include "screens/player.h"
+#include "core/arwords.h"
 #include "core/app.h"
 #include "core/bgtrailer.h"
 #include "core/hproxy.h"
@@ -66,7 +67,7 @@ const char *lpk_full_id(void) { return is_full() && K.own && K.shown && !K.out ?
 int lpk_fullscreen(const char *id) { return id && is_full() && !strcmp(id, K.id) && K.own && K.shown && !K.out && K.a.v >= 0.5f; }
 int lpk_state(const char *id, char *q, size_t cap) { if (q && cap) q[0] = 0; if (!id || strcmp(id, K.id)) return 0;
   if (K.failed) return -1; if (K.own && K.shown && !K.out) { if (q) { const char *n = K.st.name, *t = K.st.title; int hh = video_height();
-      snprintf(q, cap, "%s", hh >= 2000 || strstr(n, "4K") || strstr(t, "4K") ? "4K" : hh >= 700 || strstr(n, "HD") || strstr(t, "HD") ? "HD" : hh > 0 || strstr(n, "SD") ? "SD" : ""); } return 2; }
+      snprintf(q, cap, "%s", ar_res(hh >= 2000 || strstr(n, "4K") || strstr(t, "4K") ? "4K" : hh >= 700 || strstr(n, "HD") || strstr(t, "HD") ? "HD" : hh > 0 || strstr(n, "SD") ? "SD" : "")); } /* (OUSWISFLIX: HD and SD in Arabic) */ return 2; }
   return K.asked ? 1 : 0; }
 
 void lpk_tick(float dt) {

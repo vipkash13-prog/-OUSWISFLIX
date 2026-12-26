@@ -1,3 +1,4 @@
+#include "core/arwords.h"
 #include "core/xtream.h"
 #include "core/app.h"
 #include "core/away.h"
@@ -295,6 +296,7 @@ static int toast_kind_of(const char *m) {
   return TK_NONE;
 }
 void toast(const char *msg, int ms, const char *key) {
+  msg = ar_err(msg); /* OUSWISFLIX: an English error from an addon or a server, in Arabic (a message in Arabic, or not an error, as it is) */
   fprintf(stderr, "[toast] %s\n", msg); /* the kept log shows what the screen said */
   if (toastOn && strcmp(toastMsg, msg)) timer_start(&toastNew, 0.25f); /* a new message over an old one: the words fade in, the card stays */
   snprintf(toastMsg, sizeof toastMsg, "%s", msg); snprintf(toastKey, sizeof toastKey, "%s", key ? key : ""); toastKind = key && *key ? TK_NONE : toast_kind_of(msg);

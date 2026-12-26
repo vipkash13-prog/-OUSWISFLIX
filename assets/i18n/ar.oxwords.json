@@ -1,0 +1,16 @@
+{
+ "SD (quality)": "عادية",
+ "HD (quality)": "عالية",
+ "The server took too long to answer. Try again": "تأخّر الخادم في الرد. حاول مرة أخرى",
+ "The server is busy with too many requests. Try again in a little while": "الخادم مشغول بطلبات كثيرة. حاول بعد قليل",
+ "The account or key could not be verified. Check the sign-in details": "تعذّر التحقق من الحساب أو المفتاح. تحقّق من بيانات الدخول",
+ "Nothing found on the server for this": "لم يُعثر على شيء لهذا على الخادم",
+ "Could not connect. Check the internet": "تعذّر الاتصال. تحقّق من الإنترنت",
+ "This TV can’t play this file": "هذا التلفزيون لا يستطيع تشغيل هذا الملف",
+ "The server isn’t working right now. Try later": "الخادم لا يعمل حالياً. حاول لاحقاً",
+ "This source could not be played. Try another source": "تعذّر تشغيل هذا المصدر. جرّب مصدراً آخر",
+ "Something went wrong on the server. Try again": "حدث خطأ في الخادم. حاول مرة أخرى",
+ "STATS FOR NERDS": "معلومات تقنية",
+ "Multi": "متعدد",
+ "This app uses the TMDB API but is not endorsed or certified by TMDB": "هذا التطبيق يستخدم واجهة TMDB، وغير معتمد منها"
+}
