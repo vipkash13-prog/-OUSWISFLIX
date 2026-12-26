@@ -1,0 +1,583 @@
+--------- beginning of main
+12-26 18:47:35.738  7013  7013 I A       : onApplyWindowInsets: systemWindowInsets=Insets{left=0, top=0, right=0, bottom=0}
+12-26 18:47:35.738  7013  7013 I A       : onApplyWindowInsets: systemWindowInsets=Insets{left=0, top=0, right=0, bottom=0}
+12-26 18:47:35.738   344   358 D goldfish-address-space: claimShared: Ask to claim region [0x3fa75d000 0x3faf46000]
+12-26 18:47:35.745  6207  6242 I libprocessgroup: Successfully killed process cgroup uid 10145 pid 11845 in 50ms
+12-26 18:47:35.745   345   345 W RanchuHwc: presentDisplay display has no layers to compose, flushing client target buffer.
+12-26 18:47:35.751   344   426 D goldfish-address-space: claimShared: Ask to claim region [0x3f414b000 0x3f4934000]
+--------- beginning of system
+12-26 18:47:35.761  6207  6481 V ActivityManager: Got obituary of 11845:io.ouswis.flix
+12-26 18:47:35.761  6207  9629 D ConnectivityService: ConnectivityService NetworkRequestInfo binderDied(uid/pid:10145/11845, android.os.BinderProxy@d1cbca8)
+--------- beginning of kernel
+12-26 18:47:35.961     0     0 I binder  : undelivered transaction 906401, process died.
+12-26 18:47:35.965     0     0 I binder  : undelivered transaction 906402, process died.
+12-26 18:47:35.764   344   358 D goldfish-address-space: claimShared: Ask to claim region [0x3faf46000 0x3fb72f000]
+12-26 18:47:35.766  6142  6187 D AudioFlinger: mixer(0x713175d7ca70) throttle end: throttle time(1)
+12-26 18:47:35.767  6207  9043 E WifiMulticastLockManager: Multicaster binderDied
+12-26 18:47:35.972     0     0 I binder  : undelivered transaction 906384, process died.
+12-26 18:47:35.975     0     0 I binder  : undelivered transaction 906400, process died.
+12-26 18:47:35.769  6207  7268 I MediaFocusControl: AudioFocus  removeFocusStackEntryOnDeath(): removing entry for android.os.BinderProxy@8a7b3c1
+12-26 18:47:35.979     0     0 I binder  : undelivered TRANSACTION_COMPLETE
+12-26 18:47:35.983     0     0 I binder  : undelivered transaction 906391, process died.
+12-26 18:47:35.985     0     0 I binder  : undelivered transaction 906397, process died.
+12-26 18:47:35.777  6141  6141 I Zygote  : Process 11845 exited due to signal 9 (Killed)
+12-26 18:47:35.782   406   406 E BpTransactionCompletedListener: Failed to transact (-32)
+12-26 18:47:35.782   406   406 E BpTransactionCompletedListener: Failed to transact (-32)
+12-26 18:47:35.782   345   345 W RanchuHwc: presentDisplay display has no layers to compose, flushing client target buffer.
+12-26 18:47:35.783   344   358 D goldfish-address-space: claimShared: Ask to claim region [0x3f37b9000 0x3f3fa2000]
+12-26 18:47:35.784   347   347 I GoldfishComponentStore: in ~ComponentModule
+12-26 18:47:35.784   347   347 I GoldfishComponentStore: unloading dll
+12-26 18:47:35.990     0     0 I binder  : 347:347 transaction failed 29189/-22, size 72-0 line 3133
+12-26 18:47:35.788   344   358 D goldfish-address-space: claimShared: Ask to claim region [0x3f1ffe000 0x3f27e7000]
+12-26 18:47:35.996     0     0 I binder  : undelivered transaction 906396, process died.
+12-26 18:47:35.792  6207  6222 W ActivityManager: Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-26 18:47:35.792  6207  6222 W RemoteSmartspaceService: could not bind to Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } using flags 67112961
+12-26 18:47:35.793  6207  6227 W ActivityManager: setHasOverlayUi called on unknown pid: 11845
+12-26 18:47:35.793   344   358 D goldfish-address-space: claimShared: Ask to claim region [0x3f541a000 0x3f5c03000]
+12-26 18:47:35.793  6144  7895 E mediaserver: unlinkToDeath: removed reference to death recipient but unlink failed.
+12-26 18:47:35.795   406   406 E BpTransactionCompletedListener: Failed to transact (-32)
+12-26 18:47:35.796   345   345 W RanchuHwc: presentDisplay display has no layers to compose, flushing client target buffer.
+12-26 18:47:35.796  7013  7390 I OpenGLRenderer: Davey! duration=33681ms; Flags=1, FrameTimelineVsyncId=13061, IntendedVsync=664701344499, Vsync=664701344499, InputEventId=0, HandleInputStart=664703833121, AnimationStart=664703833742, PerformTraversalsStart=664703833913, DrawStart=664709870931, FrameDeadline=664734677831, FrameInterval=664703830957, FrameStartTime=16666666, SyncQueued=664710138491, SyncStart=664710282820, IssueDrawCommandsStart=664710368521, SwapBuffers=664710423704, FrameCompleted=698383240259, DequeueBufferDuration=1532393, QueueBufferDuration=3320393, GpuCompleted=698383240259, SwapBuffersCompleted=664717730734, DisplayPresentTime=0, 
+12-26 18:47:35.798  6144  7895 E IPCThreadState: attemptIncStrongHandle(2): Not supported
+12-26 18:47:35.798  6207  6207 W ActivityManager: Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@3acafd
+12-26 18:47:35.800   469 11238 V C2Store : in ~ComponentModule
+12-26 18:47:35.800   469 11238 V C2Store : unloading dll
+12-26 18:47:35.800   469 11238 D BufferPoolAccessor2.0: Destruction - bufferpool2 0x7cece0159158 cached: 0/0M, 0/0% in use; allocs: 552, 99% recycled; transfers: 552, 99% unfetched
+12-26 18:47:35.801  6882  6882 I GsaVoiceInteractionSrv: Handling ACTION_START_HOTWORD
+12-26 18:47:35.804  6882  6882 I GsaVoiceInteractionSrv: disregardVoiceMatch: false
+12-26 18:47:35.805  6882  6882 I GsaVoiceInteractionSrv: Cannot start hotword, hotword has been explicitly disabled.
+12-26 18:47:35.807  6207  9043 W ActivityManager: Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-26 18:47:35.807  6207  9043 W RemoteSmartspaceService: could not bind to Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } using flags 67112961
+12-26 18:47:35.807  6207  6207 W ActivityManager: Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@b3078c0
+12-26 18:47:35.812   345   345 W RanchuHwc: presentDisplay display has no layers to compose, flushing client target buffer.
+12-26 18:47:35.814  7013  7013 I A       : onApplyWindowInsets: systemWindowInsets=Insets{left=0, top=48, right=0, bottom=0}
+12-26 18:47:35.815  7013  7013 I A       : onApplyWindowInsets: systemWindowInsets=Insets{left=0, top=48, right=0, bottom=0}
+12-26 18:47:35.820 12038 12038 W sh      : type=1400 audit(0.0:123): avc: denied { ioctl } for path="socket:[198699]" dev="sockfs" ino=198699 ioctlcmd=0x5401 scontext=u:r:runas_app:s0:c145,c256,c512,c768 tcontext=u:r:su:s0 tclass=unix_stream_socket permissive=0
+12-26 18:47:35.873  7013  8858 I OpenGLRenderer: Davey! duration=33643ms; Flags=0, FrameTimelineVsyncId=13073, IntendedVsync=664768011163, Vsync=664768011163, InputEventId=0, HandleInputStart=664771103291, AnimationStart=664771103631, PerformTraversalsStart=664771103801, DrawStart=664773268536, FrameDeadline=664801344495, FrameInterval=664771101838, FrameStartTime=16666666, SyncQueued=664773411523, SyncStart=664794503656, IssueDrawCommandsStart=664794554561, SwapBuffers=664794662062, FrameCompleted=698432660992, DequeueBufferDuration=2374, QueueBufferDuration=1484604, GpuCompleted=698432660992, SwapBuffersCompleted=664845461559, DisplayPresentTime=0, 
+12-26 18:47:35.820 12038 12038 W sh      : type=1400 audit(0.0:124): avc: denied { ioctl } for path="socket:[198701]" dev="sockfs" ino=198701 ioctlcmd=0x5401 scontext=u:r:runas_app:s0:c145,c256,c512,c768 tcontext=u:r:su:s0 tclass=unix_stream_socket permissive=0
+12-26 18:47:35.882  6829  6829 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3420 
+12-26 18:47:35.882  6829  6829 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():2002 
+12-26 18:47:35.883  6829  6829 I DeviceUnlockedTag: DeviceUnlockedTag.notifyDeviceLockStatusChanged():31 Notify device unlocked.
+12-26 18:47:35.896  6207  7381 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.ouswis.flix/app.stremioorigin.tv.MainActivity (has extras)} from uid 0
+12-26 18:47:35.897  6207  7381 W ActivityTaskManager: Can't find TaskDisplayArea to determine support for multi window. Task id=17 attached=false
+12-26 18:47:35.897  6207  7381 D CompatibilityChangeReporter: Compat change id reported: 174042980; UID 10145; state: DISABLED
+12-26 18:47:35.897  6207  7381 D CompatibilityChangeReporter: Compat change id reported: 184838306; UID 10145; state: DISABLED
+12-26 18:47:35.898  6207  7381 D CompatibilityChangeReporter: Compat change id reported: 185004937; UID 10145; state: DISABLED
+12-26 18:47:35.898  6207  7381 D CompatibilityChangeReporter: Compat change id reported: 181136395; UID 10145; state: DISABLED
+12-26 18:47:35.898  6207  7381 D CompatibilityChangeReporter: Compat change id reported: 174042936; UID 10145; state: DISABLED
+12-26 18:47:35.902  6207  7381 D CompatibilityChangeReporter: Compat change id reported: 168419799; UID 10145; state: DISABLED
+12-26 18:47:35.902  6369  6415 D PhoneStartingWindowTypeAlgorithm: preferredStartingWindowType newTask:true taskSwitch:true processRunning:false allowTaskSnapshot:true activityCreated:false useEmptySplashScreen:false legacySplashScreen:false topIsHome:false
+12-26 18:47:35.902  6369  6415 D StartingSurfaceDrawer: addSplashScreen io.ouswis.flix theme=7f0e0025 task=17 suggestType=1
+12-26 18:47:35.903  6369  6416 D StartingSurfaceDrawer: window attributes color: 0 icon null duration 0 brandImage null
+12-26 18:47:35.910  6207  6227 D CompatibilityChangeReporter: Compat change id reported: 135634846; UID 10145; state: DISABLED
+12-26 18:47:35.911  6207  6227 D CompatibilityChangeReporter: Compat change id reported: 177438394; UID 10145; state: DISABLED
+12-26 18:47:35.911  6207  6227 D CompatibilityChangeReporter: Compat change id reported: 135772972; UID 10145; state: DISABLED
+12-26 18:47:35.911  6207  6227 D CompatibilityChangeReporter: Compat change id reported: 135754954; UID 10145; state: ENABLED
+12-26 18:47:35.915  6369  6416 D StartingSurfaceDrawer: The icon is not an AdaptiveIconDrawable
+12-26 18:47:35.919  6207  6241 D CompatibilityChangeReporter: Compat change id reported: 143937733; UID 10145; state: ENABLED
+12-26 18:47:35.934  6141  6141 D Zygote  : Forked child process 12046
+12-26 18:47:35.938  6369  6416 D SplashScreenView: Build android.window.SplashScreenView{e5d17fe V.E...... ......ID 0,0-0,0}
+12-26 18:47:35.938  6369  6416 D SplashScreenView: Icon: view: android.widget.ImageView{766cb5f V.ED..... ......I. 0,0-0,0 #10204a7 android:id/splashscreen_icon_view} drawable: com.android.wm.shell.startingsurface.SplashscreenIconDrawableFactory$ImmobileIconDrawable@335b9ac size: 320
+12-26 18:47:35.938  6369  6416 D SplashScreenView: Branding: view: android.view.View{37aa675 G.ED..... ......I. 0,0-0,0 #10204a6 android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+12-26 18:47:35.939  6207  6241 I ActivityManager: Start proc 12046:io.ouswis.flix/u0a145 for pre-top-activity {io.ouswis.flix/app.stremioorigin.tv.MainActivity}
+12-26 18:47:35.939  6369  6416 D StartingSurfaceDrawer: fillViewWithIcon surfaceWindowView android.window.SplashScreenView{e5d17fe V.E...... ......ID 0,0-0,0}
+12-26 18:47:35.949 12046 12046 I io.ouswis.flix: Late-enabling -Xcheck:jni
+12-26 18:47:35.984   344   358 D goldfish-address-space: claimShared: Ask to claim region [0x3f4934000 0x3f511d000]
+12-26 18:47:36.001   406   406 I BpBinder: onLastStrongRef automatically unlinking death recipients: <uncached descriptor>
+12-26 18:47:36.062 12046 12046 W io.ouswis.flix: Unexpected CPU variant for X86 using defaults: x86_64
+12-26 18:47:36.079  6882  6882 I GsaVoiceInteractionSrv: Handling ACTION_STOP_HOTWORD
+12-26 18:47:36.082   344   358 D goldfish-address-space: claimShared: Ask to claim region [0x3f27e7000 0x3f2fd0000]
+12-26 18:47:36.083  6882  6882 E HwDetectorWithState: a: 3
+12-26 18:47:36.092   344   358 D goldfish-address-space: claimShared: Ask to claim region [0x3f2fd0000 0x3f37b9000]
+12-26 18:47:36.140 12046 12046 I ndk_translation: Initialized NDK translation (aarch64), version 0.2.3
+12-26 18:47:36.199  6207  6347 W ActivityManager: Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-26 18:47:36.199  6207  6347 W RemoteSmartspaceService: could not bind to Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } using flags 67112961
+12-26 18:47:36.199  6207  6207 W ActivityManager: Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@15ac54c
+12-26 18:47:36.201  7013  7013 I A       : onApplyWindowInsets: systemWindowInsets=Insets{left=0, top=48, right=0, bottom=0}
+12-26 18:47:36.203  7013  7013 I A       : onApplyWindowInsets: systemWindowInsets=Insets{left=0, top=48, right=0, bottom=0}
+12-26 18:47:36.235  6117  6124 I adbd    : jdwp connection from 12046
+12-26 18:47:36.275 12046 12046 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10145; state: ENABLED
+12-26 18:47:36.374 12046 12046 V GraphicsEnvironment: ANGLE Developer option for 'io.ouswis.flix' set to: 'default'
+12-26 18:47:36.374 12046 12046 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+12-26 18:47:36.375 12046 12046 D NetworkSecurityConfig: No Network Security Config specified, using platform default
+12-26 18:47:36.375 12046 12046 D NetworkSecurityConfig: No Network Security Config specified, using platform default
+12-26 18:47:36.403 12046 12066 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+12-26 18:47:36.405 12046 12066 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+12-26 18:47:36.407 12046 12066 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+12-26 18:47:36.410 12046 12046 I StremioOrigin: [java] open 2026-12-26 18:47:36 · version 1.5.4 (10504)
+12-26 18:47:36.411 12046 12046 I StremioOrigin: [java] Google sdk_gphone64_x86_64 · Android 12 (API 31) · sdk_gphone64_x86_64-userdebug 12 SE1A.220826.008 10564458 dev-keys
+12-26 18:47:36.411 12046 12046 I StremioOrigin: [java] ABIs [x86_64, arm64-v8a] · libraries /data/app/~~tkR-tdvGmCeA-4NldYpQuw==/io.ouswis.flix-Ede19FSZOJvgSbbqxiAG-A==/lib/arm64
+12-26 18:47:36.413  6207  6311 D ConnectivityService: NetReassign [no changes]
+12-26 18:47:36.419 12046 12046 I StremioOrigin: [java] test settings: SB_SKIP_LOGIN=1;SB_PHONE_TOKEN=0123456789abcdef;SB_XT_PHONE=1;SB_OPEN=settings:Keys
+12-26 18:47:36.420 12046 12046 I StremioOrigin: [java] assets: already copied
+12-26 18:47:36.427 12046 12046 I StremioOrigin: [text] 22 system faces linked
+12-26 18:47:36.427 12046 12046 V SDL     : Device: emulator64_x86_64_arm64
+12-26 18:47:36.427 12046 12046 V SDL     : Model: sdk_gphone64_x86_64
+12-26 18:47:36.428 12046 12046 V SDL     : onCreate()
+12-26 18:47:36.468 12046 12046 V SDL     : nativeSetupJNI()
+12-26 18:47:36.470 12046 12046 V SDL     : AUDIO nativeSetupJNI()
+12-26 18:47:36.470 12046 12046 V SDL     : CONTROLLER nativeSetupJNI()
+12-26 18:47:36.464 12046 12046 W SDLActivity: type=1400 audit(0.0:125): avc: denied { getattr } for path="/dev/pmsg0" dev="tmpfs" ino=347 scontext=u:r:untrusted_app:s0:c145,c256,c512,c768 tcontext=u:object_r:pmsg_device:s0 tclass=chr_file permissive=0 app=io.ouswis.flix
+12-26 18:47:36.479  6207  6347 W ServiceManager: Permission failure: android.permission.HIGH_SAMPLING_RATE_SENSORS from uid=10145 pid=12046
+12-26 18:47:36.485 12046 12046 I StremioOrigin: [usb] no removable drive
+12-26 18:47:36.486 12046 12046 I StremioOrigin: [start] 2 cores, 1968 MB, screen mode 1080 lines: drawing at 1080
+12-26 18:47:36.486 12046 12046 I StremioOrigin: [start] drawing surface 1920x1080 (Java)
+12-26 18:47:36.487  6207  6347 I WifiService: acquireMulticastLock uid=10145
+12-26 18:47:36.488 12046 12046 V SDL     : onStart()
+12-26 18:47:36.491 12046 12046 V SDL     : onResume()
+12-26 18:47:36.495  6207  6221 W WindowManager: Failed looking up window session=Session{e193c8b 12046:u0a10145} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:5599 com.android.server.wm.Session.insetsModified:629 android.view.IWindowSession$Stub.onTransact:1151 
+12-26 18:47:36.508  6207  6228 D CompatibilityChangeReporter: Compat change id reported: 158002302; UID 10145; state: ENABLED
+12-26 18:47:36.510 12046 12064 D HostConnection: createUnique: call
+12-26 18:47:36.514 12046 12064 D HostConnection: HostConnection::get() New Host Connection established 0x7f6fdc88b090, tid 12064
+12-26 18:47:36.520 12046 12064 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_vulkan_queue_submit_with_commands ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-26 18:47:36.526 12046 12046 V SDL     : surfaceCreated()
+12-26 18:47:36.526 12046 12046 V SDL     : surfaceChanged()
+12-26 18:47:36.526 12046 12046 V SDL     : Window size: 1920x1080
+12-26 18:47:36.526 12046 12046 V SDL     : Device size: 1920x1080
+12-26 18:47:36.527 12046 12046 E SensorManager: sensor or listener is null
+12-26 18:47:36.527 12046 12046 E SensorManager: sensor or listener is null
+12-26 18:47:36.538   173   173 I hwservicemanager: getTransport: Cannot find entry android.hardware.configstore@1.0::ISurfaceFlingerConfigs/default in either framework or device VINTF manifest.
+12-26 18:47:36.541 12046 12072 V SDL     : Running main function SDL_main from library /data/app/~~tkR-tdvGmCeA-4NldYpQuw==/io.ouswis.flix-Ede19FSZOJvgSbbqxiAG-A==/lib/arm64/libmain.so
+12-26 18:47:36.541 12046 12072 V SDL     : nativeRunMain()
+12-26 18:47:36.542 12046 12064 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-26 18:47:36.544 12046 12064 D EGL_emulation: eglCreateContext: 0x7f6fdc88a3d0: maj 3 min 0 rcv 3
+12-26 18:47:36.545 12046 12064 D EGL_emulation: eglMakeCurrent: 0x7f6fdc88a3d0: ver 3 0 (tinfo 0x7f71e97ff080) (first time)
+12-26 18:47:36.551   406   413 E HWComposer: getSupportedContentTypes: getSupportedContentTypes failed for display 4619827259835644672: Unsupported (8)
+12-26 18:47:36.552 12046 12072 E ndk_translation: Unknown fcntl command: 1031
+12-26 18:47:36.552   173   173 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-26 18:47:36.552 12046 12064 I Gralloc4: mapper 4.x is not supported
+12-26 18:47:36.553 12046 12073 I StremioOrigin: [start] the last session ended without its exit line: the TV ended it (memory) or it stopped answering (its last [mem] lines above say how big it was)
+12-26 18:47:36.554 12046 12064 D HostConnection: createUnique: call
+12-26 18:47:36.555 12046 12064 D HostConnection: HostConnection::get() New Host Connection established 0x7f6fdc889d10, tid 12064
+12-26 18:47:36.555 12046 12064 D goldfish-address-space: allocate: Ask for block of size 0x100
+12-26 18:47:36.555 12046 12064 D goldfish-address-space: allocate: ioctl allocate returned offset 0x3f1ffc000 size 0x2000
+12-26 18:47:36.560   173   173 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.allocator@4.0::IAllocator/default in either framework or device VINTF manifest.
+12-26 18:47:36.561 12046 12064 W Gralloc4: allocator 4.x is not supported
+12-26 18:47:36.561 12046 12073 I StremioOrigin: [ctx] net wifi, online
+12-26 18:47:36.562   344   358 D goldfish-address-space: claimShared: Ask to claim region [0x3f1ffe000 0x3f27e7000]
+12-26 18:47:36.565 12046 12064 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_vulkan_queue_submit_with_commands ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-26 18:47:36.567 12046 12073 I StremioOrigin: [ctx] audio out speaker (type 2), digital ?, passthrough no
+12-26 18:47:36.576 12046 12073 I StremioOrigin: s_glBindAttribLocation: bind attrib 0 name position
+12-26 18:47:36.576 12046 12073 I StremioOrigin: s_glBindAttribLocation: bind attrib 1 name color
+12-26 18:47:36.586 12046 12073 I StremioOrigin: [caps] maxRes=1080,hdr=0,dv=0,av1=0,dts=1,truehd=1,hevc10=0 (1080 lines)
+12-26 18:47:36.587 12046 12073 I StremioOrigin: [cast] box: MAC not given by this Android; "pkg":"io.ouswis.flix","api":31,"launch":{"remote":false,"dial":null,"link":"stremioorigin://open"}
+12-26 18:47:36.589 12046 12073 I StremioOrigin: [start] the last session ended: the user, in front, 0 MB, 0 min ago
+12-26 18:47:36.589 12046 12073 I StremioOrigin: [start] Android TV 12 (API 31) Google sdk_gphone64_x86_64, assets /data/user/0/io.ouswis.flix/files/assets, data /data/user/0/io.ouswis.flix/files/data
+12-26 18:47:36.602 12046 12073 I StremioOrigin: [dev] test settings from the file: 4 (skip sign-in: yes)
+12-26 18:47:36.603 12046 12073 I StremioOrigin: [start] stage: the window
+12-26 18:47:36.605 12046 12073 I StremioOrigin: [ctx] tv maxRes=? hdr=? dv=? dts=untested truehd=? av1=? | dv lessons: 8.1 in HLS ?, 5 in HLS ?, HEVC in HLS ? | dtsMode=auto dv7Convert=true
+12-26 18:47:36.605 12046 12073 I StremioOrigin: [ctx] sink the TV's own configs: ?
+12-26 18:47:36.606 12046 12073 I StremioOrigin: [ctx] picture the TV's own configs: ? · no film yet
+12-26 18:47:36.607 12046 12073 I StremioOrigin: [start] 1968 MB of RAM, drawing size full
+12-26 18:47:36.610 12046 12072 V SDL     : setOrientation() requestedOrientation=6 width=1920 height=1080 resizable=false hint=LandscapeLeft LandscapeRight
+12-26 18:47:36.611 12046 12072 D HostConnection: createUnique: call
+12-26 18:47:36.611 12046 12072 D HostConnection: HostConnection::get() New Host Connection established 0x7f6fdc88c7d0, tid 12072
+12-26 18:47:36.736 12046 12072 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_vulkan_queue_submit_with_commands ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-26 18:47:36.738   344   358 D goldfish-address-space: claimShared: Ask to claim region [0x3f37b9000 0x3f3fa2000]
+12-26 18:47:36.752   344   358 D goldfish-address-space: claimShared: Ask to claim region [0x3f3fa2000 0x3f478b000]
+12-26 18:47:36.759  6369  6415 D StartingSurfaceDrawer: Task start finish, remove starting surface for task 17
+12-26 18:47:36.759  6369  6415 V StartingSurfaceDrawer: Removing splash screen window for task: 17
+12-26 18:47:36.760  6207  6224 W system_server: Failed to determine oat file name for dex location /data/app/~~tkR-tdvGmCeA-4NldYpQuw==/io.ouswis.flix-Ede19FSZOJvgSbbqxiAG-A==/base.apk: Dalvik cache directory does not exist
+12-26 18:47:36.761  6207  6224 I ActivityTaskManager: Displayed io.ouswis.flix/app.stremioorigin.tv.MainActivity: +864ms
+12-26 18:47:36.764 12046 12072 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBA8888 (1), got SDL_PIXELFORMAT_RGBA8888 (1)
+12-26 18:47:36.764 12046 12073 I StremioOrigin: INFO: pixel format wanted SDL_PIXELFORMAT_RGBA8888 (1), got SDL_PIXELFORMAT_RGBA8888 (1)
+12-26 18:47:36.771 12046 12046 V SDL     : onWindowFocusChanged(): true
+12-26 18:47:36.782  6207  9043 W InputManager-JNI: Input channel object 'd2d51ee Splash Screen io.ouswis.flix (client)' was disposed without first being removed with the input manager!
+12-26 18:47:37.268 12046 12046 V SDL     : nativeFocusChanged()
+12-26 18:47:37.270 12046 12072 D EGL_emulation: eglCreateContext: 0x7f6fdc88d010: maj 3 min 0 rcv 3
+12-26 18:47:37.271 12046 12072 D EGL_emulation: eglMakeCurrent: 0x7f6fdc88d010: ver 3 0 (tinfo 0x7f71e97ff100) (first time)
+12-26 18:47:37.273 12046 12073 I StremioOrigin: [pace] panel 60 Hz, the app at 60
+12-26 18:47:37.273 12046 12073 I StremioOrigin: [pace] display 60 Hz: steps 16.7 / 33.3 / 50.0 ms
+12-26 18:47:37.273 12046 12073 I StremioOrigin: [start] Android TV 12 (API 31) Google sdk_gphone64_x86_64 window 1920x1080 drawable 1920x1080
+12-26 18:47:37.275 12046 12073 I StremioOrigin: [start] stage: the GPU programs
+12-26 18:47:37.275  6829  6829 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3420 
+12-26 18:47:37.276  6829  6829 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():2002 
+12-26 18:47:37.279  6829  6829 I DeviceUnlockedTag: DeviceUnlockedTag.notifyDeviceLockStatusChanged():31 Notify device unlocked.
+12-26 18:47:37.300   344   358 D goldfish-address-space: claimShared: Ask to claim region [0x3f478b000 0x3f4f74000]
+12-26 18:47:37.312   345   345 W RanchuHwc: presentDisplay display has no layers to compose, flushing client target buffer.
+12-26 18:47:37.320 12046 12073 I StremioOrigin: [gfx] Google (Google Inc.) | Android Emulator OpenGL ES Translator (Google SwiftShader) | OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)
+12-26 18:47:37.321 12046 12073 I StremioOrigin: [perf] GPU Android Emulator OpenGL ES Translator (Google SwiftShader) -> drawing at 1920x1080 into a 1920x1080 surface (full size: every box but the really cheap ones)
+12-26 18:47:37.325 12046 12073 I StremioOrigin: [perf] pictures to the GPU at 2696 KB/ms -> 3072 KB a frame
+12-26 18:47:37.329   345   345 W RanchuHwc: presentDisplay display has no layers to compose, flushing client target buffer.
+12-26 18:47:37.331 12046 12073 I StremioOrigin: [net] tls: no OpenSSL 1.0 loaded (nothing to lock)
+12-26 18:47:37.334 12046 12073 I StremioOrigin: [net] libcurl 8.11.1 (mbedTLS/3.6.2): one cache of TLS sessions and DNS for every thread
+12-26 18:47:37.336 12046 12073 I StremioOrigin: [cache] 5175 MB free: the cache kept under 400 MB
+12-26 18:47:37.341 12046 12073 I StremioOrigin: [i18n] TV language: ar-SA
+12-26 18:47:37.380 12046 12073 I StremioOrigin: [start] stage: the fonts (/data/user/0/io.ouswis.flix/files/assets/fonts)
+12-26 18:47:37.381 12046 12073 I StremioOrigin: [text] 258 flag pictures
+12-26 18:47:37.432 12046 12073 I StremioOrigin: [cast] receiver: discovery on, control on, mac unknown
+12-26 18:47:37.420 12046 12046 W SDLThread: type=1400 audit(0.0:126): avc: denied { search } for name="net" dev="sysfs" ino=6423 scontext=u:r:untrusted_app:s0:c145,c256,c512,c768 tcontext=u:object_r:sysfs_net:s0 tclass=dir permissive=0 app=io.ouswis.flix
+12-26 18:47:37.432 12046 12073 I StremioOrigin: [xtream] 1 account on this TV, one in use; nothing read from it as the app opens
+12-26 18:47:37.420 12046 12046 W SDLThread: type=1400 audit(0.0:127): avc: denied { search } for name="net" dev="sysfs" ino=6423 scontext=u:r:untrusted_app:s0:c145,c256,c512,c768 tcontext=u:object_r:sysfs_net:s0 tclass=dir permissive=0 app=io.ouswis.flix
+12-26 18:47:37.443 12046 12073 I StremioOrigin: [home] genre art: Drama
+12-26 18:47:37.444 12046 12073 I StremioOrigin: [home] genre art: Action
+12-26 18:47:37.444 12046 12073 I StremioOrigin: [home] genre art: Comedy
+12-26 18:47:37.445 12046 12073 I StremioOrigin: [home] genre art: Romance
+12-26 18:47:37.445 12046 12073 I StremioOrigin: [home] genre art: Thriller
+12-26 18:47:37.446 12046 12073 I StremioOrigin: [home] genre art: Horror
+12-26 18:47:37.446 12046 12073 I StremioOrigin: [home] genre art: Animation
+12-26 18:47:37.447 12046 12073 I StremioOrigin: [home] genre art: Crime
+12-26 18:47:37.420 12046 12046 W SDLThread: type=1400 audit(0.0:128): avc: denied { search } for name="net" dev="sysfs" ino=6423 scontext=u:r:untrusted_app:s0:c145,c256,c512,c768 tcontext=u:object_r:sysfs_net:s0 tclass=dir permissive=0 app=io.ouswis.flix
+12-26 18:47:37.447 12046 12073 I StremioOrigin: [home] genre art: Sci-Fi
+12-26 18:47:37.448 12046 12073 I StremioOrigin: [home] genre art: Documentary
+12-26 18:47:37.448 12046 12073 I StremioOrigin: [home] genre art: Family
+12-26 18:47:37.449 12046 12073 I StremioOrigin: [home] genre art: Mystery
+12-26 18:47:37.451 12046 12073 I StremioOrigin: [board] Home's rows: 13 catalog rows made, 0 of them the addons', of 16 rows in all (the most: 512)
+12-26 18:47:37.420 12046 12046 W SDLThread: type=1400 audit(0.0:129): avc: denied { search } for name="net" dev="sysfs" ino=6423 scontext=u:r:untrusted_app:s0:c145,c256,c512,c768 tcontext=u:object_r:sysfs_net:s0 tclass=dir permissive=0 app=io.ouswis.flix
+12-26 18:47:37.456 12046 12073 I StremioOrigin: [prev] the library can make previews
+12-26 18:47:37.458 12046 12073 I StremioOrigin: [home] rows asked as the focus comes: 8 now, 8 of 13 catalog rows (the focus on row 0 of 16)
+12-26 18:47:37.458 12046 12073 I StremioOrigin: [board] Home made: 13 catalog rows (addons 2fe4d563)
+12-26 18:47:37.462  6145 12105 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+12-26 18:47:37.463  6145 12105 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+12-26 18:47:37.463  6145 12106 D resolv  : doQuery: (1, 28)
+12-26 18:47:37.463  6145 12106 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-26 18:47:37.463  6145 12106 D resolv  : res_nsend
+12-26 18:47:37.463  6145 12106 I resolv  : resolv_cache_lookup: lookup
+12-26 18:47:37.463  6145 12106 I resolv  : resolv_cache_lookup: NOT IN CACHE (STALE ENTRY 0x79b211661410DISCARDED)
+12-26 18:47:37.463  6145 12106 I resolv  : _cache_remove_p: entry 112 removed (count=73)
+12-26 18:47:37.463  6145 12106 I resolv  : resolv_populate_res_for_net: netid=100
+12-26 18:47:37.463  6145 12106 I resolv  : res_stats_usable_server: NS stats: S 64 + E 0 + T 0 + I 0 = 64, rtt = 51, min_samples = 8
+12-26 18:47:37.463  6145 12106 I resolv  : res_stats_usable_server: success rate 100
+12-26 18:47:37.463  6145 12106 D resolv  : res_nsend: Querying server (# 1) address = 10.0.2.3:53
+12-26 18:47:37.463  6145 12106 D resolv  : send_dg: new DG socket
+12-26 18:47:37.463  6145 12106 I resolv  : get_timeout: using timeout of 5000 msec
+12-26 18:47:37.463  6145 12106 I resolv  : retrying_poll: 56 retrying_poll
+12-26 18:47:37.466  6145 12107 D resolv  : doQuery: (1, 1)
+12-26 18:47:37.466  6145 12107 D resolv  : res_nmkquery: (QUERY, IN, A)
+12-26 18:47:37.466  6145 12107 D resolv  : res_nsend
+12-26 18:47:37.466  6145 12107 I resolv  : resolv_cache_lookup: lookup
+12-26 18:47:37.467  6145 12107 I resolv  : resolv_cache_lookup: NOT IN CACHE (STALE ENTRY 0x79b1f165a2b0DISCARDED)
+12-26 18:47:37.467  6145 12107 I resolv  : _cache_remove_p: entry 111 removed (count=72)
+12-26 18:47:37.467  6145 12107 I resolv  : resolv_populate_res_for_net: netid=100
+12-26 18:47:37.469  6145 12107 I resolv  : res_stats_usable_server: NS stats: S 64 + E 0 + T 0 + I 0 = 64, rtt = 51, min_samples = 8
+12-26 18:47:37.469  6145 12107 I resolv  : res_stats_usable_server: success rate 100
+12-26 18:47:37.469  6145 12107 D resolv  : res_nsend: Querying server (# 1) address = 10.0.2.3:53
+12-26 18:47:37.469  6145 12107 D resolv  : send_dg: new DG socket
+12-26 18:47:37.469  6145 12107 I resolv  : get_timeout: using timeout of 5000 msec
+12-26 18:47:37.469  6145 12107 I resolv  : retrying_poll: 57 retrying_poll
+12-26 18:47:37.481 12046 12073 I StremioOrigin: [loop] start, signed in: 0
+12-26 18:47:37.482 12046 12073 I StremioOrigin: [ev] type=512 sc=0 sym=0 win=10
+12-26 18:47:37.482 12046 12073 I StremioOrigin: [ev] type=512 sc=0 sym=0 win=12
+12-26 18:47:37.482 12046 12073 I StremioOrigin: [ev] type=512 sc=0 sym=0 win=6
+12-26 18:47:37.483 12046 12073 I StremioOrigin: [ctx] usb none
+12-26 18:47:37.484 12046 12073 I StremioOrigin: [ctx] storage no torrent window yet · RAM ?, CPUs ? · moved 0 time(s)
+12-26 18:47:37.487 12046 12073 I StremioOrigin: [gfx] vertices from the app's memory (client arrays)
+12-26 18:47:37.536  6145 12106 I resolv  : retrying_poll: 56 retrying_poll returning 1
+12-26 18:47:37.536  6145 12106 I resolv  : res_nsend: used send_dg 260 terrno: 0
+12-26 18:47:37.536  6145 12106 I resolv  : res_stats_set_sample: rcode = 0, sec = 73
+12-26 18:47:37.536  6145 12106 I resolv  : res_cache_add_stats_sample_locked: adding sample to stats, next = 4, count = 64
+12-26 18:47:37.536  6145 12106 D resolv  : res_nsend: got answer:
+12-26 18:47:37.536  6145 12106 I resolv  : answer_getTTL: TTL = 59
+12-26 18:47:37.536  6145 12106 I resolv  : _cache_add_p: entry 128 added (count=73)
+12-26 18:47:37.536  6145 12106 I resolv  : cache_dump_mru_locked: MRU LIST (73):  128 121 65 124 127 125 126 119 120 123 122 96 97 89 108 118 117 116 115 114 113 101 100 99 98 110 109 103 102 105 104 61 62 92 90 86 85 72 71 81 80 74 73 18 17 52 51 15 16 50 9 8 7 46 45 36 35 30 29 25 26 28 27 12 11 24 23 22 21 20 19 6 5
+12-26 18:47:37.536  6145 12106 D resolv  : doQuery: rcode=0, ancount=8
+12-26 18:47:37.539  6145 12107 I resolv  : retrying_poll: 57 retrying_poll returning 1
+12-26 18:47:37.539  6145 12107 I resolv  : res_nsend: used send_dg 100 terrno: 0
+12-26 18:47:37.539  6145 12107 I resolv  : res_stats_set_sample: rcode = 0, sec = 70
+12-26 18:47:37.539  6145 12107 I resolv  : res_cache_add_stats_sample_locked: adding sample to stats, next = 5, count = 64
+12-26 18:47:37.539  6145 12107 D resolv  : res_nsend: got answer:
+12-26 18:47:37.539  6145 12107 I resolv  : answer_getTTL: TTL = 59
+12-26 18:47:37.539  6145 12107 I resolv  : _cache_add_p: entry 129 added (count=74)
+12-26 18:47:37.539  6145 12107 I resolv  : cache_dump_mru_locked: MRU LIST (74):  129 128 121 65 124 127 125 126 119 120 123 122 96 97 89 108 118 117 116 115 114 113 101 100 99 98 110 109 103 102 105 104 61 62 92 90 86 85 72 71 81 80 74 73 18 17 52 51 15 16 50 9 8 7 46 45 36 35 30 29 25 26 28 27 12 11 24 23 22 21 20 19 6 5
+12-26 18:47:37.540  6145 12107 D resolv  : doQuery: rcode=0, ancount=4
+12-26 18:47:37.649 12046 12073 I StremioOrigin: [gfx] blur program made in 111 ms
+12-26 18:47:37.660 12046 12073 I StremioOrigin: [home] banner: a new title as Home shows: tt33764258 (7 of 30)
+12-26 18:47:37.980  6145 12115 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+12-26 18:47:37.980  6145 12115 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+12-26 18:47:37.980  6145 12117 D resolv  : doQuery: (1, 1)
+12-26 18:47:37.980  6145 12117 D resolv  : res_nmkquery: (QUERY, IN, A)
+12-26 18:47:37.980  6145 12117 D resolv  : res_nsend
+12-26 18:47:37.980  6145 12117 I resolv  : resolv_cache_lookup: lookup
+12-26 18:47:37.980  6145 12117 I resolv  : resolv_cache_lookup: NOT IN CACHE (STALE ENTRY 0x79b1e1658930DISCARDED)
+12-26 18:47:37.981  6145 12117 I resolv  : _cache_remove_p: entry 92 removed (count=73)
+12-26 18:47:37.981  6145 12117 I resolv  : resolv_populate_res_for_net: netid=100
+12-26 18:47:37.981  6145 12116 D resolv  : doQuery: (1, 28)
+12-26 18:47:37.981  6145 12116 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-26 18:47:37.981  6145 12116 D resolv  : res_nsend
+12-26 18:47:37.981  6145 12116 I resolv  : resolv_cache_lookup: lookup
+12-26 18:47:37.981  6145 12116 I resolv  : resolv_cache_lookup: NOT IN CACHE (STALE ENTRY 0x79b1f165c230DISCARDED)
+12-26 18:47:37.981  6145 12116 I resolv  : _cache_remove_p: entry 90 removed (count=72)
+12-26 18:47:37.981  6145 12116 I resolv  : resolv_populate_res_for_net: netid=100
+12-26 18:47:37.981  6145 12116 I resolv  : res_stats_usable_server: NS stats: S 64 + E 0 + T 0 + I 0 = 64, rtt = 52, min_samples = 8
+12-26 18:47:37.981  6145 12116 I resolv  : res_stats_usable_server: success rate 100
+12-26 18:47:37.981  6145 12116 D resolv  : res_nsend: Querying server (# 1) address = 10.0.2.3:53
+12-26 18:47:37.982  6145 12116 D resolv  : send_dg: new DG socket
+12-26 18:47:37.982  6145 12116 I resolv  : get_timeout: using timeout of 5000 msec
+12-26 18:47:37.982  6145 12116 I resolv  : retrying_poll: 56 retrying_poll
+12-26 18:47:37.983  6145 12117 I resolv  : res_stats_usable_server: NS stats: S 64 + E 0 + T 0 + I 0 = 64, rtt = 52, min_samples = 8
+12-26 18:47:37.983  6145 12117 I resolv  : res_stats_usable_server: success rate 100
+12-26 18:47:37.983  6145 12117 D resolv  : res_nsend: Querying server (# 1) address = 10.0.2.3:53
+12-26 18:47:37.983  6145 12117 D resolv  : send_dg: new DG socket
+12-26 18:47:37.983  6145 12117 I resolv  : get_timeout: using timeout of 5000 msec
+12-26 18:47:37.983  6145 12117 I resolv  : retrying_poll: 57 retrying_poll
+12-26 18:47:38.052  6145 12117 I resolv  : retrying_poll: 57 retrying_poll returning 1
+12-26 18:47:38.052  6145 12117 I resolv  : res_nsend: used send_dg 87 terrno: 0
+12-26 18:47:38.052  6145 12117 I resolv  : res_stats_set_sample: rcode = 0, sec = 69
+12-26 18:47:38.052  6145 12117 I resolv  : res_cache_add_stats_sample_locked: adding sample to stats, next = 6, count = 64
+12-26 18:47:38.052  6145 12117 D resolv  : res_nsend: got answer:
+12-26 18:47:38.052  6145 12117 I resolv  : answer_getTTL: TTL = 35
+12-26 18:47:38.052  6145 12117 I resolv  : _cache_add_p: entry 130 added (count=73)
+12-26 18:47:38.052  6145 12117 I resolv  : cache_dump_mru_locked: MRU LIST (73):  130 129 128 121 65 124 127 125 126 119 120 123 122 96 97 89 108 118 117 116 115 114 113 101 100 99 98 110 109 103 102 105 104 61 62 86 85 72 71 81 80 74 73 18 17 52 51 15 16 50 9 8 7 46 45 36 35 30 29 25 26 28 27 12 11 24 23 22 21 20 19 6 5
+12-26 18:47:38.052  6145 12117 D resolv  : doQuery: rcode=0, ancount=2
+12-26 18:47:38.068  6145 12116 I resolv  : retrying_poll: 56 retrying_poll returning 1
+12-26 18:47:38.068  6145 12116 I resolv  : res_nsend: used send_dg 99 terrno: 0
+12-26 18:47:38.068  6145 12116 I resolv  : res_stats_set_sample: rcode = 0, sec = 86
+12-26 18:47:38.068  6145 12116 I resolv  : res_cache_add_stats_sample_locked: adding sample to stats, next = 7, count = 64
+12-26 18:47:38.068  6145 12116 D resolv  : res_nsend: got answer:
+12-26 18:47:38.068  6145 12116 I resolv  : answer_getTTL: TTL = 35
+12-26 18:47:38.068  6145 12116 I resolv  : _cache_add_p: entry 131 added (count=74)
+12-26 18:47:38.068  6145 12116 I resolv  : cache_dump_mru_locked: MRU LIST (74):  131 130 129 128 121 65 124 127 125 126 119 120 123 122 96 97 89 108 118 117 116 115 114 113 101 100 99 98 110 109 103 102 105 104 61 62 86 85 72 71 81 80 74 73 18 17 52 51 15 16 50 9 8 7 46 45 36 35 30 29 25 26 28 27 12 11 24 23 22 21 20 19 6 5
+12-26 18:47:38.068  6145 12116 D resolv  : doQuery: rcode=0, ancount=2
+12-26 18:47:38.079 12046 12073 I StremioOrigin: [keys] the remote has no colour keys
+12-26 18:47:38.180 12046 12073 I StremioOrigin: [img] jpeg: Android's own decoder, scaled (first: 1280x720 for a 1280x720 box)
+12-26 18:47:38.383   344   358 D goldfish-address-space: claimShared: Ask to claim region [0x3f4f74000 0x3f575d000]
+12-26 18:47:38.389 12046 12073 I StremioOrigin: [start] stage: the first frame is on the screen
+12-26 18:47:38.389 12046 12073 I StremioOrigin: [frame] pictures: 0 queued, 24 to upload
+12-26 18:47:38.389 12046 12073 I StremioOrigin: [frame] 1 drawn, 0 fps, 0 MB of pictures, cpu 601.0 ms (pumps 3.0 tick 172.0 draw 426.0 flush 2.0 evict 1.0), swap 299.0 ms, 22 calls 396 quads
+12-26 18:47:38.389 12046 12073 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 0.0 p50 0.0 p95 0.0 worst 0.0 | late 0 (longest run 0) | steps down 0 up 0 | 0 frames
+12-26 18:47:38.390 12046 12073 I StremioOrigin: [frame] gl flushes 0.0 ms per frame; text: lines 27.0 ms, widths 67.0 ms, 2 rasterised, 27 shaped, 19 lookups (per frame over 1)
+12-26 18:47:38.391 12046 12073 I StremioOrigin: [mem] app 225 MB (swap 15) · TV free 686 MB · pictures 0 of 128 MB · textures 1 MB in 6 (kept for reuse 0 MB) · home
+12-26 18:47:38.391 12046 12073 I StremioOrigin: [img] fetches 0 (new connections 0) · decoded from net 0, kept original 2, kept thumbnail 22 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 0 ms p95 0 ms (0)
+12-26 18:47:38.391 12046 12073 I StremioOrigin: [guide] the TV's copy: 7721 channels have a schedule (read 0 h ago)
+12-26 18:47:38.394 12046 12073 I StremioOrigin: [soon] 16 coming films asked
+12-26 18:47:38.394 12046 12073 I StremioOrigin: [ctx] usb none · seen: /data/user/0/io.ouswis.flix/files/usb: not readable
+12-26 18:47:38.471   344   358 D goldfish-address-space: claimShared: Ask to claim region [0x3f575d000 0x3f5f46000]
+12-26 18:47:38.537  6145 12120 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+12-26 18:47:38.537  6145 12120 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+12-26 18:47:38.539  6145 12122 D resolv  : doQuery: (1, 1)
+12-26 18:47:38.539  6145 12122 D resolv  : res_nmkquery: (QUERY, IN, A)
+12-26 18:47:38.539  6145 12122 D resolv  : res_nsend
+12-26 18:47:38.539  6145 12122 I resolv  : resolv_cache_lookup: lookup
+12-26 18:47:38.539  6145 12122 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x79b1e16570b0
+12-26 18:47:38.540  6145 12122 D resolv  : doQuery: rcode=0, ancount=2
+12-26 18:47:38.542  6145 12121 D resolv  : doQuery: (1, 28)
+12-26 18:47:38.542  6145 12121 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-26 18:47:38.542  6145 12121 D resolv  : res_nsend
+12-26 18:47:38.542  6145 12121 I resolv  : resolv_cache_lookup: lookup
+12-26 18:47:38.542  6145 12121 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x79b1f165d9d0
+12-26 18:47:38.542  6145 12121 D resolv  : doQuery: rcode=0, ancount=2
+12-26 18:47:38.961 12046 12073 I StremioOrigin: [start] the splash picture shows (1524 ms after the splash began)
+12-26 18:47:39.007 12046 12073 I StremioOrigin: [frame] pictures: 14 queued, 22 to upload
+12-26 18:47:39.007 12046 12073 I StremioOrigin: [frame] 10 drawn, 3 fps, 7 MB of pictures, cpu 10.4 ms (pumps 5.4 tick 5.0 draw 3.1 flush 2.3 evict 0.0), swap 51.9 ms, 26 calls 360 quads
+12-26 18:47:39.007 12046 12073 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 68.7 p50 65.7 p95 86.4 worst 86.4 | late 9 (longest run 9) | steps down 0 up 0 | 9 frames
+12-26 18:47:39.008 12046 12073 I StremioOrigin: [frame] gl flushes 0.7 ms per frame; text: lines 1.6 ms, widths 1.3 ms, 20 rasterised, 16 shaped, 207 lookups (per frame over 9)
+12-26 18:47:39.011 12046 12073 I StremioOrigin: [soon] 15 coming films
+12-26 18:47:39.503 12046 12072 D EGL_emulation: app_time_stats: avg=69.24ms min=54.05ms max=95.32ms count=16
+12-26 18:47:39.791 12046 12073 I StremioOrigin: [meta] movie tt27369017: cinemeta answered its page in 1314 ms
+12-26 18:47:40.124 12046 12073 I StremioOrigin: [meta] series tt0903747: cinemeta answered its page in 1117 ms
+12-26 18:47:40.534 12046 12072 D EGL_emulation: app_time_stats: avg=69.88ms min=54.98ms max=109.29ms count=14
+12-26 18:47:40.545 12046 12073 I StremioOrigin: [gfx] glare program made in 9 ms
+12-26 18:47:40.628 12046 12073 I StremioOrigin: [gfx] liquid program made in 10 ms
+12-26 18:47:40.878   469   807 D BufferPoolAccessor2.0: evictor expired: 1, evicted: 0
+12-26 18:47:41.170 12046 12073 I StremioOrigin: [start] ready in 3744 ms
+12-26 18:47:41.547 12046 12072 D EGL_emulation: app_time_stats: avg=88.80ms min=60.44ms max=219.55ms count=11
+12-26 18:47:42.585 12046 12072 D EGL_emulation: app_time_stats: avg=60.57ms min=37.13ms max=87.84ms count=16
+12-26 18:47:42.700  6145  6169 I netd    : setProcSysNet(4, 2, wlan0, retrans_time_ms, 750) <0.12ms>
+12-26 18:47:42.700  6145  6169 I netd    : setProcSysNet(4, 2, wlan0, ucast_solicit, 10) <0.03ms>
+12-26 18:47:42.700  6145  6169 I netd    : setProcSysNet(6, 2, wlan0, retrans_time_ms, 750) <0.05ms>
+12-26 18:47:42.700  6145  6169 I netd    : setProcSysNet(6, 2, wlan0, ucast_solicit, 10) <0.02ms>
+12-26 18:47:42.771 12046 12073 I StremioOrigin: [disc] * Popular (2 catalogs)
+12-26 18:47:43.575 12046 12073 I StremioOrigin: [warm] Discover ready in 0.8 s
+12-26 18:47:43.629 12046 12072 D EGL_emulation: app_time_stats: avg=54.67ms min=37.96ms max=84.00ms count=18
+12-26 18:47:43.845 12046 12073 I StremioOrigin: [warm] Home ready in 0.0 s
+12-26 18:47:44.154 12046 12073 I StremioOrigin: [meta] movie tt38884617: cinemeta answered its page in 1041 ms
+12-26 18:47:44.446 12046 12073 I StremioOrigin: [warm] Library ready in 0.3 s
+12-26 18:47:44.649  6145 12123 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+12-26 18:47:44.649  6145 12123 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+12-26 18:47:44.654  6145 12125 D resolv  : doQuery: (1, 1)
+12-26 18:47:44.655  6145 12125 D resolv  : res_nmkquery: (QUERY, IN, A)
+12-26 18:47:44.655  6145 12125 D resolv  : res_nsend
+12-26 18:47:44.655  6145 12125 I resolv  : resolv_cache_lookup: lookup
+12-26 18:47:44.655  6145 12125 I resolv  : resolv_cache_lookup: NOT IN CACHE (STALE ENTRY 0x79b1c164fd20DISCARDED)
+12-26 18:47:44.655  6145 12125 I resolv  : _cache_remove_p: entry 110 removed (count=73)
+12-26 18:47:44.655  6145 12125 I resolv  : resolv_populate_res_for_net: netid=100
+12-26 18:47:44.655  6145 12124 D resolv  : doQuery: (1, 28)
+12-26 18:47:44.656  6145 12124 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-26 18:47:44.656  6145 12124 D resolv  : res_nsend
+12-26 18:47:44.656  6145 12124 I resolv  : resolv_cache_lookup: lookup
+12-26 18:47:44.656  6145 12124 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x79b1f1658570
+12-26 18:47:44.656  6145 12124 D resolv  : doQuery: rcode=0, ancount=0
+12-26 18:47:44.660  6145 12125 I resolv  : res_stats_usable_server: NS stats: S 64 + E 0 + T 0 + I 0 = 64, rtt = 54, min_samples = 8
+12-26 18:47:44.660  6145 12125 I resolv  : res_stats_usable_server: success rate 100
+12-26 18:47:44.660  6145 12125 D resolv  : res_nsend: Querying server (# 1) address = 10.0.2.3:53
+12-26 18:47:44.660  6145 12125 D resolv  : send_dg: new DG socket
+12-26 18:47:44.660  6145 12125 I resolv  : get_timeout: using timeout of 5000 msec
+12-26 18:47:44.660  6145 12125 I resolv  : retrying_poll: 56 retrying_poll
+12-26 18:47:44.664  6145 12125 I resolv  : retrying_poll: 56 retrying_poll returning 1
+12-26 18:47:44.664  6145 12125 I resolv  : res_nsend: used send_dg 48 terrno: 0
+12-26 18:47:44.664  6145 12125 I resolv  : res_stats_set_sample: rcode = 0, sec = 4
+12-26 18:47:44.664  6145 12125 I resolv  : res_cache_add_stats_sample_locked: adding sample to stats, next = 8, count = 64
+12-26 18:47:44.665  6145 12125 D resolv  : res_nsend: got answer:
+12-26 18:47:44.665  6145 12125 I resolv  : answer_getTTL: TTL = 17
+12-26 18:47:44.665  6145 12125 I resolv  : _cache_add_p: entry 132 added (count=74)
+12-26 18:47:44.665  6145 12125 I resolv  : cache_dump_mru_locked: MRU LIST (74):  132 109 108 89 131 130 129 128 121 65 124 127 125 126 119 120 123 122 96 97 118 117 116 115 114 113 101 100 99 98 103 102 105 104 61 62 86 85 72 71 81 80 74 73 18 17 52 51 15 16 50 9 8 7 46 45 36 35 30 29 25 26 28 27 12 11 24 23 22 21 20 19 6 5
+12-26 18:47:44.665  6145 12125 D resolv  : doQuery: rcode=0, ancount=1
+12-26 18:47:44.665  6145 12123 I ResolverController: No valid NAT64 prefix (100, <unspecified>/0)
+12-26 18:47:44.673 12046 12072 D EGL_emulation: app_time_stats: avg=52.75ms min=35.78ms max=68.15ms count=18
+12-26 18:47:44.682 12046 12073 I StremioOrigin: [home] the TV's home screen: 2 titles
+12-26 18:47:45.146  6145  6169 I netd    : trafficSwapActiveStatsMap() <20.57ms>
+12-26 18:47:45.147  6145  6169 I netd    : tetherGetStats() -> {[]} <0.35ms>
+12-26 18:47:45.313  6145  6169 I netd    : bandwidthSetGlobalAlert(2097152) <0.11ms>
+12-26 18:47:45.315  6145  6169 I netd    : bandwidthRemoveInterfaceQuota(eth0) <0.62ms>
+12-26 18:47:45.316  6145  6169 I netd    : bandwidthSetInterfaceQuota(eth0, 9223372036854775807) <0.45ms>
+12-26 18:47:45.612 12046 12073 I StremioOrigin: [update] up to date
+12-26 18:47:45.719 12046 12072 D EGL_emulation: app_time_stats: avg=54.52ms min=34.09ms max=69.49ms count=18
+12-26 18:47:46.193 12046 12073 I StremioOrigin: [ai] after Gemini: Groq key: the app's; OpenRouter key: the app's; DeepSeek key: none
+12-26 18:47:46.193 12046 12073 I StremioOrigin: [subs] SubDL key: the app's; Subsource key: the app's
+12-26 18:47:46.194 12046 12073 I StremioOrigin: [addons] the list: 1 addons shown (0 from the account), 0 named by their site
+12-26 18:47:46.210 12046 12073 I StremioOrigin: [dev] opened settings:Keys
+12-26 18:47:46.211 12046 12073 I StremioOrigin: [best] no answer on the panel from the TV: 1080 lines from SDL; asked again next start
+12-26 18:47:46.211 12046 12073 I StremioOrigin: [best] TV: 1080p, HDR 0, Dolby Vision 0, AV1 0, DTS 1, TrueHD 1 (webOS 0)
+12-26 18:47:46.308 12046 12073 I StremioOrigin: [ctx] tv maxRes=1080 hdr=no dv=no dts=untested truehd=yes av1=no | dv lessons: 8.1 in HLS ?, 5 in HLS ?, HEVC in HLS ? | dtsMode=auto dv7Convert=true
+12-26 18:47:46.772 12046 12072 D EGL_emulation: app_time_stats: avg=57.15ms min=30.05ms max=114.85ms count=17
+12-26 18:47:47.804 12046 12072 D EGL_emulation: app_time_stats: avg=42.21ms min=26.54ms max=59.92ms count=22
+12-26 18:47:48.828 12046 12072 D EGL_emulation: app_time_stats: avg=41.36ms min=24.05ms max=57.49ms count=22
+12-26 18:47:49.838 12046 12072 D EGL_emulation: app_time_stats: avg=40.13ms min=27.46ms max=55.45ms count=22
+12-26 18:47:50.880 12046 12072 D EGL_emulation: app_time_stats: avg=42.12ms min=25.20ms max=67.73ms count=22
+12-26 18:47:51.907 12046 12072 D EGL_emulation: app_time_stats: avg=42.08ms min=27.33ms max=63.86ms count=22
+12-26 18:47:52.907 12046 12072 D EGL_emulation: app_time_stats: avg=40.69ms min=24.66ms max=57.73ms count=22
+12-26 18:47:53.913 12046 12072 D EGL_emulation: app_time_stats: avg=40.73ms min=26.82ms max=56.15ms count=22
+12-26 18:47:54.735 12046 12073 I StremioOrigin: [frame] pictures: 0 queued, 0 to upload
+12-26 18:47:54.735 12046 12073 I StremioOrigin: [frame] 300 drawn, 22 fps, 46 MB of pictures, cpu 3.6 ms (pumps 0.8 tick 1.0 draw 2.3 flush 0.4 evict 0.0), swap 49.5 ms, 32 calls 1070 quads
+12-26 18:47:54.735 12046 12073 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 54.1 p50 51.2 p95 79.6 worst 219.6 | late 290 (longest run 299) | steps down 0 up 0 | 290 frames
+12-26 18:47:54.735 12046 12073 I StremioOrigin: [frame] gl flushes 0.1 ms per frame; text: lines 0.2 ms, widths 0.2 ms, 92 rasterised, 68 shaped, 18028 lookups (per frame over 290)
+12-26 18:47:54.945 12046 12072 D EGL_emulation: app_time_stats: avg=39.70ms min=29.48ms max=56.23ms count=23
+12-26 18:47:55.977 12046 12072 D EGL_emulation: app_time_stats: avg=42.39ms min=30.09ms max=63.24ms count=22
+12-26 18:47:57.038 12046 12072 D EGL_emulation: app_time_stats: avg=40.26ms min=27.74ms max=55.30ms count=23
+12-26 18:47:57.077  6689 10982 I AlarmManager: setExactAndAllowWhileIdle [name: GCM_HB_ALARM type: 2 triggerAtMillis: 1279666]
+12-26 18:47:57.077  6689 10982 E GmsTaskScheduler: sendWakeUpEvent called on SchedulerClientBroadcastStrategy
+12-26 18:47:57.077  6689 10982 E GmsTaskScheduler: sendWakeUpEvent called on SchedulerClientBroadcastStrategy
+12-26 18:47:57.078  6689 10982 I AlarmManager: setExactAndAllowWhileIdle [name: GCM_HB_ALARM type: 2 triggerAtMillis: 1279667]
+12-26 18:47:58.058 12046 12072 D EGL_emulation: app_time_stats: avg=40.15ms min=27.14ms max=55.19ms count=23
+12-26 18:47:59.095 12046 12072 D EGL_emulation: app_time_stats: avg=40.91ms min=31.74ms max=62.77ms count=22
+12-26 18:48:00.116  6369  6417 D EGL_emulation: app_time_stats: avg=60093.47ms min=60093.47ms max=60093.47ms count=1
+12-26 18:48:00.117 12046 12072 D EGL_emulation: app_time_stats: avg=43.62ms min=30.56ms max=63.65ms count=21
+12-26 18:48:01.156 12046 12072 D EGL_emulation: app_time_stats: avg=40.75ms min=27.37ms max=59.21ms count=22
+12-26 18:48:02.086     0     0 I logd    : logdr: UID=0 GID=0 PID=12130 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+12-26 18:48:02.254     0     0 I logd    : logdr: UID=0 GID=0 PID=12133 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+12-26 18:48:02.227 12046 12072 D EGL_emulation: app_time_stats: avg=41.99ms min=25.07ms max=59.04ms count=22
+12-26 18:48:02.918 12046 12073 I StremioOrigin: [ai] a deepseek key from the phone: refused
+12-26 18:48:03.273 12046 12072 D EGL_emulation: app_time_stats: avg=42.33ms min=27.18ms max=63.34ms count=22
+12-26 18:48:03.484  6917 12143 I ChimeraConfigurator: Starting update, reason: 4 urgentFeatures: vision.ocr:-1
+12-26 18:48:03.503  6207  7381 D WifiNl80211Manager: Scan result ready event
+12-26 18:48:03.503  6207  7381 D WifiNative: Scan result ready event
+12-26 18:48:03.510 12046 12073 I StremioOrigin: [ai] a deepseek key from the phone: checked, kept
+12-26 18:48:03.551  6689 10276 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.checkin.CheckinService started execution. cause:4 exec_start_elapsed_seconds: 726 [CONTEXT service_id=218 ]
+12-26 18:48:03.559  6689 10982 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.checkin.CheckinService finished executing. cause:4 result: 3 elapsed_millis: 51 uptime_millis: 51 exec_start_elapsed_seconds: 726 [CONTEXT service_id=218 ]
+12-26 18:48:03.590  6917 12143 I GmsDebugLogger: [73] 1801
+12-26 18:48:03.592  6917 12143 W ZappDownloader: No successful module downloads for requested features [vision.ocr].
+12-26 18:48:03.592  6917 12143 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[MlkitOcrCommon.optional:225014100800],[TfliteDynamiteDynamite.integ:264010405100800]
+12-26 18:48:03.597  6917 12143 W ChimeraConfigService: Retry attempt was throttled. [CONTEXT service_id=264 ]
+12-26 18:48:03.597  6917 12143 I GmsDebugLogger: [83] 1 [vision.ocr]
+12-26 18:48:03.599  6689 10982 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.tapandpay.gcmtask.TapAndPayGcmTaskService started execution. cause:4 exec_start_elapsed_seconds: 726 [CONTEXT service_id=218 ]
+12-26 18:48:03.600  6917 12141 W Vision  : Request for optional module download of ocr failed. Request again.
+12-26 18:48:03.600  6917 12141 I Vision  : Schedule retrying download ocr at ٧٢٦١٨٩ with backoff ٣٢٠ seconds
+12-26 18:48:03.602  6689 10982 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.auth.account.be.legacy.AuthCronService started execution. cause:5 exec_start_elapsed_seconds: 726 [CONTEXT service_id=218 ]
+12-26 18:48:03.625  6689 12145 W TapAndPay: NfcAdapter is null while obtaining CardEmulation instance. [CONTEXT service_id=79 ]
+12-26 18:48:03.625  6689 12145 W TapAndPay: java.lang.NullPointerException: NfcAdapter is null
+12-26 18:48:03.625  6689 12145 W TapAndPay: 	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+12-26 18:48:03.625  6689 12145 W TapAndPay: 	at bxlw.<init>(:com.google.android.gms@225014047@22.50.14 (190800-499278674):0)
+12-26 18:48:03.625  6689 12145 W TapAndPay: 	at com.google.android.gms.tapandpay.hce.task.TapAndPayAidRegistrationTaskOperation.a(:com.google.android.gms@225014047@22.50.14 (190800-499278674):5)
+12-26 18:48:03.625  6689 12145 W TapAndPay: 	at com.google.android.gms.tapandpay.gcmtask.TapAndPayGcmTaskChimeraService.a(:com.google.android.gms@225014047@22.50.14 (190800-499278674):4)
+12-26 18:48:03.625  6689 12145 W TapAndPay: 	at asuo.call(:com.google.android.gms@225014047@22.50.14 (190800-499278674):4)
+12-26 18:48:03.625  6689 12145 W TapAndPay: 	at java.util.concurrent.FutureTask.run(FutureTask.java:266)
+12-26 18:48:03.625  6689 12145 W TapAndPay: 	at aalr.c(:com.google.android.gms@225014047@22.50.14 (190800-499278674):6)
+12-26 18:48:03.625  6689 12145 W TapAndPay: 	at aalr.run(:com.google.android.gms@225014047@22.50.14 (190800-499278674):7)
+12-26 18:48:03.625  6689 12145 W TapAndPay: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+12-26 18:48:03.625  6689 12145 W TapAndPay: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+12-26 18:48:03.625  6689 12145 W TapAndPay: 	at aaqv.run(:com.google.android.gms@225014047@22.50.14 (190800-499278674):0)
+12-26 18:48:03.625  6689 12145 W TapAndPay: 	at java.lang.Thread.run(Thread.java:920)
+12-26 18:48:03.631  6689 10982 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.tapandpay.gcmtask.TapAndPayGcmTaskService finished executing. cause:4 result: 3 elapsed_millis: 79 uptime_millis: 79 exec_start_elapsed_seconds: 726 [CONTEXT service_id=218 ]
+12-26 18:48:03.704  9067  9067 W Binder:9067_1: type=1400 audit(0.0:130): avc: denied { read } for name="u:object_r:system_adbd_prop:s0" dev="tmpfs" ino=246 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:system_adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-26 18:48:03.730  9067  9079 W libc    : Access denied finding property "persist.adb.tls_server.enable"
+12-26 18:48:03.730  9067  9079 W libc    : Access denied finding property "service.adb.tls.port"
+12-26 18:48:03.740  6145 12149 D resolv  : GetAddrInfoHandler::run: {100 786532 100 983140 10102 0}
+12-26 18:48:03.740  6145 12149 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+12-26 18:48:03.740  6145 12149 D resolv  : android_getaddrinfofornetcontext: explore_numeric: ai_family=10 ai_socktype=1 ai_protocol=6
+12-26 18:48:03.740  6145 12149 D resolv  : explore_numeric_scope
+12-26 18:48:03.740  6145 12149 D resolv  : android_getaddrinfofornetcontext: explore_numeric: ai_family=2 ai_socktype=1 ai_protocol=6
+12-26 18:48:03.740  6145 12149 D resolv  : explore_numeric_scope
+12-26 18:48:03.740  6145 12149 I ResolverController: No valid NAT64 prefix (100, <unspecified>/0)
+12-26 18:48:03.724  9067  9067 W Binder:9067_1: type=1400 audit(0.0:131): avc: denied { read } for name="u:object_r:adbd_prop:s0" dev="tmpfs" ino=56 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-26 18:48:03.802  6145 12150 D resolv  : GetAddrInfoHandler::run: {100 786532 100 983140 10102 0}
+12-26 18:48:03.803  6145 12150 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+12-26 18:48:03.805  6145 12152 D resolv  : doQuery: (1, 1)
+12-26 18:48:03.805  6145 12152 D resolv  : res_nmkquery: (QUERY, IN, A)
+12-26 18:48:03.805  6145 12152 D resolv  : res_nsend
+12-26 18:48:03.805  6145 12152 I resolv  : resolv_cache_lookup: lookup
+12-26 18:48:03.805  6145 12152 I resolv  : resolv_cache_lookup: NOT IN CACHE (STALE ENTRY 0x79b201654b90DISCARDED)
+12-26 18:48:03.805  6145 12152 I resolv  : _cache_remove_p: entry 26 removed (count=73)
+12-26 18:48:03.805  6145 12152 I resolv  : resolv_populate_res_for_net: netid=100
+12-26 18:48:03.807  6145 12151 D resolv  : doQuery: (1, 28)
+12-26 18:48:03.808  6145 12151 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-26 18:48:03.808  6145 12151 D resolv  : res_nsend
+12-26 18:48:03.808  6145 12151 I resolv  : resolv_cache_lookup: lookup
+12-26 18:48:03.808  6145 12151 I resolv  : resolv_cache_lookup: NOT IN CACHE (STALE ENTRY 0x79b21165d890DISCARDED)
+12-26 18:48:03.808  6145 12151 I resolv  : _cache_remove_p: entry 25 removed (count=72)
+12-26 18:48:03.808  6145 12151 I resolv  : resolv_populate_res_for_net: netid=100
+12-26 18:48:03.808  6145 12151 I resolv  : res_stats_usable_server: NS stats: S 64 + E 0 + T 0 + I 0 = 64, rtt = 53, min_samples = 8
+12-26 18:48:03.808  6145 12151 I resolv  : res_stats_usable_server: success rate 100
+12-26 18:48:03.808  6145 12151 D resolv  : res_nsend: Querying server (# 1) address = 10.0.2.3:53
+12-26 18:48:03.808  6145 12151 D resolv  : send_dg: new DG socket
+12-26 18:48:03.808  6145 12151 I resolv  : get_timeout: using timeout of 5000 msec
+12-26 18:48:03.808  6145 12151 I resolv  : retrying_poll: 56 retrying_poll
+12-26 18:48:03.810  6145 12152 I resolv  : res_stats_usable_server: NS stats: S 64 + E 0 + T 0 + I 0 = 64, rtt = 53, min_samples = 8
+12-26 18:48:03.810  6145 12152 I resolv  : res_stats_usable_server: success rate 100
+12-26 18:48:03.810  6145 12152 D resolv  : res_nsend: Querying server (# 1) address = 10.0.2.3:53
+12-26 18:48:03.810  6145 12152 D resolv  : send_dg: new DG socket
+12-26 18:48:03.810  6145 12152 I resolv  : get_timeout: using timeout of 5000 msec
+12-26 18:48:03.810  6145 12152 I resolv  : retrying_poll: 57 retrying_poll
+12-26 18:48:03.834  6145 12152 I resolv  : retrying_poll: 57 retrying_poll returning 1
+12-26 18:48:03.834  6145 12152 I resolv  : res_nsend: used send_dg 168 terrno: 0
+12-26 18:48:03.834  6145 12152 I resolv  : res_stats_set_sample: rcode = 0, sec = 24
+12-26 18:48:03.834  6145 12152 I resolv  : res_cache_add_stats_sample_locked: adding sample to stats, next = 9, count = 64
+12-26 18:48:03.834  6145 12152 D resolv  : res_nsend: got answer:
+12-26 18:48:03.834  6145 12152 I resolv  : answer_getTTL: TTL = 300
+12-26 18:48:03.834  6145 12152 I resolv  : _cache_add_p: entry 133 added (count=73)
+12-26 18:48:03.834  6145 12152 I resolv  : cache_dump_mru_locked: MRU LIST (73):  133 132 109 108 89 131 130 129 128 121 65 124 127 125 126 119 120 123 122 96 97 118 117 116 115 114 113 101 100 99 98 103 102 105 104 61 62 86 85 72 71 81 80 74 73 18 17 52 51 15 16 50 9 8 7 46 45 36 35 30 29 28 27 12 11 24 23 22 21 20 19 6 5
+12-26 18:48:03.834  6145 12152 D resolv  : doQuery: rcode=0, ancount=8
+12-26 18:48:03.850  6145 12151 I resolv  : retrying_poll: 56 retrying_poll returning 1
+12-26 18:48:03.851  6145 12151 I resolv  : res_nsend: used send_dg 264 terrno: 0
+12-26 18:48:03.851  6145 12151 I resolv  : res_stats_set_sample: rcode = 0, sec = 43
+12-26 18:48:03.851  6145 12151 I resolv  : res_cache_add_stats_sample_locked: adding sample to stats, next = 10, count = 64
+12-26 18:48:03.851  6145 12151 D resolv  : res_nsend: got answer:
+12-26 18:48:03.851  6145 12151 I resolv  : answer_getTTL: TTL = 300
+12-26 18:48:03.851  6145 12151 I resolv  : _cache_add_p: entry 134 added (count=74)
+12-26 18:48:03.851  6145 12151 I resolv  : cache_dump_mru_locked: MRU LIST (74):  134 133 132 109 108 89 131 130 129 128 121 65 124 127 125 126 119 120 123 122 96 97 118 117 116 115 114 113 101 100 99 98 103 102 105 104 61 62 86 85 72 71 81 80 74 73 18 17 52 51 15 16 50 9 8 7 46 45 36 35 30 29 28 27 12 11 24 23 22 21 20 19 6 5
+12-26 18:48:03.851  6145 12151 D resolv  : doQuery: rcode=0, ancount=8
+12-26 18:48:03.862  6689  9343 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+12-26 18:48:03.862  6689  9343 W Conscrypt: 	at com.google.android.gms.org.conscrypt.Platform.setSocketWriteTimeout(:com.google.android.gms@225014047@22.50.14 (190800-499278674):2)
+12-26 18:48:03.862  6689  9343 W Conscrypt: 	at com.google.android.gms.org.conscrypt.ConscryptFileDescriptorSocket.setSoWriteTimeout(:com.google.android.gms@225014047@22.50.14 (190800-499278674):0)
+12-26 18:48:04.287 12046 12072 D EGL_emulation: app_time_stats: avg=45.01ms min=30.62ms max=60.62ms count=21
+12-26 18:48:04.363  6689  9343 W Conscrypt: Could not set socket write timeout: java.net.SocketException: Socket closed
+12-26 18:48:04.363  6689  9343 W Conscrypt: 	at com.google.android.gms.org.conscrypt.Platform.setSocketWriteTimeout(:com.google.android.gms@225014047@22.50.14 (190800-499278674):2)
+12-26 18:48:04.363  6689  9343 W Conscrypt: 	at com.google.android.gms.org.conscrypt.ConscryptFileDescriptorSocket.setSoWriteTimeout(:com.google.android.gms@225014047@22.50.14 (190800-499278674):0)
+12-26 18:48:04.406  6689  9343 E GmsTaskScheduler: sendWakeUpEvent called on SchedulerClientBroadcastStrategy
+12-26 18:48:04.410  6689  9343 W GLSUser : [AppCertManager] Exception while requesting key: 
+12-26 18:48:04.410  6689  9343 W GLSUser : java.io.IOException: Invalid device key response.
+12-26 18:48:04.410  6689  9343 W GLSUser : 	at nnx.b(:com.google.android.gms@225014047@22.50.14 (190800-499278674):41)
+12-26 18:48:04.410  6689  9343 W GLSUser : 	at nnv.b(:com.google.android.gms@225014047@22.50.14 (190800-499278674):2)
+12-26 18:48:04.410  6689  9343 W GLSUser : 	at nnq.a(:com.google.android.gms@225014047@22.50.14 (190800-499278674):0)
+12-26 18:48:04.410  6689  9343 W GLSUser : 	at nnt.a(:com.google.android.gms@225014047@22.50.14 (190800-499278674):5)
+12-26 18:48:04.410  6689  9343 W GLSUser : 	at ldq.call(:com.google.android.gms@225014047@22.50.14 (190800-499278674):13)
+12-26 18:48:04.410  6689  9343 W GLSUser : 	at java.util.concurrent.FutureTask.run(FutureTask.java:266)
+12-26 18:48:04.410  6689  9343 W GLSUser : 	at aalr.c(:com.google.android.gms@225014047@22.50.14 (190800-499278674):6)
+12-26 18:48:04.410  6689  9343 W GLSUser : 	at aalr.run(:com.google.android.gms@225014047@22.50.14 (190800-499278674):7)
+12-26 18:48:04.410  6689  9343 W GLSUser : 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+12-26 18:48:04.410  6689  9343 W GLSUser : 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+12-26 18:48:04.410  6689  9343 W GLSUser : 	at aaqv.run(:com.google.android.gms@225014047@22.50.14 (190800-499278674):0)
+12-26 18:48:04.410  6689  9343 W GLSUser : 	at java.lang.Thread.run(Thread.java:920)
+12-26 18:48:04.416  6689 10982 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.auth.account.be.legacy.AuthCronService finished executing. cause:5 result: 3 elapsed_millis: 842 uptime_millis: 842 exec_start_elapsed_seconds: 726 [CONTEXT service_id=218 ]
+12-26 18:48:05.289 12046 12072 D EGL_emulation: app_time_stats: avg=40.84ms min=25.36ms max=57.96ms count=22
+12-26 18:48:06.290 12046 12072 D EGL_emulation: app_time_stats: avg=39.60ms min=27.60ms max=69.79ms count=22
+12-26 18:48:06.747   344   358 D goldfish-address-space: claimShared: Ask to claim region [0x3f27e7000 0x3f2fd0000]
+12-26 18:48:06.799   173   173 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-26 18:48:06.799 12155 12156 I Gralloc4: mapper 4.x is not supported
+12-26 18:48:06.807 12155 12156 D HostConnection: createUnique: call
+12-26 18:48:06.807 12155 12156 D HostConnection: HostConnection::get() New Host Connection established 0x74f20f7dd610, tid 12156
+12-26 18:48:06.807 12155 12156 D goldfish-address-space: allocate: Ask for block of size 0x100
+12-26 18:48:06.807 12155 12156 D goldfish-address-space: allocate: ioctl allocate returned offset 0x3f1ffc000 size 0x2000
+12-26 18:48:06.830 12155 12156 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_vulkan_queue_submit_with_commands ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+12-26 18:48:07.302 12046 12072 D EGL_emulation: app_time_stats: avg=43.77ms min=29.88ms max=76.78ms count=21
+12-26 18:48:07.771     0     0 W healthd : battery none chg=a
+12-26 18:48:08.103     0     0 I logd    : logdr: UID=0 GID=0 PID=12158 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns

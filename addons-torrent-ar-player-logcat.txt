@@ -1,0 +1,61 @@
+--------- beginning of main
+12-26 18:41:14.577 10121 10147 D EGL_emulation: app_time_stats: avg=102.42ms min=85.12ms max=127.39ms count=10
+12-26 18:41:14.939 10121 10148 I StremioOrigin: [player] focus: bar
+12-26 18:41:15.671 10121 10147 D EGL_emulation: app_time_stats: avg=60.23ms min=11.04ms max=117.14ms count=17
+12-26 18:41:15.899  6159  6205 D AudioFlinger: mixer(0x74bb97a50a70) throttle end: throttle time(6)
+12-26 18:41:16.054  6159  6205 D AudioFlinger: mixer(0x74bb97a50a70) throttle end: throttle time(19)
+12-26 18:41:16.725  6164 10288 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+12-26 18:41:16.725  6164 10288 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+12-26 18:41:16.734 10121 10147 D EGL_emulation: app_time_stats: avg=106.30ms min=83.63ms max=156.85ms count=10
+12-26 18:41:16.958  6159  6205 D AudioFlinger: mixer(0x74bb97a50a70) throttle end: throttle time(83)
+12-26 18:41:17.679 10121 10254 D BufferPoolAccessor2.0: bufferpool2 0x73dabf82cc58 : 6(12582912 size) total buffers - 1(2097152 size) used buffers - 1336/1342 (recycle/alloc) - 14/1341 (fetch/transfer)
+12-26 18:41:17.794 10121 10148 I StremioOrigin: [seek] accuracy: the picture shown is 1.1 s from where it lands (119.8 s; a picture every 10 s, 69 made)
+12-26 18:41:17.794 10121 10148 I StremioOrigin: [seek] 119.77 s lands on the shown picture's keyframe at 120.88 s
+12-26 18:41:17.794 10121 10148 I StremioOrigin: [player] seek 111 s -> 121 s
+12-26 18:41:17.795 10121 10148 I StremioOrigin: [video] ev buffering at 120.8 s (39958 ms ahead)
+12-26 18:41:17.795 10121 10148 I StremioOrigin: [video] waiting for data at 120.8 s (39958 ms buffered)
+12-26 18:41:17.796 10121 10148 I StremioOrigin: [video] 1 frames dropped in 44464 ms (1 this film)
+12-26 18:41:17.797 10121 10223 D MediaCodec: keep callback message for reclaim
+12-26 18:41:17.797 10121 10254 I CCodecConfig: query failed after returning 12 values (BAD_INDEX)
+12-26 18:41:17.797 10121 10254 W Codec2Client: query -- param skipped: index = 1342179345.
+12-26 18:41:17.797 10121 10254 W Codec2Client: query -- param skipped: index = 2415921170.
+12-26 18:41:17.797 10121 10254 W Codec2Client: query -- param skipped: index = 1610614798.
+12-26 18:41:17.797 10121 10269 D CCodecBuffers: [c2.android.aac.decoder#493:1D-Output.Impl[N]] Client returned a buffer it does not own according to our record: 0
+12-26 18:41:17.798 10121 10223 D MediaCodec: keep callback message for reclaim
+12-26 18:41:17.798 10121 10269 I CCodecConfig: query failed after returning 19 values (BAD_INDEX)
+12-26 18:41:17.798 10121 10269 W Codec2Client: query -- param skipped: index = 1342179345.
+12-26 18:41:17.798 10121 10269 W Codec2Client: query -- param skipped: index = 2415921170.
+12-26 18:41:17.798 10121 10269 W Codec2Client: query -- param skipped: index = 1610614798.
+12-26 18:41:17.829 10121 10147 D EGL_emulation: app_time_stats: avg=273.76ms min=93.29ms max=792.54ms count=4
+12-26 18:41:17.849  6159  6159 W AudioFlinger: createTrack_l(): mismatch between requested flags (00000008) and output flags (00000002)
+12-26 18:41:17.849  6159  6159 D AudioFlinger: Client defaulted notificationFrames to 5512 for frameCount 11025
+12-26 18:41:17.871  6159  6159 D AF::TrackHandle: OpPlayAudio: track:57 usage:1 not muted
+12-26 18:41:17.885 10121 10148 I StremioOrigin: [video] ev buffering done after 90 ms
+12-26 18:41:17.902 10121 10269 D BufferPoolAccessor2.0: bufferpool2 0x73dabf826fd8 : 5(40960 size) total buffers - 4(32768 size) used buffers - 2285/2290 (recycle/alloc) - 15/2286 (fetch/transfer)
+12-26 18:41:17.926 10121 10223 D AudioTrack: getTimestamp_l(17): device stall time corrected using current time 309312899836
+--------- beginning of kernel
+12-26 18:41:18.176     0     0 W healthd : battery none chg=a
+12-26 18:41:18.186 10121 10148 I StremioOrigin: [home] the TV's home screen: 1 titles
+12-26 18:41:18.198  6159  6205 D AudioFlinger: mixer(0x74bb97a50a70) throttle end: throttle time(32)
+12-26 18:41:18.662  6159  6205 D AudioFlinger: mixer(0x74bb97a50a70) throttle end: throttle time(73)
+12-26 18:41:18.758 10121 10148 I StremioOrigin: [player] focus: buttons
+12-26 18:41:18.845 10121 10147 D EGL_emulation: app_time_stats: avg=89.19ms min=29.12ms max=196.62ms count=11
+12-26 18:41:19.180   471 10271 D BufferPoolAccessor2.0: bufferpool2 0x78f8361153a8 : 5(20480 size) total buffers - 1(4096 size) used buffers - 2336/2341 (recycle/alloc) - 13/2340 (fetch/transfer)
+12-26 18:41:19.922 10121 10147 D EGL_emulation: app_time_stats: avg=56.79ms min=11.20ms max=116.73ms count=16
+12-26 18:41:19.939 10121 10148 I StremioOrigin: [frame] pictures: 0 queued, 0 to upload
+12-26 18:41:19.939 10121 10148 I StremioOrigin: [frame] 3000 drawn, 24 fps, 16 MB of pictures, cpu 1.6 ms (pumps 0.2 tick 0.5 draw 0.9 flush 0.2 evict 0.0), swap 7.1 ms, 18 calls 169 quads
+12-26 18:41:19.939 10121 10148 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 21.3 p50 16.7 p95 51.6 worst 128.8 | late 39 (longest run 7) | steps down 0 up 0 | 300 frames
+12-26 18:41:19.939 10121 10148 I StremioOrigin: [frame] gl flushes 0.0 ms per frame; text: lines 0.1 ms, widths 0.0 ms, 22 rasterised, 35 shaped, 3150 lookups (per frame over 300)
+12-26 18:41:20.220 10121 10148 I StremioOrigin: [perf] a hiccup: 24 fps at the lowest, 1 s, in a film
+12-26 18:41:20.739 10121 10148 I StremioOrigin: [player] focus: bar
+12-26 18:41:20.854  6159  6205 D AudioFlinger: mixer(0x74bb97a50a70) throttle end: throttle time(62)
+12-26 18:41:20.947 10121 10147 D EGL_emulation: app_time_stats: avg=79.22ms min=15.44ms max=120.81ms count=12
+12-26 18:41:22.032 10121 10147 D EGL_emulation: app_time_stats: avg=68.66ms min=14.77ms max=123.17ms count=15
+12-26 18:41:22.404 10121 10148 I StremioOrigin: [player] focus: buttons
+12-26 18:41:22.569  6159  6205 D AudioFlinger: mixer(0x74bb97a50a70) throttle end: throttle time(27)
+12-26 18:41:22.636  6159  6205 D AudioFlinger: mixer(0x74bb97a50a70) throttle end: throttle time(34)
+12-26 18:41:23.013 10121 10254 D BufferPoolAccessor2.0: bufferpool2 0x73dabf82cc58 : 6(12582912 size) total buffers - 2(4194304 size) used buffers - 1478/1484 (recycle/alloc) - 15/1484 (fetch/transfer)
+12-26 18:41:23.063 10121 10147 D EGL_emulation: app_time_stats: avg=60.04ms min=13.99ms max=119.07ms count=16
+12-26 18:41:23.322  6159  6205 D AudioFlinger: mixer(0x74bb97a50a70) throttle end: throttle time(12)
+12-26 18:41:23.396 10121 10269 D BufferPoolAccessor2.0: bufferpool2 0x73dabf826fd8 : 5(40960 size) total buffers - 1(8192 size) used buffers - 2527/2532 (recycle/alloc) - 15/2529 (fetch/transfer)
+12-26 18:41:23.810     0     0 I logd    : logdr: UID=0 GID=0 PID=10516 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns

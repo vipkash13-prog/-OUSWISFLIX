@@ -1,0 +1,183 @@
+--------- beginning of main
+12-26 18:42:00.731 10112 10140 D EGL_emulation: app_time_stats: avg=74.72ms min=26.88ms max=142.99ms count=13
+12-26 18:42:00.841  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(11)
+12-26 18:42:00.874 10112 10263 D BufferPoolAccessor2.0: bufferpool2 0x76dcb33e9bf8 : 5(10485760 size) total buffers - 5(10485760 size) used buffers - 1172/1177 (recycle/alloc) - 10/1176 (fetch/transfer)
+12-26 18:42:00.907  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(36)
+12-26 18:42:01.331  6339 10301 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+12-26 18:42:01.331  6339 10301 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+12-26 18:42:01.335  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(2)
+12-26 18:42:01.523 10112 10141 I StremioOrigin: [player] focus: bar
+12-26 18:42:01.748 10112 10140 D EGL_emulation: app_time_stats: avg=75.01ms min=32.56ms max=174.22ms count=11
+12-26 18:42:01.881  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(44)
+12-26 18:42:02.216  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(27)
+12-26 18:42:02.541  9408  9439 I Dialer  : VvmTaskExecutor - executing task com.android.voicemail.impl.ActivationTask@81fae37
+12-26 18:42:02.541  9408  9439 I Dialer  : PreOMigrationHandler - ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, ***, UserHandle{0} already migrated
+12-26 18:42:02.597  7297  7446 I VoicemailNotifier: receivers for android.intent.action.PROVIDER_CHANGED :[]
+12-26 18:42:02.606  9408  9439 I Dialer  : VvmActivationTask - VVM content provider configured - vvm_type_cvvm
+12-26 18:42:02.606  9408  9439 I Dialer  : OmtpVvmCarrierCfgHlpr - OmtpEvent:CONFIG_ACTIVATING
+12-26 18:42:02.612  7297  7446 I VoicemailNotifier: receivers for android.intent.action.PROVIDER_CHANGED :[]
+12-26 18:42:02.635  6692  6939 D SmsNumberUtils: enter filterDestAddr. destAddr="[BajqU4K5_YhSYbs-7QUn0dOwcmI]"
+12-26 18:42:02.636  6692  6939 D SmsNumberUtils: destAddr is not formatted.
+12-26 18:42:02.636  6692  6939 D SmsNumberUtils: leave filterDestAddr, new destAddr="[BajqU4K5_YhSYbs-7QUn0dOwcmI]"
+12-26 18:42:02.674  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(87)
+12-26 18:42:02.745  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(44)
+--------- beginning of system
+12-26 18:42:02.763  6399  6431 W BroadcastQueue: Permission Denial: broadcasting Intent { act=com.android.voicemailomtp.sms.REQUEST_SENT flg=0x10 pkg=com.android.dialer } from com.android.dialer (pid=-1, uid=10098) requires com.android.dialer.permission.DIALER_ORIGIN due to registered receiver BroadcastFilter{38b0b33 10098/u0 ReceiverList{775e2a2 9408 com.android.dialer/10098/u0 remote:816c66d}}
+12-26 18:42:02.792 10112 10140 D EGL_emulation: app_time_stats: avg=51.97ms min=19.51ms max=99.85ms count=15
+12-26 18:42:03.209  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(12)
+12-26 18:42:03.422  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(4)
+12-26 18:42:03.463  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(4)
+12-26 18:42:03.494  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(3)
+12-26 18:42:03.641  6339 10301 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+12-26 18:42:03.641  6339 10301 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+12-26 18:42:03.980 10112 10140 D EGL_emulation: app_time_stats: avg=118.94ms min=30.71ms max=338.43ms count=9
+12-26 18:42:04.001  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(58)
+12-26 18:42:04.188  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(15)
+12-26 18:42:04.310  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(52)
+12-26 18:42:04.465  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(6)
+12-26 18:42:04.562 10112 10141 I StremioOrigin: [seek] accuracy: the picture shown is 0.1 s from where it lands (60.5 s; a picture every 10 s, 67 made)
+12-26 18:42:04.567 10112 10141 I StremioOrigin: [seek] 60.52 s lands on the shown picture's keyframe at 60.67 s
+12-26 18:42:04.569 10112 10141 I StremioOrigin: [player] seek 52 s -> 61 s
+12-26 18:42:04.581 10112 10141 I StremioOrigin: [video] ev buffering at 60.6 s (44291 ms ahead)
+12-26 18:42:04.581 10112 10141 I StremioOrigin: [video] waiting for data at 60.6 s (44291 ms buffered)
+12-26 18:42:04.582 10112 10141 I StremioOrigin: [video] 9 frames dropped in 52700 ms (9 this film)
+12-26 18:42:04.651 10112 10219 D MediaCodec: keep callback message for reclaim
+12-26 18:42:04.655 10112 10257 I CCodecConfig: query failed after returning 12 values (BAD_INDEX)
+12-26 18:42:04.655 10112 10257 W Codec2Client: query -- param skipped: index = 1342179345.
+12-26 18:42:04.655 10112 10257 W Codec2Client: query -- param skipped: index = 2415921170.
+12-26 18:42:04.655 10112 10257 W Codec2Client: query -- param skipped: index = 1610614798.
+12-26 18:42:04.656 10112 10276 D CCodecBuffers: [c2.android.aac.decoder#456:1D-Output.Impl[N]] Client returned a buffer it does not own according to our record: 0
+12-26 18:42:04.656 10112 10276 D CCodecBuffers: [c2.android.aac.decoder#456:1D-Output.Impl[N]] Client returned a buffer it does not own according to our record: 1
+12-26 18:42:04.656 10112 10219 D MediaCodec: keep callback message for reclaim
+12-26 18:42:04.657 10112 10276 I CCodecConfig: query failed after returning 19 values (BAD_INDEX)
+12-26 18:42:04.657 10112 10276 W Codec2Client: query -- param skipped: index = 1342179345.
+12-26 18:42:04.657 10112 10276 W Codec2Client: query -- param skipped: index = 2415921170.
+12-26 18:42:04.657 10112 10276 W Codec2Client: query -- param skipped: index = 1610614798.
+12-26 18:42:04.685  6334  6377 W AudioFlinger: createTrack_l(): mismatch between requested flags (00000008) and output flags (00000002)
+12-26 18:42:04.686  6334  6377 D AudioFlinger: Client defaulted notificationFrames to 5512 for frameCount 11025
+12-26 18:42:04.686  6334  6377 D AF::TrackHandle: OpPlayAudio: track:56 usage:1 not muted
+12-26 18:42:04.708   474 10278 D BufferPoolAccessor2.0: bufferpool2 0x7b2783afa7e8 : 5(20480 size) total buffers - 1(4096 size) used buffers - 2248/2253 (recycle/alloc) - 13/2252 (fetch/transfer)
+12-26 18:42:05.024 10112 10140 D EGL_emulation: app_time_stats: avg=112.38ms min=47.08ms max=237.17ms count=9
+12-26 18:42:05.457  6339 10301 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+12-26 18:42:05.458  6339 10301 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+12-26 18:42:05.606 10112 10141 I StremioOrigin: [player] focus: buttons
+12-26 18:42:05.881  6339 10301 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+12-26 18:42:05.881  6339 10301 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+12-26 18:42:06.104 10112 10140 D EGL_emulation: app_time_stats: avg=63.41ms min=27.93ms max=128.66ms count=14
+12-26 18:42:06.190  6339 10301 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+12-26 18:42:06.190  6339 10301 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+12-26 18:42:06.281 10112 10259 D BufferPoolAccessor2.0: bufferpool2 0x76dcb33e9bf8 : 5(10485760 size) total buffers - 4(8388608 size) used buffers - 1355/1360 (recycle/alloc) - 10/1353 (fetch/transfer)
+12-26 18:42:06.537 10112 10219 D AudioTrack: getTimestamp_l(16): device stall time corrected using current time 339183840268
+12-26 18:42:06.539 10112 10141 I StremioOrigin: [video] ev buffering done after 1959 ms
+12-26 18:42:06.551 10112 10141 I StremioOrigin: [stall] 0.9 s, buffer 44.3 s before, at 1:00
+12-26 18:42:06.659 10112 10276 D BufferPoolAccessor2.0: bufferpool2 0x76dcb33f9118 : 5(40960 size) total buffers - 1(8192 size) used buffers - 2275/2280 (recycle/alloc) - 9/2278 (fetch/transfer)
+12-26 18:42:06.793 10112 10141 I StremioOrigin: [frame] pictures: 0 queued, 0 to upload
+12-26 18:42:06.795 10112 10141 I StremioOrigin: [frame] 1500 drawn, 12 fps, 16 MB of pictures, cpu 10.6 ms (pumps 1.4 tick 3.5 draw 5.0 flush 2.1 evict 0.1), swap 80.7 ms, 26 calls 592 quads
+12-26 18:42:06.795 10112 10141 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 93.1 p50 87.7 p95 170.5 worst 338.5 | late 298 (longest run 338) | steps down 0 up 0 | 300 frames
+12-26 18:42:06.795 10112 10141 I StremioOrigin: [frame] gl flushes 0.4 ms per frame; text: lines 1.0 ms, widths 0.0 ms, 59 rasterised, 50 shaped, 4073 lookups (per frame over 300)
+12-26 18:42:06.797 10112 10141 I StremioOrigin: [home] the TV's home screen: 1 titles
+12-26 18:42:06.797  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(34)
+12-26 18:42:07.186 10112 10140 D EGL_emulation: app_time_stats: avg=58.34ms min=20.24ms max=134.90ms count=17
+12-26 18:42:07.262  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(2)
+12-26 18:42:07.438  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(42)
+12-26 18:42:07.462  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(4)
+12-26 18:42:07.547  6339 10301 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+12-26 18:42:07.547  6339 10301 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+12-26 18:42:07.679  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(33)
+12-26 18:42:07.712 10112 10141 I StremioOrigin: [player] focus: bar
+12-26 18:42:07.775  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(36)
+12-26 18:42:07.890  6339 10301 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+12-26 18:42:07.890  6339 10301 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+12-26 18:42:08.271 10112 10140 D EGL_emulation: app_time_stats: avg=62.83ms min=25.92ms max=116.56ms count=15
+12-26 18:42:08.526  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(2)
+12-26 18:42:08.996  6339 10301 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+12-26 18:42:08.996  6339 10301 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+12-26 18:42:09.036  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(22)
+12-26 18:42:09.282 10112 10140 D EGL_emulation: app_time_stats: avg=62.73ms min=26.34ms max=166.20ms count=14
+12-26 18:42:09.734 10112 10141 I StremioOrigin: [player] focus: buttons
+12-26 18:42:09.829   474 10278 D BufferPoolAccessor2.0: bufferpool2 0x7b2783afa7e8 : 5(20480 size) total buffers - 2(8192 size) used buffers - 2402/2407 (recycle/alloc) - 14/2406 (fetch/transfer)
+12-26 18:42:10.059  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(4)
+12-26 18:42:10.256  6850 10521 I ExperimentPackageManage: Package com.google.android.as name not found! Using module version.
+12-26 18:42:10.257  6850 10521 I ExperimentPackageManage: Package com.android.refreshratecontrol name not found! Using module version.
+12-26 18:42:10.258  6850 10521 I ExperimentPackageManage: Package com.google.android.as name not found! Using module version.
+12-26 18:42:10.260  6850 10521 I ExperimentPackageManage: Package com.google.oslo name not found! Using module version.
+12-26 18:42:10.268  6850 10521 I ExperimentPackageManage: Package com.android.media name not found! Using module version.
+12-26 18:42:10.268  6850 10521 I ExperimentPackageManage: Package com.android.media.swcodec name not found! Using module version.
+12-26 18:42:10.269  6850 10521 I ExperimentPackageManage: Package com.android.neuralnetworks name not found! Using module version.
+12-26 18:42:10.269  6850 10521 I ExperimentPackageManage: Package com.google.android.odad name not found! Using module version.
+12-26 18:42:10.269  6850 10521 I ExperimentPackageManage: Package com.android.media name not found! Using module version.
+12-26 18:42:10.270  6850 10521 I ExperimentPackageManage: Package com.google.android.adservices name not found! Using module version.
+12-26 18:42:10.270  6850 10521 I ExperimentPackageManage: Package com.google.android.as.oss name not found! Using module version.
+12-26 18:42:10.270  6850 10521 I ExperimentPackageManage: Package 1 name not found! Using module version.
+12-26 18:42:10.270  6850 10521 I ExperimentPackageManage: Package com.google.android.sdksandbox name not found! Using module version.
+12-26 18:42:10.271  6850 10521 I ExperimentPackageManage: Package rkpd name not found! Using module version.
+12-26 18:42:10.271  6850 10521 I ExperimentPackageManage: Package com.google.android.devicelockcontroller name not found! Using module version.
+12-26 18:42:10.271  6850 10521 I ExperimentPackageManage: Package com.google.android.healthfitness name not found! Using module version.
+12-26 18:42:10.271  6850 10521 I ExperimentPackageManage: Package android.companion name not found! Using module version.
+12-26 18:42:10.272  6850 10521 I ExperimentPackageManage: Package com.google.android.ondevicepersonalization name not found! Using module version.
+12-26 18:42:10.272  6850 10521 I ExperimentPackageManage: Package com.google.android.healthfitness name not found! Using module version.
+12-26 18:42:10.273  6850 10521 I ExperimentPackageManage: Package com.google.android.aicore name not found! Using module version.
+12-26 18:42:10.277  6850 10521 I ExperimentPackageManage: Package com.google.android.apps.agentunderstander name not found! Using module version.
+12-26 18:42:10.278  6850 10521 I ExperimentPackageManage: Package com.google.android.audioproxy name not found! Using module version.
+12-26 18:42:10.278  6850 10521 I ExperimentPackageManage: Package com.google.android.healthfitness name not found! Using module version.
+12-26 18:42:10.278  6850 10521 I ExperimentPackageManage: Package com.google.android.apps.pixel.psi name not found! Using module version.
+12-26 18:42:10.279  6850 10521 I ExperimentPackageManage: Package com.google.android.apps.safetycore name not found! Using module version.
+12-26 18:42:10.279  6850 10521 I ExperimentPackageManage: Package com.google.android.crashrecovery name not found! Using module version.
+12-26 18:42:10.279  6850 10521 I ExperimentPackageManage: Package com.google.android.profiling name not found! Using module version.
+12-26 18:42:10.279  6850 10521 I ExperimentPackageManage: Package com.google.android.bt name not found! Using module version.
+12-26 18:42:10.279  6850 10521 I ExperimentPackageManage: Package com.google.android.nfcservices name not found! Using module version.
+12-26 18:42:10.279  6850 10521 I ExperimentPackageManage: Package com.google.android.webapp name not found! Using module version.
+12-26 18:42:10.279  6850 10521 I ExperimentPackageManage: Package com.google.android.telephonycore name not found! Using module version.
+12-26 18:42:10.279  6850 10521 I ExperimentPackageManage: Package com.google.android.uprobestats name not found! Using module version.
+12-26 18:42:10.279  6850 10521 I ExperimentPackageManage: Package com.google.android.uwb name not found! Using module version.
+12-26 18:42:10.424 10112 10140 D EGL_emulation: app_time_stats: avg=61.62ms min=16.19ms max=120.67ms count=14
+12-26 18:42:10.476  6850 10523 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.checkin.CheckinService started execution. cause:4 exec_start_elapsed_seconds: 342 [CONTEXT service_id=218 ]
+12-26 18:42:10.541  6850  7698 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.tapandpay.gcmtask.TapAndPayGcmTaskService started execution. cause:4 exec_start_elapsed_seconds: 343 [CONTEXT service_id=218 ]
+12-26 18:42:10.564  6850 10136 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.checkin.CheckinService finished executing. cause:4 result: 3 elapsed_millis: 232 uptime_millis: 232 exec_start_elapsed_seconds: 342 [CONTEXT service_id=218 ]
+12-26 18:42:10.614  6850 10524 W TapAndPay: NfcAdapter is null while obtaining CardEmulation instance. [CONTEXT service_id=79 ]
+12-26 18:42:10.614  6850 10524 W TapAndPay: java.lang.NullPointerException: NfcAdapter is null
+12-26 18:42:10.614  6850 10524 W TapAndPay: 	at android.nfc.cardemulation.CardEmulation.getInstance(CardEmulation.java:150)
+12-26 18:42:10.614  6850 10524 W TapAndPay: 	at bxlw.<init>(:com.google.android.gms@225014047@22.50.14 (190800-499278674):0)
+12-26 18:42:10.614  6850 10524 W TapAndPay: 	at com.google.android.gms.tapandpay.hce.task.TapAndPayAidRegistrationTaskOperation.a(:com.google.android.gms@225014047@22.50.14 (190800-499278674):5)
+12-26 18:42:10.614  6850 10524 W TapAndPay: 	at com.google.android.gms.tapandpay.gcmtask.TapAndPayGcmTaskChimeraService.a(:com.google.android.gms@225014047@22.50.14 (190800-499278674):4)
+12-26 18:42:10.614  6850 10524 W TapAndPay: 	at asuo.call(:com.google.android.gms@225014047@22.50.14 (190800-499278674):4)
+12-26 18:42:10.614  6850 10524 W TapAndPay: 	at java.util.concurrent.FutureTask.run(FutureTask.java:266)
+12-26 18:42:10.614  6850 10524 W TapAndPay: 	at aalr.c(:com.google.android.gms@225014047@22.50.14 (190800-499278674):6)
+12-26 18:42:10.614  6850 10524 W TapAndPay: 	at aalr.run(:com.google.android.gms@225014047@22.50.14 (190800-499278674):7)
+12-26 18:42:10.614  6850 10524 W TapAndPay: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+12-26 18:42:10.614  6850 10524 W TapAndPay: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+12-26 18:42:10.614  6850 10524 W TapAndPay: 	at aaqv.run(:com.google.android.gms@225014047@22.50.14 (190800-499278674):0)
+12-26 18:42:10.614  6850 10524 W TapAndPay: 	at java.lang.Thread.run(Thread.java:920)
+12-26 18:42:10.748  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(7)
+12-26 18:42:10.795  6850 10136 I NetworkScheduler.Stats: Task com.google.android.gms/com.google.android.gms.tapandpay.gcmtask.TapAndPayGcmTaskService finished executing. cause:4 result: 3 elapsed_millis: 160 uptime_millis: 160 exec_start_elapsed_seconds: 343 [CONTEXT service_id=218 ]
+12-26 18:42:10.806  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(16)
+12-26 18:42:10.862  6399 10303 I RescueParty: Starting to observe: [com.google.android.providers.media.module, android], updated namespace: storage_native_boot
+12-26 18:42:10.862  6399  6430 I PackageWatchdog: Syncing state, reason: observing new packages
+12-26 18:42:10.862  6399  6430 D PackageWatchdog: rescue-party-observer added the following packages to monitor [com.google.android.providers.media.module, android]
+12-26 18:42:10.862  6399  6430 I PackageWatchdog: Syncing state, reason: updated observers
+12-26 18:42:10.862  6399  6430 I PackageWatchdog: Not pruning observers, elapsed time: 0ms
+12-26 18:42:10.863  6399  6430 I PackageWatchdog: Saving observer state to file
+12-26 18:42:10.887  6399  6399 I PackageWatchdog: Syncing health check requests for packages: {}
+12-26 18:42:10.892  6399  6399 I ExplicitHealthCheckController: Service not ready to get health check supported packages. Binding...
+12-26 18:42:10.923  6399  6399 I ExplicitHealthCheckController: Explicit health check service is bound
+12-26 18:42:10.966  6399  6399 I ExplicitHealthCheckController: Explicit health check service is connected ComponentInfo{com.google.android.ext.services/android.ext.services.watchdog.ExplicitHealthCheckServiceImpl}
+12-26 18:42:10.966  6399  6399 I ExplicitHealthCheckController: Service initialized, syncing requests
+12-26 18:42:10.969  6399  6399 I PackageWatchdog: Syncing health check requests for packages: {}
+12-26 18:42:10.969  6399  6399 D ExplicitHealthCheckController: Getting health check supported packages
+12-26 18:42:10.970  6399 10303 I ExplicitHealthCheckController: Explicit health check supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-26 18:42:10.970  6399 10303 D PackageWatchdog: Received supported packages [PackageConfig{com.google.android.networkstack, 86400000}]
+12-26 18:42:10.970  6399 10303 D ExplicitHealthCheckController: Getting health check requested packages
+12-26 18:42:11.036  6399  6631 I ExplicitHealthCheckController: Explicit health check requested packages []
+12-26 18:42:11.036  6399  6631 I ExplicitHealthCheckController: No more health check requests, unbinding...
+12-26 18:42:11.041  6399  6580 E SettingsToPropertiesMapper: com.yelp.android,0,com.yy.biu,0,com.groupme.android,0,air.tv.douyu.android,0,com.baidu.mbaby,0,com.vlocker.locker,0,com.znxh.hyhuo,0,com.yixia.xiaokaxiu,0 exceeds system property max length.
+12-26 18:42:11.043  7085  7253 I TranscodeHelper: Empty transcode compat stale
+12-26 18:42:11.048  6399  6431 I DropBoxManagerService: add tag=system_server_wtf isTagEnabled=true flags=0x2
+12-26 18:42:11.052  6399  6631 I ExplicitHealthCheckController: Explicit health check service is unbound
+12-26 18:42:11.070  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(33)
+12-26 18:42:11.111  7085  7253 I TranscodeHelper: Parsed 8 packages from resource
+--------- beginning of kernel
+12-26 18:42:11.374     0     0 I logd    : logdr: UID=0 GID=0 PID=10526 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+12-26 18:42:11.182  7085  7253 I TranscodeHelper: Parsed 8 packages from device config
+12-26 18:42:11.247  6334  6381 D AudioFlinger: mixer(0x74ddfa7b8a70) throttle end: throttle time(12)
+12-26 18:42:11.356  6850  6870 I .gms.persisten: Background young concurrent copying GC freed 214671(10MB) AllocSpace objects, 32(1104KB) LOS objects, 36% free, 17MB/28MB, paused 23us,30us total 338.050ms
+12-26 18:42:11.466  7259  7519 I TelephonySpamChimeraSer: Running Telephony Spam Chimera Service [CONTEXT service_id=150 ]
