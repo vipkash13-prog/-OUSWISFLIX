@@ -728,7 +728,7 @@ static void dub_tick(void) {
 /* no Arabic voice on the TV: what to do, step by step, and a button that opens the TV's speech settings */
 static struct { int open; Tween a; } DC;
 static int dubcard_key(int k) { if (k == K_OK) { dubtts_settings(); fprintf(stderr, "[dub] the speech settings asked for from the card\n"); }
-  if (k == K_OK || k == K_BACK) { DC.open = 0; tween_to(&DC.a, 0, 0.16f, EASE_CSS_EASE); app_overlay = NULL; } return 1; }
+  if (k == K_OK || k == K_BACK) { DC.open = 0; tween_to(&DC.a, 0, 0.16f, EASE_CSS_EASE); } return 1; } /* (the player's own card: its keys and its drawing are the player's, player_key and player_draw) */
 static void dubcard_tick(float dt) { tween_tick(&DC.a, dt); }
 static void dubcard_draw(void) { float a = DC.a.v; if (a <= 0.003f) return; int rtl = app_rtl(), al = rtl ? ALIGN_RIGHT : ALIGN_LEFT; gfx_opacity_push(a);
   float w = 1100, h = 560, x = (SB_W - w) / 2, y = (SB_H - h) / 2, tx = rtl ? x + w - 60 : x + 60, tw = w - 120;
@@ -740,8 +740,7 @@ static void dubcard_draw(void) { float a = DC.a.v; if (a <= 0.003f) return; int 
   gfx_rrect(bx, by, bw, bh, bh / 2, ACC); text_draw(bl, bx + bw / 2, by + (bh - text_line_height(28)) / 2, 28, 700, ACC_FG, 0, 0, ALIGN_CENTER);
   const char *bk = T("Back"); text_draw(bk, rtl ? bx - 40 : bx + bw + 40, by + (bh - text_line_height(26)) / 2, 26, 600, WHITE_A(170), 0, 0, al);
   gfx_opacity_pop(); }
-static Screen dubScr = { NULL, NULL, dubcard_key, dubcard_tick, dubcard_draw, NULL, NULL, NULL, NULL, NULL };
-static void dub_card_open(void) { DC.open = 1; tween_to(&DC.a, 1, 0.2f, EASE_CSS_EASE); app_overlay = &dubScr; app_overlay_keep(&dubScr); }
+static void dub_card_open(void) { DC.open = 1; tween_to(&DC.a, 1, 0.2f, EASE_CSS_EASE); }
 /* its row in the audio menu: on or off; greyed (the line under says why) with no Arabic subtitles chosen, unless it is on */
 static void dub_item(TItem *x) { if (!x) return; snprintf(x->lb, 200, "%s", T("Arabic auto-dub")); snprintf(x->u, 1024, "dub"); x->on = DB.on; x->i = -2; /* (no track number) */
   if (!dub_arabic()) { snprintf(x->sub, 120, "%s", T("Works with Arabic subtitles only")); x->grey = !DB.on; } else snprintf(x->sub, 120, "%s", DB.on ? T("On") : T("Off")); }
@@ -2323,6 +2322,7 @@ void player_key(int k, int down) {
   if (!down) { if (P.open && P.mode == 6 && k == K_OK) hub_ok_up(); return; } /* (the hub over the picture: OK let go, a tap; held, its streams) */
   if (!P.open) return; if (shrinkAt > 0) return; /* (going back into its box) */ app_touch();
   if (P.pw.on && k != K_BACK) { if (k == K_OK) pw_end("Play now"); return; } /* (waiting for the previews: OK plays at once, Back closes, nothing else) */
+  if (DC.open) { dubcard_key(k); return; } /* OUSWISFLIX: the auto-dub's card (no Arabic voice) has the keys while it is up */
   P.lastAct = now_(); if (P.ssOn) { ss_exit(); return; } /* the key that wakes the screensaver does nothing else */
   if (P.failed && P.canNext && k == K_OK) { try_next(); return; }
   if (!P.started || !P.live || P.failed) { if (k == K_BACK || k == K_EXIT) close_player(0, 0); return; } /* the art is up (resolving): only Back does anything */
@@ -3033,7 +3033,7 @@ void player_away(int behind) {
   awayHold = 1; if (!paused() && video_state() == VID_PLAYING) { video_pause(); save_progress(1); fprintf(stderr, "[player] behind another app: paused at %.0f s\n", video_time()); } }
 void player_tick(float dt) {
   { static char seen[SB_ID]; if (P.open && !strncmp(P.id, "xtl:", 4) && strcmp(seen, P.id)) { snprintf(seen, sizeof seen, "%s", P.id); extern void xlive_note_playing(int); extern void xt_recent_add(int); int s = atoi(P.id + 4); xlive_note_playing(s); xt_recent_add(s); } else if (!P.open) seen[0] = 0; } /* OUSWISFLIX: a Live TV channel now playing: the last channel and Recent follow */
-  speed_tick(); taste_watch_tick(dt); dub_tick(); /* OUSWISFLIX: the Arabic auto-dub */
+  speed_tick(); taste_watch_tick(dt); dub_tick(); dubcard_tick(dt); /* OUSWISFLIX: the Arabic auto-dub */
   if (awayHold && (!P.open || P.closing)) awayHold = 0;
   if (awayHold && video_state() == VID_PLAYING) { extern int app_behind(void); if (app_behind()) { video_pause(); save_progress(1); fprintf(stderr, "[player] behind another app: held as it started\n"); } }
   status_tick(); pw_tick(); ps_tick(); if (getenv("SB_PREV_LOG")) sp_dev_log(); { static double npAt; if (now_() - npAt > 1) { npAt = now_(); np_tick(); } }
@@ -4236,6 +4236,7 @@ void player_draw(void) {
   else if (P.artA.v < 0.999f) hand_draw();
   draw_art();
   gfx_opacity_pop();
+  dubcard_draw(); /* OUSWISFLIX: the auto-dub's card (no Arabic voice), over everything */
 }
 static void chapters_hook(const char *url, int p2p) { (void)url; (void)p2p; P.chapWant = 1; }
 void player_init(void) { prev_available(); /* (the previews' decoder loading in the background from the start: the first film knows it is there) */ video_init(SB_APP_ID); app_play_hook = player_play; player_chapters_hook = chapters_hook; if (getenv("SB_PLAY_ALT")) player_fallback(getenv("SB_PLAY_ALT")); /* development: the fallback of the SB_PLAY stream */
