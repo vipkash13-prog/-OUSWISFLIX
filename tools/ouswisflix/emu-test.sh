@@ -656,6 +656,38 @@ dubwalk() { # tag
   adb shell am force-stop "$PKG"
 }
 
+# the sources page as cards (screens/streams.c, core/best.c best_card): five addons each giving one stream written as real
+# ones are (stream-mock.py showcase): each card's badges read from its own words, "best first" (ready first, then what this
+# TV plays, Arabic dub before the rest, cameras and few-seed torrents last), the automatic best stream the same as the first
+# card, "Sort by" opened and chosen, and kept for next time
+srcwalk() { # tag
+  local t="$1" SP=8096 lst="$OUT/../ox-show.json" L="$OUT/$1-185-sources-logcat.txt" env
+  python3 "$(dirname "$0")/stream-mock.py" "$SP" "$lst" showcase > "$OUT/../showmock.log" 2>&1 & local mp=$!; sleep 2; head -1 "$OUT/../showmock.log"
+  srcopen() { adb shell am force-stop "$PKG"; adb logcat -c
+    adb shell "run-as $PKG sh -c 'echo $(base64 -w0 "$lst") | base64 -d > files/data/ox-show.json'"
+    env="SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-show.json;SB_OPEN=streams:movie:tt1375666"
+    adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+    for i in $(seq 1 40); do adb logcat -d | grep -q '\[streams\] the list:' && break; sleep 1; done; sleep 2; }
+  srcopen; shot "$t-185-sources-cards"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[streams\] (the list|[0-9]\)|the automatic)" "$L" | head -9 | cut -c1-200
+  of() { grep "\[streams\] [0-9]) " "$L" | awk -v a="· $1" 'length($0) >= length(a) && substr($0, length($0) - length(a) + 1) == a'; } # (its own card's line: the addon's name at its end)
+  ck() { of "$1" | head -1 | grep -qF "$2" && echo "$t: $1: its badges read ($2)" || { echo "error: $t: $1: its badges not as its words say (want \"$2\": $(of "$1" | head -1 | cut -c1-160))"; fail=1; }; }
+  ck "Store | RD" "1080p HEVC ready ar-dub ar-subs plat:Shahid"; ck "StremThru Torz" "1080p x264 ready plat:Netflix"
+  ck "Torrentio RD" "4K HEVC ready ar-subs plat:Blu-ray DV"; ck "Comet RD" "720p x264 not-ready plat:Amazon"; ck "Torrentio" "? cam few-seeds torrent"
+  pos() { of "$1" | head -1 | grep -o "\[streams\] [0-9])" | grep -o "[0-9]"; }
+  local a b c d; a=$(pos "Store | RD"); b=$(pos "StremThru Torz"); c=$(pos "Comet RD"); d=$(pos "Torrentio")
+  [ -n "$a" ] && [ -n "$b" ] && [ -n "$c" ] && [ -n "$d" ] && [ "$a" -lt "$b" ] && [ "$b" -lt "$c" ] && [ "$c" -lt "$d" ] && echo "$t: best first: ready first, Arabic dub before the rest, not ready after, the camera torrent last ($a $b $c $d)" || { echo "error: $t: not in best-first order ($a $b $c $d)"; fail=1; }
+  grep -q "\[streams\] the automatic best stream is the first card that plays here: yes" "$L" && echo "$t: the automatic best stream is the first card" || { echo "error: $t: the automatic best stream isn't the first card"; fail=1; }
+  # Sort by: up to it, its list, Quality: 4K first; kept when the page opens again; back to Best
+  key DPAD_UP; key DPAD_UP; key DPAD_CENTER; shot "$t-186-sources-sort"; key DPAD_DOWN; key DPAD_CENTER 2; adb logcat -d > "$L" 2>/dev/null
+  grep "\[streams\] the list:" "$L" | tail -1 | grep -q "sorted by Quality" && grep -A1 "sorted by Quality" "$L" | tail -1 | grep -q "1) 4K" && echo "$t: sorted by quality: 4K first" || { echo "error: $t: Sort by Quality didn't sort ($(grep '\[streams\] the list:' "$L" | tail -1 | cut -c1-120))"; fail=1; }
+  srcopen; adb logcat -d > "$L" 2>/dev/null
+  grep "\[streams\] the list:" "$L" | tail -1 | grep -q "sorted by Quality" && echo "$t: the sort kept for next time" || { echo "error: $t: the sort wasn't kept"; fail=1; }
+  key DPAD_UP; key DPAD_UP; key DPAD_CENTER; key DPAD_UP; key DPAD_CENTER 2; adb logcat -d > "$L" 2>/dev/null
+  grep "\[streams\] the list:" "$L" | tail -1 | grep -q "sorted by Best" && echo "$t: back to best first" || { echo "error: $t: back to Best didn't take"; fail=1; }
+  grep -hE "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash on the sources page"; fail=1; }
+  kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"; adb shell "run-as $PKG rm -f files/test.env files/data/ox-show.json" 2>/dev/null
+}
+
 heavy() { case " $HEAVY " in *" all "*|*" $1 "*) return 0;; esac; echo "skipped: the long test «$1»: its code unchanged since the last build that passed in full (run every night on main)"; return 1; }
 storynew() { ynew ar series tt38647499 'Taşacak Bu Deniz' s2e12 143-story-tasacak; ynew ar series tt33043892 'Dexter: Resurrection' done 144-story-dexter; ynew ar movie tt0120338 'Titanic' done 145-story-titanic; ynew ar series tt7035576 'Al Hayba' done 146-story-alhayba; }
 
@@ -691,7 +723,7 @@ case "$PART" in
   all)
     english; arabic
     start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
-    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; aiwalk ar; dbwalk ar; dubwalk ar
+    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; aiwalk ar; dbwalk ar; srcwalk ar; dubwalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
     english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar ;;
@@ -704,7 +736,7 @@ case "$PART" in
   addons-torrent)  # the rows kept, What's new, the torrent lock, the addons
     arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar ;;
   ai-debrid)       # the AI after Gemini, debrid addons' streams, 200 catalogs
-    arabic; start; play_setup; live_setup; aiwalk ar; dbwalk ar; heavy rows && cwalk ar ;;
+    arabic; start; play_setup; live_setup; aiwalk ar; dbwalk ar; srcwalk ar; heavy rows && cwalk ar ;;
   *) echo "error: no such part of the test: $PART"; exit 1 ;;
 esac
 

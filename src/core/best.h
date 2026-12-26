@@ -66,6 +66,21 @@ void best_audio_of(const char *label, char *out, size_t cap);
    caps; mbps < 0 = the measured speed; durMin <= 0 = a film's */
 typedef struct { char facts[128], meta[96], rel[256], warn[160]; int out; } BestFacts;
 void best_facts(const Stream *s, const TvCaps *c, double mbps, double durMin, BestFacts *f);
+/* OUSWISFLIX: a stream as a card on the sources page, read from its own name, description and file name only (what it
+   doesn't say stays unknown: its badge not shown): the picture's size, its codec, HDR / Dolby Vision / 10-bit, the sound,
+   ready on the debrid service or not, dubbed in Arabic, Arabic subtitles in the file, the platform it came from, a camera
+   recording, few seeds; and where it goes in "best first" (the same order the automatic best stream picks from) */
+typedef struct {
+  char res[8], codec[8], audio[24], debrid[8], rel[200];
+  int hdr, dv, bit10, ready /* 1 said ready, -1 said not, 0 not said */, dub, arsub, cam, few, p2p, seeds, plat /* best_plat_word, -1 none */, playable;
+  double mb, sc, need; int group, fits, tier, mute, resn, ord;
+} BestCard;
+void best_card(const Stream *s, double durMin, BestCard *c);
+int  best_card_cmp(const BestCard *a, const BestCard *b); /* "best first": < 0, a before b (ready first, then what this TV and line play best, then Arabic, cameras, few seeds and torrents last) */
+int  best_plat_n(void);
+const char *best_plat_en(int i);                           /* the same in English (the log) */
+const char *best_plat_word(int i);                         /* "Netflix", "Shahid"... (in the app's language: T) */
+const char *best_debrid_word(const char *code);            /* "RD": "Real-Debrid"... (T) */
 
 /* ---- choosing for Play ---- */
 /* Fetches the streams of type/vid and picks one: at once when every addon answered, else after up to 12 s
