@@ -174,6 +174,9 @@ static void run_script(const char *script, int frame) {
       else if (t - moveAt > 14) { moveAt = t; fprintf(stderr, "[dev] hunt: next channel\n"); app_key(K_RIGHT, 1, 0); app_key(K_RIGHT, 0, 0); } } } char buf[1024]; snprintf(buf, sizeof buf, "%s", script);
   for (char *tok = strtok(buf, ","); tok; tok = strtok(NULL, ",")) { int f = atoi(tok); char *c = strchr(tok, ':'); if (!c) continue;
     if (f == frame && !strncmp(c + 1, "move ", 5)) { float x, y; if (sscanf(c + 6, "%f %f", &x, &y) == 2) app_pointer_move(x, y); continue; } /* "300:move 400 600", "320:click 400 600", "340:wheel -1" */
+#ifdef SB_MOBILE
+    { extern int mobile_script(const char *, int); if (mobile_script(c + 1, frame - f)) continue; } /* "300:tap 400 600", "320:swipe 500 1500 500 700" (15 frames) */
+#endif
     if (f == frame && !strncmp(c + 1, "click ", 6)) { float x, y; if (sscanf(c + 7, "%f %f", &x, &y) == 2) { app_pointer_button(1, x, y); app_pointer_button(0, x, y); } continue; }
     if (f == frame && !strncmp(c + 1, "wheel ", 6)) { app_pointer_wheel(0, (float)atof(c + 7)); continue; }
     if (f == frame && !strcmp(c + 1, "hub")) { extern void hub_open(int, const char *); hub_open(0, NULL); continue; } /* "200:hub": All channels opened as from Home */
@@ -266,8 +269,11 @@ int main(int argc, char **argv) {
 #ifdef SB_MAC
   if (!getenv("SB_SHOW")) SDL_SetHint(SDL_HINT_MAC_BACKGROUND_APP, "1"); /* the preview takes no Dock icon and no focus */
 #endif
+#ifdef SB_MOBILE
+  SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0"); /* a finger is a finger (mobile/touch.c), never a mouse as well */
+#endif
   if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) != 0) { fprintf(stderr, "SDL_Init: %s\n", SDL_GetError()); START_FAIL("SDL_Init"); }
-#ifdef SB_MAC
+#if defined(SB_MAC) && !defined(SB_LINUX)
   SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
   SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2); SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
 #else
@@ -351,6 +357,9 @@ int main(int argc, char **argv) {
   fprintf(stderr, "[start] %s window %dx%d drawable %dx%d\n", plat_device_name(), w, h, dw, dh);
 #ifdef SB_ANDROIDTV
   fprintf(stderr, "[start] stage: the GPU programs\n");
+#endif
+#ifdef SB_MOBILE
+  { extern void mobile_size(int, int); mobile_size(dw, dh); } /* (before anything is drawn: the layout's size is the phone's) */
 #endif
   crashrep_stage("gpu"); if (!gfx_init(dw, dh)) START_FAIL("the GPU programs (gfx_init)");
 #ifdef SB_ANDROIDTV
@@ -463,6 +472,9 @@ int main(int argc, char **argv) {
           else if (sc >= SDL_SCANCODE_KP_1 && sc <= SDL_SCANCODE_KP_9) d = 1 + (int)(sc - SDL_SCANCODE_KP_1); else if (sc == SDL_SCANCODE_KP_0) d = 0;
           if (d >= 0) { char t[2] = { (char)('0' + d), 0 }; app_text(t); } } }
       else if (e.type == SDL_TEXTINPUT) app_text(e.text.text);
+#ifdef SB_MOBILE
+      else if (e.type == SDL_FINGERDOWN || e.type == SDL_FINGERMOTION || e.type == SDL_FINGERUP) { extern void mobile_finger(int, int, float, float); mobile_finger(e.type == SDL_FINGERDOWN ? 0 : e.type == SDL_FINGERMOTION ? 1 : 2, (int)e.tfinger.fingerId, e.tfinger.x * SB_W, e.tfinger.y * SB_H); }
+#endif
       else if (script && (e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP || e.type == SDL_MOUSEWHEEL)) {} /* a scripted run: the real mouse stays out */
       else if (e.type == SDL_MOUSEMOTION) { if (e.motion.x || e.motion.y) app_pointer_move(e.motion.x * SB_W / w, e.motion.y * SB_H / h); }
       else if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) { if (e.button.button == SDL_BUTTON_LEFT) app_pointer_button(e.type == SDL_MOUSEBUTTONDOWN, e.button.x * SB_W / w, e.button.y * SB_H / h); }
@@ -471,8 +483,15 @@ int main(int argc, char **argv) {
 #ifdef SB_ANDROIDTV
         if (atvLow.fbo) continue; /* the 1280x720 picture keeps its size; only the copy follows the screen */
 #endif
-        SDL_GL_GetDrawableSize(win, &dw, &dh); gfx_resize(dw, dh); }
+        SDL_GL_GetDrawableSize(win, &dw, &dh);
+#ifdef SB_MOBILE
+        { extern void mobile_size(int, int); mobile_size(dw, dh); SDL_GetWindowSize(win, &w, &h); } /* (the phone turned) */
+#endif
+        gfx_resize(dw, dh); }
     }
+#ifdef SB_MOBILE
+    { extern void mobile_tick(void); mobile_tick(); }
+#endif
     Uint32 now = SDL_GetTicks(); float dt = (now - last) / 1000.0f, dtReal = dt; last = now; /* (dtReal: behind another app, the time as it went: #69) */
     { float pp = (float)pace_period() / 1000.0f; if (pp <= 0) pp = 1 / 60.0f; /* motion on the 60 Hz clock: an on-time frame is one period (no millisecond jitter); a slow one moves it 3 periods at most (no jump) */
       if (dt > pp * 0.5f && dt < pp * 1.5f) dt = pp; else if (dt > pp * 3) dt = pp * 3; }

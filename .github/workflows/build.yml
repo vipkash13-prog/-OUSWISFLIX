@@ -187,7 +187,7 @@ jobs:
 
   test-release:
     needs: apk
-    if: github.ref != 'refs/heads/main'   # (the main branch never touches the test build ouswisflix-test)
+    if: github.ref != 'refs/heads/main' && !contains(github.ref, 'android-mobile')   # (the main branch never touches the test build ouswisflix-test, nor does a branch of the phone app)
     runs-on: ubuntu-24.04
     permissions:
       contents: write

@@ -25,6 +25,11 @@ case "$TARGET" in
     TFLAGS="-DSB_MAC=1 -I$MACSDL/include -I$MACSDL/include/SDL2"
     LIBS="$($MACSDL/bin/sdl2-config --static-libs) -Wl,-framework,OpenGL -Wl,-framework,AVFoundation -Wl,-framework,CoreMedia -Wl,-framework,CoreVideo -Wl,-framework,Foundation -Wl,-framework,QuartzCore -lcurl -liconv -lz"   # (AVFoundation: the preview plays the streams)
     PLAT=mac ;;
+  linux|linux-mobile)   # OUSWISFLIX: the same preview on a Linux machine (GLES2, no window: screenshots), LINUXSDL = where SDL2 and curl's headers and libraries are
+    LINUXSDL="${LINUXSDL:-$ORIGIN_BUILD/linux/sdl2}"; CC="clang"; CXX="clang++"; AR="ar"; WEBPCC="clang"
+    TFLAGS="-DSB_MAC=1 -DSB_LINUX=1 -DCINEMETA=\"http://127.0.0.1:8095\" -D_FILE_OFFSET_BITS=64 -I$LINUXSDL/include -I$LINUXSDL/include/SDL2 -idirafter $LINUXSDL/include/khronos"
+    LIBS="-L$LINUXSDL/lib -Wl,-rpath,$LINUXSDL/lib -lSDL2 -lGLESv2 -lcurl -lz -lpthread -ldl -lm"
+    PLAT=linux; [ "$TARGET" = linux-mobile ] && { TFLAGS="$TFLAGS -DSB_MOBILE=1"; APPID="${APPID:-io.ouswis.flix.mobile}"; } ;;
   webos)
     CC="$ZIG cc -target arm-linux-gnueabi.2.12 -mcpu=cortex_a9 -mfloat-abi=softfp"
     WEBPCC="$ZIG cc -target arm-linux-gnueabi.2.12 -mcpu=cortex_a9-neon -mfloat-abi=softfp"   # libwebp's NEON paths break this compiler's backend: plain C there
@@ -158,6 +163,7 @@ if [ ! -f "$B/tp/libtp.a" ]; then
   $CC $TPQ -c "$TP/cjson/cJSON.c" -o "$B/tp/cJSON.o"
   $CC $TPQ -c "$TP/qrcodegen/qrcodegen.c" -o "$B/tp/qrcodegen.o"
   for f in "$TP"/webp/src/dec/*.c "$TP"/webp/src/dsp/*.c "$TP"/webp/src/utils/*.c; do   # libwebp, decoder only
+    [ "$PLAT" = linux ] && case "$(basename "$f")" in *enc*) ;; *_sse2.c) $WEBPCC $TPQ -DWEBP_REDUCE_CSP -I$TP/webp -c "$f" -o "$B/tp/webp_$(basename "${f%.c}").o"; continue;; esac   # (the Linux preview's processor)
     case "$(basename "$f")" in *enc*|*writer*|*quant_levels_utils*|*_sse*|*_msa*|*_mips*) continue;; esac
     $WEBPCC $TPQ -DWEBP_REDUCE_CSP -I$TP/webp -c "$f" -o "$B/tp/webp_$(basename "${f%.c}").o"
   done
@@ -181,7 +187,7 @@ STAMP="$B/obj/.appid"; if [ "$(cat "$STAMP" 2>/dev/null)" != "$APPID" ]; then rm
 for f in "$TP"/crypto/*.c; do   # SHA-256, AES, GCM, PBKDF2 (log sharing): small, built beside the app rather than into libtp.a
   o="$B/tp/crypto_$(basename "${f%.c}").o"; if [ ! -f "$o" ] || [ "$f" -nt "$o" ]; then $CC -w $OPT -I$TP/crypto -c "$f" -o "$o"; fi; OBJS+=("$o")
 done
-for f in "$ROOT"/src/core/*.c "$ROOT"/src/ui/*.c "$ROOT"/src/screens/*.c "$ROOT"/src/platform/$PLAT/*.c "$ROOT"/src/platform/$PLAT/*.m "$ROOT"/src/main.c; do   # (*.m: the Mac preview's Objective-C, none elsewhere)
+for f in "$ROOT"/src/core/*.c "$ROOT"/src/ui/*.c "$ROOT"/src/screens/*.c $(case "$TFLAGS" in *SB_MOBILE*) echo "$ROOT"/src/mobile/*.c;; esac) "$ROOT"/src/platform/$PLAT/*.c "$ROOT"/src/platform/$PLAT/*.m "$ROOT"/src/main.c; do   # (*.m: the Mac preview's Objective-C, none elsewhere)
   [ -f "$f" ] || continue
   o="$B/obj/$(echo "${f#$ROOT/src/}" | tr / _).o"
   if [ ! -f "$o" ] || [ "$f" -nt "$o" ] || [ -n "$(find "$ROOT/src" -name '*.h' -newer "$o" | head -1)" ] || [ "$B/sbkeys.h" -nt "$o" ] || [ "$B/sbxk.h" -nt "$o" ] || { [ "${f##*/}" = tpin.c ] && [ "$B/sbtpin.h" -nt "$o" ]; }; then
@@ -200,7 +206,7 @@ if i>=0: d[i+10:i+42]=hashlib.sha256(bytes(d)).hexdigest()[:32].encode(); open(p
   BID=$(LC_ALL=C grep -ao 'SBBUILDID:[0-9a-f]\{32\}' "$B/libmain.so" | head -1 | cut -c11-22)   # every build's debug copy kept by its id (the last 40 per ABI)
   if [ -n "$BID" ]; then mkdir -p "$ROOT/dist/dbg/builds-$ABI"; cp "$B/libmain.dbg.so" "$ROOT/dist/dbg/builds-$ABI/$BID.so"; ls -t "$ROOT"/dist/dbg/builds-$ABI/*.so | tail -n +41 | xargs rm -f; fi
   ls -l "$B/libmain.so" | awk '{printf "%s  %.1f MB\n", $NF, $5/1048576}'; exit 0
-elif [ "$TARGET" = mac ]; then
+elif [ "$TARGET" = mac ] || [ "$PLAT" = linux ]; then
   $CXX $OPT -o "$B/stremioorigin" "${OBJS[@]}" "$B/tp/libass.a" "$B/tp/libtp.a" $LIBS
 else
   $CXX $OPT -Wl,--gc-sections -Wl,-T,"$ROOT/tools/webos-relocs.ld" -o "$B/stremioorigin.dbg" "${OBJS[@]}" "$B/tp/libass.a" "$B/tp/libtp.a" $LIBS   # symbols kept: crash addresses resolve against it

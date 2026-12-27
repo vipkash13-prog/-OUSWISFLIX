@@ -5,7 +5,9 @@
 #define SB_STREMIO_H
 #include "cJSON.h"
 
+#ifndef CINEMETA /* (the Linux preview names a stand-in of its own: tools/build.sh linux) */
 #define CINEMETA "https://v3-cinemeta.strem.io"
+#endif
 #define STREMIO_API "https://api.strem.io"
 
 /* the longest title id and video id kept (#81: an addon's 64-character event id lost its last character in 64 bytes,

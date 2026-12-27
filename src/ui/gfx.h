@@ -8,8 +8,14 @@
 #include <stdint.h>
 #include "ui/gl.h"
 
+#ifdef SB_MOBILE /* OUSWISFLIX for phones: the short side is 1080, the long one as the phone's screen is; they swap as it turns (mobile/mobile.c) */
+extern float sbW, sbH;
+#define SB_W sbW
+#define SB_H sbH
+#else
 #define SB_W 1920.0f
 #define SB_H 1080.0f
+#endif
 
 /* colours are 0xAARRGGBB */
 #define RGBA(r, g, b, a) ((uint32_t)(((a) & 255) << 24 | ((r) & 255) << 16 | ((g) & 255) << 8 | ((b) & 255)))
