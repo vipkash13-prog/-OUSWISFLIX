@@ -590,9 +590,13 @@ stylewalk() { # tag
   for k in 6 2 7; do
     adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_STYLECARD=$k;SB_PLAY=$V;SB_PLAY_TITLE=Sample"
     adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
-    for i in $(seq 1 70); do adb logcat -d | has "\[dev\] the style card $k opened" && break; sleep 1; done; sleep 2; shot "$t-230-style-$k-before"
+    for i in $(seq 1 70); do adb logcat -d | has "\[dev\] the style card $k opened" && break; sleep 1; done
+    # the film playing first (its previews, when they come first, made: "the film starts"), as a person opens the card from
+    # the player's tray once it plays; then the keys
+    for i in $(seq 1 90); do adb logcat -d > "$OUT/../style-wait.txt" 2>/dev/null; has "\[player\] picture running" "$OUT/../style-wait.txt" && { ! has "\[player\] previews first: waiting" "$OUT/../style-wait.txt" || has "\[player\] previews first: .*the film starts" "$OUT/../style-wait.txt"; } && break; sleep 1; done
+    settle; sleep 2; shot "$t-230-style-$k-before"
     key DPAD_RIGHT 1.5; shot "$t-231-style-$k-right"; key DPAD_LEFT 1.5
-    L="$OUT/$t-230-style-$k-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[subs\] style card|\[dev\] the style card" "$L" | head -4 | cut -c1-200
+    L="$OUT/$t-230-style-$k-logcat.txt"; snap "$L"; grep -E "\[subs\] style card|\[dev\] the style card" "$L" | head -4 | cut -c1-200
     grep -q "\[subs\] style card $k: 0 to 1 of [0-9]* (to the right)" "$L" && grep -q "\[subs\] style card $k: 1 to 0 of [0-9]* (to the left)" "$L" && echo "$t: style card $k: Right went right, Left back left" || { echo "error: $t: style card $k: the arrows didn't go the way pressed ($(grep -o '\[subs\] style card.*' "$L" | head -2 | tr '\n' ' '))"; fail=1; }
   done
   grep -q "\[subs\] style card 6: 0 to 1 of 21 " "$OUT/$t-230-style-6-logcat.txt" && grep -q "\[subs\] style card 2: 0 to 1 of 10 " "$OUT/$t-230-style-2-logcat.txt" && grep -q "\[subs\] style card 7: 0 to 1 of 8 " "$OUT/$t-230-style-7-logcat.txt" && echo "$t: twenty Arabic fonts, ten colours for the words, eight for the outline" || { echo "error: $t: the fonts' and colours' counts aren't as they should be"; fail=1; }
