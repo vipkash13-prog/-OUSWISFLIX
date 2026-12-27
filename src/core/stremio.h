@@ -27,7 +27,7 @@ typedef struct { Item *items; int n; int total; /* total: the metas in the answe
 /* url: the first page as asked (also the cache's name); path: the address before the extra part, extra: what the
    first page is asked with (a required property's first option, or none), skip: the catalog takes "skip" (pages) */
 #include "core/addons.h"
-typedef struct { char title[96], type[16], url[SB_ADDON_REQ + 256], key[48], path[SB_ADDON_REQ], extra[200], okey[16], q[SB_ADDON_Q]; int skip; } CatalogDef; /* key: stable (an installed catalog: h + a hash of addon id, type and catalog id); okey: its old position key (a<addon>_<catalog>), for layouts saved with it */
+typedef struct { char title[96], type[16], url[SB_ADDON_REQ + 256], key[48], path[SB_ADDON_REQ], extra[200], okey[16], q[SB_ADDON_Q]; int skip, came; } CatalogDef; /* key: stable (an installed catalog: h + a hash of addon id, type and catalog id); okey: its old position key (a<addon>_<catalog>), for layouts saved with it */
 
 int  sb_init(void);
 /* ---- account ---- */
@@ -56,6 +56,7 @@ void sb_addon_key(const cJSON *addon, char *out, size_t cap);  /* its manifest i
 
 /* ---- catalogs ---- */
 int  sb_home_defs(CatalogDef *out, int max);
+int  sb_home_noroom(void);   /* OUSWISFLIX: Home's catalogs that got no place (more than it holds): Arrange rows says so */
 int  sb_disc_defs(CatalogDef *out, int max);
 int  sb_disc_defs_f(CatalogDef *out, int max, const char *type, const char *genre); /* Discover filtered: type "" / movie / series, genre "" for any */
 int  sb_disc_genres(char (*out)[48], int max, const char *type); /* the genres the installed catalogs of that type offer */

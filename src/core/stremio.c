@@ -3,6 +3,7 @@
 #include "core/arwords.h"
 #include "core/notify.h"
 #include "core/stremio.h"
+#include "core/homeroom.h"
 #include "core/localaddons.h"
 #include "core/scrobble.h"
 #include "core/traktrows.h"
@@ -184,26 +185,55 @@ static void ox_cat_title(const char *nm, char *out, size_t cap) {
   if (strcmp(i18n_lang(), "ar")) { if (pv[0]) snprintf(out, cap, "%s - %s", pv, rest); else snprintf(out, cap, "%s", rest); return; }
   char r2[200]; if (!strncasecmp(rest, "Top 10 ", 7)) snprintf(r2, sizeof r2, "%s", T1("Top 10 in {c}", "c", T(rest + 7))); else if (!strcasecmp(rest, "Top 10")) snprintf(r2, sizeof r2, "%s", T("Top 10 badge")); else { const char *t = T(rest); char aw[200]; const char *a = t == rest ? ar_cat_words(rest, aw, sizeof aw) : NULL; snprintf(r2, sizeof r2, "%s", a ? a : t); } /* (a name with no translation of its own: its words in Arabic, "Popular Movies") */
   if (pv[0]) snprintf(out, cap, "%s", T2("{r} on {p}", "r", r2, "p", T(pv))); else snprintf(out, cap, "%s", r2); }
+/* OUSWISFLIX: a catalog's stable key (h + a hash of the addon's id, type and id: an addon installed or removed elsewhere
+   in the list changes no other catalog's key); the same addon twice keyed by its address */
+static void cat_key(const cJSON *ad, int twin, const char *base, const char *ctype, const char *cid, char *key, size_t cap) {
+  const char *aid = js_str(js_obj(ad, "manifest"), "id", NULL); unsigned long long h = 1469598103934665603ull; const char *parts[3] = { aid && !twin ? aid : base, ctype, cid };
+  for (int q = 0; q < 3; q++) { for (const char *c = parts[q]; *c; c++) h = (h ^ (unsigned char)*c) * 1099511628211ull; h = (h ^ 0x1f) * 1099511628211ull; }
+  snprintf(key, cap, "h%016llx", h); }
+static int addon_twin(const cJSON *a, const cJSON *ad) { int twin = 0; const char *myid = js_str(js_obj(ad, "manifest"), "id", ""); const cJSON *b2; if (*myid) cJSON_ArrayForEach(b2, a) { if (b2 == ad) break; if (sb_addon_on(b2) && !strcmp(js_str(js_obj(b2, "manifest"), "id", ""), myid)) twin = 1; } return twin; } /* (the same addon installed twice (two settings): its catalogs keyed apart, never one key for both) */
+/* OUSWISFLIX: Home's places when the addons have more catalogs than it holds (core/homeroom.c): a hidden row never keeps a
+   shown one out, and the cut from the addons with the most; how many got none (Arrange rows says so), and the ones let in
+   since (marked there: "New") */
+static int defsHome, homeNoRoom; static char (*outKeys)[18]; static int nOut;
+int sb_home_noroom(void) { return homeNoRoom; }
+static int was_out(const char *k) { for (int i = 0; i < nOut; i++) if (!strcmp(outKeys[i], k)) return 1; return 0; }
+static void mark_out(const char *k) { if (was_out(k)) return; if (!outKeys) outKeys = calloc(2048, sizeof *outKeys); if (outKeys && nOut < 2048) snprintf(outKeys[nOut++], sizeof outKeys[0], "%s", k); }
+static int is_hidden(const cJSON *hd, const char *key) { const cJSON *e; char k[64]; snprintf(k, sizeof k, "c:%s", key); cJSON_ArrayForEach(e, hd) if (cJSON_IsString(e) && !strcmp(e->valuestring, k)) return 1; return 0; }
 static int board_defs(CatalogDef *out, int max, int from) {
   int n = 0, seen = 0; cJSON *a = sb_addons(); const cJSON *ad; if (!a) return 0; int ai = 0;
   static unsigned logSig; unsigned sig = 2166136261u; char lg[1600]; size_t lgn = 0; lg[0] = 0; int cut = 0; /* OUSWISFLIX: each addon's catalogs: how many on Home, and why any is not (once per change) */
+  /* first: every catalog that can be asked, and whether the person hid it; which get a place */
+  int nq = 0, capq = 0, *qa = NULL, *qh = NULL; char *qp = NULL, (*qk)[18] = NULL; int none = 0;
+  if (!from) { cJSON *lay = defsHome ? cJSON_Parse(store_get("homeLayout", "")) : NULL; const cJSON *hd = cJSON_GetObjectItemCaseSensitive(lay, "h");
+    cJSON_ArrayForEach(ad, a) { if (!sb_addon_on(ad)) { ai++; continue; } const cJSON *cats = js_arr(js_obj(ad, "manifest"), "catalogs"), *cat; char base[SB_ADDON_BASE]; addon_base(ad, base, sizeof base); int twin = addon_twin(a, ad);
+      if (cats) cJSON_ArrayForEach(cat, cats) { const char *ctype = js_str(cat, "type", NULL), *cid = js_str(cat, "id", NULL); char ex[200];
+        if (!(ctype && cid && *ctype && *cid && addon_cat_default_extra(cat, ex, sizeof ex) == 0)) continue;
+        if (nq == capq) { int nc = capq ? capq * 2 : 256; int *na2 = realloc(qa, sizeof *qa * (size_t)nc), *nh2 = na2 ? realloc(qh, sizeof *qh * (size_t)nc) : NULL; char (*nk2)[18] = nh2 ? realloc(qk, sizeof *qk * (size_t)nc) : NULL;
+          if (na2) qa = na2; if (nh2) qh = nh2; if (nk2) qk = nk2; if (!na2 || !nh2 || !nk2) break; capq = nc; }
+        cat_key(ad, twin, base, ctype, cid, qk[nq], sizeof qk[0]); qa[nq] = ai; qh[nq] = hd ? is_hidden(hd, qk[nq]) : 0; nq++; }
+      ai++; }
+    cJSON_Delete(lay); ai = 0;
+    if (nq > max && (qp = malloc((size_t)nq))) { none = home_room(qa, qh, nq, max, qp); for (int i = 0; i < nq; i++) if (!qp[i]) mark_out(qk[i]); } }
+  int qi = 0;
   cJSON_ArrayForEach(ad, a) { if (!sb_addon_on(ad)) { ai++; continue; } const cJSON *cats = js_arr(js_obj(ad, "manifest"), "catalogs"), *cat; char base[SB_ADDON_BASE], aq[SB_ADDON_Q]; addon_base(ad, base, sizeof base); addon_query(ad, aq, sizeof aq); int ci = 0;
-    int twin = 0; { const char *myid = js_str(js_obj(ad, "manifest"), "id", ""); const cJSON *b2; if (*myid) cJSON_ArrayForEach(b2, a) { if (b2 == ad) break; if (sb_addon_on(b2) && !strcmp(js_str(js_obj(b2, "manifest"), "id", ""), myid)) twin = 1; } } /* OUSWISFLIX: the same addon installed twice (two settings): its catalogs keyed apart, never one key for both */
+    int twin = addon_twin(a, ad);
     int cN = 0, cOn = 0, cReq = 0, cBad = 0;
     if (cats) cJSON_ArrayForEach(cat, cats) {
       const char *ctype = js_str(cat, "type", NULL), *cid = js_str(cat, "id", NULL); char ex[200]; cN++;
-      int okT = ctype && cid && *ctype && *cid, okX = okT && addon_cat_default_extra(cat, ex, sizeof ex) == 0; if (!okT) cBad++; else if (!okX) cReq++; else if (n >= max) cut++; else if (seen >= from) cOn++;
-      if (okX && seen++ >= from && n < max) {
+      int okT = ctype && cid && *ctype && *cid, okX = okT && addon_cat_default_extra(cat, ex, sizeof ex) == 0, room = 1; if (okX && qp) room = qi < nq && qp[qi]; if (okX) qi++;
+      if (!okT) cBad++; else if (!okX) cReq++; else if (!room || n >= max) cut++; else if (seen >= from) cOn++;
+      if (okX && room && seen++ >= from && n < max) {
         CatalogDef *d = &out[n++]; const char *nm = js_str(cat, "name", ""); char title[96], key[48], path[SB_ADDON_REQ], te[96], ie[300];
-        char onm[200]; ox_cat_title(nm, onm, sizeof onm); snprintf(title, sizeof title, "%s%s%s", onm, *onm ? " · " : "", type_label(ctype)); { const char *aid = js_str(js_obj(ad, "manifest"), "id", NULL); unsigned long long h = 1469598103934665603ull; const char *parts[3] = { aid && !twin ? aid : base, ctype, cid }; /* (stable: an addon installed or removed elsewhere in the list changes no other catalog's key) */
-          for (int q = 0; q < 3; q++) { for (const char *c = parts[q]; *c; c++) h = (h ^ (unsigned char)*c) * 1099511628211ull; h = (h ^ 0x1f) * 1099511628211ull; }
-          snprintf(key, sizeof key, "h%016llx", h); }
+        char onm[200]; ox_cat_title(nm, onm, sizeof onm); snprintf(title, sizeof title, "%s%s%s", onm, *onm ? " · " : "", type_label(ctype)); cat_key(ad, twin, base, ctype, cid, key, sizeof key);
         addon_urlenc(ctype, te, sizeof te); addon_urlenc(cid, ie, sizeof ie); snprintf(path, sizeof path, "%s/catalog/%s/%s", base, te, ie);
-        def_set(d, title, ctype, path, ex, addon_cat_extra(cat, "skip", NULL, NULL, NULL), key); def_q(d, aq); snprintf(d->okey, sizeof d->okey, "a%d_%d", ai, ci); }
+        def_set(d, title, ctype, path, ex, addon_cat_extra(cat, "skip", NULL, NULL, NULL), key); def_q(d, aq); snprintf(d->okey, sizeof d->okey, "a%d_%d", ai, ci); d->came = defsHome && was_out(key); }
       ci++; }
     if (cN && lgn < sizeof lg - 200) { lgn += (size_t)snprintf(lg + lgn, sizeof lg - lgn, "%s«%.60s» %d of %d%s%s", lgn ? "; " : "", addon_name(ad), cOn, cN, cReq ? " (others need a search or a choice)" : "", cBad ? " (some with no type or id)" : ""); for (const char *c = addon_name(ad); *c; c++) sig = (sig ^ (unsigned char)*c) * 16777619u; sig = (sig ^ (unsigned)(cOn * 31 + cN)) * 16777619u; }
     ai++; }
-  if (!from && sig != logSig) { logSig = sig; fprintf(stderr, "[home] the addons' catalogs on Home: %s%s\n", lgn ? lg : "none", cut ? " (more than Home can hold: some left out)" : ""); }
+  if (defsHome && !from) homeNoRoom = none ? none : (cut > 0 ? cut : 0);
+  if (!from && sig != logSig) { logSig = sig; char cs[160] = ""; if (cut) snprintf(cs, sizeof cs, " (more than Home can hold: %d left out, the hidden ones first, then the last of the addons with the most)", cut); fprintf(stderr, "[home] the addons' catalogs on Home: %s%s\n", lgn ? lg : "none", cs); }
+  free(qa); free(qh); free(qk); free(qp);
   return n;
 }
 /* Home: every installed catalog, in the addons' order (it showed the first 8 and dropped the rest) */
@@ -265,7 +295,7 @@ int sb_home_defs(CatalogDef *out, int max) {
       for (int i = 0; i < 2 && n < max; i++) { snprintf(rat, sizeof rat, CINEMETA "/catalog/%s/imdbRating", TY[i]); def_set(&out[n++], TR[i], TY[i], rat, ex, 1, i ? "oxg_rs" : "oxg_rm"); }
       return n; } }
   int n = ox_home_defs(out, max), k = n;
-  { int m = board_defs(out + n, max - n, 0); /* the installed catalogs, those the rows above already ask left out */
+  { defsHome = max >= 256; int m = board_defs(out + n, max - n, 0); defsHome = 0; /* (Home's own list: its places counted and kept; Live TV's short look at it (core/live.c, 128) not) */ /* the installed catalogs, those the rows above already ask left out */
     for (int i = 0; i < m; i++) { int dup = 0; for (int j = 0; j < k && !dup; j++) dup = !strcmp(out[j].path, out[n + i].path) && !strcmp(out[j].extra, out[n + i].extra);
       if (!dup) { if (n + i != k) out[k] = out[n + i]; k++; } }
     n = k; }

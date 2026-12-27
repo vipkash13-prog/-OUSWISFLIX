@@ -187,5 +187,7 @@
  "Remove": "احذف",
  "Bring back your addons as they were before the last change ({when})?": "متأكد؟ ترجع إضافاتك مثل ما كانت قبل آخر تغيير ({when})",
  "Bring back": "رجّعها",
- "Paste the addon’s link (it ends in manifest.json). It is checked, then saved to your Stremio account.": "الصق رابط الإضافة (آخره manifest.json). يتأكد منه، وبعدين ينحفظ في حسابك في Stremio."
+ "Paste the addon’s link (it ends in manifest.json). It is checked, then saved to your Stremio account.": "الصق رابط الإضافة (آخره manifest.json). يتأكد منه، وبعدين ينحفظ في حسابك في Stremio.",
+ "New on Home": "جديد في الرئيسية",
+ "{n} catalogs have no place on Home: hide rows you don’t watch, and they come in": "{n} كتالوج ما لقى مكان في الرئيسية: أخفِ صفوف ما تشوفها، وتدخل مكانها"
 }

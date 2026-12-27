@@ -2678,6 +2678,7 @@ static void ov_draw(Board *b, float kk) { int rtl = app_rtl(), h0 = hit_count();
       float ra = (1 - 0.7f * dk) * (me ? 1 : 1 - 0.5f * lift), n0 = 0.78f - 0.28f * dk, na = (n0 + (1 - n0) * fk) * (me ? 1 : 1 - 0.4f * lift);
       /* its name; selected: the grip after it (carried: the two ways it can go); at the far end its eye, "Hidden" before it */
       float my = sy + OV_NAME / 2 - 4, in = 24, nx = rtl ? ox + W - in : ox + in, tw = text_draw(T(r->title), nx, my - text_line_height(30) / 2.0f, 30, 700, WHITE_A((int)(255 * na)), -0.3f, W - 300, rtl ? ALIGN_RIGHT : ALIGN_LEFT);
+      if (r->hasDef && r->def.came) { const char *nw = T("New on Home"); float pw = text_width(nw, 20, 700, 0) + 24, px = rtl ? nx - tw - 18 - 60 - pw : nx + tw + 18 + 60; gfx_rrect(px, my - 15, pw, 30, 15, RGBA(0xe3, 0x12, 0x1b, (int)(230 * na))); text_draw(nw, px + pw / 2, my - text_line_height(20) / 2.0f, 20, 700, WHITE_A((int)(255 * na)), 0, 0, ALIGN_CENTER); } /* OUSWISFLIX: a catalog that had no place on Home, let in since rows were hidden (core/stremio.c board_defs) */
       if (fk > 0.003f) { float gx = rtl ? nx - tw - 18 - 26 : nx + tw + 18; gfx_opacity_push(fk);
         if (lk > 0.5f) { icon_draw("k_up", rtl ? gx - 32 : gx, my - 13, 26, WHITE_A(245)); icon_draw("k_down", rtl ? gx : gx + 32, my - 13, 26, WHITE_A(245)); } else icon_draw("st_grip", gx, my - 13, 26, WHITE_A(170));
         gfx_opacity_pop(); }
@@ -2721,7 +2722,7 @@ static void arr_reflow(Board *b, const char *key) { char k[80]; snprintf(k, size
   int a = b->rowIdx < b->n ? arr_slot(b->rows[b->rowIdx].key) : -1; ED.ai = a >= 0 ? a : 0; LS.snap = 1; arrSnap = 1; }
 static void arr_sync(Board *b) { int a = b->rowIdx < b->n ? arr_slot(b->rows[b->rowIdx].key) : -1; if (a >= 0) ED.ai = a; }
 static void arr_enter(Board *b) { char fk[80]; snprintf(fk, sizeof fk, "%s", b->rowIdx < b->n ? b->rows[b->rowIdx].key : "");
-  editAll = 1; ED.ny = 0; eqGen = ~0u; arr_reflow(b, fk); ED.arr = 1; ED.eye = 0; ED.picked = 0; ED.arrAt = app_now(); tween_set(&ED.lift, 0); sound_play(SND_TAB); fprintf(stderr, "[home] arrange rows: %d\n", ED.nsl); }
+  editAll = 1; ED.ny = 0; eqGen = ~0u; arr_reflow(b, fk); ED.arr = 1; ED.eye = 0; ED.picked = 0; ED.arrAt = app_now(); tween_set(&ED.lift, 0); sound_play(SND_TAB); { int nr = sb_home_noroom(), nw = 0; for (int i = 0; i < b->n; i++) nw += b->rows[i].hasDef && b->rows[i].def.came; fprintf(stderr, "[home] arrange rows: %d%s", ED.nsl, nr || nw ? "" : "\n"); if (nr || nw) fprintf(stderr, " (%d catalogs with no place on Home, %d let in since)\n", nr, nw); } }
 /* a row carried: its move applies only on OK; Back (or leaving) puts the order back as it was when it was picked up.
    OUSWISFLIX: while it is carried nothing is saved and Home's rows are not made again (no catalog asked, no picture
    loaded again): only the list's order changes (ED.sl, RS, OR); OK saves it once and makes Home's rows once. (Before,
@@ -3065,6 +3066,7 @@ static void arr_draw(Board *b, float ak) {
     float w[5], tot = 0; for (int i = 0; i < nh; i++) { w[i] = st_hint_w(k2[i], lb[i]); tot += w[i]; } float gap = nh > 3 ? 44 : 56, cw = fmaxf(700, tot + (nh - 1) * gap + 80), hx = 960 - cw / 2, hy = 950;
     gfx_opacity_push(ak); gfx_rrect(hx, hy, cw, 64, 32, RGBA(18, 19, 25, 238)); gfx_ring(hx, hy, cw, 64, 32, 1, WHITE_A(30));
     float x = 960 - (tot + (nh - 1) * gap) / 2; for (int i = 0; i < nh; i++) { int ii = rtl ? nh - 1 - i : i; st_hint(x, hy + 32, k1[ii], k2[ii], lb[ii]); x += w[ii] + gap; }
+    { int nr = sb_home_noroom(); if (nr > 0 && !ED.picked) { char c[24]; snprintf(c, sizeof c, "%d", nr); text_draw(T1("{n} catalogs have no place on Home: hide rows you don\xe2\x80\x99t watch, and they come in", "n", c), 960, hy + 64 + 8, 22, 600, WHITE_A(190), 0, 1500, ALIGN_CENTER); } } /* OUSWISFLIX: more catalogs than Home holds (core/stremio.c board_defs) */
     gfx_opacity_pop(); } }
 static void studio_draw(Board *b) {
   float rk = ED.rk.v, ak = ED.ak.v, vis = rk * (1 - ak); int rtl = app_rtl();

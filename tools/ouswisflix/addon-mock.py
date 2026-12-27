@@ -40,10 +40,14 @@ addons += [entry(BASE + "/good/%d/manifest.json" % n, man(n, "Filler %d" % n)) f
 addons.append(entry(BASE + "/good/1/manifest.json", man(1, "Filler 1")))  # the same addon twice
 addons.append(entry(BASE + "/good/last/manifest.json", man("last", "Last Addon")))
 # five addons with 45 catalogs each (225: Home's rows stopped at 128 in all)
-BIGN, BIGC = 5, 45
+import os
+BIGN, BIGC = int(os.environ.get("MOCK_BIG", "5")), 45   # (OUSWISFLIX: MOCK_BIG=13: more catalogs than Home holds, emu-test.sh roomwalk)
 def big(k): return {"id": "test.addon.big%d" % k, "version": "1.0.0", "name": "Big Catalogs %d" % k, "resources": ["catalog"], "types": ["movie", "series"], "idPrefixes": ["tt"],
                     "catalogs": [{"type": "movie" if j % 2 == 0 else "series", "id": "big%d-%d" % (k, j), "name": "Big %d Row %d" % (k, j)} for j in range(1, BIGC + 1)]}
 addons += [entry(BASE + "/big/%d/manifest.json" % k, big(k)) for k in range(1, BIGN + 1)]
+if os.environ.get("MOCK_LATE"):  # a small addon after them all, as one just installed comes last
+    addons.append(entry(BASE + "/late/manifest.json", {"id": "test.addon.late", "version": "1.0.0", "name": "Late Small", "resources": ["catalog"], "types": ["movie"], "idPrefixes": ["tt"],
+                  "catalogs": [{"type": "movie", "id": "late-%d" % j, "name": "Late Row %d" % j} for j in range(1, 7)]}))
 with open(LIST, "w") as f: json.dump(addons, f)
 print("mock: %d addons in the list, %d different" % (len(addons), len({a["transportUrl"] for a in addons})), flush=True)
 seen = set(); ncat = 0
