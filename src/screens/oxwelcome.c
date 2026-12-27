@@ -18,6 +18,7 @@
 #include "core/store.h"
 #include "core/json.h"
 #include "core/stremio.h"
+#include "core/localaddons.h"
 #include "core/anim.h"
 #include "ui/gfx.h"
 #include "ui/text.h"
@@ -62,6 +63,7 @@ static const char *FI[4] = { "set_aud", "p_subs", "g_star", "set_play" };
 /* the person's own addons (the account's list: Cinemeta and the local files' addon are there for everyone) */
 static int own_addons(void) { cJSON *a = store_node("addons"); const cJSON *e; int n = 0; if (!cJSON_IsArray(a)) return 0;
   cJSON_ArrayForEach(e, a) { const char *id = js_str(js_obj(e, "manifest"), "id", ""); if (!strcmp(id, "com.linvo.cinemeta") || !strcmp(id, "org.stremio.local")) continue; n++; } return n; }
+static int guest_addons(void) { const cJSON *l = localaddons_list(); return l ? cJSON_GetArraySize(l) : 0; } /* (a guest's, kept on the TV: core/localaddons.c) */
 
 static void open_it(int mode, int byHand) {
   if (W.open) return; memset(&W.nudge, 0, sizeof W.nudge); W.open = 1; W.closing = 0; W.mode = mode; W.step = 0; W.btn = 0; W.act = -1; W.auto_ = !byHand; W.openAt = W.stepAt = app_now(); W.stepDir = 1;
@@ -80,7 +82,7 @@ void oxwelcome_tick(void) {
   if (!checked) { checked = 1; const char *w = getenv("SB_WELCOME"); int seen = store_get("oxWelcomeSeen", NULL) != NULL;
     if ((w && !strcmp(w, "2")) || (!seen && (!test || w))) { emptyShown = 1; open_it(0, 0); return; } /* (SB_WELCOME=2, the test: open even when seen) */
     if (seen && w) fprintf(stderr, "[welcome] seen before: not shown again\n"); }
-  if (!emptyShown && (test ? getenv("SB_WELCOME_EMPTY") != NULL : 1) && !own_addons()) { emptyShown = 1; open_it(1, 0); } }
+  if (!emptyShown && (test ? getenv("SB_WELCOME_EMPTY") != NULL : 1) && !own_addons() && !guest_addons()) { emptyShown = 1; open_it(1, 0); } }
 
 static void go_step(int s) { if (s < 0 || s >= NSTEP || s == W.step) return; W.stepDir = s > W.step ? 1 : -1; W.step = s; W.btn = 0; W.stepAt = app_now(); orbs_push(&W.co, W.stepDir > 0 ? ORB_DOWN : ORB_UP, 0.4f); sound_play(SND_FOCUS);
   fprintf(stderr, "[welcome] step %d of %d: %s\n", s + 1, NSTEP, ST[s]); }

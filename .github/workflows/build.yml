@@ -46,6 +46,8 @@ jobs:
           fetch-depth: 0
       - name: اختبار كود الخادم
         run: node tests/proxy/test.mjs
+      - name: اختبارات أجزاء التطبيق على جهاز البناء
+        run: for t in localaddons aichain storyw subtr; do echo "== $t"; bash tests/$t/run.sh | tail -3; done   # (OUSWISFLIX: a guest's addons, the AI chain, the Story World, machine translation)
       - name: عنوان الخادم
         id: u
         env:

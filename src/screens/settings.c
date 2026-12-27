@@ -157,7 +157,11 @@ static Setting *addon_row(int i) {
    the account's copy is named from its own manifest (core/adfill.c), else by its site */
 static int addon_opts(void) {
   int n = 0; cJSON *l = sb_addons(); const cJSON *a;
-  if (!addon_row(0)) return 0; set_act(&addonS[n++], "__sync", "Sync addons now", "Fetch your addon list from your account");
+  if (!addon_row(0) || !addon_row(1)) return 0;
+  if (sb_signed_in()) set_act(&addonS[n++], "__sync", "Sync addons now", "Fetch your addon list from your account");
+  else { set_act(&addonS[n++], "__addAddon", "Add an addon", "Scan with your phone and paste the addon\xe2\x80\x99s link. It is kept on this TV"); /* OUSWISFLIX: a guest's addons (core/localaddons.c) */
+    set_act(&addonS[n++], "__addAddonTv", "Type an addon\xe2\x80\x99s link with the remote", "On the TV\xe2\x80\x99s keyboard"); }
+  int head = n; /* (the action rows before the addons) */
   if (l) cJSON_ArrayForEach(a, l) { const cJSON *m = js_obj(a, "manifest"); char nmb[96]; const char *nm = adfill_name(a, nmb, sizeof nmb);
     { const char *u = js_str(a, "transportUrl", ""); int dup = 0; const cJSON *b; if (*u) cJSON_ArrayForEach(b, l) { if (b == a) break; if (!strcmp(js_str(b, "transportUrl", ""), u)) { dup = 1; break; } } if (dup) continue; } /* (the same addon twice: one row) */
     char key[160], ak[150]; sb_addon_key(a, ak, sizeof ak); snprintf(key, sizeof key, "adOn_%s", ak);
@@ -170,7 +174,7 @@ static int addon_opts(void) {
     if (sb_addon_on(a)) snprintf(s->ds, sizeof s->ds, "%s", ds);
     else if (profiles_on() && profiles_count() > 1 && profiles_get(profiles_active()) && profiles_get(profiles_active())->name[0]) { char nm[64]; profiles_short(profiles_get(profiles_active())->name, nm, sizeof nm); snprintf(s->ds, sizeof s->ds, "%s", T1("Off for {name} only", "name", nm)); } /* (off for this person: their other profiles keep it) */
     else snprintf(s->ds, sizeof s->ds, "%s", T("Off on this TV only")); } /* (one profile: it stays this TV's choice) */
-  { static int lastN = -1, lastS = -1; int na = n - 1, nx = 0, bySite = 0; const cJSON *x = xt_addon_entry();
+  { static int lastN = -1, lastS = -1; int na = n - head, nx = 0, bySite = 0; const cJSON *x = xt_addon_entry();
     if (l) cJSON_ArrayForEach(a, l) { if (x && !strcmp(js_str(a, "transportUrl", ""), js_str(x, "transportUrl", ""))) nx++; /* (Live TV's own: not the account's) */
       const char *nm = js_str(js_obj(a, "manifest"), "name", ""); while (*nm == ' ') nm++; if (!*nm) bySite++; }
     if (na != lastN || bySite != lastS) { lastN = na; lastS = bySite; fprintf(stderr, "[addons] the list: %d addons shown (%d from the account), %d named by their site\n", na, na - nx, bySite); } }
@@ -404,7 +408,8 @@ static void build(void) {
       snprintf(s->dynS[n], 64, "%s", ORDER[j]); s->dyn[n].v = s->dynS[n]; s->dyn[n].lb = i18n_lang_name(ORDER[j]); n++; }
     s->opts = s->dyn; s->nopts = n; }
   int nl = lang_opts(), nk = keys_opts(), na = addon_opts();
-  set_act(&acctS[0], "__logout", "Log out", ""); /* (who it is: the card above it) */
+  if (!sb_signed_in()) set_act(&acctS[0], "__signin", "Sign in", "Sign in to your Stremio account: its addons and library come with it"); /* OUSWISFLIX: a guest */
+  else set_act(&acctS[0], "__logout", "Log out", ""); /* (who it is: the card above it) */
   int nab = about_opts();
   /* grouped by task: what you watch, what the screens look like, account and system; Log out on its own, last */
   Cat c[NCAT] = {
@@ -751,7 +756,7 @@ static int key(int k) {
       if (!strcmp(op->k, "__homeEdit")) { resumeAt.on = 1; resumeAt.cat = S.cat; resumeAt.idx = S.idx; homeedit_open_home(); return 1; }
       if (!strcmp(op->k, "__traktUnlink")) { scrobble_unlink(); board_invalidate(); trakt_relayout(); toast(T("Trakt is disconnected"), 2000, NULL); return 1; }
       if (!strcmp(op->k, "__sync")) sync_now(); else if (!strcmp(op->k, "__logs")) logcard_show(); else if (!strcmp(op->k, "__guide")) welcome_show_guide(); else if (!strcmp(op->k, "__oxGuide")) { extern void oxwelcome_open(void); oxwelcome_open(); }
-      else if (!strcmp(op->k, "__support")) { if (welcome_github_url()[0]) { supWant = !supWant; tween_to(&supK, (float)supWant, 0.5f, EASE_IN_OUT); orbs_pulse(supWant ? ORB_RIGHT : ORB_LEFT, 0.6f); } } /* the other code, turned over */ else if (!strcmp(op->k, "__upd")) update_install(); else if (!strcmp(op->k, "__check")) { if (update_state() != UPD_CHECKING) toast(T("Checking for updates…"), 1500, NULL); update_check(1); } else if (!strcmp(op->k, "__discord")) discord_card(); else if (!strcmp(op->k, "__logout")) logout(); return 1; } /* (only Log out signs out: a row with no action of its own does nothing) */
+      else if (!strcmp(op->k, "__support")) { if (welcome_github_url()[0]) { supWant = !supWant; tween_to(&supK, (float)supWant, 0.5f, EASE_IN_OUT); orbs_pulse(supWant ? ORB_RIGHT : ORB_LEFT, 0.6f); } } /* the other code, turned over */ else if (!strcmp(op->k, "__upd")) update_install(); else if (!strcmp(op->k, "__check")) { if (update_state() != UPD_CHECKING) toast(T("Checking for updates…"), 1500, NULL); update_check(1); } else if (!strcmp(op->k, "__discord")) discord_card(); else if (!strcmp(op->k, "__logout")) logout(); else if (!strcmp(op->k, "__signin")) { extern void ox_guest_set(int on); ox_guest_set(0); fprintf(stderr, "[login] a guest goes to sign in\n"); app_go(SCR_LOGIN, NULL, 1); } else if (!strcmp(op->k, "__addAddon")) qrcard_show_addon(); else if (!strcmp(op->k, "__addAddonTv")) { extern void addaddon_open(void); addaddon_open(); } return 1; } /* (only Log out signs out: a row with no action of its own does nothing) */
     if (is_switch(op)) { set_val(op, !strcmp(cur_val(op), "true") ? "false" : "true", 0); return 1; } /* a switch: OK flips it */
     open_pick(); return 1; }
   return 1;

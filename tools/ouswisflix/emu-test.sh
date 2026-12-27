@@ -580,6 +580,38 @@ logwalk() { # tag
   adb shell am force-stop "$PKG"
 }
 
+# a guest (no account: screens/login.c, core/localaddons.c): «ادخل كضيف» on the sign-in page, the welcome, Home; the
+# next start straight to Home; addons added on the TV by their link (from the phone's page and typed on the TV), checked,
+# kept on the TV only, their catalogs on Home; a wrong link, a page that isn't an addon, the same one twice: turned down
+guestwalk() { # tag
+  local t="$1" TOK=0123456789abcdef PP=18096 AP=8090 lst="$OUT/../ox-addons.json" L env c1 c2 c3 c4 c5
+  python3 "$(dirname "$0")/addon-mock.py" "$AP" "$lst" > "$OUT/../addonmock3.log" 2>&1 & local mp=$!; sleep 2
+  adb shell am force-stop "$PKG"; adb shell pm clear "$PKG" >/dev/null; adb logcat -c
+  adb shell am start -W -n "$PKG/$ACT" >/dev/null; sleep 30; shot "$t-180-guest-sign-in"
+  key DPAD_DOWN 0.8; key DPAD_DOWN 0.8; key DPAD_DOWN 1; shot "$t-181-guest-button"; key DPAD_CENTER 3
+  for i in $(seq 1 30); do adb logcat -d | has '\[welcome\] the welcome steps open' && break; sleep 1; done; shot "$t-182-guest-welcome"; key BACK 4; shot "$t-183-guest-home"
+  L="$OUT/$t-180-guest-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[login\]|\[welcome\]" "$L" | head -5 | cut -c1-160
+  grep -q "\[login\] in as a guest (no account)" "$L" && grep -q "\[welcome\] the welcome steps open" "$L" && grep -q "\[welcome\] closed (skip)" "$L" && echo "$t: in as a guest: the welcome, then Home" || { echo "error: $t: «ادخل كضيف» didn't lead to the welcome and Home"; fail=1; }
+  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_PHONE_TOKEN=$TOK;SB_OPEN=settings:Addons"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 20; shot "$t-184-guest-addons-page"
+  adb forward tcp:$PP tcp:8099 >/dev/null; local B="http://127.0.0.1:$PP/t/$TOK/addon/set?url="
+  c1=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "${B}http%3A%2F%2F10.0.2.2%3A$AP%2Fbig%2F1%2Fmanifest.json"); c2=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "${B}http%3A%2F%2F10.0.2.2%3A$AP%2Fbig%2F1%2Fmanifest.json")
+  c3=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "${B}not-a-link"); c4=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "${B}http%3A%2F%2F10.0.2.2%3A$AP%2Fnope%2Fmanifest.json")
+  c5=$(curl -s -m 15 "http://127.0.0.1:$PP/t/$TOK/addon" | grep -c "رابط الإضافة"); adb forward --remove tcp:$PP >/dev/null 2>&1; sleep 3
+  L="$OUT/$t-185-guest-addon-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[start\]|\[addons\] (added|already|not an|a link)" "$L" | head -6 | cut -c1-160
+  grep -q "\[start\] a guest (no account): Home" "$L" && echo "$t: the next start: a guest, straight to Home" || { echo "error: $t: the next start didn't go to Home as a guest"; fail=1; }
+  [ "$c5" -ge 1 ] && echo "$t: the phone's page to add an addon opens, in Arabic" || { echo "error: $t: the phone's addon page didn't open"; fail=1; }
+  [ "$c1" = 204 ] && [ "$c2" = 409 ] && [ "$c3" = 400 ] && [ "$c4" = 422 ] && grep -q "\[addons\] added on this TV: «Big Catalogs 1» (1 on this TV)" "$L" && echo "$t: an addon added from the phone, kept on the TV; again: already there; a wrong link and a link that isn't an addon turned down ($c1 $c2 $c3 $c4)" || { echo "error: $t: adding an addon from the phone didn't go as it should ($c1 $c2 $c3 $c4)"; fail=1; }
+  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_OPEN=addaddon:http://10.0.2.2:$AP/big/2/manifest.json"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 25; shot "$t-186-guest-home-addons"
+  L="$OUT/$t-186-guest-typed-logcat.txt"; adb logcat -d > "$L" 2>/dev/null
+  grep -q "\[addons\] a link typed on the TV: checked" "$L" && grep -q "\[addons\] added on this TV: «Big Catalogs 2» (2 on this TV)" "$L" && echo "$t: an addon typed on the TV, kept beside the first" || { echo "error: $t: the addon typed on the TV wasn't added"; fail=1; }
+  grep -o "\[home\] the addons. catalogs on Home: .*" "$L" | tail -1 | has "«Big Catalogs 1» 45 of 45.*«Big Catalogs 2» 45 of 45" && echo "$t: both addons' catalogs on Home" || { echo "error: $t: the guest's addons' catalogs aren't on Home ($(grep -o 'catalogs on Home: .*' "$L" | tail -1 | cut -c1-200))"; fail=1; }
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-18[0-6]-guest*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash as a guest"; fail=1; }
+  if alive; then echo "$t: the app is running as a guest"; else echo "error: $t: the app is not running as a guest"; fail=1; fi
+  kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"; adb shell pm clear "$PKG" >/dev/null   # (the next walks: a TV as before, no guest)
+}
+
 # Home Studio's Arrange rows with many rows (screens/board.c arr_*): the stand-in addons' 230 catalogs on Home; the last
 # row carried to the first place key by key (Up, fast), set down: the order saved once, on the drop, and while it was
 # carried nothing saved, Home's rows never made again and no catalog asked; then to the end and back to the top at
@@ -1041,7 +1073,7 @@ case "$PART" in
     firstrun; english; arabic
     start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
     heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; subfallwalk ar; dubwalk ar
-    heavy rows && cwalk ar; heavy guide && gdwalk ar; offwalk ar ;;
+    heavy rows && cwalk ar; heavy guide && gdwalk ar; offwalk ar; guestwalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
     firstrun; english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar ;;
   live-guide)      # a series in the player, Home's rows and the old layout, Live TV, two channels at once, its full guide
@@ -1051,7 +1083,7 @@ case "$PART" in
   story-world)     # the Story World, the Arabic auto-dub
     arabic; start; play_setup; live_setup; ywalk ar; heavy storynew && storynew; dubwalk ar ;;
   addons-torrent)  # the rows kept, What's new, the torrent lock, the addons
-    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar ;;
+    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; guestwalk ar ;;
   ai-debrid)       # the AI after Gemini, debrid addons' streams, 200 catalogs
     arabic; start; play_setup; live_setup; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; heavy rows && cwalk ar ;;
   *) echo "error: no such part of the test: $PART"; exit 1 ;;
