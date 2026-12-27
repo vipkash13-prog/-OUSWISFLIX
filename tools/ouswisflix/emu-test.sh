@@ -697,7 +697,8 @@ aiwalk() { # tag
   adb forward tcp:$PP tcp:8099 >/dev/null; c=$(curl -s -m 25 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PP/t/$TOK/gemini/set?key=ouswisflix-emulator-old-key-refused-not-real"); adb forward --remove tcp:$PP >/dev/null 2>&1
   [ "$c" = 204 ] && echo "$t: an own Gemini key put from the phone (the test's old one)" || { echo "error: $t: the own Gemini key wasn't kept (HTTP $c)"; fail=1; }
   aiplay ownkey '\[subtr\] (first lines in Arabic|stopped)'; shot "$t-196-own-key-refused"
-  grep -q "\[ai\] subtr: the own Gemini key refused (400): asked again on the app's server" "$L" && grep -q "\[mtrans\] Google refused the own Gemini key: the app's server from now on" "$L" && grep -q "\[subtr\] first lines in Arabic" "$L" \
+  grep -qE "\[ai\] (subtr|mtrans): the own Gemini key refused \(400\): asked again on the app's server" "$L" &&   # (the subtitles' or the description's request: whichever Google refused first; then the app's server for both)
+    grep -q "\[mtrans\] Google refused the own Gemini key: the app's server from now on" "$L" && grep -q "\[subtr\] first lines in Arabic" "$L" \
     && echo "$t: the own key refused: the app's server at once, the subtitles in Arabic" || { echo "error: $t: with the own key refused, the app didn't go to its server"; fail=1; }
   adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_OPEN=settings:Keys"; adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 15
   L="$OUT/$t-ai-ownkey-again-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; shot "$t-197-keys-own-key-warning"
