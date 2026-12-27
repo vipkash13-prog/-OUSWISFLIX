@@ -5,5 +5,6 @@
 void prevspike_tick(MkvSession *mkv, int playing, double pos, double ahead); /* the player, every second while a film plays (ahead -1: not known) */
 void prevspike_stop(void);
 int  prev_available(void); /* the converter library beside the app carries the preview decoder (loaded once, on first ask) */
-int  prev_enabled(void);   /* the viewer's setting (Settings > Playback): on unless switched off */                                                   /* the film closes or changes */
+int  prev_enabled(void);   /* the viewer's setting (Settings > Playback): OUSWISFLIX: off unless switched on */
+void prev_default_once(void); /* OUSWISFLIX: at start, once: a new TV off, a TV that had them on keeps them */                                                   /* the film closes or changes */
 #endif
