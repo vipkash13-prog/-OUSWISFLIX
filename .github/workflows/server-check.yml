@@ -1,0 +1,77 @@
+name: فحص خادم التطبيق
+
+# OUSWISFLIX: the app's own server, the real one: every night, and on a push that changes the server or this check, a
+# small request for each feature that goes through it (the Story World's names and bonds, machine translation), and
+# the Story World of real works asked exactly as the TV asks it; each in the time the TV waits for it, read by the
+# app's own code. The server's own log lines for those minutes shown (which model answered, which failed). A night it
+# fails opens an issue. No key printed anywhere (tools/ouswisflix/probe).
+on:
+  schedule:
+    - cron: '41 1 * * *'   # (04:41 in Riyadh, after the nightly build)
+  push:
+    paths:
+      - 'tools/ouswisflix/probe/**'
+      - 'tools/ouswisflix/proxy/**'
+      - '.github/workflows/server-check.yml'
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: عنوان الخادم
+        id: u
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          r=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain")
+          sub=$(printf '%s' "$r" | python3 -c 'import json,sys; d=json.load(sys.stdin); print((d.get("result") or {}).get("subdomain") or "")')
+          [ -n "$sub" ] || { echo "error: no workers.dev address"; exit 1; }
+          echo "url=https://ouswisflix-proxy.$sub.workers.dev" >> "$GITHUB_OUTPUT"
+      - name: سجل الخادم أثناء الفحص
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          cd tools/ouswisflix/proxy
+          nohup npx --yes wrangler@4.20.0 tail --format json > "$RUNNER_TEMP/tail.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/tail.pid"; sleep 25   # (the log stream open before the first request)
+      - name: ميزات الخادم
+        id: basic
+        continue-on-error: true
+        env:
+          URL: ${{ steps.u.outputs.url }}
+        run: bash tools/ouswisflix/probe/check.sh
+      - name: عالم القصة لأعمال حقيقية
+        id: works
+        continue-on-error: true
+        env:
+          URL: ${{ steps.u.outputs.url }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: bash tools/ouswisflix/probe/works.sh tt38647499 tt33043892
+      - name: ما قاله الخادم
+        if: always()
+        run: |
+          sleep 8; kill "$(cat "$RUNNER_TEMP/tail.pid")" 2>/dev/null || true; sleep 2
+          echo "the server's own lines in these minutes (model, status, who answered):"
+          grep -oE '"proxy: [^"]*"' "$RUNNER_TEMP/tail.log" | sed 's/^"//; s/"$//' | sort | uniq -c | sort -rn | head -60
+          grep -qE '"proxy: ' "$RUNNER_TEMP/tail.log" || { echo "(no lines from the server: the log stream said)"; grep -vE 'token|Bearer' "$RUNNER_TEMP/tail.log" | head -15; }
+      - name: النتيجة
+        if: always()
+        run: |
+          echo "the features: ${{ steps.basic.outcome }}; the Story World of real works: ${{ steps.works.outcome }}"
+          [ "${{ steps.basic.outcome }}" = success ] && [ "${{ steps.works.outcome }}" = success ]
+      - name: بلاغ فشل فحص الخادم
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create -R "${{ github.repository }}" --title "فشل فحص الخادم اليومي (${{ github.run_number }})" \
+            --body "فحص الخادم الحقيقي فشل: ميزة من ميزاته (أسماء عالم القصة أو علاقاته أو الترجمة الآلية) ما ردّت زي ما يحتاج التلفزيون. التفاصيل وسجل الخادم في التشغيل: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

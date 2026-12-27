@@ -337,29 +337,6 @@ jobs:
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" ci-shots
 
   # the nightly run failed (the build or any test): an issue says so
-  # OUSWISFLIX: the real server, every night and on every push: a small request for each feature that goes through it
-  # (the Story World's names and bonds, machine translation), made and read by the app's own code, each in the time the
-  # TV waits for it; a night it fails opens an issue. No key anywhere in it (tools/ouswisflix/probe/check.sh)
-  server-check:
-    needs: [proxy]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      issues: write
-    steps:
-      - uses: actions/checkout@v5
-      - name: فحص ميزات الخادم الحقيقي
-        env:
-          URL: ${{ needs.proxy.outputs.url }}
-        run: bash tools/ouswisflix/probe/check.sh
-      - name: بلاغ فشل فحص الخادم
-        if: failure() && github.event_name == 'schedule'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh issue create -R "${{ github.repository }}" --title "فشل فحص الخادم اليومي (البناء ${{ github.run_number }})" \
-            --body "فحص الخادم الحقيقي فشل: ميزة من ميزاته (أسماء عالم القصة أو علاقاته أو الترجمة الآلية) ما ردّت زي ما يحتاج التلفزيون. التفاصيل في خطوة «فحص ميزات الخادم الحقيقي»: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-
   nightly-report:
     needs: [plan, apk, emulator]
     if: always() && github.event_name == 'schedule' && (needs.plan.result != 'success' || needs.apk.result != 'success' || needs.emulator.result != 'success')

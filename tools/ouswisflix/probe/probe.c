@@ -18,7 +18,30 @@ static void cast(void) {
 static const char *const LINES[5] = { "Where are you going?", "I'll be back before dinner.", "We need to talk about the money.", "Don't tell anyone, okay?", "Say my name." };
 static char *slurp(const char *p, size_t *n) { FILE *f = fopen(p, "rb"); if (!f) return NULL; fseek(f, 0, SEEK_END); long z = ftell(f); fseek(f, 0, SEEK_SET); if (z < 0) { fclose(f); return NULL; }
   char *b = malloc((size_t)z + 1); if (!b) { fclose(f); return NULL; } *n = fread(b, 1, (size_t)z, f); b[*n] = 0; fclose(f); return b; }
+/* a real work, as the TV asks about it (core/storyw.c): its cast from TMDB's credits answer, its Wikipedia text
+     probe cast CREDITS SERIES                         how many characters the map has
+     probe wreq names|bonds CREDITS SERIES TITLE YEAR [WIKI]   the request's body
+     probe wcheck names|bonds CREDITS SERIES ANSWER    the answer read for that cast
+     probe wiki qid|pick|site|text FILE [LANG]         Wikidata / Wikipedia, read as the TV reads them */
+static StoryChar W[STORY_MAXC]; static int NW;
+static int wcast(const char *f, int series) { size_t n = 0; char *b = slurp(f, &n); if (!b) return 0; NW = storyfmt_cast(b, n, series, W, STORY_MAXC); free(b); return NW; }
+static int work(int argc, char **argv) {
+  if (!strcmp(argv[1], "cast") && argc >= 4) { printf("%d\n", wcast(argv[2], atoi(argv[3]))); return 0; }
+  if (!strcmp(argv[1], "wreq") && argc >= 7) { if (!wcast(argv[3], atoi(argv[4]))) return 2; size_t wl = 0; char *wk = argc >= 8 ? slurp(argv[7], &wl) : NULL; if (wk && !wl) { free(wk); wk = NULL; }
+    char *b = !strcmp(argv[2], "names") ? storyfmt_request(argv[5], argv[6], atoi(argv[4]), W, NW) : storyfmt_rel_request(argv[5], argv[6], atoi(argv[4]), W, NW, wk); free(wk); if (!b) return 2; fputs(b, stdout); free(b); return 0; }
+  if (!strcmp(argv[1], "wcheck") && argc >= 6) { if (!wcast(argv[3], atoi(argv[4]))) return 2; size_t n = 0; char *body = slurp(argv[5], &n); if (!body) { printf("no answer\n"); return 1; }
+    int ok; if (!strcmp(argv[2], "names")) { int got = storyfmt_answer(body, n, W, NW); printf("%d of %d names in Arabic", got, NW); for (int i = 0; i < NW; i++) if (!W[i].arName[0]) printf("; no name: %s", W[i].ch); ok = got * 10 >= NW * 8; }
+    else { StoryLink l[STORY_MAXL]; int fs[STORY_MAXC], fe[STORY_MAXC]; int got = storyfmt_rel_answer(body, n, NW, l, STORY_MAXL, fs, fe); printf("%d bonds between the %d characters", got, NW); ok = got >= (NW >= 6 ? NW / 2 : 2); }
+    printf("\n"); free(body); return ok ? 0 : 1; }
+  if (!strcmp(argv[1], "wiki") && argc >= 4) { size_t n = 0; char *b = slurp(argv[3], &n); if (!b) return 1; char a[400] = "", t[400] = ""; int ok = 0;
+    if (!strcmp(argv[2], "qid")) { ok = storyfmt_wiki_qid(b, n, a, sizeof a); if (ok) printf("%s\n", a); }
+    else if (!strcmp(argv[2], "pick")) { ok = storyfmt_wiki_pick(b, n, argc >= 5 ? argv[4] : "ar", a, sizeof a, t, sizeof t); if (ok) printf("%s\t%s\n", a, t); }
+    else if (!strcmp(argv[2], "site")) { ok = argc >= 5 && storyfmt_wiki_site(b, n, argv[4], t, sizeof t); if (ok) printf("%s\n", t); }
+    else { char *x = storyfmt_wiki_text(b, n, 12000); ok = x != NULL; if (x) { fputs(x, stdout); free(x); } }
+    free(b); return ok ? 0 : 1; }
+  return 2; }
 int main(int argc, char **argv) {
+  if (argc >= 3 && (!strcmp(argv[1], "cast") || !strcmp(argv[1], "wreq") || !strcmp(argv[1], "wcheck") || !strcmp(argv[1], "wiki"))) return work(argc, argv);
   if (argc < 3) { fprintf(stderr, "usage: probe req|check names|bonds|subs [file]\n"); return 2; }
   cast(); const char *what = argv[2];
   if (!strcmp(argv[1], "req")) { char *b = !strcmp(what, "names") ? storyfmt_request("Breaking Bad", "2008", 1, C, NC) : !strcmp(what, "bonds") ? storyfmt_rel_request("Breaking Bad", "2008", 1, C, NC, NULL) : subtrfmt_request(LINES, 5);
