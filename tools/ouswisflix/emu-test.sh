@@ -969,7 +969,17 @@ adb shell dumpsys package "$PKG" | grep -E "versionName|versionCode|primaryCpuAb
 for i in $(seq 1 30); do adb shell ping -c1 -W2 v3-cinemeta.strem.io >/dev/null 2>&1 && break; sleep 2; done; echo "network: $(adb shell ping -c1 -W2 v3-cinemeta.strem.io >/dev/null 2>&1 && echo up || echo down)"
 
 # English first, then the splash screen as the app opens again (its files already in place): pictures every 0.7 s
+# OUSWISFLIX: the very first start, the TV in English: the app in Arabic before anything (its sign-in page too)
+firstrun() {
+  adb shell am force-stop "$PKG"; adb shell pm clear "$PKG" >/dev/null; adb logcat -c
+  adb shell am start -W -n "$PKG/$ACT" >/dev/null; sleep 30; shot "first-00-sign-in"
+  local L="$OUT/first-run-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -o "\[i18n\] the app's language: .*" "$L" | head -1
+  grep -q "\[i18n\] the app's language: ar (chosen: none, Arabic by default; the TV's: en" "$L" && echo "first start, the TV in English: the app in Arabic" || { echo "error: the first start (the TV in English) wasn't in Arabic"; fail=1; }
+  adb shell am force-stop "$PKG"
+}
 english() {
+  # (Arabic is the default now: the English walk picks English, as one would in Settings › Language)
+  adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=settings:Language:uiLang=en'" >/dev/null; sleep 12; adb shell am force-stop "$PKG"
   start; walk en; pwalk en
   adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1" >/dev/null; for i in 1 2 3 4 5 6; do sleep 0.7; shot "en-00-splash-$i"; done; sleep 8
 }
@@ -978,6 +988,7 @@ arabic() {
   adb root >/dev/null 2>&1; sleep 3
   adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
   until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
+  adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=settings:Language:uiLang=ar'" >/dev/null; sleep 12; adb shell am force-stop "$PKG"   # (back to Arabic after the English walk chose English)
 }
 # Live TV's account as the walks after it found it in the one long walk (lwalk: the account added, a channel made a
 # favourite, channels watched, the film and series lists read), its checks again, its pictures taken by its own part
@@ -991,12 +1002,12 @@ play_setup() { echo "== the films played, as the walks after them found the TV";
 PART="${3:-all}"; echo "== the test's part: $PART (the long tests: ${HEAVY:-none})"
 case "$PART" in
   all)
-    english; arabic
+    firstrun; english; arabic
     start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
     heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; subfallwalk ar; dubwalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar; offwalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
-    english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar ;;
+    firstrun; english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar ;;
   live-guide)      # a series in the player, Home's rows and the old layout, Live TV, two channels at once, its full guide
     arabic; start; SHOTQ=1; pwalk ar; SHOTQ=0; swalk ar; hwalk ar; owalk ar; lwalk ar; lstart ar; dwalk ar; heavy guide && gdwalk ar ;;
   story-subs)      # the remote's arrows, the genres, machine Arabic and the subtitle sources

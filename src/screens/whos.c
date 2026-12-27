@@ -444,7 +444,7 @@ void whos_strip_open(void) { if (!profiles_on() || player_open()) return; S.n = 
 
 /* ---- what a switch starts again: everything that keeps a person's state ---- */
 void whos_person_refresh(void) {
-  const char *lang = getenv("SB_LANG") ? getenv("SB_LANG") : store_get("uiLang", "auto"), *want = strcmp(lang, "auto") ? lang : i18n_tv_lang();
+  const char *lang = getenv("SB_LANG") ? getenv("SB_LANG") : store_get("uiLang", "ar"), *want = strcmp(lang, "auto") ? lang : i18n_tv_lang();
   if (strcmp(want, i18n_lang())) { i18n_init(plat_asset_dir(), lang); text_set_rtl(i18n_rtl()); text_gc(); topNav.laidOut = 0; } /* (this person's language against the one on screen: read again only when they differ; it once compared with what the switch before had set, and a language changed in Settings meanwhile stuck to the next person) */
   accent_apply(); app_refresh_boards();
   { static unsigned sig; unsigned s = sb_addons_sig(); if (sig && s != sig) { extern void board_addons_changed(void); board_addons_changed(); fprintf(stderr, "[profiles] this profile's addons differ: Home and Discover made again\n"); } sig = s; } } /* (addons on and off are a person's) */
