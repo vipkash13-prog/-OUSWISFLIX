@@ -309,8 +309,12 @@ static void enqueue_at(Img *im, int front) { pthread_mutex_lock(&mu);
 static void enqueue(Img *im) { enqueue_at(im, 0); }
 static int pfMode; /* the caller is looking ahead (img_prefetch_mode): what it asks for is not on screen */
 void img_prefetch_mode(int on) { pfMode = on; }
+static int holdNew, holdSkip; /* OUSWISFLIX: no new picture asked for (Arrange rows while a row is carried): the ones there drawn, the rest after */
+void img_hold_new(int on) { holdNew = on; if (on) holdSkip = 0; }
+int img_hold_skipped(void) { return holdSkip; }
 static Img *request_as(const char *key, const char *src, int w, int h, int fit, float radius) {
   unsigned hs = fnv(key); Img *im = find(key, hs);
+  if (holdNew) { if (im) { im->lastUse = frameNo; return im; } holdSkip++; return NULL; }
   if (im) { im->lastUse = frameNo; if (!pfMode && im->pfOnly) { im->pfOnly = 0; if (!im->tex) im->askAt = mono_s(); } /* (wanted on screen from now: its wait counts from here) */ if (im->state == 5) enqueue(im);
     if (im->state == 3 && !im->gone && im->fails > 0 && im->fails < 6 && mono_s() - im->failAt > 1.5 * (1 << (im->fails - 1))) { fprintf(stderr, "[img] again (%d) %s\n", im->fails, im->src); enqueue(im); } /* failed (a network blip): asked for again, it tries again after 1.5, 3, 6, 12, 24 s */
     if (!im->wantTex) { im->wantTex = 1; if (im->state == 2 && !im->tex && !im->px) { if (im->evictAt > 0 && mono_s() - im->evictAt < 10) stRe++; im->askAt = mono_s(); im->state = 0; enqueue(im); } } /* it was loaded for its colours only (or let go): now load it to draw */

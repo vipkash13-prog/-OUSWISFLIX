@@ -8,6 +8,10 @@ void mtrans_init(void);
 int  mtrans_has_key(void);
 int  mtrans_builtin(void);
 int  mtrans_own_key(void);
+/* OUSWISFLIX: the user's own Gemini key refused by Google (not valid, expired, not allowed): from then on the app's
+   server is used instead, and the Keys page says the key doesn't work (until another key is put or it is removed) */
+void mtrans_own_refused(void);
+int  mtrans_own_bad(void);
 void mtrans_key_clear(void);
 const char *mtrans_gemini_base(void); /* OUSWISFLIX: where Gemini is asked (Google; the emulator's build: the test's stand-in) */
 #include <stddef.h>

@@ -121,12 +121,13 @@ cwalk() { # tag
   sleep 40; shot "$t-175-rows-home"; adb logcat -d > "$L" 2>/dev/null
   local made first; made=$(grep -oE "\[board\] Home's rows: .*" "$L" | tail -1); echo "$t: $made"
   first=$(awk "/\\[board\\] Home's rows: /{f=1; next} f && /\\[home\\] rows asked as the focus comes/{l=\$0} END{print l}" "$L" | grep -oE 'rows asked as the focus comes: .*'); [ -n "$first" ] || first=$(grep -oE 'rows asked as the focus comes: .*' "$L" | tail -1); echo "$t: before moving: $first"
-  echo "$made" | grep -qE "catalog rows made, ${want:-x} of them the addons'" && echo "$t: all ${want} catalogs have their row on Home" || { echo "error: $t: not every catalog has its row on Home ($made, ${want:-?} on the addons)"; fail=1; }
+  echo "$made" | has -E "catalog rows made, ${want:-x} of them the addons'" && echo "$t: all ${want} catalogs have their row on Home" || { echo "error: $t: not every catalog has its row on Home ($made, ${want:-?} on the addons)"; fail=1; }
   local d0 c0; d0=$(echo "$first" | grep -oE '[0-9]+ of [0-9]+ catalog rows' | grep -oE '^[0-9]+'); c0=$(echo "$first" | grep -oE 'of [0-9]+ catalog rows' | grep -oE '[0-9]+')
   [ -n "$d0" ] && [ "${c0:-0}" -ge 200 ] && [ "$d0" -lt 40 ] && echo "$t: at the top only $d0 of $c0 rows asked for, not all at once" || { echo "error: $t: the rows were not asked for as the focus comes ($first)"; fail=1; }
   # all the way down with the remote: the rows come as the focus reaches them
-  local s0; s0=$(date +%s); for i in $(seq 1 260); do adb shell input keyevent DPAD_DOWN; sleep 0.3; done; local s1; s1=$(date +%s); sleep 6; shot "$t-176-rows-bottom"
-  adb logcat -d > "$L" 2>/dev/null; local last; last=$(grep -oE 'rows asked as the focus comes: .*' "$L" | tail -1); echo "$t: after 260 presses down ($((s1 - s0)) s): $last"
+  local np; np=$(echo "$made" | grep -oE 'of [0-9]+ rows in all' | grep -oE '[0-9]+'); np=$(( ${np:-228} + 80 ))   # (as many presses as Home has rows, and some: the test's addons grew past 260 rows, a slow one among them)
+  local s0; s0=$(date +%s); for i in $(seq 1 $np); do adb shell input keyevent DPAD_DOWN; sleep 0.3; done; local s1; s1=$(date +%s); sleep 6; shot "$t-176-rows-bottom"
+  adb logcat -d > "$L" 2>/dev/null; local last; last=$(grep -oE 'rows asked as the focus comes: .*' "$L" | tail -1); echo "$t: after $np presses down ($((s1 - s0)) s): $last"
   local d1 c1 f1; d1=$(echo "$last" | grep -oE '[0-9]+ of [0-9]+ catalog rows' | grep -oE '^[0-9]+'); c1=$(echo "$last" | grep -oE 'of [0-9]+ catalog rows' | grep -oE '[0-9]+'); f1=$(echo "$last" | grep -oE 'focus on row [0-9]+' | grep -oE '[0-9]+')
   [ -n "$d1" ] && [ "$d1" = "$c1" ] && echo "$t: every row asked for by the bottom ($d1 of $c1)" || { echo "error: $t: not every row was asked for on the way down ($last)"; fail=1; }
   [ "${f1:-0}" -ge 200 ] && echo "$t: the focus went down to row $f1: Home answered the remote all the way" || { echo "error: $t: the focus stopped at row ${f1:-?} (Home stuck, or rows missing)"; fail=1; }
@@ -140,7 +141,7 @@ cwalk() { # tag
   sleep 45; shot "$t-177-rows-studio"; adb logcat -d >> "$L" 2>/dev/null
   local ns st; ns=$(grep -oE "\[board\] Home's rows: .* of [0-9]+ rows in all" "$L" | tail -1 | grep -oE 'of [0-9]+ rows in all' | grep -oE '[0-9]+'); st=$(grep -oE '\[studio\] (open: )?Arrange rows: [0-9]+ shown of [0-9]+' "$L" | tail -1)
   echo "$t: Home Studio: ${st:-nothing}"
-  echo "$st" | grep -qE "of ${ns:-x}$" && [ "${ns:-0}" -gt "${want:-999}" ] && echo "$t: Home Studio lists all $ns rows" || { echo "error: $t: Home Studio doesn't list every row (${st:-nothing}, Home has ${ns:-?})"; fail=1; }
+  echo "$st" | has -E "of ${ns:-x}$" && [ "${ns:-0}" -gt "${want:-999}" ] && echo "$t: Home Studio lists all $ns rows" || { echo "error: $t: Home Studio doesn't list every row (${st:-nothing}, Home has ${ns:-?})"; fail=1; }
   grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with many rows"; fail=1; }
   if alive; then echo "$t: the app is running after the many rows"; else echo "error: $t: the app is not running after the many rows"; fail=1; fi
   kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"
@@ -167,7 +168,7 @@ gdwalk() { # tag
   grep -q "\[xtream\] the account's own guide link was kept from the phone" "$L" || { echo "error: $t: the TV didn't keep the guide link"; fail=1; }
   grep -qE "\[xtream\] a whole country's categories hidden: 3" "$L" && echo "$t: $(grep -oE 'channel categories shown: .*' "$L" | tail -1)" || { echo "error: $t: the Netherlands' 3 categories weren't hidden"; fail=1; }
   key DPAD_CENTER 6; shot "$t-180-guide-channels-while-reading"   # Channels, while the full guide is read in the background
-  for i in $(seq 1 100); do adb logcat -d | grep -qE "\[guide\] (made|not made)" && break; adb shell input keyevent DPAD_DOWN; sleep 4; done   # (the remote moving down the channels meanwhile)
+  for i in $(seq 1 100); do adb logcat -d | has -E "\[guide\] (made|not made)" && break; adb shell input keyevent DPAD_DOWN; sleep 4; done   # (the remote moving down the channels meanwhile)
   shot "$t-181-guide-made"; adb logcat -d > "$L"
   grep -E "\[guide\]|\[xtream\] (the account's own|a whole|channel categories|a channel's schedule)" "$L" | head -24 | cut -c1-300
   grep -qE "\[guide\] the server's full guide: read \(HTTP 200\), [4-9][0-9] MB" "$L" && echo "$t: the server's full guide read: $(grep -oE '[0-9]+ MB in [0-9]+ s' "$L" | head -1)" || { echo "error: $t: the server's full guide wasn't read"; fail=1; }
@@ -183,23 +184,23 @@ gdwalk() { # tag
   adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_OPEN=settings:Live TV"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" || echo "warning: could not write the test settings"
   adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
-  for i in $(seq 1 30); do adb logcat -d | grep -qE "\[xtream\] [0-9]+ channels in" && break; sleep 2; done; sleep 4; shot "$t-182-guide-settings"
+  for i in $(seq 1 30); do adb logcat -d | has -E "\[xtream\] [0-9]+ channels in" && break; sleep 2; done; sleep 4; shot "$t-182-guide-settings"
   for i in 1 2 3 4; do key DPAD_DOWN 0.8; done; key DPAD_CENTER 3; shot "$t-183-categories-shown"
-  adb logcat -d | grep -qE "\[catpick\] open: [3-9][0-9]* countries" && echo "$t: $(adb logcat -d | grep -oE 'catpick\] open: .*' | tail -1)" || { echo "error: $t: the categories shown didn't open with the countries ($(adb logcat -d | grep -oE 'catpick\] open: .*' | tail -1))"; fail=1; }
+  adb logcat -d | has -E "\[catpick\] open: [3-9][0-9]* countries" && echo "$t: $(adb logcat -d | grep -oE 'catpick\] open: .*' | tail -1)" || { echo "error: $t: the categories shown didn't open with the countries ($(adb logcat -d | grep -oE 'catpick\] open: .*' | tail -1))"; fail=1; }
   key DPAD_DOWN 1; key DPAD_CENTER 2; shot "$t-184-country-shown"
-  adb logcat -d | grep -q "\[catpick\] a whole country shown (3 categories)" || { echo "error: $t: the Netherlands didn't show again from the TV"; fail=1; }
-  key DPAD_CENTER 2; adb logcat -d | grep -q "\[catpick\] a whole country hidden (3 categories)" || { echo "error: $t: the Netherlands didn't hide again from the TV"; fail=1; }
-  adb logcat -d | grep -oE "channel categories shown: .*" | tail -1 | grep -q "(3 hidden)" && echo "$t: only the Netherlands hidden: the Arabic ones (OSN, beIN, Shahid, MBC) shown" || { echo "error: $t: more than the Netherlands hidden ($(adb logcat -d | grep -oE 'channel categories shown: .*' | tail -1))"; fail=1; }
+  adb logcat -d | has "\[catpick\] a whole country shown (3 categories)" || { echo "error: $t: the Netherlands didn't show again from the TV"; fail=1; }
+  key DPAD_CENTER 2; adb logcat -d | has "\[catpick\] a whole country hidden (3 categories)" || { echo "error: $t: the Netherlands didn't hide again from the TV"; fail=1; }
+  adb logcat -d | grep -oE "channel categories shown: .*" | tail -1 | has "(3 hidden)" && echo "$t: only the Netherlands hidden: the Arabic ones (OSN, beIN, Shahid, MBC) shown" || { echo "error: $t: more than the Netherlands hidden ($(adb logcat -d | grep -oE 'channel categories shown: .*' | tail -1))"; fail=1; }
   key BACK 2; adb logcat -d >> "$L"
   # the channels the short request has no guide for: their schedules from the TV's copy, in Arabic; then the guide
   adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_OPEN=live;SB_XLIVE_CAT=100"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" || echo "warning: could not write the test settings"
   adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
-  for i in $(seq 1 30); do adb logcat -d | grep -q "\[xlive\] development: a category's channels opened" && break; sleep 2; done
-  for i in $(seq 1 30); do adb logcat -d | grep -qE "\[guide\] translation: [1-9][0-9]* of" && break; sleep 2; done; sleep 3; shot "$t-185-guide-channels-arabic"
+  for i in $(seq 1 30); do adb logcat -d | has "\[xlive\] development: a category's channels opened" && break; sleep 2; done
+  for i in $(seq 1 30); do adb logcat -d | has -E "\[guide\] translation: [1-9][0-9]* of" && break; sleep 2; done; sleep 3; shot "$t-185-guide-channels-arabic"
   key DPAD_DOWN 3; shot "$t-186-guide-channel-2"
   key DPAD_UP 1.2; key DPAD_UP 1.2; key DPAD_CENTER 6; sleep 4; shot "$t-187-guide-grid-arabic"   # (up to the first channel, then the header's TV guide)
-  adb logcat -d | grep -q "\[xlive\] the TV guide opened" && echo "$t: the TV guide opened" || { echo "error: $t: the TV guide didn't open"; fail=1; }
+  adb logcat -d | has "\[xlive\] the TV guide opened" && echo "$t: the TV guide opened" || { echo "error: $t: the TV guide didn't open"; fail=1; }
   key DPAD_DOWN 1.5; key DPAD_LEFT 2; shot "$t-188-guide-grid-moved"; key BACK 2
   adb logcat -d > "$OUT/$1-185-guide-arabic-logcat.txt"; local A="$OUT/$1-185-guide-arabic-logcat.txt"
   grep -E "\[guide\]|\[xtream\] a channel's schedule|\[xlive\] development" "$A" | head -12 | cut -c1-260

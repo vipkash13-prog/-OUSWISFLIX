@@ -209,9 +209,9 @@ static int keys_opts(void) {
   set_act(&keyS[n++], "__fanart", "Fanart.tv key", fanartOwn ? "Your own Fanart.tv key is in use. OK to change it from your phone" : fb ? "The app\xe2\x80\x99s own Fanart.tv key is in use. OK to add yours from your phone" : "No key. OK to add a Fanart.tv key from your phone");
   if (fanartOwn) set_act(&keyS[n++], "__fanartOff", "Remove your Fanart.tv key", fb ? "Back to the app\xe2\x80\x99s own key" : "Logos and backdrops from TMDB alone");
   /* OUSWISFLIX: the translations (Gemini) of the words no source has in Arabic */
-  gemOwn = mtrans_own_key(); int gb = mtrans_builtin();
-  set_act(&keyS[n++], "__gemini", "Translation key", gemOwn ? "Your own Gemini key is in use. OK to change it from your phone" : gb ? "The app\xe2\x80\x99s own Gemini key is in use. OK to add yours from your phone" : "No key: short words only, by MyMemory. OK to add a Gemini key from your phone");
-  if (gemOwn) set_act(&keyS[n++], "__geminiOff", "Remove your Gemini key", gb ? "Back to the app\xe2\x80\x99s own key" : "Short words only, by MyMemory");
+  gemOwn = mtrans_own_key(); int gb = mtrans_builtin(), gbad = mtrans_own_bad(); /* (OUSWISFLIX gbad: the own key Google refused: the server meanwhile) */
+  set_act(&keyS[n++], "__gemini", "Translation key", gbad ? "Your Gemini key doesn\xe2\x80\x99t work: Google refused it, so the app\xe2\x80\x99s server is used. OK to change it from your phone" : gemOwn ? "Your own Gemini key is in use. OK to change it from your phone" : gb ? "The app\xe2\x80\x99s own Gemini key is in use. OK to add yours from your phone" : "No key: short words only, by MyMemory. OK to add a Gemini key from your phone");
+  if (gemOwn || gbad) set_act(&keyS[n++], "__geminiOff", "Remove your Gemini key", gb ? "Back to the app\xe2\x80\x99s own key" : "Short words only, by MyMemory");
   /* OUSWISFLIX: the AI after Gemini (core/aichain.c): Groq, OpenRouter (free models), DeepSeek (paid: the user's key only) */
   { static const char *const K[AI_NALT] = { "__ai0", "__ai1", "__ai2" }, *const KO[AI_NALT] = { "__ai0Off", "__ai1Off", "__ai2Off" }, *const TT[AI_NALT] = { "Groq key", "OpenRouter key", "DeepSeek key" };
     static const char *const OWN[AI_NALT] = { "Your own Groq key is in use. OK to change it from your phone", "Your own OpenRouter key is in use. OK to change it from your phone", "Your own DeepSeek key is in use. OK to change it from your phone" };
@@ -315,6 +315,7 @@ static int about_opts(void) {
   if (av) { Setting *s = &supS[n++]; set_act(s, "__upd", st == UPD_INSTALLING ? T1("Installing version {v}…", "v", av) : T1("Install version {v}", "v", av), update_msg()); s->raw = 1; }
   { Setting *s = &supS[n++]; set_act(s, "__check", T("Check for updates"), ""); s->raw = 1; } /* (its answer comes as a toast) */
   set_act(&supS[n++], "__logs", "Report a bug / Share logs", "");
+  set_act(&supS[n++], "__oxGuide", "Getting started guide", "The first steps again: your addons, Live TV and what the app can do"); /* OUSWISFLIX: the welcome steps (screens/oxwelcome.c) */
   { extern int crashrep_available(void); if (crashrep_available()) { extern int crashrep_summaries_built(void); int sm = crashrep_summaries_built(); set_s(&supS[n++], "crashReports", sm ? "Send crash and device reports" : "Send crash reports", "", OO, 2, sm ? "true" : "false"); } /* (one switch for both: the owner, 2026-12-01) */ } /* (only a crash: sealed, kept 30 days; core/crashrep.c. Help improve playback: a short summary after a film, no title or address: crashrep_film_end. Both on by default, the owner 2026-12-01) */
   /* OUSWISFLIX: the source project's support and Discord rows are not shown (its donation and chat links) */ /* Discord's mark beside it; OK: a card with its code (before the support row: that one takes the room left) */
   set_s(&supS[n++], "nerdStats", "Stats for nerds", "", OO, 2, "false"); /* under it: the list scrolls to it */
@@ -396,7 +397,7 @@ static void build(void) {
   set_s(&lookB[2], "spoilers", "Spoilers", "", SPOILO, 3, look_def("spoilers")); /* the episodes not watched yet: their stills blurred, and their descriptions too if asked */
   set_s(&lookB[0], "ssDelay", "Screensaver", "After a while without a key, the titles of the moment fill the screen", SS_OPTS, 5, look_def("ssDelay"));
   /* language names are shown in their own language, never translated */
-  set_s(&langOpt, "uiLang", "Language", "The app restarts in the new language", NULL, 0, "auto");
+  set_s(&langOpt, "uiLang", "Language", "The app restarts in the new language", NULL, 0, "ar"); /* (OUSWISFLIX: Arabic by default) */
   { Setting *s = &langOpt; int n = 0; s->dyn[n].v = "auto"; s->dyn[n].lb = "Auto"; n++; s->dyn[n].v = "en"; s->dyn[n].lb = "English"; n++;
     static const char *ORDER[] = { "fr", "es", "de", "it", "pt", "pt-BR", "nl", "pl", "ro", "hu", "cs", "sk", "hr", "sr", "sv", "da", "no", "fi", "tr", "id", "vi", "ru", "uk", "bg", "el", "ar", "fa" }; /* the web's order, then the later ones near their neighbours */
     for (int j = 0; j < (int)(sizeof ORDER / sizeof *ORDER) && n < 40; j++) { int have = 0; for (int i = 0; i < i18n_lang_count(); i++) if (!strcmp(i18n_lang_code(i), ORDER[j])) have = 1; if (!have) continue;
@@ -521,7 +522,7 @@ static void set_val(Setting *o, const char *v, int dir) {
   if (!strcmp(o->k, "__profAsk")) { int on = !strcmp(v, "true"); if (on != profiles_ask_at_start()) { profiles_set_ask_at_start(on); sound_play(SND_TOGGLE); orbs_pulse(ORB_DONE, 0.45f); } return; } /* (kept in the account's list of profiles, not a setting) */
   if (strcmp(store_get(o->k, o->d ? o->d : ""), v)) { sound_play(SND_TOGGLE); orbs_pulse(ORB_DONE, is_switch(o) ? 0.45f : 0.3f); } /* a switch or a choice: its own tone, and the glows feel it */
   if (!strcmp(o->k, "autoBest") && !strcmp(v, "true") && !best_on()) { if (!best_speed_busy()) { best_caps_probe(NULL, NULL); best_speed_run(on_speed, NULL); } return; }
-  if (!strcmp(o->k, "uiLang")) { if (strcmp(v, store_get("uiLang", "auto"))) { store_set("uiLang", v); i18n_init(plat_asset_dir(), v); text_set_rtl(i18n_rtl()); text_gc(); board_invalidate();
+  if (!strcmp(o->k, "uiLang")) { if (strcmp(v, store_get("uiLang", "ar"))) { store_set("uiLang", v); i18n_init(plat_asset_dir(), v); text_set_rtl(i18n_rtl()); text_gc(); board_invalidate();
       int c = S.cat, i = S.idx, z = S.zone; enter(NULL); S.cat = c; S.idx = i; S.zone = z == 2 ? 1 : z; show_cat(c, 0); S.enterAt = app_now() - 10; } return; } /* the same place, in the new language */
   store_set(o->k, v); S.dirty = 1;
   if (!strcmp(o->k, "defaultAudioTrack")) store_set("enableDefaultAudioTrack", strcmp(v, "orig") ? "true" : "false"); /* (a language: picked by itself; Original: the film's own. Kept for the phone's remote and older builds) */
@@ -749,7 +750,7 @@ static int key(int k) {
       if (!strcmp(op->k, "__pstudio")) { pstudio_open(PSTUDIO_SUBS); return 1; } /* over Settings, on this page's stop; closing: this row again */
       if (!strcmp(op->k, "__homeEdit")) { resumeAt.on = 1; resumeAt.cat = S.cat; resumeAt.idx = S.idx; homeedit_open_home(); return 1; }
       if (!strcmp(op->k, "__traktUnlink")) { scrobble_unlink(); board_invalidate(); trakt_relayout(); toast(T("Trakt is disconnected"), 2000, NULL); return 1; }
-      if (!strcmp(op->k, "__sync")) sync_now(); else if (!strcmp(op->k, "__logs")) logcard_show(); else if (!strcmp(op->k, "__guide")) welcome_show_guide();
+      if (!strcmp(op->k, "__sync")) sync_now(); else if (!strcmp(op->k, "__logs")) logcard_show(); else if (!strcmp(op->k, "__guide")) welcome_show_guide(); else if (!strcmp(op->k, "__oxGuide")) { extern void oxwelcome_open(void); oxwelcome_open(); }
       else if (!strcmp(op->k, "__support")) { if (welcome_github_url()[0]) { supWant = !supWant; tween_to(&supK, (float)supWant, 0.5f, EASE_IN_OUT); orbs_pulse(supWant ? ORB_RIGHT : ORB_LEFT, 0.6f); } } /* the other code, turned over */ else if (!strcmp(op->k, "__upd")) update_install(); else if (!strcmp(op->k, "__check")) { if (update_state() != UPD_CHECKING) toast(T("Checking for updates…"), 1500, NULL); update_check(1); } else if (!strcmp(op->k, "__discord")) discord_card(); else if (!strcmp(op->k, "__logout")) logout(); return 1; } /* (only Log out signs out: a row with no action of its own does nothing) */
     if (is_switch(op)) { set_val(op, !strcmp(cur_val(op), "true") ? "false" : "true", 0); return 1; } /* a switch: OK flips it */
     open_pick(); return 1; }
@@ -1136,6 +1137,8 @@ void settings_dev_open(const char *spec) { /* (development: SB_OPEN="settings:<p
   char b[300]; snprintf(b, sizeof b, "%s", spec); char *kv = strchr(b, ':'); if (kv) { *kv++ = 0; for (char *t = strtok(kv, ";"); t; t = strtok(NULL, ";")) { char *e = strchr(t, '='); if (e) { *e = 0; store_set(t, e + 1); } } }
   for (int i = 0; i < ncat; i++) if (!strcmp(cats[i].lb, b)) { S.cat = i; S.zone = cats[i].out || cats[i].go ? 0 : 1; S.idx = 0; show_cat(i, 1); return; } }
 void settings_open_look_list(void) { openLookList = 1; app_go(SCR_SET, NULL, 1); }
+void settings_open_addons(void) { if (SCR != SCR_SET) { topNav.idx = NAV_SET; app_go(SCR_SET, NULL, 0); } settings_dev_open("Addons"); } /* OUSWISFLIX: the welcome's button */
+void settings_open_live_add(void) { settings_open_live(); qrcard_show_xtream(0, on_xt_card, NULL); } /* OUSWISFLIX: the welcome's Add account: Live TV, the phone's form at once */
 void settings_open_about(void) { for (int i = 0; i < ncat; i++) if (cats[i].opts == supS) { int c = S.cat; S.cat = i; S.zone = 1; S.idx = 0; show_cat(i, i >= c ? 1 : -1); return; } }
 static void cat_focus(int i, int b) { (void)b; int w = topNav.active; topNav.active = 0; if (S.cat != i) { int c = S.cat; S.cat = i; S.idx = 0; show_cat(i, i > c ? 1 : -1); w = 1; } if (w || S.zone != 0) S.zone = 0; }
 static void opt_focus(int i, int b) { (void)b; int w = topNav.active; topNav.active = 0; if (S.cat != S.shown) return; if (w || S.zone != 1 || S.idx != i) { S.zone = 1; S.idx = i; } }
@@ -1204,7 +1207,7 @@ static void draw_row(const Setting *o, int i, float x, float y, float h, int f, 
   int busy = rc->busy, sw = is_switch(o) && !busy; float rw = rc->rw[f ? 1 : 0], tw = CLW - 48 - rw;
   uint32_t lc = col_mix(o->action ? ACC3 : WHITE_A(255), SACC_FG, fk), dc = col_mix(WHITE_A(199), col_alpha(SACC_FG, 0.85f), fk);
   int trk = !strcmp(o->k, "__traktUnlink") || !strcmp(o->k, "__discord") || !strncmp(o->k, "__lang:", 7);
-  if (!strncmp(o->k, "__lang:", 7) && !strcmp(o->k + 7, store_get("uiLang", "auto"))) icon_draw("check", rtl ? R : R - 28, y + h / 2 - 14, 28, col_mix(ACC3, SACC_FG, fk)); /* (the language in use) */ if (trk) lc = col_mix(WHITE_A(255), SACC_FG, fk); /* Trakt's rows read like any setting (not the action colour); its mark says whose they are */
+  if (!strncmp(o->k, "__lang:", 7) && !strcmp(o->k + 7, store_get("uiLang", "ar"))) icon_draw("check", rtl ? R : R - 28, y + h / 2 - 14, 28, col_mix(ACC3, SACC_FG, fk)); /* (the language in use) */ if (trk) lc = col_mix(WHITE_A(255), SACC_FG, fk); /* Trakt's rows read like any setting (not the action colour); its mark says whose they are */
   if (!strcmp(o->k, "__homeEdit") && !home_rows_only() && plat_has_color_keys()) yh_draw(R, y + h / 2, dc, rtl);
   if (o->off) { lc = col_mix(WHITE_A(110), WHITE_A(235), fk); dc = col_mix(WHITE_A(96), WHITE_A(200), fk); }
   if (o->danger) { lc = col_mix(RGB(0xef, 0x8f, 0x8a), WHITE_A(255), fk); gfx_rect(x + 24, y - ROWGAP / 2.0f - 9, CLW - 48, 1, WHITE_A(40)); /* (a line above it, as over Log out) */

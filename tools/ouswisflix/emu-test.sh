@@ -6,6 +6,9 @@
 # Usage: tools/ouswisflix/emu-test.sh <debug.apk> <out-dir> [part: all (the default), home-player, live-guide, story-subs,
 # addons-torrent]; HEAVY= the long tests to run (emu-heavy.sh; unset: all)
 set -uo pipefail
+# a check that a pattern is in what comes down a pipe: it reads all of it (grep -q stops at the first match, the writer is
+# then cut off, and with pipefail the check fails though the pattern was there: a big log or page did that)
+has() { grep "$@" >/dev/null; }
 APK="$1"; OUT="$2"; mkdir -p "$OUT"
 PKG=io.ouswis.flix; ACT=app.stremioorigin.tv.MainActivity
 fail=0
@@ -50,7 +53,7 @@ walk() { # tag
   key DPAD_DOWN; shot "$t-06-detail-down"
   key BACK 3; shot "$t-07-back-home"
   local bt; bt=$(adb logcat -d | grep -o '\[home\] back from a title: [a-z]*' | tail -1 | sed 's/.*title: //')
-  if adb logcat -d | grep -q '\[detail\] open'; then # (a title's page opened; on some layouts this row is the genres, whose page is Home's own)
+  if adb logcat -d | has '\[detail\] open'; then # (a title's page opened; on some layouts this row is the genres, whose page is Home's own)
     echo "$t: back from a title: $bt"
     [ "$bt" = rows ] || { echo "error: $t: Back from a title's page should come back to the same row, not the top (got: $bt)"; fail=1; }
   else echo "$t: back from a title: (a genre page opened here, not a title's)"; fi
@@ -87,15 +90,15 @@ swalk() { # tag
   wake; key DPAD_UP 1.5; shot "$t-41-series-bar"
   wake; key DPAD_RIGHT 1; key DPAD_RIGHT 1.5; shot "$t-42-series-seek"
   wake; key DPAD_CENTER 2; key DPAD_DOWN 1.5   # (OK here pauses the film: no wake after it, Play would play it again)
-  local w=0; for i in 1 2; do adb logcat -d | grep -q '\[player\] focus: buttons' && { w=1; break; }; key DPAD_DOWN 1.5; done   # (a key lost while the pause comes in: once more)
-  [ "$w" = 1 ] || { sleep 1.5; adb logcat -d | grep -q '\[player\] focus: buttons' && w=1; }   # (the last Down above looked at too: on a slow emulator it is the one that gets there)
+  local w=0; for i in 1 2; do adb logcat -d | has '\[player\] focus: buttons' && { w=1; break; }; key DPAD_DOWN 1.5; done   # (a key lost while the pause comes in: once more)
+  [ "$w" = 1 ] || { sleep 1.5; adb logcat -d | has '\[player\] focus: buttons' && w=1; }   # (the last Down above looked at too: on a slow emulator it is the one that gets there)
   shot "$t-43-series-buttons"
   if [ "$w" = 1 ]; then
     # along the buttons' row to Episodes: the episodes row in the player; then to More info: its card, its round buttons (Up), along them, Down back, Back closes it
-    local e=0; for i in 1 2 3 4 5 6 7 8; do adb logcat -d | grep -q '\[player\] button: eps' && { e=1; break; }; key "$fw" 1.2; done
+    local e=0; for i in 1 2 3 4 5 6 7 8; do adb logcat -d | has '\[player\] button: eps' && { e=1; break; }; key "$fw" 1.2; done
     [ "$e" = 1 ] || { echo "error: $t: in the series the focus did not reach Episodes along the buttons"; fail=1; }
     key DPAD_CENTER 3; shot "$t-45-series-episodes"; key BACK 1.5
-    local m=0; for i in 1 2 3 4 5 6 7 8; do adb logcat -d | grep -q '\[player\] button: inf' && { m=1; break; }; key "$fw" 1.2; done
+    local m=0; for i in 1 2 3 4 5 6 7 8; do adb logcat -d | has '\[player\] button: inf' && { m=1; break; }; key "$fw" 1.2; done
     [ "$m" = 1 ] || { echo "error: $t: in the series the focus did not reach More info along the buttons"; fail=1; }
     key DPAD_CENTER 2; shot "$t-46-series-info-card"
     key DPAD_UP 1.2; shot "$t-47-series-info-buttons"; key "$fw" 1.2; shot "$t-48-series-info-next"; key DPAD_DOWN 1; key BACK 1.5; shot "$t-49-series-info-closed"
@@ -119,7 +122,7 @@ pwalk() { # tag
   key DPAD_DOWN 1.5; shot "$t-20-player-controls"
   wake; key "$fw" 0.8; key "$fw" 0.8; key "$fw" 1.2; shot "$t-21-player-on-subs"
   wake; key DPAD_CENTER 2.5; shot "$t-22-player-cards"
-  if adb logcat -d | grep -q '\[player\] subtitles list:'; then # a long list: All languages (N) on top
+  if adb logcat -d | has '\[player\] subtitles list:'; then # a long list: All languages (N) on top
     for i in 1 2 3 4 5 6; do key DPAD_UP 0.6; done; key DPAD_CENTER 1.5; shot "$t-22b-player-all-languages"; key BACK 1.2; fi
   echo "$t: subtitles all languages: $(adb logcat -d | grep -o '\[player\] subtitles: [a-z ]*' | sed 's/.*subtitles: //' | tr '\n' '/')"
   key "$fw" 1.2; shot "$t-23-player-look-card"
@@ -201,7 +204,7 @@ gwalk() { # tag
   local gp; gp=$(echo "$lg" | grep -o "genre page: [A-Za-z()-]*" | cut -d' ' -f3 | tr '\n' ' '); echo "$t: genre pages: $gp"
   # (OK on the second tile opens Action's own page, Back on it comes home: not the title page of a genre)
   [ "$gp" = "Action (none) " ] || { echo "error: $t: OK on a genre's tile should open that genre's page and Back close it (got: $gp)"; fail=1; }
-  if echo "$lg" | grep -q "describes ox_genre"; then echo "error: $t: OK on a genre's tile opened a title's page"; fail=1; fi
+  if echo "$lg" | has "describes ox_genre"; then echo "error: $t: OK on a genre's tile opened a title's page"; fail=1; fi
   echo "$lg" > "$OUT/$t-genres-logcat.txt"
   if echo "$lg" | grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash with the genres"; fail=1; fi
   if alive; then echo "$t: the app is running after the genres"; else echo "error: $t: the app is not running after the genres"; fail=1; fi
@@ -214,7 +217,7 @@ vwalk() { # tag
   start
   key DPAD_DOWN; key DPAD_RIGHT; key DPAD_RIGHT; key DPAD_DOWN; key DPAD_DOWN
   key DPAD_CENTER 8; shot "$t-80-detail"
-  local i; for i in 1 2 3; do key DPAD_DOWN 1.5; adb logcat -d | grep -q "\[detail\] button: reviews" && break; done
+  local i; for i in 1 2 3; do key DPAD_DOWN 1.5; adb logcat -d | has "\[detail\] button: reviews" && break; done
   shot "$t-81-reviews-button"
   key DPAD_CENTER 10; shot "$t-82-reviews"
   key DPAD_DOWN 3; shot "$t-83-reviews-down"
@@ -269,20 +272,20 @@ lwalk() { # tag
   adb shell am start -W -n "$PKG/$ACT" --es env "'$env'"
   sleep 40; shot "$t-90-live-hub"
   adb logcat -d | grep -E "\[xtream\]" | head -5
-  adb logcat -d | grep -q "\[xtream\] an account was checked and kept" || { echo "error: $t: the test account was not checked and kept"; fail=1; }
-  adb logcat -d | grep -qE "\[xtream\] [0-9]+ channels" || { echo "error: $t: the account's lists did not load"; fail=1; }
-  adb logcat -d | grep -qE "\[xtream\] [0-9]+ channels.*; [2-9][0-9]* channel names in decorated letters shown plain" || { echo "error: $t: the names in decorated letters (SP⚽RTS, 𝐒𝐏𝐎𝐑𝐓𝐒) were not made plain"; fail=1; }
+  adb logcat -d | has "\[xtream\] an account was checked and kept" || { echo "error: $t: the test account was not checked and kept"; fail=1; }
+  adb logcat -d | has -E "\[xtream\] [0-9]+ channels" || { echo "error: $t: the account's lists did not load"; fail=1; }
+  adb logcat -d | has -E "\[xtream\] [0-9]+ channels.*; [2-9][0-9]* channel names in decorated letters shown plain" || { echo "error: $t: the names in decorated letters (SP⚽RTS, 𝐒𝐏𝐎𝐑𝐓𝐒) were not made plain"; fail=1; }
   key DPAD_CENTER 8; shot "$t-91-live-channels"            # OK on Channels: the categories, the channels, the preview
   key DPAD_DOWN 6; shot "$t-92-live-channel-2"             # the next channel: its picture in the window, what is on
   adb shell input keyevent --longpress DPAD_CENTER; sleep 2; shot "$t-93-live-favourite"
-  adb logcat -d | grep -q "\[xlive\] favourite on" || { echo "error: $t: a long press did not add the channel to the favourites"; fail=1; }
+  adb logcat -d | has "\[xlive\] favourite on" || { echo "error: $t: a long press did not add the channel to the favourites"; fail=1; }
   key DPAD_CENTER 12; shot "$t-94-live-full"                # OK: full screen
-  adb logcat -d | grep -q "\[xlive\] a channel full screen" || { echo "error: $t: OK did not open the channel full screen"; fail=1; }
+  adb logcat -d | has "\[xlive\] a channel full screen" || { echo "error: $t: OK did not open the channel full screen"; fail=1; }
   key DPAD_DOWN 3; shot "$t-95-live-zap-slip"; sleep 9; shot "$t-95b-live-zap"   # Down: the next channel, its slip with what is on
   adb logcat -c; adb shell input keyevent 8; adb shell input keyevent 7; adb shell input keyevent 8; sleep 4; shot "$t-96-live-number"; sleep 8   # 1 0 1: channel 101
-  adb logcat -d | grep -q "streams asked for xtl:1101" || { echo "error: $t: the number 101 did not open its channel over the player"; fail=1; }
-  adb logcat -c; for i in 1 2 3 4 5; do key BACK 2.5; adb logcat -d | grep -q "\[xlive\] back from the player" && break; done; shot "$t-97-live-back"   # (a channel: Back goes to the channel before, then leaves)
-  adb logcat -d | grep -q "\[xlive\] back from the player" || { echo "error: $t: Back did not leave the channel"; fail=1; }
+  adb logcat -d | has "streams asked for xtl:1101" || { echo "error: $t: the number 101 did not open its channel over the player"; fail=1; }
+  adb logcat -c; for i in 1 2 3 4 5; do key BACK 2.5; adb logcat -d | has "\[xlive\] back from the player" && break; done; shot "$t-97-live-back"   # (a channel: Back goes to the channel before, then leaves)
+  adb logcat -d | has "\[xlive\] back from the player" || { echo "error: $t: Back did not leave the channel"; fail=1; }
   key DPAD_UP 1.2; key DPAD_UP 1.5; key DPAD_CENTER 5; shot "$t-98-live-guide"   # Up to the header, its TV guide
   key BACK 2; key BACK 2; key BACK 3; shot "$t-99-live-hub-recent"
   key DPAD_LEFT 1.5; key DPAD_CENTER 15; shot "$t-100-live-films"   # Films: a row per category
@@ -294,8 +297,8 @@ lwalk() { # tag
   key DPAD_LEFT 1.5; key DPAD_LEFT 1.5; key DPAD_CENTER 15; shot "$t-103-live-series"
   key DPAD_DOWN 2; key DPAD_CENTER 10; shot "$t-104-live-series-page"
   key BACK 3; key BACK 3
-  adb logcat -d | grep -q "\[xtream\] a film list answered" || { echo "error: $t: no film list was answered"; fail=1; }
-  adb logcat -d | grep -q "\[xtream\] a series list answered" || { echo "error: $t: no series list was answered"; fail=1; }
+  adb logcat -d | has "\[xtream\] a film list answered" || { echo "error: $t: no film list was answered"; fail=1; }
+  adb logcat -d | has "\[xtream\] a series list answered" || { echo "error: $t: no series list was answered"; fail=1; }
   if adb logcat -d | grep "\[xtream\] the screen stopped"; then echo "error: $t: the screen froze (above) with an account as big as the owner's"; fail=1; fi
   echo "---- $t: Live TV's log ----"; adb logcat -d | grep -E "\[(xtream|xlive|live|board|home|player)\]" | tail -60
   if alive; then echo "$t: the app is running after Live TV"; else echo "error: $t: the app is not running after Live TV"; fail=1; fi
@@ -306,10 +309,10 @@ lstart() { # tag
   adb shell am force-stop "$PKG"; adb logcat -c
   adb shell "run-as $PKG sh -c 'echo SB_SKIP_LOGIN=1 > files/test.env'" || echo "warning: could not write the test settings"
   local tt; tt=$(adb shell am start -W -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1" | tr -d '\r' | awk -F': ' '/TotalTime/ {print $2}'); echo "$t: the app opened in ${tt:-?} ms (its first frame)"
-  local i; for i in $(seq 1 16); do adb logcat -d | grep -q "\[start\] the splash picture shows" && break; sleep 0.25; done; sleep 0.8; shot "$t-105-reopen-splash"
+  local i; for i in $(seq 1 16); do adb logcat -d | has "\[start\] the splash picture shows" && break; sleep 0.25; done; sleep 0.8; shot "$t-105-reopen-splash"
   adb logcat -d | grep "\[start\] the splash picture shows" || { echo "error: $t: the splash picture did not show within 4 s of opening the app"; fail=1; }
   [ -n "$tt" ] && [ "$tt" -gt 5000 ] && { echo "error: $t: the app took over 5 s to its first frame"; fail=1; }
-  adb logcat -d | grep -q "\[xtream\] 1 account on this TV, one in use; nothing read from it as the app opens" || { echo "error: $t: the Xtream account is not on the TV after a restart"; fail=1; }
+  adb logcat -d | has "\[xtream\] 1 account on this TV, one in use; nothing read from it as the app opens" || { echo "error: $t: the Xtream account is not on the TV after a restart"; fail=1; }
   sleep 20; shot "$t-106-reopen-home"
   local rd ch; rd=$(adb logcat -d | grep -n "\[start\] ready in" | head -1 | cut -d: -f1); ch=$(adb logcat -d | grep -n "\[xtream\] [0-9]* channels in" | head -1 | cut -d: -f1)
   adb logcat -d | grep -E "\[start\] (the splash|ready)|\[xtream\]" | head -8
@@ -344,37 +347,37 @@ dwalk() { # tag
   adb logcat -c; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 25
   key DPAD_CENTER 8; key $toCats 1.5; key DPAD_DOWN 1.2; key DPAD_DOWN 1.5; key DPAD_CENTER 2; key DPAD_CENTER 14   # Channels, the categories, Sports (past Favourites and Recent), its first channel full screen
   adb logcat -d | grep "\[xlive\] a channel full screen" | tail -1
-  adb logcat -d | grep -qE "\[xlive\] a channel full screen \([2-9][0-9]* in its line-up\)" || { echo "error: $t: no channel of a category opened full screen for the two channels"; fail=1; }
+  adb logcat -d | has -E "\[xlive\] a channel full screen \([2-9][0-9]* in its line-up\)" || { echo "error: $t: no channel of a category opened full screen for the two channels"; fail=1; }
   key 186 3; shot "$t-110-dual-pick"                         # the blue key: the picker (the cards of the main one's category)
-  adb logcat -d | grep -q "\[dual\] picking the second channel" || { echo "error: $t: the blue key did not open the second channel's picker"; fail=1; }
+  adb logcat -d | has "\[dual\] picking the second channel" || { echo "error: $t: the blue key did not open the second channel's picker"; fail=1; }
   key DPAD_UP 1.5; key $far 1.5; shot "$t-110b-dual-pick-category"; key DPAD_CENTER 2   # Up to the categories' row, the next one (News): its cards below; OK on it
-  adb logcat -d | grep -qE "\[dual\] picker: a category opened \([1-9][0-9]* channels\)" || { echo "error: $t: another category could not be opened in the picker"; fail=1; }
+  adb logcat -d | has -E "\[dual\] picker: a category opened \([1-9][0-9]* channels\)" || { echo "error: $t: another category could not be opened in the picker"; fail=1; }
   key DPAD_CENTER 3                                           # its first channel: the second one
-  adb logcat -d | grep -q "\[dual\] two channels: the second one picked" || { echo "error: $t: no second channel was picked"; fail=1; }
-  adb logcat -d | grep -q "says 1 connections: tried all the same" || { echo "error: $t: a source whose answer says 1 connection was not tried (the stand-in server says 1, as the owner's)"; fail=1; }
-  local i; for i in $(seq 1 25); do adb logcat -d | grep -q "\[dual\] second channel showing" && break; sleep 1; done; sleep 2; shot "$t-111-dual-pip"
-  adb logcat -d | grep -q "\[dual\] second channel showing" || { echo "error: $t: the second channel's picture did not show"; fail=1; }
+  adb logcat -d | has "\[dual\] two channels: the second one picked" || { echo "error: $t: no second channel was picked"; fail=1; }
+  adb logcat -d | has "says 1 connections: tried all the same" || { echo "error: $t: a source whose answer says 1 connection was not tried (the stand-in server says 1, as the owner's)"; fail=1; }
+  local i; for i in $(seq 1 25); do adb logcat -d | has "\[dual\] second channel showing" && break; sleep 1; done; sleep 2; shot "$t-111-dual-pip"
+  adb logcat -d | has "\[dual\] second channel showing" || { echo "error: $t: the second channel's picture did not show"; fail=1; }
   key $far 2; shot "$t-112-dual-sound-second"                # the sound to the second one
-  adb logcat -d | grep -q "\[dual\] sound: second" || { echo "error: $t: the remote's key did not take the sound to the second channel"; fail=1; }
-  adb logcat -d | grep -q "main picture's sound off" || { echo "error: $t: the main picture's sound was not turned off"; fail=1; }
+  adb logcat -d | has "\[dual\] sound: second" || { echo "error: $t: the remote's key did not take the sound to the second channel"; fail=1; }
+  adb logcat -d | has "main picture's sound off" || { echo "error: $t: the main picture's sound was not turned off"; fail=1; }
   adb logcat -c; key DPAD_CENTER 3                          # OK on the small one picked: it becomes the big one
-  for i in $(seq 1 30); do adb logcat -d | grep -q "\[dual\] second channel showing" && break; sleep 1; done; sleep 2; shot "$t-113-dual-made-big"
-  adb logcat -d | grep -q "\[dual\] the small one made big" || { echo "error: $t: OK on the small one did not make it big"; fail=1; }
-  adb logcat -d | grep -q "\[dual\] the big one plays: the other one loads small" || { echo "error: $t: the old big one did not load small after the swap"; fail=1; }
-  adb logcat -d | grep -q "\[dual\] second channel showing" || { echo "error: $t: the old big one did not show small after the swap"; fail=1; }
+  for i in $(seq 1 30); do adb logcat -d | has "\[dual\] second channel showing" && break; sleep 1; done; sleep 2; shot "$t-113-dual-made-big"
+  adb logcat -d | has "\[dual\] the small one made big" || { echo "error: $t: OK on the small one did not make it big"; fail=1; }
+  adb logcat -d | has "\[dual\] the big one plays: the other one loads small" || { echo "error: $t: the old big one did not load small after the swap"; fail=1; }
+  adb logcat -d | has "\[dual\] second channel showing" || { echo "error: $t: the old big one did not show small after the swap"; fail=1; }
   key DPAD_CENTER 4; shot "$t-113b-dual-split"               # OK on the big one (picked, heard): split in two
-  adb logcat -d | grep -q "\[dual\] layout: split in two" || { echo "error: $t: OK on the big one did not split the screen in two"; fail=1; }
+  adb logcat -d | has "\[dual\] layout: split in two" || { echo "error: $t: OK on the big one did not split the screen in two"; fail=1; }
   key $far 2                                                  # the small one picked again
   adb logcat -c; key DPAD_DOWN 2                              # Down: the second one's next channel
-  for i in $(seq 1 25); do adb logcat -d | grep -q "\[dual\] second channel showing" && break; sleep 1; done; sleep 2; shot "$t-114-dual-second-next"
-  adb logcat -d | grep -q "\[dual\] second channel: the next one" || { echo "error: $t: Down did not change the second channel"; fail=1; }
-  adb logcat -d | grep -q "\[dual\] second channel showing" || { echo "error: $t: the second channel's next channel did not show"; fail=1; }
+  for i in $(seq 1 25); do adb logcat -d | has "\[dual\] second channel showing" && break; sleep 1; done; sleep 2; shot "$t-114-dual-second-next"
+  adb logcat -d | has "\[dual\] second channel: the next one" || { echo "error: $t: Down did not change the second channel"; fail=1; }
+  adb logcat -d | has "\[dual\] second channel showing" || { echo "error: $t: the second channel's next channel did not show"; fail=1; }
   key $near 2                                                 # the sound back to the main one
-  adb logcat -d | grep -q "\[dual\] sound: main" || { echo "error: $t: the remote's key did not take the sound back to the main channel"; fail=1; }
-  adb logcat -d | grep -q "main picture's sound on" || { echo "error: $t: the main picture's sound did not come back"; fail=1; }
+  adb logcat -d | has "\[dual\] sound: main" || { echo "error: $t: the remote's key did not take the sound back to the main channel"; fail=1; }
+  adb logcat -d | has "main picture's sound on" || { echo "error: $t: the main picture's sound did not come back"; fail=1; }
   key BACK 5; shot "$t-115-dual-one-again"                    # Back: one channel again
-  adb logcat -d | grep -q "\[dual\] back to one channel (Back, the main one heard)" || { echo "error: $t: Back did not go back to one channel"; fail=1; }
-  adb logcat -d | grep -q "\[video2\] released" || { echo "error: $t: the second channel's player was not released"; fail=1; }
+  adb logcat -d | has "\[dual\] back to one channel (Back, the main one heard)" || { echo "error: $t: Back did not go back to one channel"; fail=1; }
+  adb logcat -d | has "\[video2\] released" || { echo "error: $t: the second channel's player was not released"; fail=1; }
   if adb logcat -d | grep -E "\[dual\] (second channel: no picture|back to one channel \(no picture|back to one channel \(stopped)"; then echo "error: $t: the two channels did not play together (above)"; fail=1; fi
   echo "---- $t: two channels' log ----"; adb logcat -d | grep -E "\[(dual|video2)\]" | tail -30
   key BACK 3; key BACK 3
@@ -392,14 +395,14 @@ kwalk() { # tag
   [ "$c" = 5 ] || { echo "error: $t: after a row down and up again the row should be on its sixth card (card 5), got: $c"; fail=1; }
   key DPAD_DOWN 2.5; key DPAD_UP 2.5
   c=$(adb logcat -d | grep -o '\[home\] row [0-9]*, card [0-9]*' | tail -1 | sed 's/.*card //'); [ "$c" = 5 ] || { echo "error: $t: a second time down and up: card $c, not 5"; fail=1; }
-  mylist() { local m=0; for i in 1 2 3 4 5 6 7 8; do adb logcat -d | grep -q '\[detail\] button: my list' && { m=1; break; }; key DPAD_DOWN 1.2; done
+  mylist() { local m=0; for i in 1 2 3 4 5 6 7 8; do adb logcat -d | has '\[detail\] button: my list' && { m=1; break; }; key DPAD_DOWN 1.2; done
     [ "$m" = 1 ] && key DPAD_CENTER 2; echo "$m"; }
   adb logcat -c; key DPAD_CENTER 6
-  if adb logcat -d | grep -q '\[detail\] open'; then
+  if adb logcat -d | has '\[detail\] open'; then
     local m; m=$(mylist); [ "$m" = 1 ] || { echo "error: $t: My List not reached on the title's page"; fail=1; }
     shot "$t-121-added-to-my-list"; adb logcat -c; key BACK 4; shot "$t-122-back-same-card"
     local bt; bt=$(adb logcat -d | grep -o '\[home\] back from a title: [a-z]* (row [0-9]*, card [0-9]*)' | tail -1); echo "$t: $bt"
-    echo "$bt" | grep -q 'rows (row [0-9]*, card 5)' || { echo "error: $t: Back from a title added to My List should come back to the same row and card 5 (got: $bt)"; fail=1; }
+    echo "$bt" | has 'rows (row [0-9]*, card 5)' || { echo "error: $t: Back from a title added to My List should come back to the same row and card 5 (got: $bt)"; fail=1; }
     adb logcat -c; key DPAD_CENTER 6; m=$(mylist); [ "$m" = 1 ] || echo "warning: $t: My List not taken back off"; key BACK 4
   else echo "error: $t: the title's page did not open from the third row"; fail=1; fi
   if alive; then echo "$t: the app is running after the rows walk"; else echo "error: $t: the app is not running after the rows walk"; fail=1; fi
@@ -431,7 +434,7 @@ ywalk() { # tag
   # the actor's other works on the card: Down into them, one on, OK opens that work's own page (the map closes)
   key DPAD_CENTER 6; key DPAD_DOWN 1.5; key "$fw" 1.5; shot "$t-141-story-work-focus"; for i in 1 2 3 4 5 6; do key "$fw" 1.2; done; shot "$t-141b-story-works-scrolled"; key DPAD_CENTER 12; shot "$t-142-story-work-opened"   # (past the six that fit: the row scrolls)
   if ! lgq '\[storyw\] open work: tt'; then key BACK 2; key BACK 2; fi; shot "$t-138-story-closed"
-  if lgq '\[storyw\] open work: tt'; then for i in $(seq 1 15); do sed -n '/\[storyw\] open work: tt/,$p' "$OUT/.storylog" | grep -q '\[detail\] open' && break; sleep 2; lgq . ; done; fi   # (a slow emulator: the work's page given up to 30 s more to open)
+  if lgq '\[storyw\] open work: tt'; then for i in $(seq 1 15); do sed -n '/\[storyw\] open work: tt/,$p' "$OUT/.storylog" | has '\[detail\] open' && break; sleep 2; lgq . ; done; fi   # (a slow emulator: the work's page given up to 30 s more to open)
   local lf="$OUT/$t-story-logcat.txt"; adb logcat -d > "$lf" 2>/dev/null   # (read from the file: a grep -q that stops early never fails the pipe it reads)
   grep -oE '\[storyw\] .*' "$lf" | head -14 | cut -c1-160
   grep -q '\[storyw\] open: tt0944947' "$lf" || { echo "error: $t: OK on the Story World button did not open the map"; fail=1; }
@@ -444,7 +447,7 @@ ywalk() { # tag
   if [ "${nwk:-0}" -gt 6 ]; then [ "${lwf:-0}" -ge 6 ] || { echo "error: $t: the actor has ${nwk} works but the row stopped at ${lwf:-none} (it should go past the six that fit)"; fail=1; }; fi
   grep -q '\[storyw\] work focus: 1' "$lf" || { echo "error: $t: Down and an arrow did not move along the actor's other works"; fail=1; }
   if grep -q '\[storyw\] open work: tt' "$lf"; then echo "$t: story world: a work opened, $(grep -o 'open work: tt[0-9]*' "$lf" | tail -1)"
-    sed -n '/\[storyw\] open work: tt/,$p' "$lf" | grep -q '\[detail\] open' || { echo "error: $t: the chosen work's own page did not open"; fail=1; }
+    sed -n '/\[storyw\] open work: tt/,$p' "$lf" | has '\[detail\] open' || { echo "error: $t: the chosen work's own page did not open"; fail=1; }
   else echo "error: $t: OK on one of the actor's works did not open it ($(grep -oE '\[storyw\] (opening work|open work).*' "$lf" | tail -1))"; fail=1; fi
   grep -q '\[storyw\] the point reached' "$lf" || { echo "error: $t: Up from the top face did not reach the point reached (no spoilers past it)"; fail=1; }
   local np; np=$(grep -c '\[storyw\] point: tt0944947=' "$lf"); echo "$t: story world point changed $np times: $(grep -o 'point: tt0944947=[0-9:d]*' "$lf" | tr '\n' ' ')"
@@ -468,9 +471,9 @@ mwalk() { # tag
   adb shell am force-stop "$PKG"; adb logcat -c
   adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_PLAY=https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4;SB_PLAY_TITLE=Sample;SB_PLAY_VID=tt27369017;SB_PLAY_SUBS=$srt'"
   sleep 40
-  if ! adb logcat -d | grep -q '\[subs\] machine Arabic on'; then
+  if ! adb logcat -d | has '\[subs\] machine Arabic on'; then
     key DPAD_DOWN 1.5; wake; key "$fw" 0.8; key "$fw" 0.8; key "$fw" 1.2; wake; key DPAD_CENTER 2.5
-    if adb logcat -d | grep -q '\[subs\] chose external'; then key DPAD_DOWN 1.2; else key DPAD_UP 1.2; fi   # (the English row on: the row under it; nothing on: the row above Subtitles off)
+    if adb logcat -d | has '\[subs\] chose external'; then key DPAD_DOWN 1.2; else key DPAD_UP 1.2; fi   # (the English row on: the row under it; nothing on: the row above Subtitles off)
     shot "$t-40-mt-row"; key DPAD_CENTER 2.5; shot "$t-41-mt-chosen"; key BACK 2
   else echo "$t: machine Arabic on by itself (Arabic is the subtitles' language)"; key DPAD_DOWN 1.5; wake; key "$fw" 0.8; key "$fw" 0.8; key "$fw" 1.2; wake; key DPAD_CENTER 2.5; shot "$t-41-mt-chosen"; key BACK 2; fi
   sleep 20; shot "$t-42-mt-lines"; sleep 6; shot "$t-43-mt-lines"
@@ -500,7 +503,7 @@ awalk() { # tag
   adb logcat -d > "$L" 2>/dev/null; grep -E "\[addons\]|\[dev\] test" "$L" | head -40 | cut -c1-220
   grep -q "\[dev\] test addons from the file: $((n + 1))" "$L" && echo "$t: the account's list given: $((n + 1)) addons, $n different" || { echo "error: $t: the test's addon list wasn't given"; fail=1; }
   local last; last=$(grep -o '\[addons\] the list: .*' "$L" | tail -1)
-  echo "$last" | grep -qE "the list: [0-9]+ addons shown \($n from the account\), 1 named by their site" && ! grep -o '\[addons\] the list: .*' "$L" | grep -vqE "\($n from the account\)" \
+  echo "$last" | has -E "the list: [0-9]+ addons shown \($n from the account\), 1 named by their site" && ! grep -o '\[addons\] the list: .*' "$L" | grep -vqE "\($n from the account\)" \
     && echo "$t: all $n addons listed, each once (more than 40); the unreachable one named by its site" || { echo "error: $t: not every addon listed once, or the names not as they should be ($last)"; fail=1; }
   grep -qE "\[addons\] «Named From Site» .*taken from its own manifest \([0-9]+ fields, 2 catalogs" "$L" && echo "$t: the one with no name named, with its 2 catalogs, from its own manifest" || { echo "error: $t: the one with no name wasn't completed from its manifest"; fail=1; }
   grep -qE "\[addons\] «Test No Catalogs» .*taken from its own manifest \([0-9]+ fields, 1 catalogs" "$L" && echo "$t: the one lacking its catalogs given them" || { echo "error: $t: the one lacking its catalogs wasn't given them"; fail=1; }
@@ -508,6 +511,120 @@ awalk() { # tag
   grep -qE "\[addons\] «(Filler|Last|Cinemeta)" "$L" && { echo "error: $t: a complete addon was read again"; fail=1; } || echo "$t: complete addons left as the account has them"
   grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the addons list"; fail=1; }
   if alive; then echo "$t: the app is running after the addons list"; else echo "error: $t: the app is not running after the addons list"; fail=1; fi
+  kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"
+}
+
+# the welcome for a new user (screens/oxwelcome.c): its four steps, each with Skip, Start at the end; shown once (not
+# again at the next start); its addons button opens Settings › Addons; Home with no addons: its card, Add an addon there
+welwalk() { # tag
+  local t="$1" fw=DPAD_RIGHT L env; [ "$t" = ar ] && fw=DPAD_LEFT
+  wl_open() { # env-extra wait-for
+    adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1$1"
+    adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+    for i in $(seq 1 60); do adb logcat -d | has -E "$2" && break; sleep 1; done; sleep 2; }
+  wl_open ";SB_WELCOME=1" '\[welcome\] the welcome steps open'; shot "$t-160-welcome-1"
+  key DPAD_CENTER 1.5; shot "$t-161-welcome-2-addons"
+  key "$fw" 0.8; key DPAD_CENTER 1.5; shot "$t-162-welcome-3-live"
+  key "$fw" 0.8; key DPAD_CENTER 1.5; shot "$t-163-welcome-4-features"
+  key DPAD_CENTER 2; shot "$t-164-welcome-done"; L="$OUT/$t-160-welcome-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -o '\[welcome\] .*' "$L" | head -8
+  grep -q "\[welcome\] the welcome steps open: step 1 of 4" "$L" && grep -q "\[welcome\] step 2 of 4" "$L" && grep -q "\[welcome\] step 3 of 4" "$L" && grep -q "\[welcome\] step 4 of 4" "$L" && grep -q "\[welcome\] closed (start)" "$L" \
+    && echo "$t: the welcome: its four steps, Start at the end" || { echo "error: $t: the welcome's steps didn't go as they should"; fail=1; }
+  sleep 4   # (its "seen" kept on the TV: the store writes 1.5 s after a change)
+  wl_open ";SB_WELCOME=1" '\[welcome\] (seen before|the welcome steps open)'; sleep 3; L="$OUT/$t-165-welcome-again-logcat.txt"; adb logcat -d > "$L" 2>/dev/null
+  grep -q "\[welcome\] seen before: not shown again" "$L" && ! grep -q "\[welcome\] the welcome steps open" "$L" && echo "$t: the welcome shown once: not again at the next start" || { echo "error: $t: the welcome came again"; fail=1; }
+  wl_open ";SB_WELCOME=2" '\[welcome\] the welcome steps open'; key DPAD_CENTER 1.5; key DPAD_CENTER 3; shot "$t-166-welcome-to-addons"; L="$OUT/$t-166-welcome-addons-logcat.txt"; adb logcat -d > "$L" 2>/dev/null
+  grep -q "\[welcome\] closed (to the addons page)" "$L" && echo "$t: the welcome's button: Settings › Addons" || { echo "error: $t: the welcome's addons button didn't open the addons page"; fail=1; }
+  wl_open ";SB_WELCOME=2" '\[welcome\] the welcome steps open'; key BACK 2; L="$OUT/$t-167-welcome-skip-logcat.txt"; adb logcat -d > "$L" 2>/dev/null
+  grep -q "\[welcome\] closed (skip)" "$L" && echo "$t: the welcome skipped (Back)" || { echo "error: $t: Skip didn't close the welcome"; fail=1; }
+  wl_open ";SB_WELCOME_EMPTY=1" '\[welcome\] Home with no addons'; shot "$t-168-no-addons"; key DPAD_CENTER 3; L="$OUT/$t-168-no-addons-logcat.txt"; adb logcat -d > "$L" 2>/dev/null
+  grep -q "\[welcome\] Home with no addons: the card shown" "$L" && grep -q "\[welcome\] closed (to the addons page)" "$L" && echo "$t: Home with no addons: its card, Add an addon opens the addons page" || { echo "error: $t: the card for no addons didn't come or its button didn't work"; fail=1; }
+  grep -hE "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-16[0-8]-*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in the welcome"; fail=1; }
+  if alive; then echo "$t: the app is running after the welcome"; else echo "error: $t: the app is not running after the welcome"; fail=1; fi
+  adb shell am force-stop "$PKG"
+}
+
+# Share logs (screens/logcard.c, core/applog.c, core/httpd.c "/logs"): the reason picked, the log made ready on the TV's
+# own phone page (its keys and passwords taken out), opened from a "phone" on the home network: the page and the file;
+# nothing sent anywhere else (no outside service, no one's key)
+logwalk() { # tag
+  local t="$1" TOK=0123456789abcdef PP=18097 L="$OUT/$1-169-logs-logcat.txt" env page txt
+  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_PHONE_TOKEN=$TOK;SB_OPEN=logs"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+  for i in $(seq 1 40); do adb logcat -d | has '\[dev\] opened logs' && break; sleep 1; done; sleep 3; shot "$t-169-logs-reasons"
+  key DPAD_CENTER 1; for i in $(seq 1 30); do adb logcat -d | has -E '\[logs\] (the code to the TV.s log page shown|share failed)' && break; sleep 1; done; sleep 1; shot "$t-170-logs-code"
+  adb logcat -d > "$L.pre" 2>/dev/null
+  # (the port the TV's page listens on, as the system lists it: 8099, or the next free one the app says it took)
+  local port=8099 lan nc; grep -o "\[httpd\] port 8099 busy: on [0-9]*" "$L.pre" 2>/dev/null | grep -o "[0-9]*$" | tail -1 | grep . >/dev/null && port=$(grep -o "\[httpd\] port 8099 busy: on [0-9]*" "$L.pre" | grep -o "[0-9]*$" | tail -1)
+  echo "$t: the TV's page listening: $(adb shell cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | awk -v p=$(printf '%04X' $port) '$4=="0A" && $2 ~ ":"p"$" {print "yes, on " p}' | head -1)"
+  adb forward tcp:$PP tcp:$port >/dev/null; for i in 1 2 3; do page=$(curl -s -m 15 -w '\n@@%{http_code}' "http://127.0.0.1:$PP/t/$TOK/logs"); case "$page" in *@@200) break;; esac; echo "$t: the log page: attempt $i: ${page##*@@}"; sleep 2; done; page=${page%@@*}
+  txt=$(curl -s -m 15 -D "$OUT/../logs-hdr.txt" "http://127.0.0.1:$PP/t/$TOK/logs.txt"); adb forward --remove tcp:$PP >/dev/null 2>&1
+  # as a phone on the same network would: to the TV's own address on its network (not through the test's link), from the TV itself
+  lan=$(adb shell ip -4 -o addr show 2>/dev/null | awk '$2!="lo" {sub(/\/.*/,"",$4); print $4; exit}' | tr -d '\r'); nc=$(adb shell 'command -v nc || command -v toybox' 2>/dev/null | tr -d '\r' | head -1)
+  if [ -n "$lan" ] && [ -n "$nc" ]; then local lp; lp=$(adb shell "(printf 'GET /t/$TOK/logs HTTP/1.0\r\nHost: $lan\r\n\r\n'; sleep 6) | ${nc##*/} $( [ "${nc##*/}" = toybox ] && echo nc ) -w 10 $lan $port" 2>/dev/null)
+    head -1 <<<"$lp" | has " 200 " && grep -q "سجل التلفزيون" <<<"$lp" && echo "$t: the log page opens at the TV's own address on its network ($lan:$port), as on a phone" || { echo "error: $t: the log page didn't open at the TV's address on its network ($lan:$port: $(echo "$lp" | head -1 | tr -d '\r'))"; fail=1; }
+  else echo "$t: (the TV's address on its network or a way to ask it from the TV not found: $lan $nc)"; fi
+  adb logcat -d > "$L" 2>/dev/null; grep -E "\[logs\]" "$L" | head -5 | cut -c1-200
+  grep -q "\[logs\] ready on the TV's phone page" "$L" && grep -q "\[logs\] the code to the TV's log page shown" "$L" && echo "$t: Share logs: the log ready on the TV's own page, its code shown" || { echo "error: $t: Share logs didn't make the log ready on the TV's page"; fail=1; }
+  grep -q "سجل التلفزيون" <<<"$page" && grep -q "\[logs\] sharing" <<<"$page" && echo "$t: the log page opens on the phone, in Arabic, with the log in it ($(printf '%s' "$txt" | wc -c) letters)" || { echo "error: $t: the log page didn't open on the phone with the log"; echo "  (the page: $(printf '%s' "$page" | wc -c) letters, its title $(echo "$page" | grep -c "سجل التلفزيون"), the share's mark $(echo "$page" | grep -c "\[logs\] sharing"); its start: $(printf '%s' "$page" | head -c 160 | tr '\n' ' '))"; fail=1; }
+  grep -qi "content-disposition: attachment" "$OUT/../logs-hdr.txt" && grep -q "reason crash" <<<"$txt" && echo "$t: the log downloads as a file (the reason picked in it)" || { echo "error: $t: the log file didn't download"; echo "  (the file: $(printf '%s' "$txt" | wc -c) letters, its first line: $(printf '%s' "$txt" | head -1); its header: $(grep -i "^HTTP\|disposition" "$OUT/../logs-hdr.txt" 2>/dev/null | tr -d '\r' | tr '\n' ' '))"; fail=1; }
+  grep -qE "stand-in-not-real|stand-in-key-not-real|AIza[0-9A-Za-z_-]{20}|gsk_[0-9A-Za-z]{20}" <<<"$txt" && { echo "error: $t: a key in the shared log"; fail=1; } || echo "$t: no key in the shared log"
+  grep -qiE "telegra|api\.telegra|sealed to" "$L" && { echo "error: $t: the log went to an outside service"; fail=1; } || echo "$t: nothing sent outside (no outside service asked)"
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in Share logs"; fail=1; }
+  if alive; then echo "$t: the app is running after Share logs"; else echo "error: $t: the app is not running after Share logs"; fail=1; fi
+  adb shell am force-stop "$PKG"
+}
+
+# Home Studio's Arrange rows with many rows (screens/board.c arr_*): the stand-in addons' 230 catalogs on Home; the last
+# row carried to the first place key by key (Up, fast), set down: the order saved once, on the drop, and while it was
+# carried nothing saved, Home's rows never made again and no catalog asked; then to the end and back to the top at
+# once (Move to the end / Move to the top); Back puts a carried row back as it was, nothing saved
+arrwalk() { # tag
+  local t="$1" L="$OUT/$1-175-arrange-logcat.txt" AP=8090 lst="$OUT/../ox-addons.json" fw=DPAD_RIGHT bk=DPAD_LEFT env r p n last i k
+  [ "$t" = ar ] && { fw=DPAD_LEFT; bk=DPAD_RIGHT; }
+  python3 "$(dirname "$0")/addon-mock.py" "$AP" "$lst" > "$OUT/../addonmock.log" 2>&1 & local mp=$!; sleep 2
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "run-as $PKG sh -c 'echo $(base64 -w0 "$lst") | base64 -d > files/data/ox-addons.json'"
+  env="SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-addons.json;SB_HOMEEDIT=25;SB_HOMEEDIT_ROWS=1"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+  for i in $(seq 1 60); do adb logcat -d | has '\[home\] arrange rows: [0-9]' && break; sleep 1; done; sleep 3
+  adb logcat -d | grep -o '\[home\] arrange rows: [0-9].*' | tail -1
+  # down to the last row (the rows ahead asked as the focus comes: on until the last place stays the last)
+  for r in 1 2 3 4 5 6 7 8; do for i in $(seq 1 60); do adb shell input keyevent DPAD_DOWN; done; sleep 4
+    last=$(adb logcat -d | grep -o '\[home\] arrange rows: on place [0-9]* of [0-9]*' | tail -1); p=$(echo "$last" | sed 's/.*place \([0-9]*\) of.*/\1/'); n=$(echo "$last" | sed 's/.* of //')
+    [ -n "$p" ] && [ "$p" = "$n" ] && [ "${n:-0}" -ge 50 ] && [ "$r" -ge 3 ] && break; done
+  echo "$t: Arrange rows: $last"; shot "$t-175-arrange-last"
+  [ "${n:-0}" -ge 50 ] && [ "$p" = "$n" ] && echo "$t: Arrange rows with $n rows, the focus on the last" || { echo "error: $t: Arrange rows didn't reach the last of at least 50 rows ($last)"; fail=1; }
+  # the last one carried to the first place, one place at a time, fast (as a key held down)
+  key DPAD_CENTER 1.5; shot "$t-176-arrange-picked"; adb logcat -d | grep -o '\[home\] arrange rows: «.*picked up.*' | tail -1
+  for i in $(seq 1 $(( ${n:-60} + 5 ))); do adb shell input keyevent DPAD_UP; done; sleep 3; shot "$t-177-arrange-carried-top"
+  key DPAD_CENTER 3
+  for i in $(seq 1 30); do adb logcat -d | has '\[home\] arrange rows: «.*set down' && break; sleep 1; done
+  adb logcat -d > "$L" 2>/dev/null; grep -E "\[home\] arrange rows: («|the order saved)" "$L" | tail -4 | cut -c1-260
+  k=$(grep -o '\[home\] arrange rows: «[^»]*» set down.*' "$L" | tail -1)
+  echo "$k" | has -E "set down at place 1 of $n \(picked up at $n\)" && echo "$t: the last row carried to the first place and set down ($(echo "$k" | grep -o '[0-9]* moves'))" || { echo "error: $t: the last row didn't reach the first place ($k)"; fail=1; }
+  echo "$k" | has "while carried: 0 saves, Home made again 0 times, 0 catalogs asked" && echo "$t: while carried: nothing saved, Home's rows not made again, no catalog asked (the longest frame: $(echo "$k" | grep -o 'the longest frame [0-9]* ms' | grep -o '[0-9]* ms'))" || { echo "error: $t: work done while the row was carried ($k)"; fail=1; }
+  local ck; ck=$(echo "$k" | sed 's/.*«\([^»]*\)».*/\1/')
+  [ "$(grep -c '\[home\] arrange rows: the order saved' "$L")" = 1 ] && grep -qF "the order saved (the first: $ck," "$L" && echo "$t: the order saved once, on the drop, the carried row first" || { echo "error: $t: the order not saved once on the drop with the carried row first ($(grep -c '\[home\] arrange rows: the order saved' "$L") saves)"; fail=1; }
+  local ms; ms=$(echo "$k" | sed -n 's/.*the longest frame \([0-9]*\) ms.*/\1/p'); [ -n "$ms" ] && [ "$ms" -lt 5000 ] || { echo "error: $t: a frame of ${ms:-?} ms while the row was carried (the screen stood still)"; fail=1; }
+  # at once to the end, then back to the top (the hint's Move to the end / Move to the top)
+  adb logcat -c; key DPAD_CENTER 1.2; key "$fw" 1.5; shot "$t-178-arrange-to-end"; key DPAD_CENTER 3; adb logcat -d > "$L.2" 2>/dev/null
+  grep -qE "\[home\] arrange rows: «[^»]*» set down at place $n of $n \(picked up at 1\), 1 moves" "$L.2" && echo "$t: Move to the end: the row at the last place at once" || { echo "error: $t: Move to the end didn't put it last ($(grep -o 'set down.*' "$L.2" | tail -1))"; fail=1; }
+  adb logcat -c; key DPAD_CENTER 1.2; key "$bk" 1.5; key DPAD_CENTER 3; adb logcat -d > "$L.3" 2>/dev/null
+  grep -qE "\[home\] arrange rows: «[^»]*» set down at place 1 of $n \(picked up at $n\), 1 moves" "$L.3" && echo "$t: Move to the top: back at the first place at once" || { echo "error: $t: Move to the top didn't put it first ($(grep -o 'set down.*' "$L.3" | tail -1))"; fail=1; }
+  # Back while carried: put back where it was, nothing saved
+  adb logcat -c; key DPAD_CENTER 1.2; key DPAD_DOWN 0.6; key DPAD_DOWN 0.6; key DPAD_DOWN 1.2; key BACK 2; adb logcat -d > "$L.4" 2>/dev/null
+  grep -q "\[home\] arrange rows: «[^»]*» put back at place 1 (nothing saved)" "$L.4" && ! grep -q '\[home\] arrange rows: the order saved' "$L.4" && echo "$t: Back while carried: the row back at its place, nothing saved" || { echo "error: $t: Back while carried didn't put it back unsaved"; fail=1; }
+  cat "$L.2" "$L.3" "$L.4" >> "$L"; rm -f "$L.2" "$L.3" "$L.4"
+  # the addons named in Arabic: every catalog of theirs on Home and in this list, their Arabic names as they are; asked
+  # while a slow addon before them still waits; the empty one said so
+  local M2="$OUT/../addonmock.log" ac; ac=$(grep -o '\[home\] the addons. catalogs on Home: .*' "$L" | head -1); echo "$t: ${ac:0:400}"
+  [ "$(echo "$ac" | grep -o '«بقالة جيهيو التجريبية» 5 of 5' | wc -l)" = 2 ] && echo "$t: the Arabic-named addon (installed twice): its 5 catalogs on Home, each copy" || { echo "error: $t: the Arabic-named addon's catalogs not all on Home"; fail=1; }
+  for c in "/baqala/one/catalog/series/yadisk-default.json" "/baqala/two/catalog/series/yadisk-default.json" "/baqala/one/catalog/movie/%D8%A3%D9%81%D9%84%D8%A7%D9%85-%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9.json" "/baqala/one/catalog/movie/genre-req/genre=%D8%AF%D8%B1%D8%A7%D9%85%D8%A7.json" "/baqala/one/catalog/series/long-ar.json"; do
+    grep -qF "GET $c" "$M2" && echo "$t: asked: $c" || { echo "error: $t: the Arabic addon's catalog never asked: $c"; fail=1; }; done
+  grep -q "asked while the slow ones still wait" "$M2" && echo "$t: the Arabic addon's rows asked while a slow addon before them still waited" || { echo "error: $t: a slow addon held back the rows after it"; fail=1; }
+  grep -q "\[home\] «قائمة فاضية[^»]*»: the addon answered with an empty list" "$L" && echo "$t: the empty catalog: said so (in the log and in Arrange rows)" || { echo "error: $t: the empty catalog wasn't said"; fail=1; }
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT|ANR in" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash or the app not answering in Arrange rows"; fail=1; }
+  if alive; then echo "$t: the app is running after Arrange rows"; else echo "error: $t: the app is not running after Arrange rows"; fail=1; fi
   kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"
 }
 
@@ -523,10 +640,10 @@ aiwalk() { # tag
     adb shell "run-as $PKG sh -c 'echo SB_SKIP_LOGIN=1 > files/test.env'" 2>/dev/null
     adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_PLAY=https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4;SB_PLAY_TITLE=Sample;SB_PLAY_VID=tt27369017;SB_PLAY_SUBS=$srt'" >/dev/null
     sleep 30
-    if ! adb logcat -d | grep -q '\[subs\] machine Arabic on'; then   # (as mwalk: «Arabic (machine translation)» chosen in the subtitles' card)
+    if ! adb logcat -d | has '\[subs\] machine Arabic on'; then   # (as mwalk: «Arabic (machine translation)» chosen in the subtitles' card)
       key DPAD_DOWN 1.5; wake; key "$fw" 0.8; key "$fw" 0.8; key "$fw" 1.2; wake; key DPAD_CENTER 2.5
-      if adb logcat -d | grep -q '\[subs\] chose external'; then key DPAD_DOWN 1.2; else key DPAD_UP 1.2; fi; key DPAD_CENTER 2.5; key BACK 2; fi
-    for i in $(seq 1 40); do adb logcat -d | grep -qE "$2" && break; sleep 1; done
+      if adb logcat -d | has '\[subs\] chose external'; then key DPAD_DOWN 1.2; else key DPAD_UP 1.2; fi; key DPAD_CENTER 2.5; key BACK 2; fi
+    for i in $(seq 1 40); do adb logcat -d | has -E "$2" && break; sleep 1; done
     L="$OUT/$t-ai-$1-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[ai\]|\[subtr\] (first|stopped|[0-9]+ of)" "$L" | head -10 | cut -c1-200; }
   curl -s -m 5 "$M/mock/fail?who=gemini" >/dev/null; aiplay groq '\[ai\] subtr: (answered|none)'; shot "$t-190-ai-groq"
   grep -q "\[ai\] subtr: answered by groq" "$L" && grep -q "\[subtr\] first lines in Arabic" "$L" && echo "$t: Gemini made to fail: Groq answered the same subtitles, in Arabic on the film" || { echo "error: $t: with Gemini failing, Groq didn't answer the subtitles"; fail=1; }
@@ -537,8 +654,8 @@ aiwalk() { # tag
   adb shell am force-stop "$PKG"; adb logcat -c; local env="SB_SKIP_LOGIN=1;SB_PHONE_TOKEN=$TOK;SB_XT_PHONE=1;SB_OPEN=settings:Keys"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 25
   adb forward tcp:$PP tcp:8099 >/dev/null; local base="http://127.0.0.1:$PP/t/$TOK"
-  adb logcat -d | grep -o "\[ai\] after Gemini: .*" | tail -1 | grep -q "DeepSeek key: none" && echo "$t: no DeepSeek key in the build: $(adb logcat -d | grep -o '\[ai\] after Gemini: .*' | tail -1)" || { echo "error: $t: a DeepSeek key before one was added ($(adb logcat -d | grep -o '\[ai\] after Gemini: .*' | tail -1))"; fail=1; }
-  curl -s -m 15 "$base/deepseek" | grep -q "platform.deepseek.com" && curl -s -m 15 "$base/groq" | grep -q "console.groq.com" && curl -s -m 15 "$base/openrouter" | grep -q "openrouter.ai/keys" && echo "$t: the keys' pages (Groq, OpenRouter, DeepSeek) open on the phone" || { echo "error: $t: a key's page didn't open on the phone"; fail=1; }
+  adb logcat -d | grep -o "\[ai\] after Gemini: .*" | tail -1 | has "DeepSeek key: none" && echo "$t: no DeepSeek key in the build: $(adb logcat -d | grep -o '\[ai\] after Gemini: .*' | tail -1)" || { echo "error: $t: a DeepSeek key before one was added ($(adb logcat -d | grep -o '\[ai\] after Gemini: .*' | tail -1))"; fail=1; }
+  curl -s -m 15 "$base/deepseek" | has "platform.deepseek.com" && curl -s -m 15 "$base/groq" | has "console.groq.com" && curl -s -m 15 "$base/openrouter" | has "openrouter.ai/keys" && echo "$t: the keys' pages (Groq, OpenRouter, DeepSeek) open on the phone" || { echo "error: $t: a key's page didn't open on the phone"; fail=1; }
   c=$(curl -s -m 25 -o /dev/null -w '%{http_code}' "$base/deepseek/set?key=sk-not-the-test-key-0123456789abcdef"); [ "$c" = 400 ] && echo "$t: a DeepSeek key the service refuses isn't kept" || { echo "error: $t: a refused DeepSeek key wasn't turned down (HTTP $c)"; fail=1; }
   c=$(curl -s -m 25 -o /dev/null -w '%{http_code}' "$base/deepseek/set?key=ouswisflix-emulator-deepseek-typed-on-the-phone"); [ "$c" = 204 ] && echo "$t: the DeepSeek key from the phone checked and kept" || { echo "error: $t: the DeepSeek key from the phone wasn't kept (HTTP $c)"; fail=1; }
   sleep 3; shot "$t-192-ai-keys"; adb logcat -d > "$OUT/$t-ai-keys-logcat.txt" 2>/dev/null; grep -o "\[ai\] a deepseek key from the phone: .*" "$OUT/$t-ai-keys-logcat.txt" | head -3
@@ -555,7 +672,7 @@ aiwalk() { # tag
   mtk() { # round
     adb shell am force-stop "$PKG"; adb logcat -c; local e="SB_SKIP_LOGIN=1;SB_MT_PROBE=$PR"
     adb shell "run-as $PKG sh -c 'echo \"$e\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$e'" >/dev/null
-    for i in $(seq 1 60); do adb logcat -d | grep -q '\[mtrans\] probe in Arabic' && break; sleep 1; done
+    for i in $(seq 1 60); do adb logcat -d | has '\[mtrans\] probe in Arabic' && break; sleep 1; done
     sleep 15   # (the app's start finished before it is stopped: stopped in its first seconds, the next open shows the last start's log instead)
     L="$OUT/$t-mt-$1-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[mtrans\] (probe|translations kept)" "$L" | head -3 | cut -c1-160; }
   mtk asked
@@ -573,6 +690,19 @@ aiwalk() { # tag
   mtk down
   grep -q "\[mtrans\] probe in Arabic (kept on the device)" "$L" && echo "$t: the server not answering: the description still in Arabic, from the TV" || { echo "error: $t: with the server not answering, the description translated before came back in English"; fail=1; }
   px_start; curl -s -m 5 "$M/mock/fail?who=" >/dev/null
+  # the user's own Gemini key refused (an old one, no longer taken): the app's server at once, the same subtitles in
+  # Arabic, and the Keys page says the key doesn't work (core/aichain.c, core/mtrans.c)
+  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_PHONE_TOKEN=$TOK;SB_XT_PHONE=1;SB_OPEN=settings:Keys"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 20
+  adb forward tcp:$PP tcp:8099 >/dev/null; c=$(curl -s -m 25 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PP/t/$TOK/gemini/set?key=ouswisflix-emulator-old-key-refused-not-real"); adb forward --remove tcp:$PP >/dev/null 2>&1
+  [ "$c" = 204 ] && echo "$t: an own Gemini key put from the phone (the test's old one)" || { echo "error: $t: the own Gemini key wasn't kept (HTTP $c)"; fail=1; }
+  aiplay ownkey '\[subtr\] (first lines in Arabic|stopped)'; shot "$t-196-own-key-refused"
+  grep -q "\[ai\] subtr: the own Gemini key refused (400): asked again on the app's server" "$L" && grep -q "\[mtrans\] Google refused the own Gemini key: the app's server from now on" "$L" && grep -q "\[subtr\] first lines in Arabic" "$L" \
+    && echo "$t: the own key refused: the app's server at once, the subtitles in Arabic" || { echo "error: $t: with the own key refused, the app didn't go to its server"; fail=1; }
+  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_OPEN=settings:Keys"; adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 15
+  L="$OUT/$t-ai-ownkey-again-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; shot "$t-197-keys-own-key-warning"
+  grep -q "\[mtrans\] the own Gemini key was refused before: the app's server instead" "$L" && echo "$t: after a restart the refused key stays aside (the server used), the Keys page says so" || { echo "error: $t: after a restart the refused key was used again"; fail=1; }
+  adb shell "run-as $PKG rm -f files/data/gemini.key files/data/gemini.bad" 2>/dev/null   # (the test's key gone again)
   grep -hE "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-ai-*logcat.txt "$OUT"/$t-mt-down-logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the AI after Gemini"; fail=1; }
   if alive; then echo "$t: the app is running after the AI after Gemini"; else echo "error: $t: the app is not running after the AI after Gemini"; fail=1; fi
   if grep -lE "stand-in-not-real|stand-in-key-not-real|typed-on-the-phone|sk-not-the-test-key" "$OUT"/*logcat*.txt 2>/dev/null; then echo "error: $t: a key in the logs (above)"; fail=1; else echo "$t: no key in any of the logs"; fi
@@ -594,7 +724,7 @@ ardwalk() { # tag
   grep -q "\[tmdb\] this run without any TMDB key" "$L" && echo "$t: this run has no TMDB key and no Fanart.tv key" || { echo "error: $t: the run still had a TMDB key"; fail=1; }
   grep -q "\[tmdb\] tt0903747: from the Arabic store (its story, 2 episodes)" "$L" && echo "$t: the series' Arabic name, story and episodes from the store: $(grep -o '\[tmdb\] tt0903747: from the Arabic store.*' "$L" | tail -1)" || { echo "error: $t: the series' Arabic didn't come from the store ($(grep -o '\[tmdb\] tt0903747: .*' "$L" | tail -2 | tr '\n' ';'))"; fail=1; }
   grep -q "GET /ar/47/tt0903747.json" "$OUT/../ardata.log" && grep -q "GET /ar/47/tt0903747.eps.json" "$OUT/../ardata.log" && echo "$t: the TV asked the store for that one work alone (its file and its episodes)" || { echo "error: $t: the store wasn't asked for the work's files"; fail=1; }
-  c=$(adb shell "run-as $PKG cat files/data/cache/loc/ar_tt0903747.json" 2>/dev/null); echo "$c" | grep -q "وصف عربي من المخزن" && echo "$c" | grep -q "الحلقة الثانية من المخزن" && echo "$t: kept on the device (the story and the episodes)" || { echo "error: $t: the store's Arabic wasn't kept on the device"; fail=1; }
+  c=$(adb shell "run-as $PKG cat files/data/cache/loc/ar_tt0903747.json" 2>/dev/null); echo "$c" | has "وصف عربي من المخزن" && echo "$c" | has "الحلقة الثانية من المخزن" && echo "$t: kept on the device (the story and the episodes)" || { echo "error: $t: the store's Arabic wasn't kept on the device"; fail=1; }
   ard_open "$A" detail:movie:tmdb:603 25; shot "$t-196-store-film-by-tmdb"; L="$OUT/$t-store-film-logcat.txt"; adb logcat -d > "$L" 2>/dev/null
   grep -q "\[tmdb\] tmdb:603: from the Arabic store (its story" "$L" && grep -q "GET /ar/03/movie-603.json" "$OUT/../ardata.log" && grep -q "GET /ar/93/tt0133093.json" "$OUT/../ardata.log" && echo "$t: a film by TMDB's id: the store led to its IMDb id's file" || echo "$t: (the film by TMDB's id wasn't opened here: $(grep -o '\[tmdb\] tmdb:603: .*' "$L" | tail -1))"
   ard_open "$A" detail:movie:tt0120338 25; shot "$t-197-store-not-in-it"; L="$OUT/$t-store-missing-logcat.txt"; adb logcat -d > "$L" 2>/dev/null
@@ -619,7 +749,7 @@ dbwalk() { # tag
   adb shell "run-as $PKG sh -c 'echo $(base64 -w0 "$lst") | base64 -d > files/data/ox-streams.json'"
   env="SB_SKIP_LOGIN=1;SB_TPIN_TEST=1;SB_TEST_ADDONS=ox-streams.json;SB_OPEN=streams:movie:tt1375666"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
-  for i in $(seq 1 40); do adb logcat -d | grep -q '\[streams\] Torrentio RD: ' && adb logcat -d | grep -q '\[streams\] Store | RD: ' && adb logcat -d | grep -q '\[streams\] StremThru Torz: ' && break; sleep 1; done
+  for i in $(seq 1 40); do adb logcat -d | has '\[streams\] Torrentio RD: ' && adb logcat -d | has '\[streams\] Store | RD: ' && adb logcat -d | has '\[streams\] StremThru Torz: ' && break; sleep 1; done
   sleep 3; shot "$t-180-debrid-sources"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[addon\] streams from (StremThru|Store|Torrentio)|\[streams\] (StremThru|Store|Torrentio)|left out" "$L" | head -10 | cut -c1-200
   n=$(grep -c "\[addon\] streams from Plain [0-9]*: 40" "$L"); [ "$n" = 30 ] && echo "$t: all thirty plain addons asked, 40 streams each" || { echo "error: $t: not every addon giving streams was asked ($n of 30)"; fail=1; }
   for a in "StremThru Torz" "Store | RD" "Torrentio RD"; do
@@ -653,7 +783,7 @@ subfallwalk() { # tag
     adb shell am force-stop "$PKG"; adb shell "run-as $PKG rm -rf files/data/cache/st" 2>/dev/null; adb logcat -c
     adb shell "run-as $PKG sh -c 'echo SB_SKIP_LOGIN=1 > files/test.env'" 2>/dev/null
     adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_SUBS_LANG=ara;SB_PLAY=$FILM;SB_PLAY_TITLE=Sample;SB_PLAY_VID=tt27369017;SB_PLAY_SUBS=$2$3'" >/dev/null
-    for i in $(seq 1 80); do adb logcat -d | grep -qE "$4" && break; sleep 1; done; sleep 4
+    for i in $(seq 1 80); do adb logcat -d | has -E "$4" && break; sleep 1; done; sleep 4
     L="$OUT/$t-subfall-$1-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[subs\] (chose|external|the Arabic|every Arabic|machine Arabic|first line|\(test\))|\[subtr\] first" "$L" | head -12 | cut -c1-200; }
   sfplay next "$M/nosub/a.srt|ara,$M/subfile/good-ar.zip|ara,$en" "" '\[subs\] first line on screen'; shot "$t-206-subs-next"
   grep -q "\[subs\] the Arabic subtitle didn't load (1 tried): the next Arabic one by itself" "$L" && grep -q "\[subs\] chose external $M/subfile/good-ar.zip" "$L" && grep -q "\[subs\] first line on screen" "$L" && echo "$t: an Arabic subtitle with no file: the next Arabic one came on by itself, its lines on the film" || { echo "error: $t: the Arabic subtitle that didn't load wasn't followed by the next one"; fail=1; }
@@ -664,6 +794,7 @@ subfallwalk() { # tag
   sfplay nothing "$M/subfile/good-ar.zip|ara" ";SB_SUBS_PICK_MT=1" '\[subs\] \(test\) the machine Arabic row'; shot "$t-208-mt-nothing"
   grep -q "\[subs\] (test) the machine Arabic row offered: yes" "$L" && echo "$t: the machine Arabic row offered with an Arabic subtitle there" || { echo "error: $t: the machine Arabic row wasn't offered with an Arabic subtitle there"; fail=1; }
   grep -q "\[subs\] machine Arabic: no subtitle in another language to translate from" "$L" && echo "$t: nothing to translate from: said plainly" || { echo "error: $t: choosing machine Arabic with nothing to translate from said nothing"; fail=1; }
+  grep -q "\[toast\] ما فيه ترجمة بلغة ثانية نترجم منها" "$L" && echo "$t: nothing to translate from: the notice on the screen" || { echo "error: $t: nothing to translate from: no notice on the screen"; fail=1; }
   grep -hE "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-subfall-*-logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the subtitles' fallback"; fail=1; }
   if alive; then echo "$t: the app is running after the subtitles' fallback"; else echo "error: $t: the app is not running after the subtitles' fallback"; fail=1; fi
   adb shell am force-stop "$PKG"
@@ -678,14 +809,14 @@ offwalk() { # tag
   ofplay() { # name extra-env off-at wait
     adb shell am force-stop "$PKG"; adb logcat -c; adb shell "run-as $PKG sh -c 'echo SB_SKIP_LOGIN=1 > files/test.env'" 2>/dev/null
     adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_SUBS_LANG=ara;SB_PLAY=$FILM;SB_PLAY_TITLE=Sample;SB_SUBS_TRAY_OFF=$3$2'" >/dev/null
-    [ "$3" != 999 ] && for i in $(seq 1 60); do adb logcat -d | grep -q '\[subs\] (test) the subtitles. list opened' && break; sleep 1; done; sleep "$4"
+    [ "$3" != 999 ] && for i in $(seq 1 60); do adb logcat -d | has '\[subs\] (test) the subtitles. list opened' && break; sleep 1; done; sleep "$4"
     L="$OUT/$t-off-$1-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[subs\] (\(test\)|off by hand|chose|machine Arabic on|this show)|\[player\] the subtitles list" "$L" | head -8 | cut -c1-200; }
   stays_off() { # what
     grep -q "\[subs\] (test) the subtitles' list opened .*: Subtitles off there: chosen" "$L" && echo "$t: $1: Subtitles off in the list, chosen" || { echo "error: $t: $1: Subtitles off not in the list ($(grep -o '(test) the subtitles. list opened.*' "$L" | head -1))"; fail=1; }
-    grep -q "\[subs\] off by hand: stays off" "$L" && ! sed -n '/off by hand: stays off/,$p' "$L" | grep -qE "\[subs\] (chose external|chose embedded|machine Arabic on)" && echo "$t: $1: it stayed off" || { echo "error: $t: $1: the subtitles came back on after Off ($(sed -n '/off by hand/,$p' "$L" | grep -E '\[subs\] (chose|machine)' | head -1 | cut -c1-140))"; fail=1; }; }
+    grep -q "\[subs\] off by hand: stays off" "$L" && ! sed -n '/off by hand: stays off/,$p' "$L" | has -E "\[subs\] (chose external|chose embedded|machine Arabic on)" && echo "$t: $1: it stayed off" || { echo "error: $t: $1: the subtitles came back on after Off ($(sed -n '/off by hand/,$p' "$L" | grep -E '\[subs\] (chose|machine)' | head -1 | cut -c1-140))"; fail=1; }; }
   ofplay long ";SB_PLAY_TYPE=series;SB_PLAY_ID=tt0903747;SB_PLAY_VID=tt0903747:1:2;SB_PLAY_SUBS=$M/subfile/a1.zip|ara,$M/subfile/a2.zip|ara,$M/subfile/a3.zip|ara,$en,$en|fre,$en|spa,$en|ger" 25 40
   shot "$t-212-subs-off"; stays_off "a long list, an Arabic one on"
-  grep "\[player\] the subtitles list: " "$L" | tail -1 | grep -q "Subtitles off row (the last)" && echo "$t: a long list: Subtitles off its last row" || { echo "error: $t: a long list: Subtitles off not its last row ($(grep -o 'the subtitles list: .*' "$L" | tail -1))"; fail=1; }
+  grep "\[player\] the subtitles list: " "$L" | tail -1 | has "Subtitles off row (the last)" && echo "$t: a long list: Subtitles off its last row" || { echo "error: $t: a long list: Subtitles off not its last row ($(grep -o 'the subtitles list: .*' "$L" | tail -1))"; fail=1; }
   grep -q "\[subs\] kept for this show" "$L" && echo "$t: Off kept for this show" || { echo "error: $t: Off not kept for this show"; fail=1; }
   ofplay next ";SB_PLAY_TYPE=series;SB_PLAY_ID=tt0903747;SB_PLAY_VID=tt0903747:1:3;SB_PLAY_SUBS=$M/subfile/a1.zip|ara,$en" 999 0
   sleep 30; adb logcat -d > "$L" 2>/dev/null
@@ -709,14 +840,14 @@ samewalk() { # tag
   adb shell "run-as $PKG sh -c 'echo $(base64 -w0 "$lst") | base64 -d > files/data/ox-dups.json'"
   env="SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-dups.json;SB_OPEN=streams:movie:tt1375666"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
-  for i in $(seq 1 40); do adb logcat -d | grep -q '\[streams\] the list:' && break; sleep 1; done; sleep 3
+  for i in $(seq 1 40); do adb logcat -d | has '\[streams\] the list:' && break; sleep 1; done; sleep 3
   shot "$t-209-sources-same-file"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[streams\] (the list|[0-9]\)|the same file)" "$L" | head -6 | cut -c1-200
   grep -q "\[streams\] the same file from more than one add-on: 1 cards hold 3 streams" "$L" && echo "$t: the same file from three addons: one card" || { echo "error: $t: the same file from three addons wasn't one card"; fail=1; }
-  grep "\[streams\] [0-9]) " "$L" | tail -n +1 | grep -q "· Same A + Same B, Same C$" && echo "$t: its card: Same A first (ready), then Same B, Same C" || { echo "error: $t: the same file's card not as it should be ($(grep '\[streams\] [0-9]) ' "$L" | head -2 | tr '\n' ' ' | cut -c1-200))"; fail=1; }
+  grep "\[streams\] [0-9]) " "$L" | tail -n +1 | has "· Same A + Same B, Same C$" && echo "$t: its card: Same A first (ready), then Same B, Same C" || { echo "error: $t: the same file's card not as it should be ($(grep '\[streams\] [0-9]) ' "$L" | head -2 | tr '\n' ' ' | cut -c1-200))"; fail=1; }
   [ "$(grep -c '\[streams\] [0-9]) ' "$L")" = 2 ] && echo "$t: the other file its own card (2 cards in all, 4 streams kept)" || { echo "error: $t: not 2 cards ($(grep -c '\[streams\] [0-9]) ' "$L"))"; fail=1; }
-  key DPAD_CENTER 3; for i in $(seq 1 60); do adb logcat -d | grep -q "the same file from the next addon" && break; sleep 1; done; sleep 15; shot "$t-210-same-file-next"; adb logcat -d > "$L" 2>/dev/null
+  key DPAD_CENTER 3; for i in $(seq 1 60); do adb logcat -d | has "the same file from the next addon" && break; sleep 1; done; sleep 15; shot "$t-210-same-file-next"; adb logcat -d > "$L" 2>/dev/null
   grep -q "\[streams\] the same file from 3 add-ons: Same A first" "$L" && grep -q "the same file from the next addon, Same B (2 of 3)" "$L" && echo "$t: Same A didn't play: the same file from Same B by itself" || { echo "error: $t: the same file from the next addon wasn't tried ($(grep -E '\[player\] .*(same file|\|)' "$L" | head -2 | cut -c1-160))"; fail=1; }
-  ! sed -n '/the same file from the next addon, Same B/,$p' "$L" | grep -q "\[player\] .* | movie tt1375666" && echo "$t: the same file from Same B plays (no failure after it)" || { echo "error: $t: the same file from Same B failed too"; fail=1; }
+  ! sed -n '/the same file from the next addon, Same B/,$p' "$L" | has "\[player\] .* | movie tt1375666" && echo "$t: the same file from Same B plays (no failure after it)" || { echo "error: $t: the same file from Same B failed too"; fail=1; }
   grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the same file's card"; fail=1; }
   if alive; then echo "$t: the app is running after the same file's card"; else echo "error: $t: the app is not running after the same file's card"; fail=1; fi
   kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"
@@ -732,17 +863,22 @@ dramawalk() { # tag
   adb shell "run-as $PKG sh -c 'echo $(base64 -w0 "$lst") | base64 -d > files/data/ox-drama.json'"
   adb shell "run-as $PKG sh -c 'echo SB_SKIP_LOGIN=1 > files/test.env'" 2>/dev/null
   adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-drama.json;SB_SUBS_LANG=ara;SB_PLAY=$FILM;SB_PLAY_TYPE=series;SB_PLAY_ID=mockdrama:77;SB_PLAY_VID=mockdrama:77:1:2;SB_PLAY_TITLE=Mock'" >/dev/null
-  for i in $(seq 1 70); do adb logcat -d | grep -q '\[subs\] by name and year' && break; sleep 1; done; sleep 10
+  for i in $(seq 1 70); do adb logcat -d | has '\[subs\] by name and year' && break; sleep 1; done; sleep 10
   adb logcat -d > "$L" 2>/dev/null; grep -E "\[subs\] (no IMDb|by name|the built-in lists|chose external)" "$L" | head -5 | cut -c1-220
   grep -q '\[subs\] by name and year ("Mock Drama"' "$L" && grep -q "the IMDb number: tt0903747" "$L" && grep -qE '\[subs\] by name and year .*SubDL [1-9][0-9]* Arabic' "$L" && echo "$t: a series with no IMDb number: its subtitles found by its name ($(grep -o 'by name and year.*' "$L" | head -1 | cut -c1-200))" || { echo "error: $t: the series with no IMDb number: no subtitles by its name"; fail=1; }
   grep -qE "\[subs\] chose external .* \(ara," "$L" && echo "$t: an Arabic subtitle on the series with no IMDb number" || { echo "error: $t: no Arabic subtitle came on the series with no IMDb number"; fail=1; }
   # the player's episodes: the season label and the episodes' names (the buttons' row, Episodes, as the series walk)
-  local w=0; for i in 1 2 3; do key DPAD_DOWN 1.5; adb logcat -d | grep -q '\[player\] focus: buttons' && { w=1; break; }; done
-  local e=0; for i in 1 2 3 4 5 6 7 8 9; do adb logcat -d | grep -q '\[player\] button: eps' && { e=1; break; }; key "$fw" 1.2; done
+  # (the controls may be hidden, or the film still starting, when the first key comes: each step starts with them up
+  # (wake), Down until the focus is on the buttons' row (its log, or a button's), then along it to Episodes; twice)
+  local w=0 e=0 r; for r in 1 2; do
+    for i in 1 2 3 4 5; do adb logcat -d | has -E '\[player\] (focus: buttons|button: )' && { w=1; break; }; wake; key DPAD_DOWN 1.5; done
+    for i in 1 2 3 4 5 6 7 8 9 10; do adb logcat -d | has '\[player\] button: eps' && { e=1; break; }; wake; key "$fw" 1.2; done
+    [ "$e" = 1 ] && break; echo "$t: Episodes not reached along the buttons (focus on the buttons: $w): once more"; key DPAD_UP 1.2; adb logcat -c; w=0; done
   [ "$e" = 1 ] || { echo "error: $t: the focus didn't reach Episodes along the buttons (focus on the buttons: $w)"; fail=1; }
+  wake
   key DPAD_CENTER 3; sleep 2; shot "$t-211-drama-episodes"; adb logcat -d > "$L" 2>/dev/null; grep -o "\[player\] the episodes tray: .*" "$L" | tail -1 | cut -c1-240
-  grep "\[player\] the episodes tray: " "$L" | tail -1 | grep -q 'tabs: "الموسم 1"' && echo "$t: the season label reads «الموسم 1»" || { echo "error: $t: the season label isn't «الموسم 1» ($(grep -o 'the episodes tray: tabs: [^;]*' "$L" | tail -1))"; fail=1; }
-  grep "\[player\] the episodes tray: " "$L" | tail -1 | grep -q '"الحلقة 1", "الحلقة 2"' && echo "$t: the episodes named only by their numbers read «الحلقة 1», «الحلقة 2»" || { echo "error: $t: the episodes' names not «الحلقة N» ($(grep -o 'episodes: .*' "$L" | tail -1 | cut -c1-160))"; fail=1; }
+  grep "\[player\] the episodes tray: " "$L" | tail -1 | has 'tabs: "الموسم 1"' && echo "$t: the season label reads «الموسم 1»" || { echo "error: $t: the season label isn't «الموسم 1» ($(grep -o 'the episodes tray: tabs: [^;]*' "$L" | tail -1))"; fail=1; }
+  grep "\[player\] the episodes tray: " "$L" | tail -1 | has '"الحلقة 1", "الحلقة 2"' && echo "$t: the episodes named only by their numbers read «الحلقة 1», «الحلقة 2»" || { echo "error: $t: the episodes' names not «الحلقة N» ($(grep -o 'episodes: .*' "$L" | tail -1 | cut -c1-160))"; fail=1; }
   key BACK 1.5
   grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the series with no IMDb number"; fail=1; }
   if alive; then echo "$t: the app is running after the series with no IMDb number"; else echo "error: $t: the app is not running after the series with no IMDb number"; fail=1; fi
@@ -766,16 +902,16 @@ dubwalk() { # tag
   local rd; rd=$(grep -c "\[dub\] the stand-in read" "$L")
   grep -q "\[dub\] the voice ready: 2 Arabic voices" "$L" && echo "$t: the dub on: the TV's voice ready (the stand-in, two Arabic voices)" || { echo "error: $t: the dub's voice wasn't ready"; fail=1; }
   [ "${rd:-0}" -ge 4 ] && echo "$t: $rd Arabic lines read aloud in their time" || { echo "error: $t: the Arabic lines weren't read aloud ($rd)"; fail=1; }
-  grep "\[dub\] the stand-in read" "$L" | grep -q "صباح الخير" && ! grep "\[dub\] the stand-in read" "$L" | grep -qE "موسيقى|رياح|يضحك|♪|<i>|\\\\an8" && echo "$t: what is between brackets and the signs not read" || { echo "error: $t: a bracket or a sign was read, or the first line not"; fail=1; }
-  grep "\[dub\] the stand-in read (rate 1\.[1-9]" "$L" | grep -q "سطر طويل" && echo "$t: a long line in a short time read faster ($(grep -o 'stand-in read (rate [0-9.]*' "$L" | sort -u | tr '\n' ' '))" || { echo "error: $t: the long line wasn't read faster"; fail=1; }
+  grep "\[dub\] the stand-in read" "$L" | has "صباح الخير" && ! grep "\[dub\] the stand-in read" "$L" | has -E "موسيقى|رياح|يضحك|♪|<i>|\\\\an8" && echo "$t: what is between brackets and the signs not read" || { echo "error: $t: a bracket or a sign was read, or the first line not"; fail=1; }
+  grep "\[dub\] the stand-in read (rate 1\.[1-9]" "$L" | has "سطر طويل" && echo "$t: a long line in a short time read faster ($(grep -o 'stand-in read (rate [0-9.]*' "$L" | sort -u | tr '\n' ' '))" || { echo "error: $t: the long line wasn't read faster"; fail=1; }
   grep -q "\[dub\] the film's sound down to 25%" "$L" && echo "$t: the film's sound down to a quarter while the voice speaks" || { echo "error: $t: the film's sound didn't go down"; fail=1; }
   grep -q "\[subs\] first line on screen" "$L" && echo "$t: the subtitles still on the screen" || { echo "error: $t: no subtitles on the screen with the dub"; fail=1; }
-  grep -q "\[dub\] the player closed" "$L" && grep "\[dub\] the film's sound" "$L" | tail -1 | grep -q "back to 100%" && ! sed -n '/\[dub\] the player closed/,$p' "$L" | grep -q "\[dub\] the stand-in read" && echo "$t: the player closed: the voice stopped, the film's sound back to normal" || { echo "error: $t: the sound wasn't back to normal as the player closed"; fail=1; }
+  grep -q "\[dub\] the player closed" "$L" && grep "\[dub\] the film's sound" "$L" | tail -1 | has "back to 100%" && ! sed -n '/\[dub\] the player closed/,$p' "$L" | has "\[dub\] the stand-in read" && echo "$t: the player closed: the voice stopped, the film's sound back to normal" || { echo "error: $t: the sound wasn't back to normal as the player closed"; fail=1; }
   # kept for the series: on again by itself; turned off: the sound back to normal, nothing read after it
   dubplay kept ";SB_TTS_FAKE=1;SB_DUB_OFF_AT=40" 70; shot "$t-201-dub-off"
   grep -q "\[dub\] on for this series (kept)" "$L" && echo "$t: the dub kept for this series: on by itself" || { echo "error: $t: the dub wasn't kept for the series"; fail=1; }
   if grep -q "\[dub\] turned off now" "$L"; then
-    grep "\[dub\] the film's sound" "$L" | tail -1 | grep -q "back to 100%" && ! sed -n '/\[dub\] turned off now/,$p' "$L" | grep -q "\[dub\] the stand-in read" && echo "$t: turned off: the film's sound back to normal, nothing read after" || { echo "error: $t: turned off, the sound not back to normal or still reading"; fail=1; }
+    grep "\[dub\] the film's sound" "$L" | tail -1 | has "back to 100%" && ! sed -n '/\[dub\] turned off now/,$p' "$L" | has "\[dub\] the stand-in read" && echo "$t: turned off: the film's sound back to normal, nothing read after" || { echo "error: $t: turned off, the sound not back to normal or still reading"; fail=1; }
   else echo "error: $t: the dub wasn't turned off"; fail=1; fi
   dubplay off ";SB_TTS_FAKE=1" 35
   ! grep -q "\[dub\] on" "$L" && ! grep -q "\[dub\] the stand-in read" "$L" && echo "$t: turned off, it stays off for this series" || { echo "error: $t: the dub came back on after it was turned off"; fail=1; }
@@ -797,10 +933,10 @@ srcwalk() { # tag
     adb shell "run-as $PKG sh -c 'echo $(base64 -w0 "$lst") | base64 -d > files/data/ox-show.json'"
     env="SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-show.json;SB_OPEN=streams:movie:tt1375666"
     adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
-    for i in $(seq 1 40); do adb logcat -d | grep -q '\[streams\] the list:' && break; sleep 1; done; sleep 2; }
+    for i in $(seq 1 40); do adb logcat -d | has '\[streams\] the list:' && break; sleep 1; done; sleep 2; }
   srcopen; shot "$t-185-sources-cards"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[streams\] (the list|[0-9]\)|the automatic)" "$L" | head -9 | cut -c1-200
   of() { grep "\[streams\] [0-9]) " "$L" | awk -v a="· $1" 'length($0) >= length(a) && substr($0, length($0) - length(a) + 1) == a'; } # (its own card's line: the addon's name at its end)
-  ck() { of "$1" | head -1 | grep -qF "$2" && echo "$t: $1: its badges read ($2)" || { echo "error: $t: $1: its badges not as its words say (want \"$2\": $(of "$1" | head -1 | cut -c1-160))"; fail=1; }; }
+  ck() { of "$1" | head -1 | has -F "$2" && echo "$t: $1: its badges read ($2)" || { echo "error: $t: $1: its badges not as its words say (want \"$2\": $(of "$1" | head -1 | cut -c1-160))"; fail=1; }; }
   ck "Store | RD" "1080p HEVC ready ar-dub ar-subs plat:Shahid"; ck "StremThru Torz" "1080p x264 ready plat:Netflix"
   ck "Torrentio RD" "4K HEVC ready ar-subs plat:Blu-ray DV"; ck "Comet RD" "720p x264 not-ready plat:Amazon"; ck "Torrentio" "? cam few-seeds torrent"
   pos() { of "$1" | head -1 | grep -o "\[streams\] [0-9])" | grep -o "[0-9]"; }
@@ -809,11 +945,12 @@ srcwalk() { # tag
   grep -q "\[streams\] the automatic best stream is the first card that plays here: yes" "$L" && echo "$t: the automatic best stream is the first card" || { echo "error: $t: the automatic best stream isn't the first card"; fail=1; }
   # Sort by: up to it, its list, Quality: 4K first; kept when the page opens again; back to Best
   key DPAD_UP; key DPAD_UP; key DPAD_CENTER; shot "$t-186-sources-sort"; key DPAD_DOWN; key DPAD_CENTER 2; adb logcat -d > "$L" 2>/dev/null
-  grep "\[streams\] the list:" "$L" | tail -1 | grep -q "sorted by Quality" && grep -A1 "sorted by Quality" "$L" | tail -1 | grep -q "1) 4K" && echo "$t: sorted by quality: 4K first" || { echo "error: $t: Sort by Quality didn't sort ($(grep '\[streams\] the list:' "$L" | tail -1 | cut -c1-120))"; fail=1; }
+  for i in 1 2 3 4 5; do awk '/\[streams\] the list:/{q=/sorted by Quality/; f=""} q && f=="" && /\[streams\] 1\) /{f=$0} END{print f}' "$L" | has . && break; sleep 1; adb logcat -d > "$L" 2>/dev/null; done   # (the list's lines: other threads' lines can come between them)
+  grep "\[streams\] the list:" "$L" | tail -1 | has "sorted by Quality" && awk '/\[streams\] the list:/{q=/sorted by Quality/; f=""} q && f=="" && /\[streams\] 1\) /{f=$0} END{print f}' "$L" | has "1) 4K" && echo "$t: sorted by quality: 4K first" || { echo "error: $t: Sort by Quality didn't sort ($(grep '\[streams\] the list:' "$L" | tail -1 | cut -c1-120); its first: $(awk '/\[streams\] the list:/{q=/sorted by Quality/; f=""} q && f=="" && /\[streams\] 1\) /{f=$0} END{print f}' "$L" | cut -c30-140))"; fail=1; }
   srcopen; adb logcat -d > "$L" 2>/dev/null
-  grep "\[streams\] the list:" "$L" | tail -1 | grep -q "sorted by Quality" && echo "$t: the sort kept for next time" || { echo "error: $t: the sort wasn't kept"; fail=1; }
+  grep "\[streams\] the list:" "$L" | tail -1 | has "sorted by Quality" && echo "$t: the sort kept for next time" || { echo "error: $t: the sort wasn't kept"; fail=1; }
   key DPAD_UP; key DPAD_UP; key DPAD_CENTER; key DPAD_UP; key DPAD_CENTER 2; adb logcat -d > "$L" 2>/dev/null
-  grep "\[streams\] the list:" "$L" | tail -1 | grep -q "sorted by Best" && echo "$t: back to best first" || { echo "error: $t: back to Best didn't take"; fail=1; }
+  grep "\[streams\] the list:" "$L" | tail -1 | has "sorted by Best" && echo "$t: back to best first" || { echo "error: $t: back to Best didn't take"; fail=1; }
   # Back in the list: up to the filters at once; then every filter by the remote: each shows what it should, "All" everything; Back there: closed
   srcopen; key DPAD_DOWN; key DPAD_DOWN; key BACK; adb logcat -d > "$L" 2>/dev/null
   grep -q "\[streams\] Back: up to the filters" "$L" && ! grep -q "\[streams\] the sheet closed" "$L" && echo "$t: Back in the list: up to the filters, the page still open" || { echo "error: $t: Back in the list didn't go up to the filters"; fail=1; }
@@ -828,7 +965,7 @@ srcwalk() { # tag
   key DPAD_UP; key DPAD_CENTER; for i in 1 2 3 4 5; do key DPAD_DOWN 0.6; done; shot "$t-187-sources-addons"; key DPAD_CENTER 2
   local ad; ad=$(adb logcat -d | grep "\[streams\] the list:" | tail -1 | grep -o ", add-on .*" | sed 's/^, add-on //')
   [ -n "$ad" ] && [ "$(adb logcat -d | grep '\[streams\] the list:' | tail -1 | grep -o 'the list: [0-9]*' | grep -o '[0-9]*')" = 1 ] && echo "$t: one addon chosen in Sort by ($ad): its stream only" || { echo "error: $t: choosing an addon in Sort by didn't narrow the list ($(adb logcat -d | grep '\[streams\] the list:' | tail -1 | cut -c1-160))"; fail=1; }
-  local wr=0; of "$ad" | grep -q " ready" && wr=1; key DPAD_DOWN; flt "ready, on $ad" "$wr" DPAD_LEFT DPAD_CENTER; flt "All, on $ad" 1 DPAD_RIGHT DPAD_CENTER
+  local wr=0; of "$ad" | has " ready" && wr=1; key DPAD_DOWN; flt "ready, on $ad" "$wr" DPAD_LEFT DPAD_CENTER; flt "All, on $ad" 1 DPAD_RIGHT DPAD_CENTER
   key DPAD_UP; key DPAD_CENTER; for i in 1 2 3 4; do key DPAD_DOWN 0.6; done; flt "All add-ons" 5 DPAD_CENTER
   key BACK; adb logcat -d > "$L" 2>/dev/null; grep -q "\[streams\] the sheet closed" "$L" && echo "$t: Back on the filters: the page closed" || { echo "error: $t: Back on the filters didn't close the page"; fail=1; }
   grep -hE "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash on the sources page"; fail=1; }
@@ -846,15 +983,41 @@ adb shell dumpsys package "$PKG" | grep -E "versionName|versionCode|primaryCpuAb
 for i in $(seq 1 30); do adb shell ping -c1 -W2 v3-cinemeta.strem.io >/dev/null 2>&1 && break; sleep 2; done; echo "network: $(adb shell ping -c1 -W2 v3-cinemeta.strem.io >/dev/null 2>&1 && echo up || echo down)"
 
 # English first, then the splash screen as the app opens again (its files already in place): pictures every 0.7 s
+# OUSWISFLIX: the very first start, the TV in English: the app in Arabic before anything (its sign-in page too)
+firstrun() {
+  adb shell am force-stop "$PKG"; adb shell pm clear "$PKG" >/dev/null; adb logcat -c
+  adb shell am start -W -n "$PKG/$ACT" >/dev/null; sleep 30; shot "first-00-sign-in"
+  local L="$OUT/first-run-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -o "\[i18n\] the app's language: .*" "$L" | head -1
+  grep -q "\[i18n\] the app's language: ar (chosen: none, Arabic by default; the TV's: en" "$L" && echo "first start, the TV in English: the app in Arabic" || { echo "error: the first start (the TV in English) wasn't in Arabic"; fail=1; }
+  grep -q "\[login\] the code to Stremio's sign-up page shown" "$L" && echo "first start: the sign-in page offers a free account (its code to Stremio's sign-up page)" || { echo "error: the sign-in page didn't show the free account's code"; fail=1; }
+  adb shell am force-stop "$PKG"
+}
+# the app's language picked as in Settings › Language, and seen kept in its saved settings before the walk goes on (a slow
+# first start left it unsaved once: the English walk then ran in Arabic)
+set_lang() { # en|ar
+  local i got=""; for i in 1 2 3; do
+    adb shell am force-stop "$PKG"; adb logcat -c; adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=settings:Language:uiLang=$1'" >/dev/null
+    for w in $(seq 1 45); do adb logcat -d | has '\[dev\] opened settings:Language' && break; sleep 1; done; sleep 4; adb shell am force-stop "$PKG"
+    got=$(adb exec-out run-as "$PKG" cat files/data/state.json 2>/dev/null | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("uiLang",""))' 2>/dev/null)
+    [ "$got" = "$1" ] && { echo "== the app's language: $1 (kept)"; return 0; }; echo "== the app's language not kept yet (try $i: \"$got\")"; done
+  echo "error: the app's language $1 wasn't kept"; fail=1; }
 english() {
+  # (Arabic is the default now: the English walk picks English, as one would in Settings › Language)
+  set_lang en
   start; walk en; pwalk en
   adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1" >/dev/null; for i in 1 2 3 4 5 6; do sleep 0.7; shot "en-00-splash-$i"; done; sleep 8
 }
 # Arabic, right to left: the emulator's own language changed (as the TV's would be)
 arabic() {
   adb root >/dev/null 2>&1; sleep 3
-  adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
-  until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
+  # (the system restarted in Arabic: its old server's number gone, a new one up, and the TV's home in front, before the app starts;
+  # sys.boot_completed alone stays 1 from before, and the walk went to the system's home while it was still starting)
+  local ss0 ss i; ss0=$(adb shell pidof system_server | tr -d '\r')
+  adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 5; adb wait-for-device
+  for i in $(seq 1 90); do ss=$(adb shell pidof system_server 2>/dev/null | tr -d '\r'); [ -n "$ss" ] && [ "$ss" != "$ss0" ] && break; sleep 2; done
+  for i in $(seq 1 90); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && adb shell dumpsys activity activities 2>/dev/null | has "mResumedActivity\|topResumedActivity" && adb shell dumpsys activity activities 2>/dev/null | grep -E "mResumedActivity|topResumedActivity" | grep -vq FallbackHome && break; sleep 2; done
+  echo "== the system in Arabic again (its server $ss0 → $ss, $(adb shell getprop persist.sys.locale | tr -d '\r'))"; sleep 10
+  set_lang ar   # (back to Arabic after the English walk chose English)
 }
 # Live TV's account as the walks after it found it in the one long walk (lwalk: the account added, a channel made a
 # favourite, channels watched, the film and series lists read), its checks again, its pictures taken by its own part
@@ -868,12 +1031,12 @@ play_setup() { echo "== the films played, as the walks after them found the TV";
 PART="${3:-all}"; echo "== the test's part: $PART (the long tests: ${HEAVY:-none})"
 case "$PART" in
   all)
-    english; arabic
-    start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
-    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; subfallwalk ar; dubwalk ar
+    firstrun; english; arabic
+    start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
+    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; subfallwalk ar; dubwalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar; offwalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
-    english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar ;;
+    firstrun; english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar ;;
   live-guide)      # a series in the player, Home's rows and the old layout, Live TV, two channels at once, its full guide
     arabic; start; SHOTQ=1; pwalk ar; SHOTQ=0; swalk ar; hwalk ar; owalk ar; lwalk ar; lstart ar; dwalk ar; heavy guide && gdwalk ar ;;
   story-subs)      # the remote's arrows, the genres, machine Arabic and the subtitle sources
@@ -881,7 +1044,7 @@ case "$PART" in
   story-world)     # the Story World, the Arabic auto-dub
     arabic; start; play_setup; live_setup; ywalk ar; heavy storynew && storynew; dubwalk ar ;;
   addons-torrent)  # the rows kept, What's new, the torrent lock, the addons
-    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar ;;
+    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar ;;
   ai-debrid)       # the AI after Gemini, debrid addons' streams, 200 catalogs
     arabic; start; play_setup; live_setup; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; heavy rows && cwalk ar ;;
   *) echo "error: no such part of the test: $PART"; exit 1 ;;

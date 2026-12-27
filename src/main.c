@@ -400,7 +400,8 @@ int main(int argc, char **argv) {
 #ifdef SB_ANDROIDTV
   if (gfx_scale() >= 1.5f) { extern void img_allow_hidpi(int on); img_allow_hidpi(1); img_set_draw_scale(gfx_scale()); img_set_budget_mb(memMb < 3000 ? 192 : 256); { extern void atlas_hidpi(void); atlas_hidpi(); } } /* (pages at 4K: pictures decoded and fetched at the size drawn, four times the pixels, a larger budget on these 3 GB+ boxes) */
 #endif
-  i18n_init(plat_asset_dir(), getenv("SB_LANG") ? getenv("SB_LANG") : store_get("uiLang", "auto")); /* SB_LANG=ar: development */
+  i18n_init(plat_asset_dir(), getenv("SB_LANG") ? getenv("SB_LANG") : store_get("uiLang", "ar")); /* SB_LANG=ar: development */ /* OUSWISFLIX: Arabic from the very first start, whatever the TV's language (another, or Auto, chosen in Settings) */
+  fprintf(stderr, "[i18n] the app's language: %s (chosen: %s; the TV's: %s)\n", i18n_lang(), store_get("uiLang", "none, Arabic by default"), i18n_tv_lang());
   #ifdef SB_ANDROIDTV
   fprintf(stderr, "[start] stage: the fonts (%s/fonts)\n", plat_asset_dir());
 #endif

@@ -149,6 +149,7 @@ static void draw(void) {
     for (int i = 0; i < 3; i++) { float w = text_width(ls[i], px[i], wt[i], 0); if (w > qrW) qrW = w; } float cw = text_width(L.code, 46, 800, 9) + 9; if (cw > qrW) qrW = cw; }
   float boxW = qrW + 90 + 1 + 90 + fW, boxH = qrH > fH ? qrH : fH, bx = SB_W / 2 - boxW / 2, by = SB_H / 2 - boxH / 2;
   by -= L.osk.a.v * (osk_height() + 30) / 2; /* the keyboard below: the box moves up to share the screen */
+  float su = 1 - L.osk.a.v; by -= 70 * su; /* OUSWISFLIX: room under the box for the free account's line (gone while the keyboard is up) */
   float doneK = L.done ? ease_apply(EASE_OUT, timer_x(&L.doneT) * 0.6f / 0.45f > 1 ? 1 : timer_x(&L.doneT) * 0.6f / 0.45f) : 0;
   float boxA = L.done ? 1 - (timer_x(&L.doneT) * 0.6f / 0.35f > 1 ? 1 : timer_x(&L.doneT) * 0.6f / 0.35f) : 1;
   if (boxA > 0.001f) {
@@ -187,6 +188,16 @@ static void draw(void) {
  RGB(0xff, 0x9a, 0x9a), 0, fW, rtl ? ALIGN_RIGHT : ALIGN_LEFT);
     if (L.osk.a.v > 0.001f) { float kw = 10 * 76 + 9 * 8; osk_draw(&L.osk, fx + fW / 2 - kw / 2 + (L.osk.a.v < 1 ? 0 : 0), by + boxH + 30, kw); } /* the TV's keyboard under the fields */
     gfx_offset_pop(); gfx_opacity_pop();
+    /* OUSWISFLIX: no account? a free one on Stremio's own sign-up page, opened on the phone by its code; then back here to sign in */
+    if (su > 0.01f) { static const char *const SU = "https://www.stremio.com/register"; static int said;
+      const char *l1 = T("No account? Create one for free"), *l2 = T("Scan with your phone: Stremio\xe2\x80\x99s sign-up page opens. Then come back and sign in here.");
+      float qs = 150, tw = 760, gap = 32, w1 = text_width(l1, 30, 700, 0); int n2 = text_wrap_count(l2, tw, 2, 22, 400, 0); if (n2 < 1) n2 = 1;
+      float sw = qs + gap + tw, sx = SB_W / 2 - sw / 2, sy = by + boxH + 60, qx2 = rtl ? sx + sw - qs : sx, tx2 = rtl ? sx + sw - qs - gap : sx + qs + gap, th = text_line_height(30) + 8 + n2 * 30, ty2 = sy + qs / 2 - th / 2;
+      (void)w1; gfx_opacity_push(k2 * su);
+      qr_draw(SU, qx2, sy, qs, 12, 8);
+      text_draw(l1, tx2, ty2, 30, 700, WHITE_A(255), 0, tw, rtl ? ALIGN_RIGHT : ALIGN_LEFT);
+      text_draw_wrapped(l2, tx2, ty2 + text_line_height(30) + 8, tw, 2, 22, 400, WHITE_A(190), 0, rtl ? ALIGN_RIGHT : ALIGN_LEFT, 30);
+      gfx_opacity_pop(); if (!said && k2 > 0.5f) { said = 1; fprintf(stderr, "[login] the code to Stremio's sign-up page shown\n"); } }
     gfx_scale_pop(); gfx_opacity_pop();
   }
   if (L.done) { /* "Signed in! Loading…" with the running line */

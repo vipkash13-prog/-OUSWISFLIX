@@ -43,6 +43,7 @@ static int gem_model(double now) { for (int i = 0; i < NMOD; i++) { int k = (mod
 /* ---- the key: the user's own (from the phone, gemini.key) first, else the app's server (OXP_KEY: no key in the app) ---- */
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER; static pthread_once_t once = PTHREAD_ONCE_INIT;
 static char key[128], builtin[128], keyPath[600]; static unsigned gen;
+static char badPath[600]; static int ownBad; /* OUSWISFLIX: gemini.bad holds the hash of the own key Google refused */
 /* OUSWISFLIX: Google's address, or the emulator test's stand-in in the emulator's build only (tools/build.sh SB_GEMINI_TESTBUILD) */
 const char *mtrans_gemini_base(void) { return SB_GEMINI_BASE; }
 /* OUSWISFLIX: one Gemini request's address and header for the key in use: the user's own straight to Google, else the
@@ -58,24 +59,33 @@ static int key_from_phone(const char *raw) { /* the server thread: kept once Goo
   char mu_[400]; snprintf(mu_, sizeof mu_, "%s/v1beta/models?pageSize=1", SB_GEMINI_BASE); unsigned char *b = net_fetch_sync_hdr(mu_, hd, &len, &st, 12000); free(b);
   if (st != 200) return 0;
   FILE *f = fopen(keyPath, "wb"); if (!f) return 0; int w = fwrite(k, 1, strlen(k), f) == strlen(k); if (fclose(f) != 0) w = 0; if (!w) return 0;
+  remove(badPath); ownBad = 0; /* (a new key: not the refused one) */
   pthread_mutex_lock(&mu); snprintf(key, sizeof key, "%s", k); gen++; pthread_mutex_unlock(&mu); return 1;
 }
+static unsigned long long khash(const char *s) { unsigned long long h = 1469598103934665603ULL; for (; *s; s++) { h ^= (unsigned char)*s; h *= 1099511628211ULL; } return h; }
 static void init(void) {
-  snprintf(keyPath, sizeof keyPath, "%s/gemini.key", store_data_dir());
+  snprintf(keyPath, sizeof keyPath, "%s/gemini.key", store_data_dir()); snprintf(badPath, sizeof badPath, "%s/gemini.bad", store_data_dir());
   snprintf(dir, sizeof dir, "%s/cache", store_data_dir()); mkdir(dir, 0700); snprintf(dir, sizeof dir, "%s/cache/mt", store_data_dir()); mkdir(dir, 0700);
   builtin[0] = 0; if (oxp_on()) snprintf(builtin, sizeof builtin, "%s", OXP_KEY); /* (OUSWISFLIX: no key in the app: its server's mark) */
   char own[200] = ""; FILE *f = fopen(keyPath, "rb"); if (f) { char t[200]; size_t n = fread(t, 1, sizeof t - 1, f); t[n] = 0; fclose(f); strip_ws(t, own, sizeof own); }
-  pthread_mutex_lock(&mu); snprintf(key, sizeof key, "%s", key_ok(own) ? own : builtin); pthread_mutex_unlock(&mu);
+  if (key_ok(own)) { FILE *bf = fopen(badPath, "rb"); if (bf) { char hb[32] = ""; size_t n = fread(hb, 1, sizeof hb - 1, bf); hb[n] = 0; fclose(bf); char want[32]; snprintf(want, sizeof want, "%016llx", khash(own)); if (!strcmp(hb, want)) ownBad = 1; } }
+  if (ownBad && builtin[0]) fprintf(stderr, "[mtrans] the own Gemini key was refused before: the app's server instead\n");
+  pthread_mutex_lock(&mu); snprintf(key, sizeof key, "%s", key_ok(own) && !(ownBad && builtin[0]) ? own : builtin); pthread_mutex_unlock(&mu);
   httpd_set_gemini_handler(key_from_phone);
   ai_init(); /* OUSWISFLIX: the AI after Gemini: its keys and their phone pages beside Gemini's */
 }
 void mtrans_init(void) { pthread_once(&once, init); }
 int mtrans_has_key(void) { mtrans_init(); pthread_mutex_lock(&mu); int h = key[0] != 0; pthread_mutex_unlock(&mu); return h; }
 int mtrans_builtin(void) { mtrans_init(); return builtin[0] != 0; }
+int mtrans_own_bad(void) { mtrans_init(); return ownBad; }
+void mtrans_own_refused(void) { mtrans_init(); char k[200]; pthread_mutex_lock(&mu); snprintf(k, sizeof k, "%s", key); int own = key[0] && strcmp(key, builtin) != 0; pthread_mutex_unlock(&mu); if (!own) return;
+  FILE *f = fopen(badPath, "wb"); if (f) { fprintf(f, "%016llx", khash(k)); fclose(f); } memset(k, 0, sizeof k); ownBad = 1;
+  pthread_mutex_lock(&mu); snprintf(key, sizeof key, "%s", builtin); gen++; pthread_mutex_unlock(&mu); gemRest = 0;
+  fprintf(stderr, "[mtrans] Google refused the own Gemini key: %s\n", builtin[0] ? "the app's server from now on" : "no key now"); }
 int mtrans_own_key(void) { mtrans_init(); pthread_mutex_lock(&mu); int o = key[0] && strcmp(key, builtin) != 0; pthread_mutex_unlock(&mu); return o; }
 unsigned mtrans_generation(void) { pthread_mutex_lock(&mu); unsigned g = gen; pthread_mutex_unlock(&mu); return g; }
 int mtrans_key_get(char *out, unsigned cap) { mtrans_init(); if (!out || !cap) return 0; pthread_mutex_lock(&mu); snprintf(out, cap, "%s", key); pthread_mutex_unlock(&mu); return out[0] != 0; }
-void mtrans_key_clear(void) { mtrans_init(); remove(keyPath); pthread_mutex_lock(&mu); snprintf(key, sizeof key, "%s", builtin); gen++; pthread_mutex_unlock(&mu); gemRest = 0; }
+void mtrans_key_clear(void) { mtrans_init(); remove(keyPath); remove(badPath); ownBad = 0; pthread_mutex_lock(&mu); snprintf(key, sizeof key, "%s", builtin); gen++; pthread_mutex_unlock(&mu); gemRest = 0; }
 
 /* ---- the store on the device ---- */
 static unsigned long long fnv(const char *s) { unsigned long long h = 1469598103934665603ULL; for (; *s; s++) { h ^= (unsigned char)*s; h *= 1099511628211ULL; } return h; }

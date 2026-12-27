@@ -20,6 +20,7 @@ from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8091
 KEY = "ouswisflix-emulator-stand-in-key-not-real"
+REFUSED = "ouswisflix-emulator-old-key-refused-not-real"   # (OUSWISFLIX: a user's own key Google no longer takes)
 ALT = {"groq": "ouswisflix-emulator-groq-stand-in-not-real", "openrouter": "ouswisflix-emulator-openrouter-stand-in-not-real",
        "deepseek": "ouswisflix-emulator-deepseek-typed-on-the-phone"}
 ALT_PATH = {"groq": ("/groq/openai/v1/chat/completions", "/groq/openai/v1/models"), "openrouter": ("/openrouter/api/v1/chat/completions", "/openrouter/api/v1/key"),
@@ -117,7 +118,7 @@ class H(BaseHTTPRequestHandler):
         if who:
             if self.headers.get("Authorization", "") != "Bearer " + ALT[who]: print("gemini-mock: %s: a key refused" % who, flush=True); return self.send(401, {"error": {"message": "Invalid API Key"}})
             print("gemini-mock: %s: the key checked" % who, flush=True); return self.send(200, {"data": []})
-        if not self.key_ok(): return self.send(403, {"error": {"message": "not the test's key"}})
+        if self.headers.get("x-goog-api-key", "") != REFUSED and not self.key_ok(): return self.send(403, {"error": {"message": "not the test's key"}})   # (the test's old key: taken when it is put, as it was then)
         if self.path.startswith("/v1beta/models"): print("gemini-mock: the key checked", flush=True); return self.send(200, {"models": [{"name": "models/gemini-2.5-flash-lite"}]})
         self.send(404, {"error": {"message": "not found"}})
     def do_POST(self):
@@ -132,6 +133,7 @@ class H(BaseHTTPRequestHandler):
             if who == "openrouter" and text[:1] in "[{": text = "```json\n" + text + "\n```"   # (an answer in code fences, as some models give: the chain takes it out)
             print("gemini-mock: %s: %s answered (%s)" % (who, kind, model), flush=True)
             return self.send(200, {"choices": [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": "stop"}]})
+        if self.headers.get("x-goog-api-key", "") == REFUSED: print("gemini-mock: the refused key asked: API_KEY_INVALID", flush=True); return self.send(400, {"error": {"code": 400, "message": "API key not valid. Please pass a valid API key.", "status": "INVALID_ARGUMENT", "details": [{"reason": "API_KEY_INVALID"}]}})
         if not self.key_ok(): return self.send(403, {"error": {"message": "not the test's key"}})
         if "gemini" in FAIL["who"]: print("gemini-mock: gemini: made to fail (%d)" % FAIL["code"], flush=True); return self.send(FAIL["code"], {"error": {"code": FAIL["code"], "message": "Resource has been exhausted (made to fail by the test)", "status": "RESOURCE_EXHAUSTED"}})
         if not (self.path.startswith("/v1beta/models/") and self.path.endswith(":generateContent")): return self.send(404, {"error": {"message": "not found"}})

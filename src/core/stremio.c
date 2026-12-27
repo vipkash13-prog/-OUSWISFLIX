@@ -47,7 +47,7 @@ static double tms(const cJSON *v) { /* _mtime as epoch ms or ISO text */
   return 0;
 }
 int sb_is_imdb(const char *id) { return id && id[0] == 't' && id[1] == 't'; }
-static void copy_str(char *dst, size_t cap, const char *s) { if (!cap) return; if (!s) { dst[0] = 0; return; } size_t n = strlen(s); if (n >= cap) n = cap - 1; memmove(dst, s, n); dst[n] = 0; }
+static void copy_str(char *dst, size_t cap, const char *s) { if (!cap) return; if (!s) { dst[0] = 0; return; } size_t n = strlen(s); if (n >= cap) { n = cap - 1; while (n && ((unsigned char)s[n] & 0xC0) == 0x80) n--; } memmove(dst, s, n); dst[n] = 0; } /* (OUSWISFLIX: cut short, never in the middle of a letter: an Arabic name stays whole letters) */
 /* picture addresses are rewritten for every card in every frame: a plain search (the library's strstr prepares each
    needle first, and printf copies), both measured on the TV's drawing thread */
 static char *find_in(const char *h, const char *n) { size_t k = strlen(n); for (const char *p = strchr(h, n[0]); p; p = strchr(p + 1, n[0])) if (!strncmp(p, n, k)) return (char *)p; return NULL; }
@@ -181,18 +181,24 @@ static void ox_cat_title(const char *nm, char *out, size_t cap) {
   if (pv[0]) snprintf(out, cap, "%s", T2("{r} on {p}", "r", r2, "p", T(pv))); else snprintf(out, cap, "%s", r2); }
 static int board_defs(CatalogDef *out, int max, int from) {
   int n = 0, seen = 0; cJSON *a = sb_addons(); const cJSON *ad; if (!a) return 0; int ai = 0;
+  static unsigned logSig; unsigned sig = 2166136261u; char lg[1600]; size_t lgn = 0; lg[0] = 0; int cut = 0; /* OUSWISFLIX: each addon's catalogs: how many on Home, and why any is not (once per change) */
   cJSON_ArrayForEach(ad, a) { if (!sb_addon_on(ad)) { ai++; continue; } const cJSON *cats = js_arr(js_obj(ad, "manifest"), "catalogs"), *cat; char base[SB_ADDON_BASE], aq[SB_ADDON_Q]; addon_base(ad, base, sizeof base); addon_query(ad, aq, sizeof aq); int ci = 0;
+    int twin = 0; { const char *myid = js_str(js_obj(ad, "manifest"), "id", ""); const cJSON *b2; if (*myid) cJSON_ArrayForEach(b2, a) { if (b2 == ad) break; if (sb_addon_on(b2) && !strcmp(js_str(js_obj(b2, "manifest"), "id", ""), myid)) twin = 1; } } /* OUSWISFLIX: the same addon installed twice (two settings): its catalogs keyed apart, never one key for both */
+    int cN = 0, cOn = 0, cReq = 0, cBad = 0;
     if (cats) cJSON_ArrayForEach(cat, cats) {
-      const char *ctype = js_str(cat, "type", NULL), *cid = js_str(cat, "id", NULL); char ex[200];
-      if (ctype && cid && *ctype && *cid && addon_cat_default_extra(cat, ex, sizeof ex) == 0 && seen++ >= from && n < max) {
+      const char *ctype = js_str(cat, "type", NULL), *cid = js_str(cat, "id", NULL); char ex[200]; cN++;
+      int okT = ctype && cid && *ctype && *cid, okX = okT && addon_cat_default_extra(cat, ex, sizeof ex) == 0; if (!okT) cBad++; else if (!okX) cReq++; else if (n >= max) cut++; else if (seen >= from) cOn++;
+      if (okX && seen++ >= from && n < max) {
         CatalogDef *d = &out[n++]; const char *nm = js_str(cat, "name", ""); char title[96], key[48], path[SB_ADDON_REQ], te[96], ie[300];
-        char onm[200]; ox_cat_title(nm, onm, sizeof onm); snprintf(title, sizeof title, "%s%s%s", onm, *onm ? " · " : "", type_label(ctype)); { const char *aid = js_str(js_obj(ad, "manifest"), "id", NULL); unsigned long long h = 1469598103934665603ull; const char *parts[3] = { aid ? aid : base, ctype, cid }; /* (stable: an addon installed or removed elsewhere in the list changes no other catalog's key) */
+        char onm[200]; ox_cat_title(nm, onm, sizeof onm); snprintf(title, sizeof title, "%s%s%s", onm, *onm ? " · " : "", type_label(ctype)); { const char *aid = js_str(js_obj(ad, "manifest"), "id", NULL); unsigned long long h = 1469598103934665603ull; const char *parts[3] = { aid && !twin ? aid : base, ctype, cid }; /* (stable: an addon installed or removed elsewhere in the list changes no other catalog's key) */
           for (int q = 0; q < 3; q++) { for (const char *c = parts[q]; *c; c++) h = (h ^ (unsigned char)*c) * 1099511628211ull; h = (h ^ 0x1f) * 1099511628211ull; }
           snprintf(key, sizeof key, "h%016llx", h); }
         addon_urlenc(ctype, te, sizeof te); addon_urlenc(cid, ie, sizeof ie); snprintf(path, sizeof path, "%s/catalog/%s/%s", base, te, ie);
         def_set(d, title, ctype, path, ex, addon_cat_extra(cat, "skip", NULL, NULL, NULL), key); def_q(d, aq); snprintf(d->okey, sizeof d->okey, "a%d_%d", ai, ci); }
       ci++; }
+    if (cN && lgn < sizeof lg - 200) { lgn += (size_t)snprintf(lg + lgn, sizeof lg - lgn, "%s«%.60s» %d of %d%s%s", lgn ? "; " : "", addon_name(ad), cOn, cN, cReq ? " (others need a search or a choice)" : "", cBad ? " (some with no type or id)" : ""); for (const char *c = addon_name(ad); *c; c++) sig = (sig ^ (unsigned char)*c) * 16777619u; sig = (sig ^ (unsigned)(cOn * 31 + cN)) * 16777619u; }
     ai++; }
+  if (!from && sig != logSig) { logSig = sig; fprintf(stderr, "[home] the addons' catalogs on Home: %s%s\n", lgn ? lg : "none", cut ? " (more than Home can hold: some left out)" : ""); }
   return n;
 }
 /* Home: every installed catalog, in the addons' order (it showed the first 8 and dropped the rest) */

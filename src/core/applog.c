@@ -413,45 +413,13 @@ char *applog_bundle(void) {
   return b.p;
 }
 
-/* ---- Share logs: the bundle without secrets, sealed to the developer's public key below (only the matching
-   private key, which never leaves the developer's computer, opens it) and left on telegra.ph (a free public pages
-   service, no account) as a page named after a 4-character code and the day. The code finds the page and works for
-   a week; shared again with nothing logged since, the same code; anything new, a new code and a new page ---- */
-static const char *LS_PUB = "BLIuZNSRmaaEoIiRID5ATg12qGR3pd7hV+F+IgIr4a/7cyTEro30rPMVdNx2R1aXWTCNuCDfC7AV2GKg8tpvG9w=";
-const char *applog_pubkey(void) { return LS_PUB; } /* (the crash reports seal to the same key) */
-static struct { int running, state; double at; unsigned long lines; char out[64], code[5], *page, lastCode[5]; int lastOk; unsigned long lastLines; } SH; /* lastCode/lastOk: the last share that worked (its code given again when nothing was logged since) */ /* lines: lineCount when its bundle was made */ /* state: 0 working, 1 ok, -1 failed; touched under mu */
-static void share_set(int st, const char *out) { pthread_mutex_lock(&mu); SH.state = st; snprintf(SH.out, sizeof SH.out, "%s", out); SH.running = 0; free(SH.page); SH.page = NULL; pthread_mutex_unlock(&mu); }
-static const char *api_base(void) { const char *r = getenv("SB_LOGS_RELAY"); return r ? r : "https://api.telegra.ph"; } /* development: a local stand-in */
-/* application/x-www-form-urlencoded, as querystring.stringify */
-static void form_add(Buf *b, const char *k, const char *v) {
-  if (b->n) b_add(b, "&"); b_add(b, k); b_add(b, "=");
-  char e[4]; for (const unsigned char *p = (const unsigned char *)v; *p; p++) {
-    if ((*p >= 'A' && *p <= 'Z') || (*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') || strchr("-_.!~*'()", *p)) { e[0] = (char)*p; e[1] = 0; }
-    else snprintf(e, sizeof e, "%%%02X", *p);
-    b_add(b, e); }
-}
-static cJSON *api_result(int status, const unsigned char *body) { /* j.ok ? j.result : null */
-  cJSON *j = status == 200 ? cJSON_Parse((const char *)body) : NULL; cJSON *r = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(j, "ok")) ? cJSON_DetachItemFromObjectCaseSensitive(j, "result") : NULL;
-  cJSON_Delete(j); return r;
-}
-static void api_post(const char *method, const char *form, NetCb cb) {
-  char url[256]; snprintf(url, sizeof url, "%s/%s", api_base(), method);
-  net_send("POST", url, "Content-Type: application/x-www-form-urlencoded", form, strlen(form), 30000, cb, NULL);
-}
-static void on_page(int status, const unsigned char *body, size_t len, void *ud) {
-  (void)len; (void)ud; cJSON *r = api_result(status, body); const cJSON *p = cJSON_GetObjectItemCaseSensitive(r, "path");
-  if (cJSON_IsString(p) && *p->valuestring) { fprintf(stderr, "[logs] shared\n"); pthread_mutex_lock(&mu); memcpy(SH.lastCode, SH.code, 5); SH.lastOk = 1; SH.lastLines = SH.lines; pthread_mutex_unlock(&mu); share_set(1, SH.code); }
-  else { const char *why = r || status == 200 ? "relay" : "net"; fprintf(stderr, "[logs] share failed: %s (%d)\n", why, status); share_set(-1, why); } /* (the site answered but refused it: not "no internet") */
-  cJSON_Delete(r);
-}
-static void on_account(int status, const unsigned char *body, size_t len, void *ud) { /* a throwaway author for this one page */
-  (void)len; (void)ud; cJSON *r = api_result(status, body); const cJSON *t = cJSON_GetObjectItemCaseSensitive(r, "access_token");
-  if (!cJSON_IsString(t) || !*t->valuestring) { cJSON_Delete(r); const char *why = status == 200 ? "relay" : "net"; fprintf(stderr, "[logs] share failed: %s (%d)\n", why, status); share_set(-1, why); return; }
-  char title[16], *content; snprintf(title, sizeof title, "sbl %s", SH.code);
-  size_t cl = strlen(SH.page) + 64; content = malloc(cl); snprintf(content, cl, "[{\"tag\":\"p\",\"children\":[\"%s\"]}]", SH.page); /* base64 needs no JSON escaping */
-  Buf f = { 0 }; form_add(&f, "access_token", t->valuestring); form_add(&f, "title", title); form_add(&f, "content", content); free(content); cJSON_Delete(r);
-  api_post("createPage", f.p, on_page); free(f.p);
-}
+/* ---- Share logs (OUSWISFLIX): the bundle without secrets (its keys and passwords taken out: logscrub_share), handed to
+   the TV's own phone page (core/httpd.c "/logs"), opened by the viewer's phone on the home network: it is read, copied
+   or downloaded there and sent to whoever helps them. Nothing goes to any other place, no outside service, no one's
+   key (the original app sealed it to its own developer and left it on telegra.ph: gone) ---- */
+const char *applog_pubkey(void) { return ""; } /* (the crash reports sealed to the original developer's key: none now, so nothing is sealed or sent) */
+static struct { int running, state; double at; char out[64]; } SH; /* state: 0 working, 1 ready, -1 failed */
+static void share_set(int st, const char *out) { pthread_mutex_lock(&mu); SH.state = st; snprintf(SH.out, sizeof SH.out, "%s", out); SH.running = 0; pthread_mutex_unlock(&mu); }
 static char shReason[12] = "other", shScreen[20] = "other", shNote[600]; /* note: the viewer's optional line (140 characters) */
 void applog_share_note(const char *n) { pthread_mutex_lock(&mu); snprintf(shNote, sizeof shNote, "%s", n ? n : ""); for (char *c = shNote; *c; c++) if (*c == '\n' || *c == '\r') *c = ' '; pthread_mutex_unlock(&mu); }
 void applog_share_about(const char *reason, const char *screen) { pthread_mutex_lock(&mu); snprintf(shReason, sizeof shReason, "%s", reason && *reason ? reason : "other"); snprintf(shScreen, sizeof shScreen, "%s", screen && *screen ? screen : "other"); pthread_mutex_unlock(&mu); }
@@ -461,35 +429,15 @@ void applog_os_label(char *out, size_t cap) { os_label(out, cap); }
 static void os_label(char *out, size_t cap) { /* "webOS 6.3.1" for the relay's list (the full line is in the sealed text) */
   char *os = read_file("/var/run/nyx/os_info.json", 8192); char r[64] = ""; if (os) { json_str(os, "webos_release", r, sizeof r); if (!r[0]) json_str(os, "core_os_release", r, sizeof r); free(os); }
   char t[96]; if (r[0]) snprintf(t, sizeof t, "webOS %s", r); else snprintf(t, sizeof t, "%s", plat_device_name()); hdr_clean(out, cap > 41 ? 41 : cap, t); }
-/* the sealed logs straight to the developer's relay (<relay>/l), with the code the viewer sees and what they picked;
-   its HTTP status (0: no answer) */
-static int relay_post(const char *url, const char *code, const char *page) {
-  char ver[32], dev[64], os[48], rs[12], sc[20], h[13][160]; hdr_clean(ver, sizeof ver, update_current()); hdr_clean(dev, sizeof dev, plat_device_name()); os_label(os, sizeof os);
-  pthread_mutex_lock(&mu); snprintf(rs, sizeof rs, "%s", shReason); snprintf(sc, sizeof sc, "%s", shScreen); pthread_mutex_unlock(&mu);
-  snprintf(h[0], 160, "Content-Type: text/plain"); snprintf(h[1], 160, "X-SB-App: stremio-origin"); snprintf(h[2], 160, "X-SB-Platform: %s", crashrep_platform());
-  snprintf(h[3], 160, "X-SB-Version: %s", ver); snprintf(h[4], 160, "X-SB-Build: %.12s", applog_build_id()); snprintf(h[5], 160, "X-SB-Code: %s", code);
-  snprintf(h[6], 160, "X-SB-Device: %s", dev); snprintf(h[7], 160, "X-SB-Reason: %s", rs); snprintf(h[8], 160, "X-SB-Screen: %s", sc); snprintf(h[9], 160, "X-SB-OS: %s", os);
-  snprintf(h[10], 160, "X-SB-Arch: %s", crashrep_arch()); snprintf(h[11], 160, "X-SB-Form: %s", crashrep_form()); /* (as the crash reports say them) */
-  const char *hp[13] = { h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7], h[8], h[9], h[10], h[11], NULL };
-  return net_post_sync(url, hp, page, strlen(page), 30000); }
 static void *share_job(void *arg) {
   (void)arg;
   /* the lines logged before the share are still in the pipe for a moment: the bundle waits (2 s at most) until the
      writer has taken in the share's own mark, so the newest lines, the ones a report is about, are never left out */
   for (int i = 0; i < 200; i++) { pthread_mutex_lock(&mu); int in = shareSeen >= shareWant; pthread_mutex_unlock(&mu); if (in) break; usleep(10000); }
-  pthread_mutex_lock(&mu); unsigned long at = lineCount; int same = SH.lastOk && at == SH.lastLines; if (same) memcpy(SH.code, SH.lastCode, 5); pthread_mutex_unlock(&mu);
-  if (same) { fprintf(stderr, "[logs] nothing new since the last share: the same code\n"); share_set(1, SH.code); return NULL; } /* (decided now that every line is in, not before: a second report never misses what came after the first) */
   char *b0 = applog_bundle(), *b; { pthread_mutex_lock(&mu); size_t n = strlen(b0) + 96 + strlen(shNote); b = malloc(n); if (b) { if (shNote[0]) snprintf(b, n, "note %s\nreason %s\nscreen %s\n\n%s", shNote, shReason, shScreen, b0); else snprintf(b, n, "reason %s\nscreen %s\n\n%s", shReason, shScreen, b0); } shNote[0] = 0; /* (the note first, then the reason; the note said once) */ pthread_mutex_unlock(&mu); free(b0); if (!b) { share_set(-1, "seal"); return NULL; } } /* (what the viewer picked, first) */
-  char *t = logscrub_share(b); free(b);
-  unsigned char pub[65]; char *page = logseal_unb64(LS_PUB, pub, sizeof pub) == 65 ? logseal_seal(SH.code, pub, t, strlen(t)) : NULL; free(t);
-  if (!page) { share_set(-1, "seal"); return NULL; }
-  const char *lu = crashrep_logs_url();
-  if (lu[0]) { int st = relay_post(lu, SH.code, page); /* (SH.code: set before the job, only it writes it) */
-    if (st == 200 || st == 201) { fprintf(stderr, "[logs] sent to the developer (%d)\n", st); free(page); pthread_mutex_lock(&mu); memcpy(SH.lastCode, SH.code, 5); SH.lastOk = 1; SH.lastLines = at; pthread_mutex_unlock(&mu); share_set(1, SH.code); return NULL; }
-    fprintf(stderr, "[logs] the relay did not take it (%d): the old way\n", st); } /* (full for today, a stopped version, no answer: the code still works, the old way) */
-  pthread_mutex_lock(&mu); SH.page = page; SH.lines = at; pthread_mutex_unlock(&mu);
-  Buf f = { 0 }; form_add(&f, "short_name", "Origin"); api_post("createAccount", f.p, on_account); free(f.p);
-  return NULL;
+  char *t = logscrub_share(b); free(b); if (!t) { share_set(-1, "seal"); return NULL; }
+  extern void httpd_set_logs(const char *text); httpd_set_logs(t); fprintf(stderr, "[logs] ready on the TV's phone page (%zu letters, its secrets taken out)\n", strlen(t)); free(t);
+  share_set(1, "ok"); return NULL;
 }
 int applog_share_start(void) {
   pthread_mutex_lock(&mu);
@@ -498,8 +446,7 @@ int applog_share_start(void) {
   if (busy) return 1; /* the running share answers this one too (whether anything was logged since the last one is decided in the job, once every line is in) */
   { shSigned = sb_signed_in() ? 1 : 0; shTrakt = scrobble_state() == TRAKT_LINKED ? 1 : scrobble_state() == TRAKT_RELINK ? 2 : 0; }
   { char *sn = share_snapshot(); pthread_mutex_lock(&mu); free(shSnap); shSnap = sn; pthread_mutex_unlock(&mu); } /* (the addons and settings, on the main thread that owns them) */
-  char code[5]; if (!logseal_code(code)) { share_set(-1, "seal"); return 1; }
-  pthread_mutex_lock(&mu); SH.running = 1; SH.state = 0; SH.out[0] = 0; memcpy(SH.code, code, 5); SH.at = SDL_GetTicks() / 1000.0; pthread_mutex_unlock(&mu);
+  pthread_mutex_lock(&mu); SH.running = 1; SH.state = 0; SH.out[0] = 0; SH.at = SDL_GetTicks() / 1000.0; pthread_mutex_unlock(&mu);
   pthread_mutex_lock(&mu); shareWant = shareSeen + 1; pthread_mutex_unlock(&mu);
   fprintf(stderr, "[logs] sharing\n"); fflush(stderr); /* the latest lines reach the kept file first (the job waits for this mark) */
   pthread_t th; if (pthread_create(&th, NULL, share_job, NULL)) { share_set(-1, "seal"); return 1; }
