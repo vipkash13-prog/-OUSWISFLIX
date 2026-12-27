@@ -549,11 +549,21 @@ logwalk() { # tag
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
   for i in $(seq 1 40); do adb logcat -d | grep -q '\[dev\] opened logs' && break; sleep 1; done; sleep 3; shot "$t-169-logs-reasons"
   key DPAD_CENTER 1; for i in $(seq 1 30); do adb logcat -d | grep -qE '\[logs\] (the code to the TV.s log page shown|share failed)' && break; sleep 1; done; sleep 1; shot "$t-170-logs-code"
-  adb forward tcp:$PP tcp:8099 >/dev/null; page=$(curl -s -m 15 "http://127.0.0.1:$PP/t/$TOK/logs"); txt=$(curl -s -m 15 -D "$OUT/../logs-hdr.txt" "http://127.0.0.1:$PP/t/$TOK/logs.txt"); adb forward --remove tcp:$PP >/dev/null 2>&1
+  adb logcat -d > "$L.pre" 2>/dev/null
+  # (the port the TV's page listens on, as the system lists it: 8099, or the next free one the app says it took)
+  local port=8099 lan nc; grep -o "\[httpd\] port 8099 busy: on [0-9]*" "$L.pre" 2>/dev/null | grep -o "[0-9]*$" | tail -1 | grep . >/dev/null && port=$(grep -o "\[httpd\] port 8099 busy: on [0-9]*" "$L.pre" | grep -o "[0-9]*$" | tail -1)
+  echo "$t: the TV's page listening: $(adb shell cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | awk -v p=$(printf '%04X' $port) '$4=="0A" && $2 ~ ":"p"$" {print "yes, on " p}' | head -1)"
+  adb forward tcp:$PP tcp:$port >/dev/null; for i in 1 2 3; do page=$(curl -s -m 15 -w '\n@@%{http_code}' "http://127.0.0.1:$PP/t/$TOK/logs"); case "$page" in *@@200) break;; esac; echo "$t: the log page: attempt $i: ${page##*@@}"; sleep 2; done; page=${page%@@*}
+  txt=$(curl -s -m 15 -D "$OUT/../logs-hdr.txt" "http://127.0.0.1:$PP/t/$TOK/logs.txt"); adb forward --remove tcp:$PP >/dev/null 2>&1
+  # as a phone on the same network would: to the TV's own address on its network (not through the test's link), from the TV itself
+  lan=$(adb shell ip -4 -o addr show 2>/dev/null | awk '$2!="lo" {sub(/\/.*/,"",$4); print $4; exit}' | tr -d '\r'); nc=$(adb shell 'command -v nc || command -v toybox' 2>/dev/null | tr -d '\r' | head -1)
+  if [ -n "$lan" ] && [ -n "$nc" ]; then local lp; lp=$(adb shell "printf 'GET /t/$TOK/logs HTTP/1.0\r\nHost: $lan\r\n\r\n' | ${nc##*/} $( [ "${nc##*/}" = toybox ] && echo nc ) -w 10 $lan $port" 2>/dev/null)
+    echo "$lp" | head -1 | grep -q " 200 " && echo "$lp" | grep -q "سجل التلفزيون" && echo "$t: the log page opens at the TV's own address on its network ($lan:$port), as on a phone" || { echo "error: $t: the log page didn't open at the TV's address on its network ($lan:$port: $(echo "$lp" | head -1 | tr -d '\r'))"; fail=1; }
+  else echo "$t: (the TV's address on its network or a way to ask it from the TV not found: $lan $nc)"; fi
   adb logcat -d > "$L" 2>/dev/null; grep -E "\[logs\]" "$L" | head -5 | cut -c1-200
   grep -q "\[logs\] ready on the TV's phone page" "$L" && grep -q "\[logs\] the code to the TV's log page shown" "$L" && echo "$t: Share logs: the log ready on the TV's own page, its code shown" || { echo "error: $t: Share logs didn't make the log ready on the TV's page"; fail=1; }
-  echo "$page" | grep -q "سجل التلفزيون" && echo "$page" | grep -q "\[logs\] sharing" && echo "$t: the log page opens on the phone, in Arabic, with the log in it ($(printf '%s' "$txt" | wc -c) letters)" || { echo "error: $t: the log page didn't open on the phone with the log"; fail=1; }
-  grep -qi "content-disposition: attachment" "$OUT/../logs-hdr.txt" && echo "$txt" | grep -q "reason crash" && echo "$t: the log downloads as a file (the reason picked in it)" || { echo "error: $t: the log file didn't download"; fail=1; }
+  echo "$page" | grep -q "سجل التلفزيون" && echo "$page" | grep -q "\[logs\] sharing" && echo "$t: the log page opens on the phone, in Arabic, with the log in it ($(printf '%s' "$txt" | wc -c) letters)" || { echo "error: $t: the log page didn't open on the phone with the log"; echo "  (the page: $(printf '%s' "$page" | wc -c) letters, its title $(echo "$page" | grep -c "سجل التلفزيون"), the share's mark $(echo "$page" | grep -c "\[logs\] sharing"); its start: $(printf '%s' "$page" | head -c 160 | tr '\n' ' '))"; fail=1; }
+  grep -qi "content-disposition: attachment" "$OUT/../logs-hdr.txt" && echo "$txt" | grep -q "reason crash" && echo "$t: the log downloads as a file (the reason picked in it)" || { echo "error: $t: the log file didn't download"; echo "  (the file: $(printf '%s' "$txt" | wc -c) letters, its first line: $(printf '%s' "$txt" | head -1); its header: $(grep -i "^HTTP\|disposition" "$OUT/../logs-hdr.txt" 2>/dev/null | tr -d '\r' | tr '\n' ' '))"; fail=1; }
   printf '%s' "$txt" | grep -qE "stand-in-not-real|stand-in-key-not-real|AIza[0-9A-Za-z_-]{20}|gsk_[0-9A-Za-z]{20}" && { echo "error: $t: a key in the shared log"; fail=1; } || echo "$t: no key in the shared log"
   grep -qiE "telegra|api\.telegra|sealed to" "$L" && { echo "error: $t: the log went to an outside service"; fail=1; } || echo "$t: nothing sent outside (no outside service asked)"
   grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in Share logs"; fail=1; }
@@ -679,7 +689,7 @@ aiwalk() { # tag
   px_start; curl -s -m 5 "$M/mock/fail?who=" >/dev/null
   # the user's own Gemini key refused (an old one, no longer taken): the app's server at once, the same subtitles in
   # Arabic, and the Keys page says the key doesn't work (core/aichain.c, core/mtrans.c)
-  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_PHONE_TOKEN=$TOK;SB_OPEN=settings:Keys"
+  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_PHONE_TOKEN=$TOK;SB_XT_PHONE=1;SB_OPEN=settings:Keys"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 20
   adb forward tcp:$PP tcp:8099 >/dev/null; c=$(curl -s -m 25 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PP/t/$TOK/gemini/set?key=ouswisflix-emulator-old-key-refused-not-real"); adb forward --remove tcp:$PP >/dev/null 2>&1
   [ "$c" = 204 ] && echo "$t: an own Gemini key put from the phone (the test's old one)" || { echo "error: $t: the own Gemini key wasn't kept (HTTP $c)"; fail=1; }
@@ -932,7 +942,8 @@ srcwalk() { # tag
   grep -q "\[streams\] the automatic best stream is the first card that plays here: yes" "$L" && echo "$t: the automatic best stream is the first card" || { echo "error: $t: the automatic best stream isn't the first card"; fail=1; }
   # Sort by: up to it, its list, Quality: 4K first; kept when the page opens again; back to Best
   key DPAD_UP; key DPAD_UP; key DPAD_CENTER; shot "$t-186-sources-sort"; key DPAD_DOWN; key DPAD_CENTER 2; adb logcat -d > "$L" 2>/dev/null
-  grep "\[streams\] the list:" "$L" | tail -1 | grep -q "sorted by Quality" && grep -A1 "sorted by Quality" "$L" | tail -1 | grep -q "1) 4K" && echo "$t: sorted by quality: 4K first" || { echo "error: $t: Sort by Quality didn't sort ($(grep '\[streams\] the list:' "$L" | tail -1 | cut -c1-120))"; fail=1; }
+  for i in 1 2 3 4 5; do awk '/\[streams\] the list:/{q=/sorted by Quality/; f=""} q && f=="" && /\[streams\] 1\) /{f=$0} END{print f}' "$L" | grep -q . && break; sleep 1; adb logcat -d > "$L" 2>/dev/null; done   # (the list's lines: other threads' lines can come between them)
+  grep "\[streams\] the list:" "$L" | tail -1 | grep -q "sorted by Quality" && awk '/\[streams\] the list:/{q=/sorted by Quality/; f=""} q && f=="" && /\[streams\] 1\) /{f=$0} END{print f}' "$L" | grep -q "1) 4K" && echo "$t: sorted by quality: 4K first" || { echo "error: $t: Sort by Quality didn't sort ($(grep '\[streams\] the list:' "$L" | tail -1 | cut -c1-120); its first: $(awk '/\[streams\] the list:/{q=/sorted by Quality/; f=""} q && f=="" && /\[streams\] 1\) /{f=$0} END{print f}' "$L" | cut -c30-140))"; fail=1; }
   srcopen; adb logcat -d > "$L" 2>/dev/null
   grep "\[streams\] the list:" "$L" | tail -1 | grep -q "sorted by Quality" && echo "$t: the sort kept for next time" || { echo "error: $t: the sort wasn't kept"; fail=1; }
   key DPAD_UP; key DPAD_UP; key DPAD_CENTER; key DPAD_UP; key DPAD_CENTER 2; adb logcat -d > "$L" 2>/dev/null
@@ -987,8 +998,13 @@ english() {
 # Arabic, right to left: the emulator's own language changed (as the TV's would be)
 arabic() {
   adb root >/dev/null 2>&1; sleep 3
-  adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 25; adb wait-for-device
-  until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done; sleep 10
+  # (the system restarted in Arabic: its old server's number gone, a new one up, and the TV's home in front, before the app starts;
+  # sys.boot_completed alone stays 1 from before, and the walk went to the system's home while it was still starting)
+  local ss0 ss i; ss0=$(adb shell pidof system_server | tr -d '\r')
+  adb shell "setprop persist.sys.locale ar-SA; setprop ctl.restart zygote"; sleep 5; adb wait-for-device
+  for i in $(seq 1 90); do ss=$(adb shell pidof system_server 2>/dev/null | tr -d '\r'); [ -n "$ss" ] && [ "$ss" != "$ss0" ] && break; sleep 2; done
+  for i in $(seq 1 90); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && adb shell dumpsys activity activities 2>/dev/null | grep -q "mResumedActivity\|topResumedActivity" && adb shell dumpsys activity activities 2>/dev/null | grep -E "mResumedActivity|topResumedActivity" | grep -vq FallbackHome && break; sleep 2; done
+  echo "== the system in Arabic again (its server $ss0 → $ss, $(adb shell getprop persist.sys.locale | tr -d '\r'))"; sleep 10
   adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=settings:Language:uiLang=ar'" >/dev/null; sleep 12; adb shell am force-stop "$PKG"   # (back to Arabic after the English walk chose English)
 }
 # Live TV's account as the walks after it found it in the one long walk (lwalk: the account added, a channel made a
