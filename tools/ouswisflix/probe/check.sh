@@ -5,7 +5,7 @@
 # anywhere here: the server holds them; the answers are not printed, only what came in them.
 set -uo pipefail
 cd "$(dirname "$0")/../../.."
-: "${URL:?the server's address}"
+: "${URL:?no server address}"
 cc -std=c11 -D_GNU_SOURCE -O1 -Isrc -Ithird_party/cjson tools/ouswisflix/probe/probe.c src/core/storyfmt.c src/core/subtrfmt.c third_party/cjson/cJSON.c -lm -o /tmp/ox-probe || { echo "error: the check couldn't be built"; exit 1; }
 DEV=$(printf 'ouswisflix-daily-server-check' | sha256sum | cut -c1-32)   # (this check's own TV id: counted apart from the TVs)
 fail=0; T=$(mktemp -d)
@@ -16,10 +16,7 @@ one() { # name what model thinking wait(s) label
   local t0 t1 code; t0=$(date +%s.%N)
   code=$(curl -s -m $((wait + 10)) -o "$T/$nm.ans" -w '%{http_code}' -H 'content-type: application/json' -H "X-OX-Device: $DEV" --data-binary @"$T/$nm.req" "$URL/gemini/v1beta/models/$model:generateContent")
   t1=$(date +%s.%N); local secs; secs=$(python3 -c "print(round($t1-$t0,1))")
-  local by; by=$(python3 -c 'import json,sys
-try: j=json.load(open(sys.argv[1]))
-except Exception: print("?"); sys.exit()
-print(j.get("oxBy") or "gemini (the model asked)") if "candidates" in j else print("error: " + str((j.get("error") or {}).get("message",""))[:120])' "$T/$nm.ans")
+  local by; by=$(python3 tools/ouswisflix/probe/by.py "$T/$nm.ans")
   local got; got=$(/tmp/ox-probe check "$what" "$T/$nm.ans"); local ok=$?
   echo "$lb: HTTP $code in ${secs} s (the TV waits ${wait} s), answered by: $by; $got"
   if [ "$code" != 200 ] || [ $ok != 0 ] || python3 -c "import sys; sys.exit(0 if $secs > $wait else 1)"; then echo "error: $lb: not what the TV needs"; fail=1; fi
