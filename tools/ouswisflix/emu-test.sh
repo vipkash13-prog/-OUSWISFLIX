@@ -669,6 +669,37 @@ subfallwalk() { # tag
   adb shell am force-stop "$PKG"
 }
 
+# OUSWISFLIX: "Subtitles off" always in the subtitles' list (a long one, one still coming), and chosen by hand it stays off:
+# nothing turns them back on by itself (the next Arabic one, machine Arabic, a list arriving late), and the next episode
+# of the show starts with them off (SB_SUBS_TRAY_OFF: the list opened as its button does, Off chosen as OK does)
+offwalk() { # tag
+  local t="$1" M="http://10.0.2.2:$GMPORT" L FILM="https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4"
+  local en="https://raw.githubusercontent.com/vipkash13-prog/-OUSWISFLIX/${GITHUB_SHA:-main}/tools/ouswisflix/fixtures/sample-en.srt"
+  ofplay() { # name extra-env off-at wait
+    adb shell am force-stop "$PKG"; adb logcat -c; adb shell "run-as $PKG sh -c 'echo SB_SKIP_LOGIN=1 > files/test.env'" 2>/dev/null
+    adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_SUBS_LANG=ara;SB_PLAY=$FILM;SB_PLAY_TITLE=Sample;SB_SUBS_TRAY_OFF=$3$2'" >/dev/null
+    [ "$3" != 999 ] && for i in $(seq 1 60); do adb logcat -d | grep -q '\[subs\] (test) the subtitles. list opened' && break; sleep 1; done; sleep "$4"
+    L="$OUT/$t-off-$1-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[subs\] (\(test\)|off by hand|chose|machine Arabic on|this show)|\[player\] the subtitles list" "$L" | head -8 | cut -c1-200; }
+  stays_off() { # what
+    grep -q "\[subs\] (test) the subtitles' list opened .*: Subtitles off there: chosen" "$L" && echo "$t: $1: Subtitles off in the list, chosen" || { echo "error: $t: $1: Subtitles off not in the list ($(grep -o '(test) the subtitles. list opened.*' "$L" | head -1))"; fail=1; }
+    grep -q "\[subs\] off by hand: stays off" "$L" && ! sed -n '/off by hand: stays off/,$p' "$L" | grep -qE "\[subs\] (chose external|chose embedded|machine Arabic on)" && echo "$t: $1: it stayed off" || { echo "error: $t: $1: the subtitles came back on after Off ($(sed -n '/off by hand/,$p' "$L" | grep -E '\[subs\] (chose|machine)' | head -1 | cut -c1-140))"; fail=1; }; }
+  ofplay long ";SB_PLAY_TYPE=series;SB_PLAY_ID=tt0903747;SB_PLAY_VID=tt0903747:1:2;SB_PLAY_SUBS=$M/subfile/a1.zip|ara,$M/subfile/a2.zip|ara,$M/subfile/a3.zip|ara,$en,$en|fre,$en|spa,$en|ger" 25 40
+  shot "$t-212-subs-off"; stays_off "a long list, an Arabic one on"
+  grep "\[player\] the subtitles list: " "$L" | tail -1 | grep -q "Subtitles off row (the last)" && echo "$t: a long list: Subtitles off its last row" || { echo "error: $t: a long list: Subtitles off not its last row ($(grep -o 'the subtitles list: .*' "$L" | tail -1))"; fail=1; }
+  grep -q "\[subs\] kept for this show" "$L" && echo "$t: Off kept for this show" || { echo "error: $t: Off not kept for this show"; fail=1; }
+  ofplay next ";SB_PLAY_TYPE=series;SB_PLAY_ID=tt0903747;SB_PLAY_VID=tt0903747:1:3;SB_PLAY_SUBS=$M/subfile/a1.zip|ara,$en" 999 0
+  sleep 30; adb logcat -d > "$L" 2>/dev/null
+  grep -q "\[subs\] this show: subtitles off, as chosen" "$L" && ! grep -qE "\[subs\] (chose external|chose embedded|machine Arabic on)" "$L" && echo "$t: the next episode starts with the subtitles off" || { echo "error: $t: the next episode didn't keep the subtitles off"; fail=1; }
+  ofplay failing ";SB_PLAY_VID=tt27369017;SB_PLAY_SUBS=$M/nosub/a.srt|ara,$M/nosub/b.srt|ara,$en" 4 40
+  stays_off "Off before the Arabic ones failed"
+  ofplay coming ";SB_PLAY_VID=tt27369017" 2 45
+  grep -q "\[subs\] (test) the subtitles' list opened .*the lists still coming" "$L" && echo "$t: the lists still coming when Off was chosen" || echo "$t: (the lists were in already when Off was chosen)"
+  stays_off "the lists still coming"
+  grep -hE "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-off-*-logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with Subtitles off"; fail=1; }
+  if alive; then echo "$t: the app is running after Subtitles off"; else echo "error: $t: the app is not running after Subtitles off"; fail=1; fi
+  adb shell am force-stop "$PKG"
+}
+
 # OUSWISFLIX: the same file (its name and size) from three addons on one card with each one's badge and how many; played
 # from the first ready one, whose address doesn't play: the same file from the next addon by itself (stream-mock.py dups)
 samewalk() { # tag
@@ -840,13 +871,13 @@ case "$PART" in
     english; arabic
     start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
     heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; subfallwalk ar; dubwalk ar
-    heavy rows && cwalk ar; heavy guide && gdwalk ar ;;
+    heavy rows && cwalk ar; heavy guide && gdwalk ar; offwalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
     english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar ;;
   live-guide)      # a series in the player, Home's rows and the old layout, Live TV, two channels at once, its full guide
     arabic; start; SHOTQ=1; pwalk ar; SHOTQ=0; swalk ar; hwalk ar; owalk ar; lwalk ar; lstart ar; dwalk ar; heavy guide && gdwalk ar ;;
   story-subs)      # the remote's arrows, the genres, machine Arabic and the subtitle sources
-    arabic; start; play_setup; rwalk ar; gwalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar; subfallwalk ar ;;
+    arabic; start; play_setup; rwalk ar; gwalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar; subfallwalk ar; offwalk ar ;;
   story-world)     # the Story World, the Arabic auto-dub
     arabic; start; play_setup; live_setup; ywalk ar; heavy storynew && storynew; dubwalk ar ;;
   addons-torrent)  # the rows kept, What's new, the torrent lock, the addons
