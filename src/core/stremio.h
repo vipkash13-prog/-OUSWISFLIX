@@ -131,6 +131,11 @@ int sb_magnet_url(const char *magnet, char *out, size_t cap);
 const char *sb_host_class(const char *url); /* an addon's address as the logs say it: cinemeta, strem.io, elfhosted, localhost, self-hosted (home network), hosted; never the address */ /* a magnet link as the engine's p2p:// address; 0 when it names no torrent */
 /* the same, also told after each answer how many addons are still out of how many (the "waiting for N addons" line) */
 typedef void (*StreamAnsCb)(int pending, int count, void *ud);
+/* OUSWISFLIX: what each addon did for the last streams request (the sources page shows it) */
+enum { SB_AS_ASKING, SB_AS_GOT, SB_AS_NONE, SB_AS_FAILED, SB_AS_NOT_THIS, SB_AS_WAIT_ID };
+#define SB_MAX_ADDON_STATES 48
+typedef struct { char name[96]; int state, n, code; } SbAddonState; /* code: the HTTP error, -1 no answer, -2 not JSON */
+int sb_streams_states(unsigned tok, SbAddonState *out, int max);
 unsigned sb_streams_ex(const char *type, const char *vid, StreamPartCb part, StreamDoneCb done, StreamAnsCb ans, void *ud);
 /* the addons that serve streams for this video, in the user's order (their names); then one of them alone, by that place */
 int sb_stream_addons(const char *type, const char *vid, char (*names)[96], int max);

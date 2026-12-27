@@ -151,5 +151,11 @@
  "That file isn’t a font": "هذا الملف مو خط",
  "This font is too big (15 MB at most)": "الخط كبير مرّة (الحد ١٥ ميجا)",
  "Choose a file first": "اختر الملف أول",
- "Audio and subtitle languages, the subtitles’ fonts and colours, DTS, interface sounds": "لغات الصوت والترجمة، خطوط الترجمة وألوانها، DTS، أصوات الواجهة"
+ "Audio and subtitle languages, the subtitles’ fonts and colours, DTS, interface sounds": "لغات الصوت والترجمة، خطوط الترجمة وألوانها، DTS، أصوات الواجهة",
+ "Still loading…": "لسا تحمّل…",
+ "Has none": "ما عندها",
+ "Doesn’t take this title": "ما تقبل هالعمل",
+ "Failed (error {n})": "فشلت (خطأ {n})",
+ "Failed (a wrong answer)": "فشلت (رد غلط)",
+ "Failed (no answer)": "فشلت (ما ردّت)"
 }

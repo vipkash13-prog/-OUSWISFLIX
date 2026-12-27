@@ -632,6 +632,31 @@ stylewalk() { # tag
   setkv subsColor "#ffffff"; setkv subsOutlineColor "#000000"; setkv subsFontAr 0; setkv subsOwnFont ""   # (as before, for the walks after it)
 }
 
+# a series numbered by TMDB (OUSWISFLIX: core/stremio.c): the addons that take IMDb ids only asked with its IMDb id, found
+# by the app (TMDB, else Wikidata): Spider-Noir (2026) as tmdb:220102, its first episode, Torrentio itself (the real addon,
+# no account) gives its streams; an addon that doesn't answer shows as failed; the Sort by list says what each one did
+tmdbwalk() { # tag
+  local t="$1" lst="$OUT/../ox-tmdb.json" L="$OUT/$1-240-tmdb-sources-logcat.txt" env
+  python3 -I -c 'import json,sys
+tor={"id":"com.stremio.torrentio.addon","version":"0.0.14","name":"Torrentio","types":["movie","series"],"catalogs":[],"resources":["stream"],"idPrefixes":["tt","kitsu"]}
+bad={"id":"ox.test.silent","version":"1.0.0","name":"Silent addon","types":["movie","series"],"catalogs":[],"resources":["stream"],"idPrefixes":["tt"]}
+json.dump([{"transportUrl":"https://torrentio.strem.fun/manifest.json","transportName":"http","manifest":tor,"flags":{}},{"transportUrl":"http://10.0.2.2:9/manifest.json","transportName":"http","manifest":bad,"flags":{}}],open(sys.argv[1],"w"))' "$lst"
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "run-as $PKG sh -c 'echo $(base64 -w0 "$lst") | base64 -d > files/data/ox-tmdb.json'"
+  env="SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-tmdb.json;SB_OPEN=streams:series:tmdb:220102:1:1"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+  for i in $(seq 1 90); do adb logcat -d | has '\[streams\] the addons: ' && break; sleep 1; done; snap "$L"; shot "$t-240-tmdb-sources"
+  grep -E "\[streams\] (tmdb:|the addons:)|\[addon\] streams from" "$L" | head -6 | cut -c1-220
+  grep -q "\[streams\] tmdb:220102 is tt30460310: 2 addons that take IMDb ids asked with it" "$L" && echo "$t: a title numbered by TMDB: its IMDb id found (tt30460310) and the IMDb-only addons asked with it" || { echo "error: $t: the IMDb id of tmdb:220102 wasn't found, or the addons weren't asked with it ($(grep -o '\[streams\] tmdb:.*' "$L" | head -2 | tr '\n' ' '))"; fail=1; }
+  local nt; nt=$(grep -o "\[addon\] streams from Torrentio: [0-9]*" "$L" | tail -1 | grep -o "[0-9]*$"); [ "${nt:-0}" -ge 5 ] && echo "$t: Spider-Noir s1e1: Torrentio's streams on the page ($nt)" || { echo "error: $t: Torrentio gave no streams for Spider-Noir s1e1 (${nt:-none})"; fail=1; }
+  grep -o "\[streams\] the addons: .*" "$L" | tail -1 | has "Torrentio: [0-9]* · Silent addon: failed (-1)" && echo "$t: what each addon did: $(grep -o '\[streams\] the addons: .*' "$L" | tail -1 | cut -c21-160)" || { echo "error: $t: the addons' states aren't as they should be ($(grep -o '\[streams\] the addons: .*' "$L" | tail -1 | cut -c1-200))"; fail=1; }
+  # the Sort by list: up to it, open; the addon that failed with its words
+  key DPAD_UP; key DPAD_UP; key DPAD_CENTER 2; shot "$t-241-tmdb-sources-addons"; key BACK 1
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in the sources"; fail=1; }
+  if alive; then echo "$t: the app is running after the TMDB-numbered sources"; else echo "error: $t: the app is not running after the TMDB-numbered sources"; fail=1; fi
+  adb shell am force-stop "$PKG"
+}
+
 # a guest (no account: screens/login.c, core/localaddons.c): «ادخل كضيف» on the sign-in page, the welcome, Home; the
 # next start straight to Home; addons added on the TV by their link (from the phone's page and typed on the TV), checked,
 # kept on the TV only, their catalogs on Home; a wrong link, a page that isn't an addon, the same one twice: turned down
@@ -1129,7 +1154,7 @@ case "$PART" in
   all)
     firstrun; english; arabic
     start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
-    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; subfallwalk ar; dubwalk ar
+    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; tmdbwalk ar; subfallwalk ar; dubwalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar; offwalk ar; guestwalk ar; stylewalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
     firstrun; english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar ;;
@@ -1142,7 +1167,7 @@ case "$PART" in
   addons-torrent)  # the rows kept, What's new, the torrent lock, the addons
     arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; guestwalk ar ;;
   ai-debrid)       # the AI after Gemini, debrid addons' streams, 200 catalogs
-    arabic; start; play_setup; live_setup; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; heavy rows && cwalk ar ;;
+    arabic; start; play_setup; live_setup; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; tmdbwalk ar; heavy rows && cwalk ar ;;
   *) echo "error: no such part of the test: $PART"; exit 1 ;;
 esac
 
