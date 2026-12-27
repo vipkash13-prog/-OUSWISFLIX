@@ -604,7 +604,7 @@ stylewalk() { # tag
   adb forward tcp:$PP tcp:8099 >/dev/null; local B="http://127.0.0.1:$PP/t/$TOK"
   c1=$(curl -s -m 15 "$B/font" | grep -c "خطك للترجمة"); c2=$(curl -s -m 60 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/octet-stream' --data-binary @"$(dirname "$0")/../../assets/fonts/subs/lalezar.ttf" "$B/font/set")
   st=$(printf 'not a font, only words' | curl -s -m 15 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/octet-stream' --data-binary @- "$B/font/set"); adb forward --remove tcp:$PP >/dev/null 2>&1; sleep 3
-  L="$OUT/$t-234-ownfont-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[subs\] (the viewer|the own font|a file from the phone)" "$L" | head -4 | cut -c1-200
+  L="$OUT/$t-234-ownfont-logcat.txt"; snap "$L"; grep -E "\[subs\] (the viewer|the own font|a file from the phone)" "$L" | head -4 | cut -c1-200
   [ "$c1" -ge 1 ] && echo "$t: the phone's page for an own font opens, in Arabic" || { echo "error: $t: the phone's font page didn't open"; fail=1; }
   [ "$c2" = 204 ] && [ "$st" = 415 ] && grep -q '\[subs\] the own font "Lalezar" chosen for the Arabic' "$L" && grep -q "\[subs\] a file from the phone isn't a font" "$L" && echo "$t: an own font from the phone kept and chosen; a file that isn't a font turned down ($c2 $st)" || { echo "error: $t: the own font from the phone didn't go as it should ($c2 $st)"; fail=1; }
   local js; js=$(adb exec-out run-as "$PKG" cat files/data/state.json 2>/dev/null | python3 -I -c 'import json,sys; d=json.load(sys.stdin); print(d.get("subsFontAr"), d.get("subsOwnFont"), d.get("subsColor"), d.get("subsOutlineColor"))' 2>/dev/null)
