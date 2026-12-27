@@ -61,6 +61,9 @@ int  tmdb_episode(const TmdbLoc *L, int season, int episode, const char **name, 
    "_genresEn"), episode titles and overviews in place; the name, logo and poster beside the English ones
    ("locName", "locLogo", "locPoster") because the library takes its name and poster from the meta */
 void tmdb_apply_meta(cJSON *meta, const TmdbLoc *L);
+/* OUSWISFLIX: the title page's rule everywhere a title's big logo shows (Home, Discover, the Library, the screensaver):
+   in Arabic, a logo that isn't the work's Arabic one gives way to its Arabic name. 1: draw the name (*arName: it) */
+int tmdb_logo_gives_way(const TmdbLoc *L, const char *name, const char **arName);
 
 /* for the other TMDB users (the age rating): a GET with the user's key, the answer on the main thread.
    0 when there is no key. path: "/movie/123/release_dates" */

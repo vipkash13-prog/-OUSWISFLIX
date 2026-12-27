@@ -106,13 +106,14 @@ function altBody(p, m, q) {
   if (p.name === "groq" && m.startsWith("openai/gpt-oss")) b.reasoning_effort = "low"; // (its thinking short: the TV waits)
   return JSON.stringify(b);
 }
-async function askOthers(env, q) {
+async function askOthers(env, q, until) {
   for (const p of ALT) {
     if (!env[p.key] || now() < (provRest.get(p.name) || 0)) continue;
     for (;;) {
+      const left = (until || Infinity) - now(); if (left < 8e3) return null; // (no time left for the TV waiting on it)
       const m = modelNow(p); if (!m) break;
       if (!(await use(env, p.name))) break; // (this service's day is spent: the next one)
-      const r = await up(p.base(env) + p.path, { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + env[p.key] }, body: altBody(p, m, q) }, 45000);
+      const r = await up(p.base(env) + p.path, { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + env[p.key] }, body: altBody(p, m, q) }, Math.min(45000, left));
       if (r.status === 200) {
         let c = null; try { c = JSON.parse(r.body).choices[0].message.content; } catch (e) {}
         const t = answerText(c, q.isJson); if (t) return { name: p.name, model: m, text: t };
@@ -124,16 +125,41 @@ async function askOthers(env, q) {
   }
   return null;
 }
+// Gemini's request for another of its models: thinking settings only where that model takes them (2.0 refuses them)
+export function geminiBodyFor(rq, model) {
+  if (/2\.5|latest/.test(model) || !rq.generationConfig || !rq.generationConfig.thinkingConfig) return JSON.stringify(rq);
+  const c = JSON.parse(JSON.stringify(rq)); delete c.generationConfig.thinkingConfig; return JSON.stringify(c);
+}
+const CHAIN_MS = 75e3; // (the TV waits 90 s for the Story World's bonds, its longest: the answer back before it gives up)
+// every Gemini model first, the one the TV asked for at the head (each has an allowance of its own, and answers best:
+// as the app did itself before 1.5.5), then Groq, then OpenRouter. An answer of Gemini's with no words in it (its
+// thinking took it all) counts as no answer
 async function geminiChain(env, model, bodyText, rq) {
-  let gst = 0, gbody = "", gfrom;
-  if (env.GEMINI_API_KEY && (await use(env, "gemini"))) {
-    const r = await up(`${geminiBase(env)}/v1beta/models/${model}:generateContent`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY }, body: bodyText }, 40000);
-    if (r.status === 200 && geminiHasText(r.body)) return new Response(scrub(env, r.body), { status: 200, headers: { "content-type": "application/json; charset=utf-8" } });
-    if (r.status === 404) return new Response(scrub(env, r.body), { status: 404, headers: { "content-type": "application/json; charset=utf-8" } }); // (a model gone: the TV asks its next one)
-    gst = r.status; gbody = r.body; gfrom = r.status === 200 ? "Gemini refused" : r.status ? `Gemini ${r.status}` : "Gemini no answer";
-    console.log(`proxy: gemini ${model}: ${r.status}`);
-  } else { gst = 429; gfrom = env.GEMINI_API_KEY ? "Gemini's day spent" : "Gemini not asked"; gbody = JSON.stringify({ error: { code: 429, message: "the app's Gemini allowance for today is spent (PerDay)" } }); }
-  const a = await askOthers(env, readRequest(rq));
+  const t0 = now(), until = t0 + CHAIN_MS; let gst = 0, gbody = "", gfrom = "", asked = 0;
+  if (env.GEMINI_API_KEY) {
+    for (const m of [model, ...GEMINI_M.filter((x) => x !== model)]) {
+      const k = "gemini|" + m; if (gone.has(k) || now() < (rest.get(k) || 0)) continue;
+      const left = until - now(); if (left < 8e3) break;
+      if (!(await use(env, "gemini"))) { if (!asked) { gst = 429; gfrom = "Gemini's day spent"; gbody = JSON.stringify({ error: { code: 429, message: "the app's Gemini allowance for today is spent (PerDay)" } }); } break; }
+      const r = await up(`${geminiBase(env)}/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY }, body: m === model ? bodyText : geminiBodyFor(rq, m) }, Math.min(40000, left));
+      asked++;
+      if (r.status === 200 && geminiHasText(r.body)) {
+        if (m === model) return new Response(scrub(env, r.body), { status: 200, headers: { "content-type": "application/json; charset=utf-8" } });
+        let o = null; try { o = JSON.parse(r.body); } catch (e) {}
+        console.log(`proxy: answered by gemini ${m} after ${gfrom}`);
+        if (o) { o.oxBy = "gemini " + m; o.oxAfter = gfrom; return new Response(scrub(env, JSON.stringify(o)), { status: 200, headers: { "content-type": "application/json; charset=utf-8" } }); }
+      }
+      if (r.status === 404 && asked === 1) return new Response(scrub(env, r.body), { status: 404, headers: { "content-type": "application/json; charset=utf-8" } }); // (the model asked for gone: the TV asks its next one)
+      gst = r.status; gbody = r.body; gfrom = r.status === 200 ? `Gemini ${m} gave no words` : r.status ? `Gemini ${m} ${r.status}` : `Gemini ${m} no answer`;
+      console.log(`proxy: gemini ${m}: ${r.status}${r.status === 200 ? " (no words)" : ""}`);
+      if (r.status === 404) gone.add(k);
+      else if (r.status === 401 || r.status === 403) break; // (the key refused: another model won't take it either)
+      else if (r.status === 429) rest.set(k, now() + (/PerDay|per day|daily|quota/i.test(r.body || "") ? 3600e3 : 65e3));
+      else rest.set(k, now() + (r.status === 0 ? 30e3 : 20e3));
+    }
+  } else { gst = 429; gfrom = "Gemini not asked"; gbody = JSON.stringify({ error: { code: 429, message: "the app's Gemini allowance for today is spent (PerDay)" } }); }
+  if (!gfrom) { gst = 429; gfrom = "every Gemini model resting"; gbody = JSON.stringify({ error: { code: 429, message: "every Gemini model is resting" } }); }
+  const a = await askOthers(env, readRequest(rq), until);
   if (a) { console.log(`proxy: answered by ${a.name} (${a.model}) after ${gfrom}`); return json(200, geminiShape(a.text, `${a.name} ${a.model}`, gfrom)); }
   console.log(`proxy: none of the others answered (after ${gfrom})`); // (Gemini's own answer back, a refusal as it came: the TV rests its model, or waits)
   return new Response(scrub(env, gbody || JSON.stringify({ error: { code: gst || 503, message: "no answer" } })), { status: gst || 503, headers: { "content-type": "application/json; charset=utf-8" } });

@@ -215,11 +215,14 @@ static void head_tick(void) {
     char bu[512], pu[512]; bg_set(sb_bg_mid(&o->it, bu, sizeof bu), 0, sb_poster_of(&o->it, pu, sizeof pu)); } /* the backdrop keeps the old one up until the new one is decoded, then crossfades */
   if (L.wantStage == 2) { const LibIt *o = &L.all[L.wantIdx];
     cJSON *m = sb_meta_cached(o->it.type, o->it.id);
-    int ready = (!L.hLogo[0] || img_loaded(L.hLogo) || img_failed(L.hLogo) || now >= L.logoDeadline) && (m || now >= L.metaDeadline); if (L.hLogo[0]) img_get(L.hLogo, 520, 140, NULL);
+    const TmdbLoc *tl = tmdb_wanted(o->it.id) ? tmdb_loc(o->it.type, o->it.id, 1) : NULL; const char *an = NULL; int arab = tmdb_logo_gives_way(tl, o->it.name, &an); /* OUSWISFLIX: the title page's rule: no Arabic logo, the Arabic name */
+    if (tl && tl->logo && tl->logo[0] && strcmp(L.hLogo, tl->logo)) { snprintf(L.hLogo, sizeof L.hLogo, "%s", tl->logo); img_prefetch_pri(L.hLogo, 520, 140); } else if (arab) L.hLogo[0] = 0;
+    int locIn = !tmdb_wanted(o->it.id) || tmdb_state(o->it.type, o->it.id, 1) != TMDB_PENDING || now >= L.metaDeadline;
+    int ready = (!L.hLogo[0] || img_loaded(L.hLogo) || img_failed(L.hLogo) || now >= L.logoDeadline) && (m || now >= L.metaDeadline) && locIn; if (L.hLogo[0]) img_get(L.hLogo, 520, 140, NULL);
     if (ready) { L.wantStage = 0; L.wantId[0] = 0; if (L.hLogo[0] && !img_loaded(L.hLogo)) L.hLogo[0] = 0; /* too late: the name */
       /* the title shown so far stays and fades out while the new one fades in over it (0.35 s, the page's 'ease') */
       float k = L.headIn.on ? timer_x(&L.headIn) : 1; if (L.cur.on && k > 0.5f) L.prev = L.cur; /* (mid-crossfade: the one most seen stays) */
-      L.cur.it = o->it; L.cur.on = 1; snprintf(L.cur.logo, sizeof L.cur.logo, "%s", L.hLogo); head_facts(&o->it, m, &L.cur.f); L.factsIn.on = 0;
+      L.cur.it = o->it; L.cur.on = 1; snprintf(L.cur.logo, sizeof L.cur.logo, "%s", L.hLogo); if (!L.hLogo[0] && an) snprintf(L.cur.it.name, sizeof L.cur.it.name, "%s", an); head_facts(&o->it, m, &L.cur.f); L.factsIn.on = 0;
       timer_start(&L.headIn, 0.35f); } }
 }
 

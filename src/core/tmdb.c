@@ -451,3 +451,10 @@ const char *tmdb_orig_lang(const char *imdbId) {
   char p[96]; snprintf(p, sizeof p, "/find/%s?external_source=imdb_id", id); snprintf(OL[k].id, sizeof OL[k].id, "%s", id); OL[k].busy = 1;
   if (!tmdb_request(p, on_orig, (void *)(intptr_t)k)) { OL[k].busy = 0; return ""; } /* (no key: nothing to know it from) */
   return NULL; }
+
+/* OUSWISFLIX: see tmdb.h */
+int tmdb_logo_gives_way(const TmdbLoc *L, const char *name, const char **arName) {
+  if (arName) *arName = NULL; if (strcmp(i18n_lang(), "ar") || (L && L->logo && L->logo[0])) return 0;
+  const char *n = L && L->name && L->name[0] ? L->name : name; if (!n) return 0;
+  for (const unsigned char *p = (const unsigned char *)n; *p; p++) if (*p >= 0xd8 && *p <= 0xdb) { if (arName) *arName = n; return 1; }
+  return 0; }
