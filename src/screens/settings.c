@@ -18,6 +18,7 @@
 #include "core/traktrows.h"
 #include "core/traktwatch.h"
 #include "ui/subfonts.h"
+#include "ui/subcolors.h"
 #include "core/trakt.h"
 #include "core/keys.h"
 #include "core/i18n.h"
@@ -87,8 +88,8 @@ static const Opt SEEK[] = { { "5", "5s" }, { "10", "10s" }, { "15", "15s" }, { "
 static const Opt DTSM[] = { { "auto", "Auto" }, { "convert", "Convert" }, { "off", "Off" } }; /* DTS sound: found out by playing, always converted, or left to the TV */
 static const Opt ASPECT[] = { { "fit", "Original" }, { "fill", "Fill the screen" }, { "zoom", "Zoom" } };
 static const Opt SIZES[] = { { "0", "72%" }, { "1", "80%" }, { "2", "100%" }, { "3", "120%" }, { "4", "140%" }, { "5", "160%" }, { "6", "180%" }, { "7", "200%" }, { "8", "225%" }, { "9", "250%" }, { "10", "300%" } };
-static const Opt COLORS[] = { { "#ffffff", "White" }, { "#ffe600", "Yellow" }, { "#00e5ff", "Cyan" } };
-static const Opt OUTL[] = { { "#000000", "Black" }, { "#ffffff", "White" } };
+static const Opt COLORS[] = { SUBC_TEXT_OPTS }; /* (OUSWISFLIX: ui/subcolors.h, the player's too) */
+static const Opt OUTL[] = { SUBC_OL_OPTS };
 static const Opt SPOILO[] = { { "off", "Off" }, { "blur", "Blur pictures" }, { "hide", "Blur pictures and text" } };
 static const Opt BGS[] = { { "0", "None" }, { "1", "Solid" }, { ".6", "Transparent" } };
 static const Opt ASSO[] = { { "styled", "Styled" }, { "plain", "Plain" } };
@@ -105,14 +106,14 @@ static const Opt NC[] = { { "large", "Large" }, { "compact", "Compact" } }, BR[]
 /* the player's choices for one of its keys, as Settings lists them, and its default (the Player studio reads them here) */
 int settings_player_choices(const char *k, const char **v, const char **lb, int max, const char **def) {
   static const struct { const char *k; const Opt *o; int n; const char *d; } PL[] = { { "seekStep", SEEK, 5, "10" }, { "aspectMode", ASPECT, 3, "fit" }, { "skipIntro", SKIPO, 3, "auto" }, { "nextCard", NC, 2, "large" },
-    { "subtitleSize", SIZES, 11, "2" }, { "subsColor", COLORS, 3, "#ffffff" }, { "subsOutlineColor", OUTL, 2, "#000000" }, { "subsBgStyle", BGS, 3, "0" }, { "subsBright", BR, 4, "100" }, { "subsAssStyle", ASSO, 2, "styled" }, { "seekPreviews", OO, 2, "true" }, { "showChapters", OO, 2, "true" }, { "seekPreviewsWait", PWO, 7, "80" } };
+    { "subtitleSize", SIZES, 11, "2" }, { "subsColor", COLORS, SUBC_NTEXT, "#ffffff" }, { "subsOutlineColor", OUTL, SUBC_NOL, "#000000" }, { "subsBgStyle", BGS, 3, "0" }, { "subsBright", BR, 4, "100" }, { "subsAssStyle", ASSO, 2, "styled" }, { "seekPreviews", OO, 2, "true" }, { "showChapters", OO, 2, "true" }, { "seekPreviewsWait", PWO, 7, "80" } };
   for (size_t i = 0; i < sizeof PL / sizeof PL[0]; i++) if (!strcmp(PL[i].k, k)) { int n = PL[i].n < max ? PL[i].n : max; for (int j = 0; j < n; j++) { if (v) v[j] = PL[i].o[j].v; if (lb) lb[j] = PL[i].o[j].lb; } if (def) *def = PL[i].d; return n; }
   if (def) *def = ""; return 0; }
 static int lookList, openLookList; /* Appearance as the plain list (else two rows: Home Studio, All options as a list) */
 #define NCAT 13 /* (OUSWISFLIX: + Live TV) */
 static Setting profS[PROF_MAX + 2]; /* Profiles: each one (its editor), Add, Ask at start (screens/whos.c) */
 static int dubvBuilt; /* OUSWISFLIX: the Arabic auto-dub's voices put in their row (dubv_tick) */
-static Setting lookAcc, lookB[4], playBase[17], playS[13], audS[7], lookS[10], langS[44], langOpt, keyS[20], liveS[120], traktS[6], acctS[1], supS[10];
+static Setting lookAcc, lookB[4], playBase[17], playS[13], audS[12], lookS[10], langS[44], langOpt, keyS[20], liveS[120], traktS[6], acctS[1], supS[10];
 static Setting *addonS; static int addonCap; /* (OUSWISFLIX: one row per addon on the account, however many: the list grows with it) */
 static Cat cats[NCAT]; static int ncat;
 static int cat_of(const Setting *opts) { for (int i = 0; i < ncat; i++) if (cats[i].opts == opts) return i; return -1; } /* a page by its rows (its place moves as pages come and go) */ /* (Keys leaves when this build carries every key) */
@@ -351,7 +352,7 @@ static void play_layout(void) {
     for (int i = 0; i < ncat; i++) if (cats[i].opts == lookS) cats[i].prev = "look"; set_count(lookS, n); }
   set_count(traktS, trakt_opts());
   set_count(supS, about_opts());
-  set_count(audS, strcmp(store_get("uiSound", "true"), "false") ? 7 : 6); /* (OUSWISFLIX: the Arabic auto-dub's voice before them) */ /* the sound level: its last row, only while the sounds are on */
+  set_count(audS, strcmp(store_get("uiSound", "true"), "false") ? 12 : 11); /* (OUSWISFLIX: the Arabic auto-dub's voice before them) */ /* the sound level: its last row, only while the sounds are on */
 }
 static void usb_row(void) {
   Setting *s = &playBase[5]; UsbDrive d; usbSeen = usb_serial();
@@ -383,6 +384,17 @@ static void build(void) {
   set_s(&audS[1], "subsLang", "Default subtitles", "Chosen by itself when a film starts", LANG_OPTS, NLANGOPTS, "eng");
   { static const Opt SM[] = { { "all", "All subtitles" }, { "forced", "Forced only" } }; /* (PR #50: forced tracks are the lines in another language and the signs) */
     set_s(&audS[2], "subsMode", "Subtitle preference", "Forced only: just the lines in another language and the signs, from a forced track", SM, 2, "all"); }
+  /* OUSWISFLIX: how the subtitles look, here as in the player's Style tab and the Player studio: the same keys, so one
+     choice shows in all three and in every film and series (the fonts' lists: ui/subfonts.c; the colours': ui/subcolors.h) */
+  { static Opt FL[SUBF_MAXN], FA[SUBF_MAXN]; static char fv[2][SUBF_MAXN][4]; int nl = subf_count(0), na = subf_count(1);
+    for (int i = 0; i < nl; i++) { snprintf(fv[0][i], 4, "%d", subf_value(0, i)); FL[i].v = fv[0][i]; FL[i].lb = subf_label(0, i); }
+    for (int i = 0; i < na; i++) { snprintf(fv[1][i], 4, "%d", subf_value(1, i)); FA[i].v = fv[1][i]; FA[i].lb = subf_label(1, i); }
+    set_s(&audS[3], "subsFontAr", "Arabic subtitle font", "Each name written in its own font", FA, na, "0");
+    set_s(&audS[4], "subsFont", "Subtitle font", "For the lines in other languages", FL, nl, "0");
+    set_s(&audS[5], "subsColor", "Subtitle colour", "The words", COLORS, SUBC_NTEXT, "#ffffff");
+    set_s(&audS[6], "subsOutlineColor", "Outline colour", "The edge round the words", OUTL, SUBC_NOL, "#000000");
+    if (subf_own_name()[0]) { set_act(&audS[7], "__ownFont", T("Add your own font"), T1("Yours now: {n}. OK to send another from your phone", "n", subf_own_name())); audS[7].raw = 1; }
+    else set_act(&audS[7], "__ownFont", "Add your own font", "From your phone: scan the code and choose a font file (.ttf or .otf)"); }
   /* a subtitle height kept as one of the old six steps carries over to the % the player and its studio use */
   if (!store_get("subsPosPct", "")[0]) { static const int OLD[6] = { 3, 8, 13, 18, 23, 28 }; int i = atoi(store_get("subsPosition", "1")); char b[8]; snprintf(b, sizeof b, "%d", OLD[i < 0 || i > 5 ? 1 : i]); store_set("subsPosPct", b); }
   /* the audio language: Original (the film's own track, as it starts) first and by default, then a language, picked by
@@ -390,12 +402,12 @@ static void build(void) {
   { static Opt AUDO[NLANGOPTS]; AUDO[0].v = "orig"; AUDO[0].lb = "Original"; for (int i = 1; i < NLANGOPTS; i++) AUDO[i] = LANG_OPTS[i];
     if (!store_get("audOrigDone", NULL)) { if (strcmp(store_get("enableDefaultAudioTrack", "false"), "true")) store_set("defaultAudioTrack", "orig"); store_set("audOrigDone", "1"); } /* (once: the switch off was the original track) */
     set_s(&audS[0], "defaultAudioTrack", "Default audio language", "", AUDO, NLANGOPTS, "orig"); }
-  set_s(&audS[3], "dtsMode", "DTS sound", "Auto finds out what this TV plays. Convert if you are not sure. Off leaves it to the TV", DTSM, 3, "auto");
+  set_s(&audS[8], "dtsMode", "DTS sound", "Auto finds out what this TV plays. Convert if you are not sure. Off leaves it to the TV", DTSM, 3, "auto");
   { static const Opt DV[] = { { "auto", "Automatic" } }; /* OUSWISFLIX: the Arabic auto-dub's voice: every Arabic voice the TV has (dubv_tick), each with Listen */
-    set_s(&audS[4], "dubVoice", "Arabic auto-dub voice", "The TV's Arabic voices: listen to each one and choose", DV, 1, "auto"); dubvBuilt = 0; }
-  set_s(&audS[5], "uiSound", "Interface sounds", "A soft click as you move between titles", OO, 2, "true");
+    set_s(&audS[9], "dubVoice", "Arabic auto-dub voice", "The TV's Arabic voices: listen to each one and choose", DV, 1, "auto"); dubvBuilt = 0; }
+  set_s(&audS[10], "uiSound", "Interface sounds", "A soft click as you move between titles", OO, 2, "true");
   { int v = atoi(store_get("uiSoundVol", "10")); if (v > 40) store_set("uiSoundVol", "40"); else if (v % 5 || v < 5) { char b[8]; snprintf(b, sizeof b, "%d", v < 5 ? 5 : (v + 2) / 5 * 5); store_set("uiSoundVol", b); } } /* (a level from before, or a phone's: the nearest one here, 40 at most) */
-  set_s(&audS[6], "uiSoundVol", "Interface sound level", "Of the TV\xe2\x80\x99s volume", UIVOL, 8, "10"); audS[6].sub = 1; /* (under the sounds, while they are on: play_layout) */
+  set_s(&audS[11], "uiSoundVol", "Interface sound level", "Of the TV\xe2\x80\x99s volume", UIVOL, 8, "10"); audS[11].sub = 1; /* (under the sounds, while they are on: play_layout) */
   set_s(&lookAcc, "accent", "Accent colour", "Dynamic: the colours of the title you open", ACCENT_OPTS, 20, look_def("accent")); /* first, right under its picture */
   set_s(&lookB[1], "clockFormat", "Clock", "24-hour or 12-hour time, everywhere the app shows it", CLOCKO, 2, look_def("clockFormat"));
   set_s(&lookB[2], "spoilers", "Spoilers", "", SPOILO, 3, look_def("spoilers")); /* the episodes not watched yet: their stills blurred, and their descriptions too if asked */
@@ -416,7 +428,7 @@ static void build(void) {
     { "General", "Playback", "set_play", "Best stream, next episode, torrents", NULL, playS, 6, 0 }, /* (the counts: play_layout) */
     { "General", home_rows_only() ? "Arrange rows" : "Home Studio", "pf_edit", "", "hdemo", NULL, 0, 0, 2 }, /* (the tab itself opens it, on Home; its page, the studio playing) */
     { "General", "Player Studio", "ps_picture", "", "pdemo", NULL, 0, 0, 1 }, /* (the tab itself opens it; its page, the studio playing) */
-    { "General", "Audio and subtitles", "set_aud", "Audio and subtitle languages, DTS, interface sounds", NULL, audS, 7, 0 }, /* (how subtitles look: Player Studio) */
+    { "General", "Audio and subtitles", "set_aud", "Audio and subtitle languages, the subtitles\xe2\x80\x99 fonts and colours, DTS, interface sounds", NULL, audS, 12, 0 }, /* (how subtitles look: Player Studio) */
     { "General", "Appearance", "set_look", "Accent colour, screensaver, clock, trailers", "look", lookS, 6, 0 }, /* (only where Home cannot be customised whole: Home Studio holds all of it) */
     { "Account and system", "Language", "set_lang", "The language of the app", NULL, langS, nl, 0 },
     { "Account and system", "Profiles", "wn_people", "", NULL, profS, prof_opts(), 0 },
@@ -512,7 +524,7 @@ static int dubv_listen(const Setting *o, int j) {
 static void dubv_tick(void) {
   if (dubvBuilt || ncat <= 0 || cats[S.shown].opts != audS) return;
   if (!dubvStarted) { dubvStarted = 1; dubtts_start(); return; }
-  int st = dubtts_state(); if (st == DUBTTS_STARTING) return; dubvBuilt = 1; Setting *s = &audS[4];
+  int st = dubtts_state(); if (st == DUBTTS_STARTING) return; dubvBuilt = 1; Setting *s = &audS[9];
   char nm[12][96], g[12]; int n = st == DUBTTS_READY ? dubtts_voices(nm, g, 10) : 0, k = 0;
   char all[700] = ""; for (int i = 0; i < n; i++) { size_t L = strlen(all); snprintf(all + L, sizeof all - L, "%s%s", i ? ", " : "", nm[i]); }
   fprintf(stderr, "[dub] Arabic voices in the TV's speech engine: %d%s%s%s\n", n, n ? " (" : "", all, n ? ")" : "");
@@ -756,7 +768,7 @@ static int key(int k) {
       if (!strcmp(op->k, "__homeEdit")) { resumeAt.on = 1; resumeAt.cat = S.cat; resumeAt.idx = S.idx; homeedit_open_home(); return 1; }
       if (!strcmp(op->k, "__traktUnlink")) { scrobble_unlink(); board_invalidate(); trakt_relayout(); toast(T("Trakt is disconnected"), 2000, NULL); return 1; }
       if (!strcmp(op->k, "__sync")) sync_now(); else if (!strcmp(op->k, "__logs")) logcard_show(); else if (!strcmp(op->k, "__guide")) welcome_show_guide(); else if (!strcmp(op->k, "__oxGuide")) { extern void oxwelcome_open(void); oxwelcome_open(); }
-      else if (!strcmp(op->k, "__support")) { if (welcome_github_url()[0]) { supWant = !supWant; tween_to(&supK, (float)supWant, 0.5f, EASE_IN_OUT); orbs_pulse(supWant ? ORB_RIGHT : ORB_LEFT, 0.6f); } } /* the other code, turned over */ else if (!strcmp(op->k, "__upd")) update_install(); else if (!strcmp(op->k, "__check")) { if (update_state() != UPD_CHECKING) toast(T("Checking for updates…"), 1500, NULL); update_check(1); } else if (!strcmp(op->k, "__discord")) discord_card(); else if (!strcmp(op->k, "__logout")) logout(); else if (!strcmp(op->k, "__signin")) { extern void ox_guest_set(int on); ox_guest_set(0); fprintf(stderr, "[login] a guest goes to sign in\n"); app_go(SCR_LOGIN, NULL, 1); } else if (!strcmp(op->k, "__addAddon")) qrcard_show_addon(); else if (!strcmp(op->k, "__addAddonTv")) { extern void addaddon_open(void); addaddon_open(); } return 1; } /* (only Log out signs out: a row with no action of its own does nothing) */
+      else if (!strcmp(op->k, "__support")) { if (welcome_github_url()[0]) { supWant = !supWant; tween_to(&supK, (float)supWant, 0.5f, EASE_IN_OUT); orbs_pulse(supWant ? ORB_RIGHT : ORB_LEFT, 0.6f); } } /* the other code, turned over */ else if (!strcmp(op->k, "__upd")) update_install(); else if (!strcmp(op->k, "__check")) { if (update_state() != UPD_CHECKING) toast(T("Checking for updates…"), 1500, NULL); update_check(1); } else if (!strcmp(op->k, "__discord")) discord_card(); else if (!strcmp(op->k, "__logout")) logout(); else if (!strcmp(op->k, "__signin")) { extern void ox_guest_set(int on); ox_guest_set(0); fprintf(stderr, "[login] a guest goes to sign in\n"); app_go(SCR_LOGIN, NULL, 1); } else if (!strcmp(op->k, "__addAddon")) qrcard_show_addon(); else if (!strcmp(op->k, "__ownFont")) qrcard_show_font(); else if (!strcmp(op->k, "__addAddonTv")) { extern void addaddon_open(void); addaddon_open(); } return 1; } /* (only Log out signs out: a row with no action of its own does nothing) */
     if (is_switch(op)) { set_val(op, !strcmp(cur_val(op), "true") ? "false" : "true", 0); return 1; } /* a switch: OK flips it */
     open_pick(); return 1; }
   return 1;

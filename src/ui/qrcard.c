@@ -224,3 +224,14 @@ void qrcard_show_addon(void) {
   o.title = T("Add an addon"); o.sub = T("Scan with your phone and paste the addon\xe2\x80\x99s link"); o.url = url;
   o.check = addon_check; o.doneTitle = T("Addon added"); o.doneSub = T("Its catalogs are on Home now"); o.doneHold = 1.6f;
   adGen = localaddons_gen(); qrcard_show(&o); fprintf(stderr, "[addons] the code to add an addon from the phone shown\n"); }
+/* OUSWISFLIX: Settings > Audio and subtitles > Add your own font, and the player's fonts card: a font file sent from the
+   phone; the tick once it is in and chosen */
+#include "core/ownfont.h"
+static int fontGen;
+static int font_check(void *ud) { (void)ud; ownfont_pump(); return ownfont_gen() != fontGen; }
+void qrcard_show_font(void) {
+  char url[600]; httpd_url("/font", url, sizeof url);
+  QrCardOpts o; memset(&o, 0, sizeof o);
+  o.title = T("Your own subtitle font"); o.sub = T("Scan with your phone and choose a font file"); o.url = url;
+  o.check = font_check; o.doneTitle = T("Font added"); o.doneSub = T("It is chosen for the subtitles now"); o.doneHold = 1.6f;
+  fontGen = ownfont_gen(); qrcard_show(&o); fprintf(stderr, "[subs] the code to send a font from the phone shown\n"); }

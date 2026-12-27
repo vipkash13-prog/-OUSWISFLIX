@@ -47,6 +47,8 @@ static const char *PK[] = { "Search on TV", "Search on your TV", "What you type 
   "then Save and copy the Client ID.", "Client ID", "Trakt didn\xe2\x80\x99t accept this id.", "This code has changed. Scan the code on your TV again.",
   "Report a bug / Share logs", "Add a note (optional)",
   "Add an addon", "Paste the addon\xe2\x80\x99s link (it ends in manifest.json). It is checked, then kept on your TV.", "Addon link", "Added. You can add another or close this page.", "That isn\xe2\x80\x99t an addon\xe2\x80\x99s link", "This addon is already on the TV", "That link isn\xe2\x80\x99t an addon", "The addon didn\xe2\x80\x99t answer. Check the link and try again",
+  "Your own subtitle font", "Choose a font file on your phone (.ttf or .otf). It is checked, then kept on your TV and chosen for the subtitles.", "Send the font",
+  "Added. It is chosen for the subtitles now: you can close this page.", "That file isn\xe2\x80\x99t a font", "This font is too big (15 MB at most)", "Choose a file first",
   "The TV\xe2\x80\x99s log", "Copy the log", "Download the log", "Copied", "Send this log to whoever helps you. Its keys and passwords are already taken out.",
   /* OUSWISFLIX: the Live TV account and its code */
   "Live TV", "Add your Live TV account", "Your Xtream Codes account: the server address, your user name and your password. It is checked, then kept on your TV only.",
@@ -283,6 +285,17 @@ static void addon_page(Buf *b) { /* OUSWISFLIX: a guest's addon by its link, pas
     "x.open(\"GET\",location.pathname+\"/set?url=\"+encodeURIComponent(k.value.trim()));x.onload=function(){var m={204:"); js(b, pt("Added. You can add another or close this page.")); b_s(b, ",400:"); js(b, pt("That isn\xe2\x80\x99t an addon\xe2\x80\x99s link"));
   b_s(b, ",409:"); js(b, pt("This addon is already on the TV")); b_s(b, ",422:"); js(b, pt("That link isn\xe2\x80\x99t an addon")); b_s(b, "};s.textContent=m[x.status]||"); js(b, pt("The addon didn\xe2\x80\x99t answer. Check the link and try again")); b_s(b, ";if(x.status===204)k.value=\"\";};"
     "x.onerror=function(){s.textContent="); js(b, pt("Can\xe2\x80\x99t reach the TV")); b_s(b, ";};x.send();};</script></body></html>"); }
+/* OUSWISFLIX: the viewer's own subtitle font, sent from the phone (core/ownfont.c checks and keeps it) */
+static int (*fontFn)(const unsigned char *data, long n);
+void httpd_set_font_handler(int (*fn)(const unsigned char *data, long n)) { pthread_mutex_lock(&mu); fontFn = fn; pthread_mutex_unlock(&mu); }
+#define FONT_MAX (15L * 1024 * 1024)
+static void font_page(Buf *b) {
+  head(b, pt("Your own subtitle font")); b_s(b, "<h1>"); hx(b, pt("Your own subtitle font")); b_s(b, "</h1><p>"); hx(b, pt("Choose a font file on your phone (.ttf or .otf). It is checked, then kept on your TV and chosen for the subtitles.")); b_s(b, "</p>");
+  b_s(b, "<input id=\"f\" type=\"file\" accept=\".ttf,.otf,font/ttf,font/otf,application/x-font-ttf,application/octet-stream\"><button id=\"b\">"); hx(b, pt("Send the font")); b_s(b, "</button><small id=\"s\"></small><script>"
+    "var f=document.getElementById(\"f\"),s=document.getElementById(\"s\");document.getElementById(\"b\").onclick=function(){if(!f.files.length){s.textContent="); js(b, pt("Choose a file first")); b_s(b, ";return;}s.textContent="); js(b, pt("Checking\xe2\x80\xa6"));
+  b_s(b, ";var x=new XMLHttpRequest();x.open(\"POST\",location.pathname+\"/set\");x.setRequestHeader(\"Content-Type\",\"application/octet-stream\");x.onload=function(){var m={204:"); js(b, pt("Added. It is chosen for the subtitles now: you can close this page."));
+  b_s(b, ",413:"); js(b, pt("This font is too big (15 MB at most)")); b_s(b, ",415:"); js(b, pt("That file isn\xe2\x80\x99t a font")); b_s(b, "};s.textContent=m[x.status]||"); js(b, pt("That file isn\xe2\x80\x99t a font")); b_s(b, ";};"
+    "x.onerror=function(){s.textContent="); js(b, pt("Can\xe2\x80\x99t reach the TV")); b_s(b, ";};x.send(f.files[0]);};</script></body></html>"); }
 void httpd_set_logs(const char *text) { pthread_mutex_lock(&mu); free(logsText); logsText = text ? strdup(text) : NULL; logsLen = logsText ? strlen(logsText) : 0; pthread_mutex_unlock(&mu); }
 static void reply(int fd, int code, const char *extra, const char *body, size_t blen);
 static void logs_reply(int fd, int file) {
@@ -295,11 +308,24 @@ static void logs_reply(int fd, int file) {
   b_s(&b, "</pre><script>document.getElementById(\"c\").onclick=function(){var t=document.getElementById(\"l\").textContent,s=document.getElementById(\"s\");function ok(){s.textContent="); js(&b, pt("Copied")); b_s(&b, ";}"
     "if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(ok);}else{var a=document.createElement(\"textarea\");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand(\"copy\");ok();}catch(e){}document.body.removeChild(a);}};</script></body></html>");
   pthread_mutex_unlock(&mu); free(t); reply(fd, 200, "Content-Type: text/html; charset=utf-8\r\n", b.p, b.n); free(b.p); }
+/* POST /t/<token>/font/set: its body the font file (Content-Length, 15 MB at most), read whole, handed to the checker */
+static void font_post(int fd, char *req, size_t got, char *sp1, char *sp2) {
+  *sp2 = 0; const char *target = sp1 + 1; char *he = strstr(sp2 + 1, "\r\n\r\n"); size_t hl = he ? (size_t)(he + 4 - req) : 0;
+  if (strncmp(target, "/t/", 3) || strlen(target) < 19 || strncmp(target + 3, tok, 16) || strcmp(target + 19, "/font/set") || !he) { reply(fd, 404, NULL, NULL, 0); return; }
+  long n = -1; for (char *p = sp2 + 1; p && p < he; p = strstr(p, "\r\n")) { p += 2; if (!strncasecmp(p, "Content-Length:", 15)) { n = atol(p + 15); break; } }
+  if (n <= 0) { reply(fd, 415, NULL, NULL, 0); return; } if (n > FONT_MAX) { reply(fd, 413, NULL, NULL, 0); return; }
+  unsigned char *d = malloc((size_t)n); if (!d) { reply(fd, 413, NULL, NULL, 0); return; }
+  size_t have = got - hl; if (have > (size_t)n) have = (size_t)n; memcpy(d, req + hl, have);
+  while (have < (size_t)n) { ssize_t r = recv(fd, d + have, (size_t)n - have, 0); if (r <= 0) break; have += (size_t)r; }
+  if (have < (size_t)n) { free(d); return; } /* (the phone gave up) */
+  pthread_mutex_lock(&mu); int (*fn)(const unsigned char *, long) = fontFn; deadline = mono() + IDLE_SEC; pthread_mutex_unlock(&mu);
+  int code = fn ? fn(d, n) : 503; free(d); reply(fd, code, NULL, NULL, 0); }
 static void handle(int fd) {
   char req[MAX_REQ + 1]; size_t got = 0;
   while (got < MAX_REQ) { ssize_t r = recv(fd, req + got, MAX_REQ - got, 0); if (r <= 0) break; got += (size_t)r; req[got] = 0; if (strstr(req, "\r\n\r\n") || strstr(req, "\n\n")) break; }
   req[got] = 0;
   char *sp1 = strchr(req, ' '), *sp2 = sp1 ? strchr(sp1 + 1, ' ') : NULL;
+  if (sp1 && sp2 && !strncmp(req, "POST ", 5)) { font_post(fd, req, got, sp1, sp2); return; } /* OUSWISFLIX: the one thing sent whole: a font file */
   if (!sp1 || !sp2 || strncmp(req, "GET ", 4)) { reply(fd, 404, NULL, NULL, 0); return; }
   *sp2 = 0; char *target = sp1 + 1, *q = strchr(target, '?'); if (q) *q++ = 0;
   /* /t/<token>, then nothing, /q, /tmdb, /tmdb/set, /trakt or /trakt/set */
@@ -308,6 +334,7 @@ static void handle(int fd) {
     rest = target + 19;
     if (!strcmp(rest, "/logs") || !strcmp(rest, "/logs.txt")) { logs_reply(fd, rest[5] == '.'); return; } /* OUSWISFLIX: Share logs */
     if (!strcmp(rest, "/addon/set")) { char link[2100]; qparam(q, "url", link, sizeof link); pthread_mutex_lock(&mu); int (*fn)(const char *) = addonFn; pthread_mutex_unlock(&mu); reply(fd, fn ? fn(link) : 503, NULL, NULL, 0); return; } /* OUSWISFLIX: a guest's addon */
+    if (!strcmp(rest, "/font")) { Buf b = { 0 }; pthread_mutex_lock(&mu); font_page(&b); pthread_mutex_unlock(&mu); reply(fd, 200, "Content-Type: text/html; charset=utf-8\r\n", b.p, b.n); free(b.p); return; } /* OUSWISFLIX: the viewer's own font */
     if (!strcmp(rest, "/addon")) { Buf b = { 0 }; pthread_mutex_lock(&mu); addon_page(&b); pthread_mutex_unlock(&mu); reply(fd, 200, "Content-Type: text/html; charset=utf-8\r\n", b.p, b.n); free(b.p); return; }
     if (*rest && strcmp(rest, "/q") && strcmp(rest, "/p") && strcmp(rest, "/tmdb") && strcmp(rest, "/tmdb/set") && strcmp(rest, "/trakt") && strcmp(rest, "/trakt/set") && strcmp(rest, "/fanart") && strcmp(rest, "/fanart/set") && strcmp(rest, "/xtream") && strcmp(rest, "/xtream/set") && strcmp(rest, "/xtpin") && strcmp(rest, "/xtpin/set") && strcmp(rest, "/xtepg") && strcmp(rest, "/xtepg/set") && strcmp(rest, "/xtcats") && strcmp(rest, "/xtcats/set") && strcmp(rest, "/gemini") && strcmp(rest, "/gemini/set") && strcmp(rest, "/subdl") && strcmp(rest, "/subdl/set") && strcmp(rest, "/subsrc") && strcmp(rest, "/subsrc/set") && strcmp(rest, "/groq") && strcmp(rest, "/groq/set") && strcmp(rest, "/openrouter") && strcmp(rest, "/openrouter/set") && strcmp(rest, "/deepseek") && strcmp(rest, "/deepseek/set") && strcmp(rest, "/ts") && strcmp(rest, "/ts/set") && strcmp(rest, "/note") && strcmp(rest, "/note/set")) rest = NULL; }
   if (!rest) { if (!strncmp(target, "/t/", 3) || !strcmp(target, "/")) { Buf b = { 0 }; pthread_mutex_lock(&mu); stale_page(&b); pthread_mutex_unlock(&mu); reply(fd, 404, "Content-Type: text/html; charset=utf-8\r\n", b.p, b.n); free(b.p); } else reply(fd, 404, NULL, NULL, 0); return; }

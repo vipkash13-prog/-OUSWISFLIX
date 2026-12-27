@@ -48,6 +48,7 @@ void video_play(void) { if (R()) { av_play(); return; } if (st == VID_PAUSED) { 
 int video_has_media(void) { if (R()) return av_has_media(); return live; }
 void video_set_volume(int pct, int easeMs) { if (R()) { av_volume(pct, easeMs); return; } (void)pct; (void)easeMs; }
 void video_pause(void) { if (R()) { av_pause(); return; } if (st == VID_PLAYING) { st = VID_PAUSED; pausedAt = pos; } }
+int video_text_showing(void) { return 0; }
 int video_rate_refused(void) { const char *e = getenv("SB_RATE_REFUSE"); if (e && e[0] == '1') { setenv("SB_RATE_REFUSE", "0", 1); return 1; } return 0; } /* (development: SB_RATE_REFUSE=1 as a TV that says no) */
 void video_set_rate(float r) { if (R()) { av_rate(r); return; } fprintf(stderr, "[video] speed %.2fx\n", r); } /* (simulated: the clock keeps 1x) */
 void video_seek(double s) { if (R()) { av_seek(s); return; } pos = s < 0 ? 0 : s > dur ? dur : s; t0 = SDL_GetTicks() / 1000.0 - pos; }

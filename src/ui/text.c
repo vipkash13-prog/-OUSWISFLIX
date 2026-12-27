@@ -37,13 +37,27 @@ enum { FAM_LATIN = 0, FAM_ARABIC = 1, FAM_SUB = 2, FAM_ARABIC_FULL = FAM_SUB + T
 /* the subtitle fonts (assets/fonts/subs, one weight each), read on first use; a weight carries the choice: bits 12-16
    the Latin one (1-10, 0 none), bits 17-21 the Arabic one (text_sub_weight) */
 static const char *const SUBFILE[TEXT_SUBFONTS] = { "roboto", "opensans", "notosans", "lato", "montserrat", "sourcesans3", "firasans", "atkinson", "merriweather", "robotoslab",
-  "notonaskh", "notokufi", "cairo", "tajawal", "almarai", "amiri", "plexarabic", "changa", "readexpro", "elmessiri" };
+  "notonaskh", "notokufi", "cairo", "tajawal", "almarai", "amiri", "plexarabic", "changa", "readexpro", "elmessiri",
+  /* OUSWISFLIX: ten more Arabic ones, free (Google Fonts, SIL Open Font License) */
+  "rubik", "baloobhaijaan2", "markazitext", "reemkufi", "lalezar", "harmattan", "scheherazadenew", "mada", "lemonada", "marhey",
+  NULL /* the viewer's own (text_sub_own) */ };
+#define FAM_OWN (FAM_SUB + TEXT_SUBFONTS - 1)
+static char ownPath[1200]; static int ownGen, ownRead = -1; /* (its file; set again: read again, the faces made from the old one left) */
+static int sub_fam(int lat, int i) { return i == TEXT_SUB_OWN ? FAM_OWN : lat ? FAM_SUB + i - 1 : FAM_SUB + 10 + i - 1; }
 static char assetBase[1024]; static pthread_mutex_t subMu = PTHREAD_MUTEX_INITIALIZER;
-int text_sub_weight(int weight, int latin, int arabic) { if (latin < 0 || latin > 10) latin = 0; if (arabic < 0 || arabic > 10) arabic = 0; return (weight & 0xfff) | latin << 12 | arabic << 17; }
+int text_sub_weight(int weight, int latin, int arabic) { if (latin < 0 || (latin > 10 && latin != TEXT_SUB_OWN)) latin = 0; if (arabic < 0 || (arabic > 20 && arabic != TEXT_SUB_OWN)) arabic = 0; return (weight & 0xfff) | latin << 12 | arabic << 17; }
+int text_font_name(const unsigned char *data, long len, char *out, size_t cap) {
+  if (out && cap) out[0] = 0; if (!data || len < 12) return 0;
+  FT_Library lib; if (FT_Init_FreeType(&lib)) return 0; FT_Face f; int r = 0;
+  if (!FT_New_Memory_Face(lib, data, len, 0, &f)) { r = 1; if (FT_Get_Char_Index(f, 'a') && FT_Get_Char_Index(f, 'e')) r |= 2; if (FT_Get_Char_Index(f, 0x0627) && FT_Get_Char_Index(f, 0x0644)) r |= 4; /* (a, e; alif, lam) */
+    if (!(r & 6)) r = 0; /* (no letters of either: a symbols font, nothing for subtitles) */
+    if (out && cap) snprintf(out, cap, "%s", f->family_name ? f->family_name : ""); FT_Done_Face(f); }
+  FT_Done_FreeType(lib); return r; }
+void text_sub_own(const char *path) { pthread_mutex_lock(&subMu); snprintf(ownPath, sizeof ownPath, "%s", path ? path : ""); ownGen++; pthread_mutex_unlock(&subMu); }
 enum { FID_NONE = -1, FID_TAG = -2 };                  /* a run's font: no font has it (dropped); a flag drawn as a tag */
 static unsigned char flagHas[26][26]; /* assets/flags/XX.png there (read once at start, before the text thread): #114 */
 /* bitmap: 1 = colour PNG glyphs only (drawn as a mask), -1 = FreeType could not open it; ftpx: the FT size of a fallback face */
-typedef struct { int fam, weight; FT_Face face; hb_font_t *hb; int px, ftpx, bitmap; } Font;
+typedef struct { int fam, weight; FT_Face face; hb_font_t *hb; int px, ftpx, bitmap, gen; } Font;
 #define MAX_FONTS 40
 #define MAX_FB 64
 #define CPC_N 1024
@@ -65,12 +79,16 @@ void text_stats(double *lineMs, double *widthMs, int *raster, int *shape, int *l
 
 static long read_file(const char *path, unsigned char **out);
 static Font *font_get(int fam, int weight) {
-  int i; for (i = 0; i < nfonts; i++) if (fonts[i].fam == fam && fonts[i].weight == weight) return &fonts[i];
-  if (fam >= FAM_SUB && fam < FAM_SUB + TEXT_SUBFONTS && !fontData[fam] && !fontLen[fam]) { pthread_mutex_lock(&subMu); /* (a subtitle font: read once, whichever thread asks first) */
+  if (fam == FAM_OWN) { pthread_mutex_lock(&subMu); /* (the viewer's own: its file read again when set again; the old one's memory stays for the faces made from it) */
+    if (ownRead != ownGen) { ownRead = ownGen; unsigned char *d = NULL; long n = ownPath[0] ? read_file(ownPath, &d) : -1; if (n > 0) { fontData[fam] = d; fontLen[fam] = n; } else { fontData[fam] = NULL; fontLen[fam] = -1; }
+      fprintf(stderr, "[text] the viewer's own subtitle font: %s\n", n > 0 ? "read" : "none"); }
+    pthread_mutex_unlock(&subMu); }
+  int i; for (i = 0; i < nfonts; i++) if (fonts[i].fam == fam && fonts[i].weight == weight && (fam != FAM_OWN || fonts[i].gen == ownRead)) return &fonts[i];
+  if (fam >= FAM_SUB && fam < FAM_OWN && !fontData[fam] && !fontLen[fam]) { pthread_mutex_lock(&subMu); /* (a subtitle font: read once, whichever thread asks first) */
     if (!fontData[fam] && !fontLen[fam]) { char p[1200]; unsigned char *d = NULL; snprintf(p, sizeof p, "%s/fonts/subs/%s.ttf", assetBase, SUBFILE[fam - FAM_SUB]); long n = read_file(p, &d); if (n > 0) { fontLen[fam] = n; fontData[fam] = d; } else fontLen[fam] = -1; fprintf(stderr, "[text] subtitle font %s: %s\n", SUBFILE[fam - FAM_SUB], n > 0 ? "ready" : "missing"); }
     pthread_mutex_unlock(&subMu); }
   if (nfonts >= MAX_FONTS || !fontData[fam]) return NULL;
-  Font *f = &fonts[nfonts];
+  Font *f = &fonts[nfonts]; f->gen = fam == FAM_OWN ? ownRead : 0;
   if (FT_New_Memory_Face(ft, fontData[fam], fontLen[fam], 0, &f->face)) return NULL;
   /* the weight axis of the variable font */
   FT_MM_Var *mm = NULL;
@@ -354,7 +372,7 @@ static float shape_run(Shaped *out, Font *f, const uint32_t *cps, int a, int b, 
   hb_buffer_add_codepoints(buf, cps, b, a, b - a);
   hb_buffer_set_direction(buf, rtl ? HB_DIRECTION_RTL : HB_DIRECTION_LTR);
   if (f->fam >= FAM_FB) { hb_buffer_set_script(buf, sc ? sc : HB_SCRIPT_COMMON); hb_buffer_set_flags(buf, HB_BUFFER_FLAG_REMOVE_DEFAULT_IGNORABLES); }
-  else hb_buffer_set_script(buf, f->fam == FAM_ARABIC || f->fam >= FAM_SUB + 10 ? HB_SCRIPT_ARABIC : HB_SCRIPT_LATIN);
+  else hb_buffer_set_script(buf, f->fam == FAM_ARABIC || (f->fam >= FAM_SUB + 10 && f->fam != FAM_OWN) ? HB_SCRIPT_ARABIC : f->fam == FAM_OWN && rtl ? HB_SCRIPT_ARABIC : HB_SCRIPT_LATIN);
   hb_buffer_set_language(buf, hb_language_get_default());
   hb_feature_t feats[2] = { { HB_TAG('c','v','1','1'), 1, 0, (unsigned)-1 }, { HB_TAG('s','s','0','1'), 1, 0, (unsigned)-1 } }; /* the web app's Inter features */
   hb_shape(f->hb, buf, f->fam == FAM_LATIN ? feats : NULL, f->fam == FAM_LATIN ? 2 : 0);
@@ -432,7 +450,7 @@ static float shape_line(Shaped *out, const uint32_t *cps, int n, int px, int wei
     if (r->fid == FID_TAG) { pen += shape_tag(out, cps, r->a, r->b, px, tracking, pen); continue; }
     Font *f = r->fid >= FAM_FB ? fb_font(r->fid - FAM_FB) : font_get(r->fid, rw); if (!f) f = font_get(FAM_LATIN, rw); if (!f) continue;
     if ((r->fid == FAM_LATIN && sl) || (r->fid == FAM_ARABIC && sa)) { /* the viewer's subtitle font, where it has every letter of the run (else the app's own) */
-      Font *s2 = font_get(FAM_SUB + (r->fid == FAM_LATIN ? sl - 1 : 10 + sa - 1), rw); int all = s2 != NULL;
+      Font *s2 = font_get(sub_fam(r->fid == FAM_LATIN, r->fid == FAM_LATIN ? sl : sa), rw); int all = s2 != NULL;
       for (int q = r->a; q < r->b && all; q++) { uint32_t c = cps[q]; if (c > 0x20 && c != 0xa0 && !is_ign(c)) all = font_has(s2, c); }
       if (all) f = s2; }
     if (f->fam == FAM_ARABIC) { int all = 1; /* a letter Cairo lacks: the whole run in Noto Sans Arabic, so its letters still join */

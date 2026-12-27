@@ -580,6 +580,48 @@ logwalk() { # tag
   adb shell am force-stop "$PKG"
 }
 
+# the subtitles' look (OUSWISFLIX: screens/player.c, screens/settings.c, core/ownfont.c): in Arabic, the player's style
+# cards go the way the arrow is pressed (Right to the right); the Arabic fonts (twenty) and the colours (ten for the words,
+# eight for the outline, on its own); the same choices in Settings › Audio and subtitles, kept for every film; the
+# viewer's own font sent from the phone (a font kept and chosen, a file that isn't one turned down)
+stylewalk() { # tag
+  local t="$1" TOK=0123456789abcdef PP=18095 L env k c1 c2 st
+  local V=https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4
+  for k in 6 2 7; do
+    adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_STYLECARD=$k;SB_PLAY=$V;SB_PLAY_TITLE=Sample"
+    adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+    for i in $(seq 1 70); do adb logcat -d | grep -q "\[dev\] the style card $k opened" && break; sleep 1; done; sleep 2; shot "$t-230-style-$k-before"
+    key DPAD_RIGHT 1.5; shot "$t-231-style-$k-right"; key DPAD_LEFT 1.5
+    L="$OUT/$t-230-style-$k-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[subs\] style card|\[dev\] the style card" "$L" | head -4 | cut -c1-200
+    grep -q "\[subs\] style card $k: 0 to 1 of [0-9]* (to the right)" "$L" && grep -q "\[subs\] style card $k: 1 to 0 of [0-9]* (to the left)" "$L" && echo "$t: style card $k: Right went right, Left back left" || { echo "error: $t: style card $k: the arrows didn't go the way pressed ($(grep -o '\[subs\] style card.*' "$L" | head -2 | tr '\n' ' '))"; fail=1; }
+  done
+  grep -q "\[subs\] style card 6: 0 to 1 of 21 " "$OUT/$t-230-style-6-logcat.txt" && grep -q "\[subs\] style card 2: 0 to 1 of 10 " "$OUT/$t-230-style-2-logcat.txt" && grep -q "\[subs\] style card 7: 0 to 1 of 8 " "$OUT/$t-230-style-7-logcat.txt" && echo "$t: twenty Arabic fonts, ten colours for the words, eight for the outline" || { echo "error: $t: the fonts' and colours' counts aren't as they should be"; fail=1; }
+  # Settings › Audio and subtitles: the same rows; a choice there is the player's
+  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_PHONE_TOKEN=$TOK;SB_XT_PHONE=1;SB_OPEN=settings:Audio and subtitles:subsColor=#ff9f1a;subsOutlineColor=#0a1f5c"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 20; shot "$t-232-settings-subs-look"
+  for i in 1 2 3; do key DPAD_DOWN 0.8; done; shot "$t-233-settings-subs-fonts"
+  # the own font from the phone: a font (one of the app's own files), then a file that isn't one
+  adb forward tcp:$PP tcp:8099 >/dev/null; local B="http://127.0.0.1:$PP/t/$TOK"
+  c1=$(curl -s -m 15 "$B/font" | grep -c "خطك للترجمة"); c2=$(curl -s -m 60 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/octet-stream' --data-binary @"$(dirname "$0")/../../assets/fonts/subs/lalezar.ttf" "$B/font/set")
+  st=$(printf 'not a font, only words' | curl -s -m 15 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/octet-stream' --data-binary @- "$B/font/set"); adb forward --remove tcp:$PP >/dev/null 2>&1; sleep 3
+  L="$OUT/$t-234-ownfont-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[subs\] (the viewer|the own font|a file from the phone)" "$L" | head -4 | cut -c1-200
+  [ "$c1" -ge 1 ] && echo "$t: the phone's page for an own font opens, in Arabic" || { echo "error: $t: the phone's font page didn't open"; fail=1; }
+  [ "$c2" = 204 ] && [ "$st" = 415 ] && grep -q '\[subs\] the own font "Lalezar" chosen for the Arabic' "$L" && grep -q "\[subs\] a file from the phone isn't a font" "$L" && echo "$t: an own font from the phone kept and chosen; a file that isn't a font turned down ($c2 $st)" || { echo "error: $t: the own font from the phone didn't go as it should ($c2 $st)"; fail=1; }
+  local js; js=$(adb exec-out run-as "$PKG" cat files/data/state.json 2>/dev/null | python3 -I -c 'import json,sys; d=json.load(sys.stdin); print(d.get("subsFontAr"), d.get("subsOwnFont"), d.get("subsColor"), d.get("subsOutlineColor"))' 2>/dev/null)
+  [ "$js" = "31 Lalezar #ff9f1a #0a1f5c" ] && echo "$t: kept for every film: the own font, the orange words, the navy outline ($js)" || { echo "error: $t: the subtitles' look wasn't kept ($js)"; fail=1; }
+  adb shell "run-as $PKG ls files/data/subfont.ttf" >/dev/null 2>&1 || adb shell "run-as $PKG ls files/subfont.ttf" >/dev/null 2>&1 && echo "$t: the own font's file on the TV" || { echo "error: $t: the own font's file isn't on the TV"; fail=1; }
+  # the player again: its Arabic font card opens on the own font, last in the list, drawn in it
+  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_STYLECARD=6;SB_PLAY=$V;SB_PLAY_TITLE=Sample"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+  for i in $(seq 1 70); do adb logcat -d | grep -q "\[dev\] the style card 6 opened" && break; sleep 1; done; sleep 3; shot "$t-235-style-ownfont"; key DPAD_LEFT 1.5
+  L="$OUT/$t-235-ownfont-player-logcat.txt"; adb logcat -d > "$L" 2>/dev/null
+  grep -q "\[text\] the viewer's own subtitle font: read" "$L" && grep -q "\[subs\] style card 6: 21 to 20 of 22 (to the left)" "$L" && echo "$t: the player's Arabic fonts end with the own one, chosen, read from its file" || { echo "error: $t: the own font isn't the player's choice ($(grep -o '\[subs\] style card.*' "$L" | head -1))"; fail=1; }
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-23[0-5]-*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in the subtitles' look"; fail=1; }
+  if alive; then echo "$t: the app is running after the subtitles' look"; else echo "error: $t: the app is not running after the subtitles' look"; fail=1; fi
+  adb shell am force-stop "$PKG"; adb shell "run-as $PKG sh -c 'rm -f files/data/subfont.ttf files/subfont.ttf'" 2>/dev/null
+  adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=settings:Audio and subtitles:subsColor=#ffffff;subsOutlineColor=#000000;subsFontAr=0;subsOwnFont='" >/dev/null; sleep 10; adb shell am force-stop "$PKG"   # (as before, for the walks after it)
+}
+
 # a guest (no account: screens/login.c, core/localaddons.c): «ادخل كضيف» on the sign-in page, the welcome, Home; the
 # next start straight to Home; addons added on the TV by their link (from the phone's page and typed on the TV), checked,
 # kept on the TV only, their catalogs on Home; a wrong link, a page that isn't an addon, the same one twice: turned down
@@ -1073,13 +1115,13 @@ case "$PART" in
     firstrun; english; arabic
     start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
     heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; subfallwalk ar; dubwalk ar
-    heavy rows && cwalk ar; heavy guide && gdwalk ar; offwalk ar; guestwalk ar ;;
+    heavy rows && cwalk ar; heavy guide && gdwalk ar; offwalk ar; guestwalk ar; stylewalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
     firstrun; english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar ;;
   live-guide)      # a series in the player, Home's rows and the old layout, Live TV, two channels at once, its full guide
     arabic; start; SHOTQ=1; pwalk ar; SHOTQ=0; swalk ar; hwalk ar; owalk ar; lwalk ar; lstart ar; dwalk ar; heavy guide && gdwalk ar ;;
   story-subs)      # the remote's arrows, the genres, machine Arabic and the subtitle sources
-    arabic; start; play_setup; rwalk ar; gwalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar; subfallwalk ar; offwalk ar ;;
+    arabic; start; play_setup; rwalk ar; gwalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar; subfallwalk ar; offwalk ar; stylewalk ar ;;
   story-world)     # the Story World, the Arabic auto-dub
     arabic; start; play_setup; live_setup; ywalk ar; heavy storynew && storynew; dubwalk ar ;;
   addons-torrent)  # the rows kept, What's new, the torrent lock, the addons

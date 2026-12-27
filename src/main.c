@@ -407,6 +407,7 @@ int main(int argc, char **argv) {
   fprintf(stderr, "[start] stage: the fonts (%s/fonts)\n", plat_asset_dir());
 #endif
   crashrep_stage("fonts"); if (!text_init(plat_asset_dir(), gfx_scale())) START_FAIL("the fonts (text_init)");
+  { extern void ownfont_init(void); ownfont_init(); } /* OUSWISFLIX: the viewer's own subtitle font, and its phone page */
   if (getenv("SB_WHOS_FIT")) { extern int whos_fit_check(const char *assetDir); int bad = whos_fit_check(plat_asset_dir()); return bad ? 2 : 0; } /* (development / test: the words of the profiles pages in every language) */
   if (getenv("SB_CRASHCARD_FIT")) { extern int crashcard_fit_check(const char *assetDir); int bad = crashcard_fit_check(plat_asset_dir()); return bad ? 2 : 0; } /* (development / test: the crash card's words in every language) */
   if (getenv("SB_STUDIO_FIT")) { extern int studio_fit_check(const char *assetDir); int bad = studio_fit_check(plat_asset_dir()); return bad ? 2 : 0; } /* (development / test: the Appearance studio's words in every language against their boxes) */

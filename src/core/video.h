@@ -17,6 +17,7 @@ void   video_unload(void);                   /* releases the decoder now */
 void   video_play(void);
 void   video_pause(void);
 void   video_set_rate(float rate);
+int    video_text_showing(void);              /* OUSWISFLIX: 1 while the TV's own subtitle view has a line on screen (Android TV); 0 elsewhere */
 int    video_rate_refused(void);              /* 1 once after the platform refused the speed asked (it plays at 1x again) */           /* the playback speed (0.5-2, 1 normal): kept over loads until set again; the sound keeps its pitch where the platform can */
 void   video_seek(double sec);
 double video_time(void);

@@ -68,12 +68,12 @@ static void choices(const char *key, Choices *c) {
   memset(c, 0, sizeof *c);
   if (!strcmp(key, "subsPosPct")) { static char pv[29][4], pl[29][8]; if (!pv[0][0]) for (int i = 0; i < 29; i++) { snprintf(pv[i], 4, "%d", i + 2); snprintf(pl[i], 8, "%d%%", i + 2); }
     for (int i = 0; i < 29; i++) { c->v[i] = pv[i]; c->lb[i] = pl[i]; } c->n = 29; c->raw = 1; c->def = "8"; return; }
-  if (!strcmp(key, "subsFont") || !strcmp(key, "subsFontAr")) { static char fv[SUBF_N][4]; int ar = key[8] != 0; if (!fv[0][0]) for (int i = 0; i < SUBF_N; i++) snprintf(fv[i], 4, "%d", i);
-    for (int i = 0; i < SUBF_N; i++) { c->v[i] = fv[i]; c->lb[i] = ar ? SUBF_AR[i] : SUBF_LAT[i]; } c->n = SUBF_N; c->raw = 2; c->def = "0"; return; }
+  if (!strcmp(key, "subsFont") || !strcmp(key, "subsFontAr")) { static char fv[2][SUBF_MAXN][4]; int ar = key[8] != 0, nf = subf_count(ar); for (int i = 0; i < nf; i++) snprintf(fv[ar][i], 4, "%d", subf_value(ar, i));
+    for (int i = 0; i < nf && i < MAXCH; i++) { c->v[i] = fv[ar][i]; c->lb[i] = subf_label(ar, i); } c->n = nf < MAXCH ? nf : MAXCH; c->raw = 2; c->def = "0"; return; }
   c->n = settings_player_choices(key, c->v, c->lb, MAXCH, &c->def); }
 static const char *ch_word(const Choices *c, int i) { return c->raw == 1 || (c->raw == 2 && i) ? c->lb[i] : T(c->lb[i]); }
 static int ch_index(const Choices *c, const char *key) { const char *cur = store_get(key, c->def); for (int i = 0; i < c->n; i++) if (!strcasecmp(c->v[i], cur)) return i; for (int i = 0; i < c->n; i++) if (!strcmp(c->v[i], c->def)) return i; return 0; }
-static int font_wt(const char *key, int i, int w) { if (!strcmp(key, "subsFont")) return text_sub_weight(w, i, 0); if (!strcmp(key, "subsFontAr")) return text_sub_weight(w, 0, i); return w; } /* a font's name in that font */
+static int font_wt(const char *key, int i, int w) { if (!strcmp(key, "subsFont")) return text_sub_weight(w, subf_value(0, i), 0); if (!strcmp(key, "subsFontAr")) return text_sub_weight(w, 0, subf_value(1, i)); return w; } /* a font's name in that font */
 static int fit_px(const char *s, float room, int px, int wt) { while (px > 16 && text_width(s, px, wt, 0) > room) px--; return px; } /* words too long for their place: smaller, never cut */
 
 /* ---- the card's layout (x across its 380, y from its top) ---- */
