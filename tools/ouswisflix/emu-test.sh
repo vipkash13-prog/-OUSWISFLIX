@@ -989,9 +989,18 @@ firstrun() {
   grep -q "\[login\] the code to Stremio's sign-up page shown" "$L" && echo "first start: the sign-in page offers a free account (its code to Stremio's sign-up page)" || { echo "error: the sign-in page didn't show the free account's code"; fail=1; }
   adb shell am force-stop "$PKG"
 }
+# the app's language picked as in Settings › Language, and seen kept in its saved settings before the walk goes on (a slow
+# first start left it unsaved once: the English walk then ran in Arabic)
+set_lang() { # en|ar
+  local i got=""; for i in 1 2 3; do
+    adb shell am force-stop "$PKG"; adb logcat -c; adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=settings:Language:uiLang=$1'" >/dev/null
+    for w in $(seq 1 45); do adb logcat -d | grep -q '\[dev\] opened settings:Language' && break; sleep 1; done; sleep 4; adb shell am force-stop "$PKG"
+    got=$(adb exec-out run-as "$PKG" cat files/data/state.json 2>/dev/null | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("uiLang",""))' 2>/dev/null)
+    [ "$got" = "$1" ] && { echo "== the app's language: $1 (kept)"; return 0; }; echo "== the app's language not kept yet (try $i: \"$got\")"; done
+  echo "error: the app's language $1 wasn't kept"; fail=1; }
 english() {
   # (Arabic is the default now: the English walk picks English, as one would in Settings › Language)
-  adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=settings:Language:uiLang=en'" >/dev/null; sleep 12; adb shell am force-stop "$PKG"
+  set_lang en
   start; walk en; pwalk en
   adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1" >/dev/null; for i in 1 2 3 4 5 6; do sleep 0.7; shot "en-00-splash-$i"; done; sleep 8
 }
@@ -1005,7 +1014,7 @@ arabic() {
   for i in $(seq 1 90); do ss=$(adb shell pidof system_server 2>/dev/null | tr -d '\r'); [ -n "$ss" ] && [ "$ss" != "$ss0" ] && break; sleep 2; done
   for i in $(seq 1 90); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && adb shell dumpsys activity activities 2>/dev/null | grep -q "mResumedActivity\|topResumedActivity" && adb shell dumpsys activity activities 2>/dev/null | grep -E "mResumedActivity|topResumedActivity" | grep -vq FallbackHome && break; sleep 2; done
   echo "== the system in Arabic again (its server $ss0 → $ss, $(adb shell getprop persist.sys.locale | tr -d '\r'))"; sleep 10
-  adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=settings:Language:uiLang=ar'" >/dev/null; sleep 12; adb shell am force-stop "$PKG"   # (back to Arabic after the English walk chose English)
+  set_lang ar   # (back to Arabic after the English walk chose English)
 }
 # Live TV's account as the walks after it found it in the one long walk (lwalk: the account added, a channel made a
 # favourite, channels watched, the film and series lists read), its checks again, its pictures taken by its own part
