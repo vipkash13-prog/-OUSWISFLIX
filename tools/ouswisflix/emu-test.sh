@@ -540,6 +540,27 @@ welwalk() { # tag
   adb shell am force-stop "$PKG"
 }
 
+# Share logs (screens/logcard.c, core/applog.c, core/httpd.c "/logs"): the reason picked, the log made ready on the TV's
+# own phone page (its keys and passwords taken out), opened from a "phone" on the home network: the page and the file;
+# nothing sent anywhere else (no outside service, no one's key)
+logwalk() { # tag
+  local t="$1" TOK=0123456789abcdef PP=18097 L="$OUT/$1-169-logs-logcat.txt" env page txt
+  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_PHONE_TOKEN=$TOK;SB_OPEN=logs"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+  for i in $(seq 1 40); do adb logcat -d | grep -q '\[dev\] opened logs' && break; sleep 1; done; sleep 3; shot "$t-169-logs-reasons"
+  key DPAD_CENTER 1; for i in $(seq 1 30); do adb logcat -d | grep -qE '\[logs\] (the code to the TV.s log page shown|share failed)' && break; sleep 1; done; sleep 1; shot "$t-170-logs-code"
+  adb forward tcp:$PP tcp:8099 >/dev/null; page=$(curl -s -m 15 "http://127.0.0.1:$PP/t/$TOK/logs"); txt=$(curl -s -m 15 -D "$OUT/../logs-hdr.txt" "http://127.0.0.1:$PP/t/$TOK/logs.txt"); adb forward --remove tcp:$PP >/dev/null 2>&1
+  adb logcat -d > "$L" 2>/dev/null; grep -E "\[logs\]" "$L" | head -5 | cut -c1-200
+  grep -q "\[logs\] ready on the TV's phone page" "$L" && grep -q "\[logs\] the code to the TV's log page shown" "$L" && echo "$t: Share logs: the log ready on the TV's own page, its code shown" || { echo "error: $t: Share logs didn't make the log ready on the TV's page"; fail=1; }
+  echo "$page" | grep -q "سجل التلفزيون" && echo "$page" | grep -q "\[logs\] sharing" && echo "$t: the log page opens on the phone, in Arabic, with the log in it ($(printf '%s' "$txt" | wc -c) letters)" || { echo "error: $t: the log page didn't open on the phone with the log"; fail=1; }
+  grep -qi "content-disposition: attachment" "$OUT/../logs-hdr.txt" && echo "$txt" | grep -q "reason crash" && echo "$t: the log downloads as a file (the reason picked in it)" || { echo "error: $t: the log file didn't download"; fail=1; }
+  printf '%s' "$txt" | grep -qE "stand-in-not-real|stand-in-key-not-real|AIza[0-9A-Za-z_-]{20}|gsk_[0-9A-Za-z]{20}" && { echo "error: $t: a key in the shared log"; fail=1; } || echo "$t: no key in the shared log"
+  grep -qiE "telegra|api\.telegra|sealed to" "$L" && { echo "error: $t: the log went to an outside service"; fail=1; } || echo "$t: nothing sent outside (no outside service asked)"
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in Share logs"; fail=1; }
+  if alive; then echo "$t: the app is running after Share logs"; else echo "error: $t: the app is not running after Share logs"; fail=1; fi
+  adb shell am force-stop "$PKG"
+}
+
 # Home Studio's Arrange rows with many rows (screens/board.c arr_*): the stand-in addons' 230 catalogs on Home; the last
 # row carried to the first place key by key (Up, fast), set down: the order saved once, on the drop, and while it was
 # carried nothing saved, Home's rows never made again and no catalog asked; then to the end and back to the top at
@@ -656,6 +677,19 @@ aiwalk() { # tag
   mtk down
   grep -q "\[mtrans\] probe in Arabic (kept on the device)" "$L" && echo "$t: the server not answering: the description still in Arabic, from the TV" || { echo "error: $t: with the server not answering, the description translated before came back in English"; fail=1; }
   px_start; curl -s -m 5 "$M/mock/fail?who=" >/dev/null
+  # the user's own Gemini key refused (an old one, no longer taken): the app's server at once, the same subtitles in
+  # Arabic, and the Keys page says the key doesn't work (core/aichain.c, core/mtrans.c)
+  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_PHONE_TOKEN=$TOK;SB_OPEN=settings:Keys"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 20
+  adb forward tcp:$PP tcp:8099 >/dev/null; c=$(curl -s -m 25 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PP/t/$TOK/gemini/set?key=ouswisflix-emulator-old-key-refused-not-real"); adb forward --remove tcp:$PP >/dev/null 2>&1
+  [ "$c" = 204 ] && echo "$t: an own Gemini key put from the phone (the test's old one)" || { echo "error: $t: the own Gemini key wasn't kept (HTTP $c)"; fail=1; }
+  aiplay ownkey '\[subtr\] (first lines in Arabic|stopped)'; shot "$t-196-own-key-refused"
+  grep -q "\[ai\] subtr: the own Gemini key refused (400): asked again on the app's server" "$L" && grep -q "\[mtrans\] Google refused the own Gemini key: the app's server from now on" "$L" && grep -q "\[subtr\] first lines in Arabic" "$L" \
+    && echo "$t: the own key refused: the app's server at once, the subtitles in Arabic" || { echo "error: $t: with the own key refused, the app didn't go to its server"; fail=1; }
+  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_OPEN=settings:Keys"; adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 15
+  L="$OUT/$t-ai-ownkey-again-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; shot "$t-197-keys-own-key-warning"
+  grep -q "\[mtrans\] the own Gemini key was refused before: the app's server instead" "$L" && echo "$t: after a restart the refused key stays aside (the server used), the Keys page says so" || { echo "error: $t: after a restart the refused key was used again"; fail=1; }
+  adb shell "run-as $PKG rm -f files/data/gemini.key files/data/gemini.bad" 2>/dev/null   # (the test's key gone again)
   grep -hE "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-ai-*logcat.txt "$OUT"/$t-mt-down-logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the AI after Gemini"; fail=1; }
   if alive; then echo "$t: the app is running after the AI after Gemini"; else echo "error: $t: the app is not running after the AI after Gemini"; fail=1; fi
   if grep -lE "stand-in-not-real|stand-in-key-not-real|typed-on-the-phone|sk-not-the-test-key" "$OUT"/*logcat*.txt 2>/dev/null; then echo "error: $t: a key in the logs (above)"; fail=1; else echo "$t: no key in any of the logs"; fi
@@ -958,11 +992,11 @@ PART="${3:-all}"; echo "== the test's part: $PART (the long tests: ${HEAVY:-none
 case "$PART" in
   all)
     english; arabic
-    start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
+    start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
     heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; subfallwalk ar; dubwalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar; offwalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
-    english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar ;;
+    english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar ;;
   live-guide)      # a series in the player, Home's rows and the old layout, Live TV, two channels at once, its full guide
     arabic; start; SHOTQ=1; pwalk ar; SHOTQ=0; swalk ar; hwalk ar; owalk ar; lwalk ar; lstart ar; dwalk ar; heavy guide && gdwalk ar ;;
   story-subs)      # the remote's arrows, the genres, machine Arabic and the subtitle sources

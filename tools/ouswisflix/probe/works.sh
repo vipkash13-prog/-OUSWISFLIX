@@ -14,7 +14,7 @@ T=$(mktemp -d); fail=0
 get() { curl -s -m 30 -A "OUSWISFLIX-check/1.0" -o "$2" -w '%{http_code}' "$1"; }   # (the URL is never printed: the TMDB key is in it)
 enc() { python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$1"; }
 for IMDB in "$@"; do
-  W="$T/$IMDB"; mkdir -p "$W"
+  W="$T/$IMDB"; mkdir -p "$W"; T2=""
   c=$(get "$TMDB_BASE/3/find/$IMDB?external_source=imdb_id&api_key=$TMDB_API_KEY" "$W/find.json")
   read -r TID SERIES OLANG YEAR TITLE < <(python3 tools/ouswisflix/probe/find.py "$W/find.json")
   [ "$c" = 200 ] && [ -n "${TID:-}" ] && [ "$TID" != 0 ] || { echo "error: $IMDB: not found on TMDB (HTTP $c)"; fail=1; continue; }

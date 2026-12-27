@@ -171,8 +171,9 @@ static void draw_map(void) {
     if (f > 0.01f) gfx_ring_out(x - d / 2, y - d / 2, d, d, d / 2, 5, col_alpha(ACC, f));
     else if (k == 0) gfx_ring_out(x - d / 2, y - d / 2, d, d, d / 2, 2, WHITE_A(120));
     const char *n1 = nm(c, 0), *n2 = nm(c, 1); float ly = y + d / 2 + 12; int px = k == 0 ? 28 : 23;
-    if (*n1) text_draw(n1, x, ly, px, 800, k == 0 ? RGB(255, 214, 102) : WHITE_A(245), 0, 250, ALIGN_CENTER); else text_draw("…", x, ly, px, 800, WHITE_A(150), 0, 250, ALIGN_CENTER);
-    if (*n2) text_draw(n2, x, ly + text_line_height(px) + 2, 19, 500, WHITE_A(160), 0, 250, ALIGN_CENTER);
+    int nl1 = 1; float lh1 = text_line_height(px); /* OUSWISFLIX: a long name on two lines, never cut short with "…" */
+    if (*n1) { nl1 = text_wrap_count(n1, 250, 2, px, 800, 0); if (nl1 < 1) nl1 = 1; text_draw_wrapped(n1, x, ly, 250, 2, px, 800, k == 0 ? RGB(255, 214, 102) : WHITE_A(245), 0, ALIGN_CENTER, lh1); } else text_draw("…", x, ly, px, 800, WHITE_A(150), 0, 250, ALIGN_CENTER);
+    if (*n2) text_draw(n2, x, ly + nl1 * lh1 + 2, 19, 500, WHITE_A(160), 0, 250, ALIGN_CENTER);
     gfx_scale_pop();
     hit_add(x - d / 2, y - d / 2, d, d, hit_focus, hit_open, k, 0); }
   /* the focused character's bonds named, at the middle of each line */
@@ -199,7 +200,7 @@ static void draw_card(float a) {
     if (!shown && storyw_rel() == SWA_DONE) text_draw(T("No bonds shown yet at this point"), rtl ? bx : bx, by, 20, 500, WHITE_A(140), 0, PW, al); }
   float tw = W - 40 - PW - 40 - 40, tx = rtl ? px - 40 : px + PW + 40, y = y0 + 44;
   const char *n1 = nm(c, 0), *n2 = nm(c, 1);
-  text_draw(*n1 ? n1 : "…", tx, y, 48, 800, WHITE_A(255), 0, tw, al); y += text_line_height(48) + 10;
+  { int nl = *n1 ? text_wrap_count(n1, tw, 2, 48, 800, 0) : 1; if (nl < 1) nl = 1; if (*n1) text_draw_wrapped(n1, tx, y, tw, 2, 48, 800, WHITE_A(255), 0, al, text_line_height(48)); else text_draw("…", tx, y, 48, 800, WHITE_A(255), 0, tw, al); y += nl * text_line_height(48) + 10; } /* (OUSWISFLIX: a long name on two lines) */
   if (*n2) { text_draw(T1("Played by {name}", "name", n2), tx, y, 28, 600, WHITE_A(190), 0, tw, al); y += text_line_height(28) + 6; }
   if (c->eps > 0) { char nb[16]; snprintf(nb, sizeof nb, "%d", c->eps); text_draw(T1("In {n} episodes", "n", nb), tx, y, 24, 500, WHITE_A(150), 0, tw, al); y += text_line_height(24) + 6; }
   y += 18;

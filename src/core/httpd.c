@@ -46,6 +46,7 @@ static const char *PK[] = { "Search on TV", "Search on your TV", "What you type 
   "Ratings and reviews", "Ratings and reviews from Trakt", "Paste your Trakt Client ID. To get one:", "open", "sign in, then Settings \xe2\x80\xba Your API Apps \xe2\x80\xba New Application. Any name; as the redirect URI paste",
   "then Save and copy the Client ID.", "Client ID", "Trakt didn\xe2\x80\x99t accept this id.", "This code has changed. Scan the code on your TV again.",
   "Report a bug / Share logs", "Add a note (optional)",
+  "The TV\xe2\x80\x99s log", "Copy the log", "Download the log", "Copied", "Send this log to whoever helps you. Its keys and passwords are already taken out.",
   /* OUSWISFLIX: the Live TV account and its code */
   "Live TV", "Add your Live TV account", "Your Xtream Codes account: the server address, your user name and your password. It is checked, then kept on your TV only.",
   "Server address", "User name", "Password", "Name (optional)", "The server refused this user name or password.", "The server didn\xe2\x80\x99t answer. Check the address.", "Fill in the server, the user name and the password.",
@@ -270,6 +271,20 @@ static void note_page(Buf *b) {
     "var d=document.body;d.classList.remove(\"go\");void d.offsetWidth;d.classList.add(\"go\");"
     "x.onload=function(){s.textContent="); js(b, pt("Sent")); b_s(b, ";};x.onerror=function(){s.textContent="); js(b, pt("Can\xe2\x80\x99t reach the TV")); b_s(b, ";};x.send();}"
     "setTimeout(function(){document.body.classList.add(\"go\");},250);q.addEventListener(\"input\",function(){clearTimeout(t);t=setTimeout(send,300);});</script></body></html>"); }
+/* OUSWISFLIX: the TV's log for the phone on the home network (Share logs): nothing goes anywhere else */
+static char *logsText; static size_t logsLen;
+void httpd_set_logs(const char *text) { pthread_mutex_lock(&mu); free(logsText); logsText = text ? strdup(text) : NULL; logsLen = logsText ? strlen(logsText) : 0; pthread_mutex_unlock(&mu); }
+static void reply(int fd, int code, const char *extra, const char *body, size_t blen);
+static void logs_reply(int fd, int file) {
+  pthread_mutex_lock(&mu); char *t = logsText ? strdup(logsText) : NULL; pthread_mutex_unlock(&mu);
+  if (!t) { Buf b = { 0 }; pthread_mutex_lock(&mu); stale_page(&b); pthread_mutex_unlock(&mu); reply(fd, 404, "Content-Type: text/html; charset=utf-8\r\n", b.p, b.n); free(b.p); return; }
+  if (file) { reply(fd, 200, "Content-Type: text/plain; charset=utf-8\r\nContent-Disposition: attachment; filename=\"ouswisflix-log.txt\"\r\n", t, strlen(t)); free(t); return; }
+  Buf b = { 0 }; pthread_mutex_lock(&mu); head(&b, pt("The TV\xe2\x80\x99s log")); b_s(&b, "<h1>"); hx(&b, pt("The TV\xe2\x80\x99s log")); b_s(&b, "</h1><p>"); hx(&b, pt("Send this log to whoever helps you. Its keys and passwords are already taken out."));
+  b_s(&b, "</p><div><button id=\"c\">"); hx(&b, pt("Copy the log")); b_s(&b, "</button> <a id=\"d\" href=\"logs.txt\" download=\"ouswisflix-log.txt\" style=\"display:inline-block;margin:14px 10px 0\">"); hx(&b, pt("Download the log")); b_s(&b, "</a> <small id=\"s\"></small></div>");
+  b_s(&b, "<pre id=\"l\" dir=\"ltr\" style=\"text-align:left;white-space:pre-wrap;word-break:break-word;font-size:12px;max-width:100%;background:#16131f;padding:12px;border-radius:12px\">"); hx(&b, t);
+  b_s(&b, "</pre><script>document.getElementById(\"c\").onclick=function(){var t=document.getElementById(\"l\").textContent,s=document.getElementById(\"s\");function ok(){s.textContent="); js(&b, pt("Copied")); b_s(&b, ";}"
+    "if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(ok);}else{var a=document.createElement(\"textarea\");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand(\"copy\");ok();}catch(e){}document.body.removeChild(a);}};</script></body></html>");
+  pthread_mutex_unlock(&mu); free(t); reply(fd, 200, "Content-Type: text/html; charset=utf-8\r\n", b.p, b.n); free(b.p); }
 static void handle(int fd) {
   char req[MAX_REQ + 1]; size_t got = 0;
   while (got < MAX_REQ) { ssize_t r = recv(fd, req + got, MAX_REQ - got, 0); if (r <= 0) break; got += (size_t)r; req[got] = 0; if (strstr(req, "\r\n\r\n") || strstr(req, "\n\n")) break; }
@@ -281,6 +296,7 @@ static void handle(int fd) {
   const char *rest = NULL;
   if (!strncmp(target, "/t/", 3) && strlen(target) >= 19 && !strncmp(target + 3, tok, 16)) {
     rest = target + 19;
+    if (!strcmp(rest, "/logs") || !strcmp(rest, "/logs.txt")) { logs_reply(fd, rest[5] == '.'); return; } /* OUSWISFLIX: Share logs */
     if (*rest && strcmp(rest, "/q") && strcmp(rest, "/p") && strcmp(rest, "/tmdb") && strcmp(rest, "/tmdb/set") && strcmp(rest, "/trakt") && strcmp(rest, "/trakt/set") && strcmp(rest, "/fanart") && strcmp(rest, "/fanart/set") && strcmp(rest, "/xtream") && strcmp(rest, "/xtream/set") && strcmp(rest, "/xtpin") && strcmp(rest, "/xtpin/set") && strcmp(rest, "/xtepg") && strcmp(rest, "/xtepg/set") && strcmp(rest, "/xtcats") && strcmp(rest, "/xtcats/set") && strcmp(rest, "/gemini") && strcmp(rest, "/gemini/set") && strcmp(rest, "/subdl") && strcmp(rest, "/subdl/set") && strcmp(rest, "/subsrc") && strcmp(rest, "/subsrc/set") && strcmp(rest, "/groq") && strcmp(rest, "/groq/set") && strcmp(rest, "/openrouter") && strcmp(rest, "/openrouter/set") && strcmp(rest, "/deepseek") && strcmp(rest, "/deepseek/set") && strcmp(rest, "/ts") && strcmp(rest, "/ts/set") && strcmp(rest, "/note") && strcmp(rest, "/note/set")) rest = NULL; }
   if (!rest) { if (!strncmp(target, "/t/", 3) || !strcmp(target, "/")) { Buf b = { 0 }; pthread_mutex_lock(&mu); stale_page(&b); pthread_mutex_unlock(&mu); reply(fd, 404, "Content-Type: text/html; charset=utf-8\r\n", b.p, b.n); free(b.p); } else reply(fd, 404, NULL, NULL, 0); return; }
   if (strcmp(rest, "/q") && strcmp(rest, "/p") && strcmp(rest, "/tmdb/set") && strcmp(rest, "/trakt/set") && strcmp(rest, "/fanart/set") && strcmp(rest, "/xtream/set") && strcmp(rest, "/xtpin/set") && strcmp(rest, "/xtepg/set") && strcmp(rest, "/xtcats/set") && strcmp(rest, "/gemini/set") && strcmp(rest, "/subdl/set") && strcmp(rest, "/subsrc/set") && strcmp(rest, "/groq/set") && strcmp(rest, "/openrouter/set") && strcmp(rest, "/deepseek/set") && strcmp(rest, "/ts/set") && strcmp(rest, "/note/set")) { pthread_mutex_lock(&mu); hits++; pthread_mutex_unlock(&mu); } /* a code was opened */

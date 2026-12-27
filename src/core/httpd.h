@@ -45,6 +45,9 @@ void httpd_set_xtpin_handler(int (*fn)(const char *pin));
 void httpd_set_xtepg_handler(int (*fn)(const char *url));
 void httpd_set_xtcats_handler(int (*fn)(const char *k, const char *g, int show));
 void httpd_set_xtcats_data(const char *json);
+/* OUSWISFLIX: Share logs: the TV's log, its keys and passwords already taken out (core/applog.c), served on the home
+   network only, behind the token: "/logs" a page to read, copy or download it, "/logs.txt" the file itself */
+void httpd_set_logs(const char *text);
 /* the torrent server page's Save (core/p2p.c): 1 = an address it takes ("" clears it) */
 void httpd_set_ts_handler(int (*fn)(const char *key));
 #endif

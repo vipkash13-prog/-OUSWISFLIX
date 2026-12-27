@@ -24,6 +24,7 @@ const char *oxp_base(void) { return "https://px"; }
 int oxp_url(const char *u) { return u && !strncmp(u, "https://px", 10); }
 void oxp_hdr(char *o, size_t c) { snprintf(o, c, "X-OX-Device: 0123"); }
 void oxp_seen(int st) { if (nseen < 8) seen[nseen++] = st; }
+static int refusedCalls; void mtrans_own_refused(void) { refusedCalls++; } /* (core/mtrans.c, stood in) */
 #include "core/aichain.c"
 static int gotSt; static char got[4000];
 static void done(int st, const unsigned char *b, size_t n, void *ud) { (void)ud; gotSt = st; snprintf(got, sizeof got, "%.*s", (int)n, b ? (const char *)b : ""); }
@@ -79,4 +80,12 @@ int main(void) {
   reply(0, NULL); CHECK(nseen >= 2 && seen[nseen - 1] == 0, "no answer from the server: seen (the message)");
   for (int i = 0; i < nq; i++) CHECK(!strstr(Q[i].hdr, "Bearer @"), "the server's mark never sent as a key");
   while (nq) reply(503, NULL);
+  /* OUSWISFLIX: the user's own Gemini key refused by Google: the server from then on, and the same request asked of it at once */
+  PX = 1; NOW += 200; nq = 0; gotSt = 0; const char *GU = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+  ai_post("storyw", GU, "x-goog-api-key: own-old-key-0123456789", gbody, 1000, done, NULL);
+  reply(400, "{\"error\":{\"code\":400,\"message\":\"API key not valid. Please pass a valid API key.\",\"details\":[{\"reason\":\"API_KEY_INVALID\"}]}}");
+  CHECK(refusedCalls == 1 && nq == 1 && !strcmp(Q[0].url, "https://px/gemini/v1beta/models/gemini-2.5-flash:generateContent") && !strcmp(Q[0].hdr, "X-OX-Device: 0123") && strstr(Q[0].body, "You translate"), "own key refused: the same request at once on the server, same model, no key");
+  reply(200, "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"[\\\"\xd8\xa3\\\"]\"}]}}]}"); CHECK(gotSt == 200 && strstr(got, "candidates"), "the server's answer to the caller");
+  NOW += 1; refusedCalls = 0; ai_post("t", GU, "x-goog-api-key: own-0123456789abcdef", gbody, 1000, done, NULL); reply(429, "{\"error\":{\"message\":\"Resource exhausted\"}}");
+  CHECK(refusedCalls == 0, "a busy own key (429) is not taken as refused"); while (nq) reply(503, NULL);
   printf(fails ? "%d FAILED\n" : "all passed\n", fails); return fails != 0; }

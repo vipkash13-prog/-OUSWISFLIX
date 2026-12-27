@@ -209,9 +209,9 @@ static int keys_opts(void) {
   set_act(&keyS[n++], "__fanart", "Fanart.tv key", fanartOwn ? "Your own Fanart.tv key is in use. OK to change it from your phone" : fb ? "The app\xe2\x80\x99s own Fanart.tv key is in use. OK to add yours from your phone" : "No key. OK to add a Fanart.tv key from your phone");
   if (fanartOwn) set_act(&keyS[n++], "__fanartOff", "Remove your Fanart.tv key", fb ? "Back to the app\xe2\x80\x99s own key" : "Logos and backdrops from TMDB alone");
   /* OUSWISFLIX: the translations (Gemini) of the words no source has in Arabic */
-  gemOwn = mtrans_own_key(); int gb = mtrans_builtin();
-  set_act(&keyS[n++], "__gemini", "Translation key", gemOwn ? "Your own Gemini key is in use. OK to change it from your phone" : gb ? "The app\xe2\x80\x99s own Gemini key is in use. OK to add yours from your phone" : "No key: short words only, by MyMemory. OK to add a Gemini key from your phone");
-  if (gemOwn) set_act(&keyS[n++], "__geminiOff", "Remove your Gemini key", gb ? "Back to the app\xe2\x80\x99s own key" : "Short words only, by MyMemory");
+  gemOwn = mtrans_own_key(); int gb = mtrans_builtin(), gbad = mtrans_own_bad(); /* (OUSWISFLIX gbad: the own key Google refused: the server meanwhile) */
+  set_act(&keyS[n++], "__gemini", "Translation key", gbad ? "Your Gemini key doesn\xe2\x80\x99t work: Google refused it, so the app\xe2\x80\x99s server is used. OK to change it from your phone" : gemOwn ? "Your own Gemini key is in use. OK to change it from your phone" : gb ? "The app\xe2\x80\x99s own Gemini key is in use. OK to add yours from your phone" : "No key: short words only, by MyMemory. OK to add a Gemini key from your phone");
+  if (gemOwn || gbad) set_act(&keyS[n++], "__geminiOff", "Remove your Gemini key", gb ? "Back to the app\xe2\x80\x99s own key" : "Short words only, by MyMemory");
   /* OUSWISFLIX: the AI after Gemini (core/aichain.c): Groq, OpenRouter (free models), DeepSeek (paid: the user's key only) */
   { static const char *const K[AI_NALT] = { "__ai0", "__ai1", "__ai2" }, *const KO[AI_NALT] = { "__ai0Off", "__ai1Off", "__ai2Off" }, *const TT[AI_NALT] = { "Groq key", "OpenRouter key", "DeepSeek key" };
     static const char *const OWN[AI_NALT] = { "Your own Groq key is in use. OK to change it from your phone", "Your own OpenRouter key is in use. OK to change it from your phone", "Your own DeepSeek key is in use. OK to change it from your phone" };

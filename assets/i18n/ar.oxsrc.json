@@ -90,5 +90,19 @@
  "The subtitle to translate from didn't load: machine translation can't start": "الترجمة اللي نترجم منها ما تحمّلت، فما تقدر تشتغل الترجمة الآلية",
  "Stopped: choose it to try again": "متوقفة: اخترها عشان تحاول من جديد",
  "Waiting for the subtitles to come": "ننتظر الترجمات توصل",
- "No subtitle in another language to translate from": "ما فيه ترجمة بلغة ثانية نترجم منها"
+ "No subtitle in another language to translate from": "ما فيه ترجمة بلغة ثانية نترجم منها",
+ "Your Gemini key doesn’t work: Google refused it, so the app’s server is used. OK to change it from your phone": "مفتاحك من جيميناي ما يشتغل: رفضه جيميناي، والتطبيق يستخدم خادمه بداله. اضغط زر الموافقة لتغييره من جوالك",
+ "This TV isn’t on a network: connect it, then try again": "التلفزيون مو متصل بشبكة: وصّله وجرّب مرة ثانية",
+ "What went wrong? The log opens on your phone, on your home network, without its keys and passwords.": "وش المشكلة؟ السجل يفتح في جوالك داخل شبكة البيت، وبدون المفاتيح وكلمات المرور.",
+ "Scan the code with your phone on the same home network: the log opens there to copy or download, and you send it to whoever helps you.": "امسح الكود بجوالك وهو على نفس شبكة البيت: يفتح السجل تنسخه أو تنزّله، وترسله للي يساعدك.",
+ "Getting the log ready": "نجهّز السجل",
+ "Scan with your phone": "امسحه بجوالك",
+ "Share the TV’s log": "مشاركة سجل التلفزيون",
+ "Your log is ready": "سجلك جاهز",
+ "Or open on your phone": "أو افتح في جوالك",
+ "The TV’s log": "سجل التلفزيون",
+ "Copy the log": "انسخ السجل",
+ "Download the log": "نزّل السجل",
+ "Copied": "انتسخ",
+ "Send this log to whoever helps you. Its keys and passwords are already taken out.": "أرسل هذا السجل للي يساعدك. المفاتيح وكلمات المرور منشالة منه."
 }

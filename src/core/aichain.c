@@ -73,7 +73,7 @@ unsigned ai_alt_generation(void) { pthread_mutex_lock(&mu); unsigned g = gen; pt
 
 /* ---- one request through the chain ---- */
 typedef struct { char who[24]; char *gbody, *oprompt, *osys; double temp; int maxTok, json, timeout; NetCb cb; void *ud;
-  int gst; unsigned char *gresp; size_t glen; int w, m; char gfrom[24]; int viaProxy, altProxy; } Job; /* viaProxy: Gemini asked through the app's server (it asked Groq and OpenRouter there after it); altProxy: this other one too */
+  int gst; unsigned char *gresp; size_t glen; int w, m; char gfrom[24]; int viaProxy, altProxy; char gmodel[48]; int ownRetried; } Job; /* viaProxy: Gemini asked through the app's server (it asked Groq and OpenRouter there after it); altProxy: this other one too */
 static void job_free(Job *j) { if (!j) return; free(j->gbody); free(j->oprompt); free(j->osys); free(j->gresp); free(j); }
 /* Gemini's request read once: its words (the system's apart), how warm, how long, and whether JSON is asked (its schema
    then written into the question: the others are given the same shape to answer in) */
@@ -138,8 +138,16 @@ static void ask_next(Job *j) {
   int st = j->gst ? j->gst : 503; unsigned char *b = j->gresp; size_t n = j->glen; j->gresp = NULL; finish(j, st, b, n); free(b); }
 /* Gemini's answer: one with text goes back as it is; a refusal, a spent allowance, a key it won't take, no answer in
    time: the others, the same request */
+static void on_gemini(int st, const unsigned char *body, size_t len, void *ud);
+/* OUSWISFLIX: the user's own key refused by Google (401, 403, or 400 saying the key isn't valid or has expired): the
+   app's server from now on (core/mtrans.c), and this very request asked of it at once, so nothing waits on a dead key */
+static int own_refused(int st, const unsigned char *b, size_t n) { return st == 401 || st == 403 || (st == 400 && b && n && (memmem(b, n, "API_KEY_", 8) || memmem(b, n, "API key", 7))); }
 static void on_gemini(int st, const unsigned char *body, size_t len, void *ud) {
   Job *j = ud; if (j->viaProxy) oxp_seen(st);
+  if (!j->viaProxy && !j->ownRetried && own_refused(st, body, len) && oxp_on() && j->gmodel[0]) { extern void mtrans_own_refused(void); mtrans_own_refused(); j->ownRetried = 1; j->viaProxy = 1;
+    char url[300], hd[220]; snprintf(url, sizeof url, "%s/gemini/v1beta/models/%s:generateContent", oxp_base(), j->gmodel); oxp_hdr(hd, sizeof hd);
+    fprintf(stderr, "[ai] %s: the own Gemini key refused (%d): asked again on the app's server\n", j->who, st);
+    if (net_post_hdr_t(url, j->gbody, "application/json", hd, j->timeout, on_gemini, j)) return; }
   if (st == 200) { cJSON *r = net_json(body); const cJSON *c = cJSON_GetArrayItem(cJSON_GetObjectItem(r, "candidates"), 0); int text = 0; const cJSON *p;
     const char *by = j->viaProxy ? cJSON_GetStringValue(cJSON_GetObjectItem(r, "oxBy")) : NULL; /* OUSWISFLIX: the server says who answered: told as the chain here tells it */
     if (by && *by && strncmp(by, "gemini", 6)) { char nm[24] = "", md[96] = ""; sscanf(by, "%23s %95s", nm, md); const char *af = cJSON_GetStringValue(cJSON_GetObjectItem(r, "oxAfter"));
@@ -155,6 +163,7 @@ unsigned ai_post(const char *who, const char *geminiUrl, const char *geminiHdr, 
   ai_init(); if (!geminiBody) return 0; Job *j = calloc(1, sizeof *j); if (!j) return 0; j->gbody = strdup(geminiBody); if (!j->gbody) { free(j); return 0; }
   snprintf(j->who, sizeof j->who, "%s", who ? who : "?"); j->timeout = timeoutMs > 0 ? timeoutMs : 30000; j->cb = cb; j->ud = ud;
   j->viaProxy = geminiUrl && oxp_url(geminiUrl);
+  if (geminiUrl) { const char *mp = strstr(geminiUrl, "/models/"), *me = mp ? strchr(mp + 8, ':') : NULL; if (mp && me && (size_t)(me - mp - 8) < sizeof j->gmodel) snprintf(j->gmodel, sizeof j->gmodel, "%.*s", (int)(me - mp - 8), mp + 8); } /* (its model: asked again of the server if the own key is refused) */
   if (geminiUrl && geminiHdr) { unsigned id = net_post_hdr_t(geminiUrl, geminiBody, "application/json", geminiHdr, timeoutMs, on_gemini, j); if (id) return id; snprintf(j->gfrom, sizeof j->gfrom, "Gemini not asked"); }
   if (!ai_alt_ready()) { job_free(j); return 0; }
   ask_next(j); return 1; }
