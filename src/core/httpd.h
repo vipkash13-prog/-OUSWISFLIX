@@ -48,6 +48,7 @@ void httpd_set_xtcats_data(const char *json);
 /* OUSWISFLIX: Share logs: the TV's log, its keys and passwords already taken out (core/applog.c), served on the home
    network only, behind the token: "/logs" a page to read, copy or download it, "/logs.txt" the file itself */
 void httpd_set_logs(const char *text);
+char *httpd_logs_dup(void); /* OUSWISFLIX: a copy of the log the page shows (NULL: none yet); the caller frees it */
 /* OUSWISFLIX: a guest's addon by its link ("/addon"): the handler's answer an HTTP code (core/localaddons.c: 204 added,
    400 not a link, 409 already there, 422 not an addon, 502 no answer) */
 void httpd_set_addon_handler(int (*fn)(const char *link));

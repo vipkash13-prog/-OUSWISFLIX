@@ -1,6 +1,6 @@
 // the app's own server (tools/ouswisflix/proxy/src/worker.js), driven with made-up services (no network, no real key):
 // node tests/proxy/test.mjs
-import worker, { Limits, forgetRests } from "../../tools/ouswisflix/proxy/src/worker.js";
+import worker, { Limits, Logs, forgetRests } from "../../tools/ouswisflix/proxy/src/worker.js";
 
 let fails = 0;
 const check = (c, what) => { if (c) console.log("ok: " + what); else { console.log("FAIL: " + what); fails++; } };
@@ -108,4 +108,25 @@ r = await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie"); chec
 r = await ask(env, "/admin/stats", { h: A, dev: null }); check(r.j.blocked.includes(DEV), "the stopped TVs listed");
 await ask(env, "/admin/unblock?device=" + DEV, { method: "POST", h: A, dev: null }); r = await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie"); check(r.st === 200, "the TV back on");
 r = await ask(env, "/health", { dev: null }); check(r.st === 200 && r.j.keys.gemini === true && r.j.keys.subsource === true && !r.text.includes("test-key"), "health: which keys, never a value");
+// OUSWISFLIX: Send to the developer: a TV's log kept under a 6-letter code (keys, e-mails, addresses out), read back
+// only on the owner's page with the code and LOGS_PASSWORD, five a day from one TV, gone after 7 days
+{ const lstore = new Map(); const lst = { async get(k) { return lstore.get(k); }, async put(k, v) { if (typeof k === "object") for (const [a, b] of Object.entries(k)) lstore.set(a, b); else lstore.set(k, v); },
+    async delete(k) { for (const x of Array.isArray(k) ? k : [k]) lstore.delete(x); }, async list() { return new Map([...lstore]); } };
+  const lenv = fresh({ LOGS_PASSWORD: "owner-test-password" }); const lg = new Logs({ storage: lst }, lenv); lenv.LOGS = { idFromName: () => "logs", get: () => ({ fetch: (u, i) => lg.fetch(new Request(u, i)) }) };
+  const big = "reason slow\n" + "[home] a line\n".repeat(9000) + "mail me@example.com key AIzaSyA1234567890abcdefghijklmnop at 192.168.1.20\n";
+  let r = await ask(lenv, "/logs", { body: big, dev: null }); check(r.st === 400, "a log with no TV id: turned down");
+  r = await ask(lenv, "/logs", { body: big }); const code = r.j && r.j.code; check(r.st === 200 && /^[A-HJKMNP-Z2-9]{6}$/.test(code || ""), "a log kept: a 6-letter code back (" + code + ")");
+  const parts = [...lstore.keys()].filter((k) => k.startsWith("l|" + code + "|")).length; check(parts >= 2, "a long log kept in parts (" + parts + ")");
+  r = await ask(lenv, "/logs", { dev: null }); check(r.st === 200 && r.text.includes("نزّل السجل") && r.text.includes("dir=\"rtl\""), "the owner's page, in Arabic");
+  const form = (c, pw) => ({ method: "POST", body: new URLSearchParams({ code: c, password: pw }).toString(), h: { "content-type": "application/x-www-form-urlencoded" }, dev: null });
+  r = await ask(lenv, "/logs/read", form(code, "wrong")); check(r.st === 403 && !r.text.includes("[home] a line"), "a wrong password: nothing of the log");
+  r = await ask(lenv, "/logs/read", form(code.toLowerCase(), "owner-test-password")); check(r.st === 200 && r.text.startsWith("reason slow") && r.text.length > 100000, "the right code and password: the log, whole (" + r.text.length + " letters)");
+  check(!r.text.includes("me@example.com") && !r.text.includes("AIzaSy") && !r.text.includes("192.168.1.20") && r.text.includes("[e-mail]"), "its e-mail, key and address taken out");
+  r = await ask(lenv, "/logs/read", form("ZZZZZZ", "owner-test-password")); check(r.st === 403 && r.text.includes("ما فيه سجل"), "a code that isn't there: said so");
+  for (let i = 0; i < 4; i++) await ask(lenv, "/logs", { body: "x" }); r = await ask(lenv, "/logs", { body: "x" }); check(r.st === 429, "a sixth log from one TV the same day: turned down");
+  r = await ask(lenv, "/logs", { body: "y", dev: "fedcba9876543210fedcba9876543210" }); check(r.st === 200, "another TV the same day: kept");
+  const m = lstore.get("m|" + code); m.at -= 8 * 864e5; lstore.set("m|" + code, m);
+  r = await ask(lenv, "/logs/read", form(code, "owner-test-password")); check(r.st === 403, "after 7 days: gone");
+  await ask(lenv, "/logs", { body: "z", dev: "00112233445566778899aabbccddeeff" }); check(![...lstore.keys()].some((k) => k.startsWith("l|" + code + "|") || k === "m|" + code), "after 7 days: its parts swept away");
+  const noPw = fresh(); noPw.LOGS = lenv.LOGS; r = await ask(noPw, "/logs/read", form(code, "")); check(r.st === 403, "no password set on the server: nothing read"); }
 console.log(fails ? `${fails} FAILED` : "all passed"); process.exit(fails ? 1 : 0);

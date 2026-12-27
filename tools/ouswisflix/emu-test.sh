@@ -575,6 +575,17 @@ logwalk() { # tag
   grep -qi "content-disposition: attachment" "$OUT/../logs-hdr.txt" && grep -q "reason crash" <<<"$txt" && echo "$t: the log downloads as a file (the reason picked in it)" || { echo "error: $t: the log file didn't download"; echo "  (the file: $(printf '%s' "$txt" | wc -c) letters, its first line: $(printf '%s' "$txt" | head -1); its header: $(grep -i "^HTTP\|disposition" "$OUT/../logs-hdr.txt" 2>/dev/null | tr -d '\r' | tr '\n' ' '))"; fail=1; }
   grep -qE "stand-in-not-real|stand-in-key-not-real|AIza[0-9A-Za-z_-]{20}|gsk_[0-9A-Za-z]{20}" <<<"$txt" && { echo "error: $t: a key in the shared log"; fail=1; } || echo "$t: no key in the shared log"
   grep -qiE "telegra|api\.telegra|sealed to" "$L" && { echo "error: $t: the log went to an outside service"; fail=1; } || echo "$t: nothing sent outside (no outside service asked)"
+  # OUSWISFLIX: Send to the developer: nothing leaves until OK; OK sends it to the app's server alone (the test's copy here),
+  # a 6-letter code back on the card; read back on the server's own page with the code and the password: the log, no key
+  grep -q "\[logs\] sending to the developer" "$L" && { echo "error: $t: the log was sent before OK"; fail=1; } || echo "$t: nothing sent to the developer before OK"
+  key DPAD_CENTER 1; for i in $(seq 1 30); do adb logcat -d | has -E '\[logs\] (sent to the developer|sending to the developer failed)' && break; sleep 1; done; sleep 1; shot "$t-171-logs-sent-code"
+  local lc; lc=$(adb logcat -d | grep -o "\[logs\] sent to the developer: code [A-Z0-9]*" | tail -1 | grep -o "[A-Z0-9]*$")
+  if [ -n "$lc" ] && [ ${#lc} = 6 ]; then echo "$t: sent to the developer: the code $lc on the card"
+    local back; back=$(curl -s -m 15 -X POST --data-urlencode "code=$lc" --data-urlencode "password=emulator-test-logs-password-not-real" "http://127.0.0.1:$PXPORT/logs/read")
+    grep -q "reason crash" <<<"$back" && echo "$t: the server's page gives the log back by its code and the password ($(printf '%s' "$back" | wc -c) letters)" || { echo "error: $t: the log didn't come back from the server's page"; fail=1; }
+    grep -qE "stand-in-not-real|stand-in-key-not-real|AIza[0-9A-Za-z_-]{20}|gsk_[0-9A-Za-z]{20}|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}" <<<"$back" && { echo "error: $t: a key or an e-mail in the log on the server"; fail=1; } || echo "$t: no key, no e-mail in the log on the server"
+    back=$(curl -s -m 15 -o /dev/null -w '%{http_code}' -X POST --data-urlencode "code=$lc" --data-urlencode "password=wrong" "http://127.0.0.1:$PXPORT/logs/read"); [ "$back" = 403 ] && echo "$t: a wrong password: nothing" || { echo "error: $t: the log came back without the password ($back)"; fail=1; }
+  else echo "error: $t: Send to the developer gave no code ($(adb logcat -d | grep -o '\[logs\] send.*' | tail -1))"; fail=1; fi
   grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in Share logs"; fail=1; }
   if alive; then echo "$t: the app is running after Share logs"; else echo "error: $t: the app is not running after Share logs"; fail=1; fi
   adb shell am force-stop "$PKG"

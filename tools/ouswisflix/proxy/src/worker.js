@@ -10,6 +10,8 @@
 //   GET  /subsource/api/v1/movies/search?..., /subsource/api/v1/subtitles?..., /subsource/api/v1/subtitles/<id>/download
 //   GET  /health                                              which keys the server has (yes or no, never a value)
 //   GET  /admin/stats, POST /admin/block?device=, POST /admin/unblock?device=   the owner's (ADMIN_TOKEN)
+//   POST /logs (a TV's log, its viewer pressed Send to the developer: a 6-letter code back), GET /logs and POST /logs/read
+//   (the owner's page: the code and LOGS_PASSWORD; the log as a file). Kept 7 days in the Logs Durable Object, then gone
 // Every request carries the TV's own id (X-OX-Device, 32 hex letters, made once on the TV). Limits (the Limits Durable
 // Object): a day's requests per TV (DEVICE_DAILY), and a day's calls per service
 // (GEMINI_DAILY, GROQ_DAILY, OPENROUTER_DAILY, SUBDL_DAILY, SUBSOURCE_DAILY); a stopped TV is turned down. The day is
@@ -22,7 +24,7 @@ const ALT = [
   { name: "groq", base: (e) => e.GROQ_BASE || "https://api.groq.com", path: "/openai/v1/chat/completions", key: "GROQ_API_KEY", models: GROQ_M },
   { name: "openrouter", base: (e) => e.OPENROUTER_BASE || "https://openrouter.ai", path: "/api/v1/chat/completions", key: "OPENROUTER_API_KEY", models: OR_M },
 ];
-const SECRETS = ["GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "SUBDL_API_KEY", "SUBSOURCE_API_KEY", "ADMIN_TOKEN"];
+const SECRETS = ["GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "SUBDL_API_KEY", "SUBSOURCE_API_KEY", "ADMIN_TOKEN", "LOGS_PASSWORD"];
 export const DEFAULTS = { DEVICE_DAILY: 800, GEMINI_DAILY: 4000, GROQ_DAILY: 4000, OPENROUTER_DAILY: 900, SUBDL_DAILY: 3000, SUBSOURCE_DAILY: 3000 };
 const MAX_BODY = 128 * 1024;
 const geminiBase = (e) => e.GEMINI_BASE || "https://generativelanguage.googleapis.com";
@@ -226,6 +228,72 @@ async function admin(req, env, u) {
   return err(404, "not found");
 }
 
+/* ---- "Send to the developer" (OUSWISFLIX): a TV's log, sent only when its viewer presses the button, kept here alone
+   (the Logs Durable Object) under a short code for 7 days, then gone; its keys, e-mails and addresses taken out again
+   here; read back only on this server's own page with the code and the owner's password (LOGS_PASSWORD) ---- */
+export const LOG_MAX = 512000, LOG_DAILY = 5, LOG_DAYS = 7;
+export function logScrub(t) {
+  return String(t)
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[e-mail]")
+    .replace(/AIza[0-9A-Za-z_-]{20,}/g, "[key]").replace(/\b(gsk|sk-or-v1|sk|pk|rk)[-_][0-9A-Za-z_-]{16,}/g, "[key]")
+    .replace(/\b(api[_-]?key|apikey|token|authKey|password|pass|secret)=[^&\s"']+/gi, "$1=[hidden]")
+    .replace(/\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b/g, (m) => (m.startsWith("127.") ? m : "[address]"))
+    .replace(/\b[0-9a-f]{32,}\b/gi, (m) => "[" + m.length + " hex]");
+}
+const LOG_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; /* (no O 0 I 1 L: read off a TV and typed again) */
+function logCode() { const b = new Uint8Array(6); crypto.getRandomValues(b); let c = ""; for (const x of b) c += LOG_ABC[x % LOG_ABC.length]; return c; }
+const LOG_PAGE = (msg) => new Response(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>سجلات أوسويس فليكس</title>
+<style>body{font-family:system-ui,sans-serif;background:#141414;color:#eee;max-width:520px;margin:40px auto;padding:0 16px}input,button{font-size:18px;padding:10px;margin:6px 0;width:100%;box-sizing:border-box;border-radius:10px;border:1px solid #444;background:#222;color:#eee}button{background:#e50914;border:0}p{color:#bbb}</style></head>
+<body><h1>سجل من تلفزيون</h1><p>اكتب الرمز اللي وصلك من المستخدم وكلمة السر. السجل ينمسح لحاله بعد ٧ أيام من إرساله.</p>${msg ? `<p style="color:#f66">${msg}</p>` : ""}
+<form method="post" action="/logs/read"><input name="code" placeholder="الرمز" autocomplete="off" autocapitalize="characters" maxlength="8" required><input name="password" type="password" placeholder="كلمة السر" required><button>نزّل السجل</button></form></body></html>`,
+  { status: msg ? 403 : 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+async function logs(req, env, p) {
+  const store = env.LOGS ? env.LOGS.get(env.LOGS.idFromName("logs")) : null; if (!store) return err(503, "no log store");
+  const call = async (path, data) => (await store.fetch("https://logs" + path, { method: "POST", body: JSON.stringify(data) })).json();
+  if (p === "/logs" && req.method === "POST") { /* a TV sends (its viewer pressed the button): the code back */
+    const dev = req.headers.get("x-ox-device") || ""; if (!/^[0-9a-f]{32}$/.test(dev)) return err(400, "no TV id");
+    const n = +(req.headers.get("content-length") || 0); if (n > LOG_MAX) return err(413, "too big");
+    const t = await req.text(); if (!t.length) return err(400, "empty"); if (t.length > LOG_MAX) return err(413, "too big");
+    const o = await call("/put", { dev, text: logScrub(t) }); if (!o.ok) return err(o.code || 500, o.message || "not kept");
+    console.log("proxy: a log kept (" + Math.round(t.length / 1024) + " KB) as " + o.code.slice(0, 2) + "....");
+    return json(200, { ok: true, code: o.code, days: LOG_DAYS });
+  }
+  if (p === "/logs" && req.method === "GET") return LOG_PAGE("");
+  if (p === "/logs/read" && req.method === "POST") { /* the owner's page: the code and the password */
+    let code = "", pw = ""; try { const f = await req.formData(); code = String(f.get("code") || "").trim().toUpperCase(); pw = String(f.get("password") || ""); } catch (e) {}
+    if (!env.LOGS_PASSWORD || !sameText(pw, env.LOGS_PASSWORD)) { console.log("proxy: a log asked with a wrong password"); return LOG_PAGE("كلمة السر غلط."); }
+    const o = /^[A-Z0-9]{6}$/.test(code) ? await call("/get", { code }) : { ok: false };
+    if (!o.ok) return LOG_PAGE("ما فيه سجل بهالرمز (أو انمسح بعد ٧ أيام).");
+    return new Response(o.text, { headers: { "content-type": "text/plain; charset=utf-8", "content-disposition": `attachment; filename="ouswisflix-log-${code}.txt"`, "cache-control": "no-store" } });
+  }
+  return err(404, "not found");
+}
+export class Logs { /* the logs: "l|CODE|i" its parts (a value holds 128 KB at most), "m|CODE" when and how many parts, "n|day|TV" a TV's count that day */
+  constructor(state, env) { this.s = state.storage; this.env = env; }
+  async fetch(req) {
+    const u = new URL(req.url); let q = {}; try { q = await req.json(); } catch (e) {}
+    const out = (o) => new Response(JSON.stringify(o), { headers: { "content-type": "application/json" } });
+    const now = Date.now(), day = new Date(now).toISOString().slice(0, 10);
+    if (u.pathname === "/put") {
+      await this.sweep(now);
+      const nk = "n|" + day + "|" + q.dev, n = (await this.s.get(nk)) || 0; if (n >= LOG_DAILY) return out({ ok: false, code: 429, message: "this TV sent its logs " + LOG_DAILY + " times today" });
+      let code = ""; for (let i = 0; i < 8 && !code; i++) { const c = logCode(); if (!(await this.s.get("m|" + c))) code = c; } if (!code) return out({ ok: false, code: 500 });
+      const t = String(q.text || ""), parts = []; for (let i = 0; i < t.length; i += 60000) parts.push(t.slice(i, i + 60000)); /* (60 000 letters: under 128 KB even in Arabic) */
+      const put = { ["m|" + code]: { at: now, parts: parts.length }, [nk]: n + 1 }; parts.forEach((x, i) => { put["l|" + code + "|" + i] = x; });
+      await this.s.put(put); return out({ ok: true, code });
+    }
+    if (u.pathname === "/get") {
+      const m = await this.s.get("m|" + q.code); if (!m || now - m.at > LOG_DAYS * 864e5) return out({ ok: false });
+      let t = ""; for (let i = 0; i < m.parts; i++) t += (await this.s.get("l|" + q.code + "|" + i)) || ""; return out({ ok: true, text: t });
+    }
+    return out({ ok: false, code: 404 });
+  }
+  async sweep(now) { /* the ones past 7 days, and the counts of days gone */
+    const all = await this.s.list(), day = new Date(now).toISOString().slice(0, 10), gone = [];
+    for (const [k, v] of all) { if (k.startsWith("m|") && now - v.at > LOG_DAYS * 864e5) { const c = k.slice(2); gone.push(k); for (let i = 0; i < v.parts; i++) gone.push("l|" + c + "|" + i); } else if (k.startsWith("n|") && !k.startsWith("n|" + day + "|")) gone.push(k); }
+    for (let i = 0; i < gone.length; i += 128) await this.s.delete(gone.slice(i, i + 128));
+  }
+}
 async function readBody(req) {
   const n = +(req.headers.get("content-length") || 0); if (n > MAX_BODY) return null;
   const t = await req.text(); if (t.length > MAX_BODY) return null; return t;
@@ -237,6 +305,7 @@ async function handle(req, env) {
     return json(200, { ok: true, keys, admin: !!env.ADMIN_TOKEN });
   }
   if (p.startsWith("/admin/")) return admin(req, env, u);
+  if (p === "/logs" || p === "/logs/read") return logs(req, env, p);
   // what the app asks, and nothing else
   let route = null, m;
   if (req.method === "POST" && (m = /^\/gemini\/v1beta\/models\/([a-z0-9.-]+):generateContent$/.exec(p)) && GEMINI_M.includes(m[1]) && ![...u.searchParams].length) route = { kind: "gemini", model: m[1] };

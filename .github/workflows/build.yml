@@ -47,7 +47,7 @@ jobs:
       - name: اختبار كود الخادم
         run: node tests/proxy/test.mjs
       - name: اختبارات أجزاء التطبيق على جهاز البناء
-        run: for t in localaddons aichain storyw subtr arpunct seekprev; do echo "== $t"; bash tests/$t/run.sh | tail -3; done   # (OUSWISFLIX: a guest's addons, the AI chain, the Story World, machine translation)
+        run: for t in localaddons aichain storyw subtr arpunct seekprev logsend; do echo "== $t"; bash tests/$t/run.sh | tail -3; done   # (OUSWISFLIX: a guest's addons, the AI chain, the Story World, machine translation)
       - name: عنوان الخادم
         id: u
         env:
@@ -72,6 +72,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           SUBDL_API_KEY: ${{ secrets.SUBDL_API_KEY }}
           SUBSOURCE_API_KEY: ${{ secrets.SUBSOURCE_API_KEY }}
+          LOGS_PASSWORD: ${{ secrets.LOGS_PASSWORD }}   # (OUSWISFLIX: the owner's password for the logs the viewers send; put by the owner, never printed)
           WRANGLER_SEND_METRICS: 'false'
         run: |
           set -euo pipefail
@@ -86,7 +87,7 @@ jobs:
           npx --yes wrangler@4.20.0 deploy
           # the secrets: from the repository's, never printed; the owner's page token made from the Cloudflare token
           ADMIN_TOKEN=$(printf 'ouswisflix-proxy-admin:%s' "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -c1-64); echo "::add-mask::$ADMIN_TOKEN"; export ADMIN_TOKEN
-          S="$RUNNER_TEMP/proxy-secrets.json"; ( umask 077; python3 -c 'import json,os; print(json.dumps({n: os.environ[n] for n in ("GEMINI_API_KEY","GROQ_API_KEY","OPENROUTER_API_KEY","SUBDL_API_KEY","SUBSOURCE_API_KEY","ADMIN_TOKEN") if os.environ.get(n)}))' > "$S" )
+          S="$RUNNER_TEMP/proxy-secrets.json"; ( umask 077; python3 -c 'import json,os; print(json.dumps({n: os.environ[n] for n in ("GEMINI_API_KEY","GROQ_API_KEY","OPENROUTER_API_KEY","SUBDL_API_KEY","SUBSOURCE_API_KEY","ADMIN_TOKEN","LOGS_PASSWORD") if os.environ.get(n)}))' > "$S" )
           npx --yes wrangler@4.20.0 secret bulk "$S"; rm -f "$S"
       - name: فحص الخادم من برّا
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
