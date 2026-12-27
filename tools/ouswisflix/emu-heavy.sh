@@ -9,7 +9,7 @@
 # (S2E12, the whole series) so the lines up to it show in the picture. What Gemini finds is said, not failed (it varies);
 # the map has to open, its names be Arabic letters alone, and the app keep running
 ynew() { # tag type imdb name point(sNeM|done) shot
-  lgq() { adb logcat -d > "$OUT/.storylog2" 2>/dev/null; grep -qE "$1" "$OUT/.storylog2"; }
+  lgq() { snap "$OUT/.storylog2"; grep -qE "$1" "$OUT/.storylog2"; }
   local t="$1" ty="$2" im="$3" nm="$4" pt="$5" sh="$6" i b=0 fw=DPAD_RIGHT; [ "$t" = ar ] && fw=DPAD_LEFT
   adb shell am force-stop "$PKG"; adb logcat -c
   adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_OPEN=detail:$ty:$im'"
@@ -20,7 +20,7 @@ ynew() { # tag type imdb name point(sNeM|done) shot
   if [ "$pt" = done ]; then for i in 1 2 3 4 5 6 7 8 9 10; do lgq "\[storyw\] point: $im=d" && break; key DPAD_CENTER 1.5; done   # (OK: the next season, then the whole work; a film: seen)
   else local ps="${pt#s}"; ps="${ps%e*}"; local pe="${pt#*e}"; for i in $(seq 2 "$ps"); do key DPAD_CENTER 1.5; done; for i in $(seq 2 "$pe"); do key "$fw" 0.9; done; fi
   key DPAD_DOWN 2; sleep 3; shot "$t-$sh"
-  local lf="$OUT/$t-story-$im-logcat.txt"; adb logcat -d > "$lf" 2>/dev/null
+  local lf="$OUT/$t-story-$im-logcat.txt"; snap "$lf"
   grep -oE '\[storyw\] (wikipedia: .*|asking .*|gemini .*|.*names in Arabic.*|.*bonds.*|bond: .*|quick names.*)' "$lf" | head -40 | cut -c1-200
   echo "$t: «$nm»: the point reached $(grep -oE "point: $im=[0-9:d]*" "$lf" | tail -1)"
   echo "$t: «$nm»: the Wikipedia page: $(grep -oE '\[storyw\] wikipedia: [0-9]+ letters.*|\[storyw\] wikipedia: (no|not) .*' "$lf" | tail -1)"
@@ -39,7 +39,7 @@ ynew() { # tag type imdb name point(sNeM|done) shot
 tplay() { # tag shot type id vid url
   local t="$1" sh="$2"; adb shell am force-stop "$PKG"; adb logcat -c
   adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_SUBS_LANG=ara;SB_PLAY=$6;SB_PLAY_TITLE=Sample;SB_PLAY_TYPE=$3;SB_PLAY_ID=$4;SB_PLAY_VID=$5'" >/dev/null
-  sleep 45; shot "$t-$sh"; adb logcat -d > "$OUT/$t-$sh-logcat.txt" 2>/dev/null
+  sleep 45; shot "$t-$sh"; snap "$OUT/$t-$sh-logcat.txt"
   grep -E "\[subs\] (SubDL|Subsource|the built-in lists|chose external|machine Arabic|first line)|\[xtream\] (a film|a series|no IMDb)|\[subtr\] (on|first)" "$OUT/$t-$sh-logcat.txt" | head -12 | cut -c1-200; }
 twalk() { # tag
   local t="$1" bbb="https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4" L
@@ -118,7 +118,7 @@ cwalk() { # tag
   adb shell "run-as $PKG sh -c 'echo $(base64 -w0 "$lst") | base64 -d > files/data/ox-addons.json'"
   adb shell "run-as $PKG sh -c 'echo \"SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-addons.json\" > files/test.env'" || echo "warning: could not write the test settings"
   adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-addons.json'" >/dev/null
-  sleep 40; shot "$t-175-rows-home"; adb logcat -d > "$L" 2>/dev/null
+  sleep 40; shot "$t-175-rows-home"; snap "$L"
   local made first; made=$(grep -oE "\[board\] Home's rows: .*" "$L" | tail -1); echo "$t: $made"
   first=$(awk "/\\[board\\] Home's rows: /{f=1; next} f && /\\[home\\] rows asked as the focus comes/{l=\$0} END{print l}" "$L" | grep -oE 'rows asked as the focus comes: .*'); [ -n "$first" ] || first=$(grep -oE 'rows asked as the focus comes: .*' "$L" | tail -1); echo "$t: before moving: $first"
   echo "$made" | has -E "catalog rows made, ${want:-x} of them the addons'" && echo "$t: all ${want} catalogs have their row on Home" || { echo "error: $t: not every catalog has its row on Home ($made, ${want:-?} on the addons)"; fail=1; }
