@@ -597,7 +597,10 @@ stylewalk() { # tag
   done
   grep -q "\[subs\] style card 6: 0 to 1 of 21 " "$OUT/$t-230-style-6-logcat.txt" && grep -q "\[subs\] style card 2: 0 to 1 of 10 " "$OUT/$t-230-style-2-logcat.txt" && grep -q "\[subs\] style card 7: 0 to 1 of 8 " "$OUT/$t-230-style-7-logcat.txt" && echo "$t: twenty Arabic fonts, ten colours for the words, eight for the outline" || { echo "error: $t: the fonts' and colours' counts aren't as they should be"; fail=1; }
   # Settings › Audio and subtitles: the same rows; a choice there is the player's
-  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_PHONE_TOKEN=$TOK;SB_XT_PHONE=1;SB_OPEN=settings:Audio and subtitles:subsColor=#ff9f1a;subsOutlineColor=#0a1f5c"
+  # (one setting a start: the test settings' ";" parts each their own, SB_OPEN takes the first: 300 kept only the first)
+  setkv() { adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=settings:Audio and subtitles:$1=$2'" >/dev/null; for w in $(seq 1 30); do adb logcat -d | has '\[dev\] opened settings:Audio' && break; sleep 1; done; sleep 4; adb shell am force-stop "$PKG"; }
+  adb logcat -c; setkv subsOutlineColor "#0a1f5c"
+  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_PHONE_TOKEN=$TOK;SB_XT_PHONE=1;SB_OPEN=settings:Audio and subtitles:subsColor=#ff9f1a"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 20; shot "$t-232-settings-subs-look"
   for i in 1 2 3; do key DPAD_DOWN 0.8; done; shot "$t-233-settings-subs-fonts"
   # the own font from the phone: a font (one of the app's own files), then a file that isn't one
@@ -619,7 +622,7 @@ stylewalk() { # tag
   grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-23[0-5]-*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in the subtitles' look"; fail=1; }
   if alive; then echo "$t: the app is running after the subtitles' look"; else echo "error: $t: the app is not running after the subtitles' look"; fail=1; fi
   adb shell am force-stop "$PKG"; adb shell "run-as $PKG sh -c 'rm -f files/data/subfont.ttf files/subfont.ttf'" 2>/dev/null
-  adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=settings:Audio and subtitles:subsColor=#ffffff;subsOutlineColor=#000000;subsFontAr=0;subsOwnFont='" >/dev/null; sleep 10; adb shell am force-stop "$PKG"   # (as before, for the walks after it)
+  setkv subsColor "#ffffff"; setkv subsOutlineColor "#000000"; setkv subsFontAr 0; setkv subsOwnFont ""   # (as before, for the walks after it)
 }
 
 # a guest (no account: screens/login.c, core/localaddons.c): «ادخل كضيف» on the sign-in page, the welcome, Home; the
@@ -634,7 +637,7 @@ guestwalk() { # tag
   for i in $(seq 1 30); do adb logcat -d | has '\[welcome\] the welcome steps open' && break; sleep 1; done; shot "$t-182-guest-welcome"; key BACK 4; shot "$t-183-guest-home"
   L="$OUT/$t-180-guest-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[login\]|\[welcome\]" "$L" | head -5 | cut -c1-160
   grep -q "\[login\] in as a guest (no account)" "$L" && grep -q "\[welcome\] the welcome steps open" "$L" && grep -q "\[welcome\] closed (skip)" "$L" && echo "$t: in as a guest: the welcome, then Home" || { echo "error: $t: «ادخل كضيف» didn't lead to the welcome and Home"; fail=1; }
-  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_PHONE_TOKEN=$TOK;SB_OPEN=settings:Addons"
+  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_PHONE_TOKEN=$TOK;SB_XT_PHONE=1;SB_OPEN=settings:Addons"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 20; shot "$t-184-guest-addons-page"
   adb forward tcp:$PP tcp:8099 >/dev/null; local B="http://127.0.0.1:$PP/t/$TOK/addon/set?url="
   c1=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "${B}http%3A%2F%2F10.0.2.2%3A$AP%2Fbig%2F1%2Fmanifest.json"); c2=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "${B}http%3A%2F%2F10.0.2.2%3A$AP%2Fbig%2F1%2Fmanifest.json")
@@ -1087,7 +1090,9 @@ english() {
   set_lang en
   start; walk en; pwalk en
   # (OUSWISFLIX: English chosen: a title's page all English: its name, its description, its logo the addon's, no Arabic)
-  local dl; dl=$(grep -o '\[detail\] the page in [a-z]*: .*' "$OUT/en-logcat.txt" 2>/dev/null | tail -1); echo "en: $dl" | cut -c1-200
+  adb shell am force-stop "$PKG"; adb logcat -c; adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=detail:movie:tt1375666'" >/dev/null   # (a title's own page: the walk's OK can land on a genre's)
+  for w in $(seq 1 60); do adb logcat -d | has '\[detail\] the page in ' && break; sleep 1; done; snap "$OUT/en-detail-logcat.txt"; shot "en-29-title-page"
+  local dl; dl=$(grep -o '\[detail\] the page in [a-z]*: .*' "$OUT/en-detail-logcat.txt" 2>/dev/null | tail -1); echo "en: $dl" | cut -c1-200
   if [ -n "$dl" ] && grep -q "the page in en:" <<<"$dl" && grep -q "its logo the addon's" <<<"$dl" && ! python3 -I -c 'import sys,re; sys.exit(0 if re.search("[\u0600-\u06ff]", sys.argv[1]) else 1)' "$dl"; then echo "en: a title's page in English: its name, description and logo (no Arabic)"; else echo "error: en: a title's page wasn't all English ($dl)"; fail=1; fi
   adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1" >/dev/null; for i in 1 2 3 4 5 6; do sleep 0.7; shot "en-00-splash-$i"; done; sleep 8
 }
