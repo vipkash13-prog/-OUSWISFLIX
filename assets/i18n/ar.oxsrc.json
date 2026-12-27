@@ -104,5 +104,7 @@
  "Copy the log": "انسخ السجل",
  "Download the log": "نزّل السجل",
  "Copied": "انتسخ",
- "Send this log to whoever helps you. Its keys and passwords are already taken out.": "أرسل هذا السجل للي يساعدك. المفاتيح وكلمات المرور منشالة منه."
+ "Send this log to whoever helps you. Its keys and passwords are already taken out.": "أرسل هذا السجل للي يساعدك. المفاتيح وكلمات المرور منشالة منه.",
+ "No account? Create one for free": "ما عندك حساب؟ سوّ واحد مجاني",
+ "Scan with your phone: Stremio’s sign-up page opens. Then come back and sign in here.": "امسح الكود بجوالك: تفتح صفحة التسجيل في Stremio، وبعدها ارجع وادخل هنا."
 }

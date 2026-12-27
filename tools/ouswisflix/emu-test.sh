@@ -975,6 +975,7 @@ firstrun() {
   adb shell am start -W -n "$PKG/$ACT" >/dev/null; sleep 30; shot "first-00-sign-in"
   local L="$OUT/first-run-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -o "\[i18n\] the app's language: .*" "$L" | head -1
   grep -q "\[i18n\] the app's language: ar (chosen: none, Arabic by default; the TV's: en" "$L" && echo "first start, the TV in English: the app in Arabic" || { echo "error: the first start (the TV in English) wasn't in Arabic"; fail=1; }
+  grep -q "\[login\] the code to Stremio's sign-up page shown" "$L" && echo "first start: the sign-in page offers a free account (its code to Stremio's sign-up page)" || { echo "error: the sign-in page didn't show the free account's code"; fail=1; }
   adb shell am force-stop "$PKG"
 }
 english() {
