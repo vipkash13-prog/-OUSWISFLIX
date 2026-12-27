@@ -23,6 +23,7 @@ int   storyfmt_quick_names(int waiting, double waited); /* 1: names still asked,
    "Himself"), each once, a series' by the episodes they are in, a film's in billing order; at most max. Their count */
 int   storyfmt_cast(const char *json, size_t len, int series, StoryChar *out, int max);
 /* the request's JSON body (Gemini generateContent) for the n characters: malloc'd, NULL when it can't be made */
+void storyfmt_set_english(int on); /* OUSWISFLIX: the app in English: the requests and answers in English (else Arabic) */
 char *storyfmt_request(const char *title, const char *year, int series, const StoryChar *c, int n);
 /* Gemini's answer into the characters (arName, arActor, bio, tier): how many came back with a name in Arabic, -1 when
    the answer can't be read. A name or a word without Arabic letters is left out, never kept in English */

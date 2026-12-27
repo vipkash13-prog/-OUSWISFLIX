@@ -57,13 +57,23 @@ int storyfmt_cast(const char *json, size_t len, int series, StoryChar *out, int 
   if (series && n > max) { int keep = n; while (keep > max && cd[keep - 1].c.eps < 2) keep--; n = keep; } /* (a series: one-episode parts make way first) */
   if (n > max) n = max; for (int i = 0; i < n; i++) out[i] = cd[i].c; free(cd); return n; }
 
+/* OUSWISFLIX: the app in English: the names, the actors, the bios and the bonds' words asked in English and kept in
+   English (Latin letters, no Arabic), the Arabic ones otherwise */
+static int en; void storyfmt_set_english(int on) { en = !!on; }
 char *storyfmt_request(const char *title, const char *year, int series, const StoryChar *c, int n) {
   if (!title || !c || n <= 0) return NULL;
   cJSON *arr = cJSON_CreateArray(); if (!arr) return NULL;
   for (int i = 0; i < n; i++) { cJSON *o = cJSON_CreateObject(); cJSON_AddNumberToObject(o, "i", i); cJSON_AddStringToObject(o, "character", c[i].ch); cJSON_AddStringToObject(o, "actor", c[i].actor); if (series) cJSON_AddNumberToObject(o, "episodes", c[i].eps); cJSON_AddItemToArray(arr, o); }
   char *list = cJSON_PrintUnformatted(arr); cJSON_Delete(arr); if (!list) return NULL;
   size_t cap = strlen(list) + strlen(title) + 2400; char *pr = malloc(cap); if (!pr) { free(list); return NULL; }
-  snprintf(pr, cap, "You know films and TV series well and you write for Arabic viewers. The work is the %s \"%s\"%s%s%s. "
+  snprintf(pr, cap, en ? "You know films and TV series well and you write for English-speaking viewers. The work is the %s \"%s\"%s%s%s. "
+    "Below is a JSON list of its characters as TMDB lists them, each with its index i, the character, the actor who plays it%s. "
+    "For every one, reply with: i; name: the character's name in English as English-speaking viewers know it; "
+    "actor: the actor's name in English; bio: one or two short sentences in plain English saying who the character is as they first appear in the work "
+    "(their place in the story, their family or house, their job), revealing nothing that happens later: no deaths, betrayals, hidden parents or identities, twists or endings; "
+    "write an empty bio when you do not know this character of this work for certain, never guess; tier: 1 for the main protagonist (at most two characters), 2 for the other main characters, 3 for the rest. "
+    "Use only Latin letters in name, actor and bio, never Arabic letters.\n\n%s"
+    : "You know films and TV series well and you write for Arabic viewers. The work is the %s \"%s\"%s%s%s. "
     "Below is a JSON list of its characters as TMDB lists them, each with its index i, the character, the actor who plays it%s. "
     "For every one, reply with: i; name: the character's name written in Arabic letters as Arabic viewers know it (a title such as Lord or Queen in Arabic too); "
     "actor: the actor's name in Arabic letters; bio: one or two short sentences in Modern Standard Arabic saying who the character is as they first appear in the work "
@@ -83,9 +93,11 @@ char *storyfmt_request(const char *title, const char *year, int series, const St
   cJSON_AddItemToArray(cJSON_AddArrayToObject(sc, "required"), cJSON_CreateString("characters"));
   char *body = cJSON_PrintUnformatted(rq); cJSON_Delete(rq); return body; }
 
-/* Arabic, without Latin letters: kept; else nothing */
+/* Arabic, without Latin letters: kept; else nothing (OUSWISFLIX: the app in English: Latin letters, without Arabic) */
 static void put_ar(char *dst, size_t cap, const char *src) {
-  dst[0] = 0; if (!src || !storyfmt_has_arabic(src)) return; for (const char *p = src; *p; p++) if ((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z')) return;
+  dst[0] = 0; if (!src) return;
+  if (en) { int lat = 0; for (const char *p = src; *p; p++) if ((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z')) lat = 1; if (!lat || storyfmt_has_arabic(src)) return; snprintf(dst, cap, "%s", src); tidy(dst); return; }
+  if (!storyfmt_has_arabic(src)) return; for (const char *p = src; *p; p++) if ((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z')) return;
   snprintf(dst, cap, "%s", src); tidy(dst); }
 static int take_list(const cJSON *list, StoryChar *c, int n) {
   if (!cJSON_IsArray(list)) return -1; int got = 0; const cJSON *x;
@@ -172,10 +184,11 @@ char *storyfmt_rel_request(const char *title, const char *year, int series, cons
   snprintf(pr, cap, "You know films and TV series well. The work is the %s \"%s\"%s%s%s. Below is a JSON list of its characters as TMDB lists them, each with its index i, the character and the actor. "
     "Reply with two lists. first: %s. links: the bonds between these characters that matter to the story, only ones you are certain of for this work, the most important first, at most 40, each pair once: "
     "a and b, the two indexes; kind: friend (friendship or alliance), enemy (enmity or rivalry), family (blood or marriage), or key (another bond that drives the story: love, a mentor, loyalty, a debt); "
-    "label: two to four words in Modern Standard Arabic naming the bond, in Arabic letters only; "
+    "label: %s; "
     "%s Never invent a bond; leave out any you are unsure of.%s%s%s\n\n%s",
     series ? "TV series" : "film", title, year && *year ? " (" : "", year && *year ? year : "", year && *year ? ")" : "",
     series ? "for every character, the season and episode where they first appear (0 and 0 when you are not sure)" : "an empty list",
+    en ? "two to four words in plain English naming the bond, in Latin letters only" : "two to four words in Modern Standard Arabic naming the bond, in Arabic letters only",
     series ? "season and episode: where this bond is first shown or revealed, exactly; a bond revealed later than both characters appear (a hidden parent, a secret love, a betrayal) takes the episode of the reveal; early: false."
            : "season and episode: 0; early: true when the bond is plain from the film's first half, false when it is revealed or formed later.",
     *wiki ? " Below the list is the text of this work's Wikipedia articles (English, and the work's own language when it has one), which may be newer than what you know. "

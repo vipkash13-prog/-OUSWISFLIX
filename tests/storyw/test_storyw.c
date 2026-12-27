@@ -130,5 +130,13 @@ int main(void) {
   CHECK(nm2 == 3 && L[0].doc == 1 && L[0].season == 1 && L[2].doc == 1 && L[2].season == 0 && !strcmp(L[2].label, "أخوّة"));
   CHECK(storyfmt_link_shown(1, &L[2], 1, 1, 8, 10, 0) == 0 && storyfmt_link_shown(1, &L[2], 1, 1, 8, 10, 1) == 1); /* (no time: only to one who finished) */
 
+  /* OUSWISFLIX: the app in English: asked in English, the English answers kept and the Arabic ones left out; the bonds' words in English */
+  { StoryChar e[3]; int ne = storyfmt_cast(SERIES, strlen(SERIES), 1, e, 3); storyfmt_set_english(1);
+    char *eq = storyfmt_request("Game of Thrones", "2011", 1, e, ne); CHECK(eq && strstr(eq, "English-speaking viewers") && strstr(eq, "plain English") && !strstr(eq, "Arabic viewers")); free(eq);
+    const char *EA = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"{\\\"characters\\\":[{\\\"i\\\":0,\\\"name\\\":\\\"Jon Snow\\\",\\\"actor\\\":\\\"Kit Harington\\\",\\\"bio\\\":\\\"Ned Stark's son, raised at Winterfell.\\\",\\\"tier\\\":1},{\\\"i\\\":1,\\\"name\\\":\\\"\u0646\u064a\u062f\\\",\\\"actor\\\":\\\"Sean Bean\\\",\\\"bio\\\":\\\"\\\",\\\"tier\\\":2}]}\"}]}}]}";
+    int ge = storyfmt_answer(EA, strlen(EA), e, ne); CHECK(ge == 1 && !strcmp(e[0].arName, "Jon Snow") && strstr(e[0].bio, "Winterfell") && e[1].arName[0] == 0 && !strcmp(e[1].arActor, "Sean Bean"));
+    char *er = storyfmt_rel_request("Game of Thrones", "2011", 1, e, ne, NULL); CHECK(er && strstr(er, "in plain English naming the bond") && !strstr(er, "Modern Standard Arabic")); free(er);
+    storyfmt_set_english(0); char *ar = storyfmt_rel_request("Game of Thrones", "2011", 1, e, ne, NULL); CHECK(ar && strstr(ar, "Modern Standard Arabic naming the bond")); free(ar); }
+
   if (fails) { fprintf(stderr, "%d failed\n", fails); return 1; }
   printf("storyw: all passed\n"); return 0; }

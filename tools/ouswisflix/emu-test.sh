@@ -590,7 +590,7 @@ stylewalk() { # tag
   for k in 6 2 7; do
     adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_STYLECARD=$k;SB_PLAY=$V;SB_PLAY_TITLE=Sample"
     adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
-    for i in $(seq 1 70); do adb logcat -d | grep -q "\[dev\] the style card $k opened" && break; sleep 1; done; sleep 2; shot "$t-230-style-$k-before"
+    for i in $(seq 1 70); do adb logcat -d | has "\[dev\] the style card $k opened" && break; sleep 1; done; sleep 2; shot "$t-230-style-$k-before"
     key DPAD_RIGHT 1.5; shot "$t-231-style-$k-right"; key DPAD_LEFT 1.5
     L="$OUT/$t-230-style-$k-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[subs\] style card|\[dev\] the style card" "$L" | head -4 | cut -c1-200
     grep -q "\[subs\] style card $k: 0 to 1 of [0-9]* (to the right)" "$L" && grep -q "\[subs\] style card $k: 1 to 0 of [0-9]* (to the left)" "$L" && echo "$t: style card $k: Right went right, Left back left" || { echo "error: $t: style card $k: the arrows didn't go the way pressed ($(grep -o '\[subs\] style card.*' "$L" | head -2 | tr '\n' ' '))"; fail=1; }
@@ -613,7 +613,7 @@ stylewalk() { # tag
   # the player again: its Arabic font card opens on the own font, last in the list, drawn in it
   adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_STYLECARD=6;SB_PLAY=$V;SB_PLAY_TITLE=Sample"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
-  for i in $(seq 1 70); do adb logcat -d | grep -q "\[dev\] the style card 6 opened" && break; sleep 1; done; sleep 3; shot "$t-235-style-ownfont"; key DPAD_LEFT 1.5
+  for i in $(seq 1 70); do adb logcat -d | has "\[dev\] the style card 6 opened" && break; sleep 1; done; sleep 3; shot "$t-235-style-ownfont"; key DPAD_LEFT 1.5
   L="$OUT/$t-235-ownfont-player-logcat.txt"; adb logcat -d > "$L" 2>/dev/null
   grep -q "\[text\] the viewer's own subtitle font: read" "$L" && grep -q "\[subs\] style card 6: 21 to 20 of 22 (to the left)" "$L" && echo "$t: the player's Arabic fonts end with the own one, chosen, read from its file" || { echo "error: $t: the own font isn't the player's choice ($(grep -o '\[subs\] style card.*' "$L" | head -1))"; fail=1; }
   grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-23[0-5]-*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in the subtitles' look"; fail=1; }
@@ -1086,6 +1086,9 @@ english() {
   # (Arabic is the default now: the English walk picks English, as one would in Settings › Language)
   set_lang en
   start; walk en; pwalk en
+  # (OUSWISFLIX: English chosen: a title's page all English: its name, its description, its logo the addon's, no Arabic)
+  local dl; dl=$(grep -o '\[detail\] the page in [a-z]*: .*' "$OUT/en-logcat.txt" 2>/dev/null | tail -1); echo "en: $dl" | cut -c1-200
+  if [ -n "$dl" ] && grep -q "the page in en:" <<<"$dl" && grep -q "its logo the addon's" <<<"$dl" && ! python3 -I -c 'import sys,re; sys.exit(0 if re.search("[\u0600-\u06ff]", sys.argv[1]) else 1)' "$dl"; then echo "en: a title's page in English: its name, description and logo (no Arabic)"; else echo "error: en: a title's page wasn't all English ($dl)"; fail=1; fi
   adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/$ACT" --es env "SB_SKIP_LOGIN=1" >/dev/null; for i in 1 2 3 4 5 6; do sleep 0.7; shot "en-00-splash-$i"; done; sleep 8
 }
 # Arabic, right to left: the emulator's own language changed (as the TV's would be)
