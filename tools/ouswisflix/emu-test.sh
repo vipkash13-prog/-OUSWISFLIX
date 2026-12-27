@@ -14,7 +14,7 @@ has() { grep "$@" >/dev/null; }
 # after a wait of its own, reads it through these: a slower moment on the emulator then waits longer, the check the same
 settle() { local a b i; a=$(nlines); for i in 1 2 3 4 5 6; do sleep 2; b=$(nlines); [ "$a" = "$b" ] && return 0; a=$b; done; return 0; }
 nlines() { adb logcat -d 2>/dev/null | grep "StremioOrigin" | grep -cvE "\[(mem|img|frame|fps|gfx|perf|warm)\]"; }
-snap() { settle; snap "$1"; }
+snap() { settle; adb logcat -d > "$1" 2>/dev/null; }
 APK="$1"; OUT="$2"; mkdir -p "$OUT"
 PKG=io.ouswis.flix; ACT=app.stremioorigin.tv.MainActivity
 fail=0
