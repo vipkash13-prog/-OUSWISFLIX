@@ -125,8 +125,9 @@ cwalk() { # tag
   local d0 c0; d0=$(echo "$first" | grep -oE '[0-9]+ of [0-9]+ catalog rows' | grep -oE '^[0-9]+'); c0=$(echo "$first" | grep -oE 'of [0-9]+ catalog rows' | grep -oE '[0-9]+')
   [ -n "$d0" ] && [ "${c0:-0}" -ge 200 ] && [ "$d0" -lt 40 ] && echo "$t: at the top only $d0 of $c0 rows asked for, not all at once" || { echo "error: $t: the rows were not asked for as the focus comes ($first)"; fail=1; }
   # all the way down with the remote: the rows come as the focus reaches them
-  local s0; s0=$(date +%s); for i in $(seq 1 260); do adb shell input keyevent DPAD_DOWN; sleep 0.3; done; local s1; s1=$(date +%s); sleep 6; shot "$t-176-rows-bottom"
-  adb logcat -d > "$L" 2>/dev/null; local last; last=$(grep -oE 'rows asked as the focus comes: .*' "$L" | tail -1); echo "$t: after 260 presses down ($((s1 - s0)) s): $last"
+  local np; np=$(echo "$made" | grep -oE 'of [0-9]+ rows in all' | grep -oE '[0-9]+'); np=$(( ${np:-228} + 80 ))   # (as many presses as Home has rows, and some: the test's addons grew past 260 rows, a slow one among them)
+  local s0; s0=$(date +%s); for i in $(seq 1 $np); do adb shell input keyevent DPAD_DOWN; sleep 0.3; done; local s1; s1=$(date +%s); sleep 6; shot "$t-176-rows-bottom"
+  adb logcat -d > "$L" 2>/dev/null; local last; last=$(grep -oE 'rows asked as the focus comes: .*' "$L" | tail -1); echo "$t: after $np presses down ($((s1 - s0)) s): $last"
   local d1 c1 f1; d1=$(echo "$last" | grep -oE '[0-9]+ of [0-9]+ catalog rows' | grep -oE '^[0-9]+'); c1=$(echo "$last" | grep -oE 'of [0-9]+ catalog rows' | grep -oE '[0-9]+'); f1=$(echo "$last" | grep -oE 'focus on row [0-9]+' | grep -oE '[0-9]+')
   [ -n "$d1" ] && [ "$d1" = "$c1" ] && echo "$t: every row asked for by the bottom ($d1 of $c1)" || { echo "error: $t: not every row was asked for on the way down ($last)"; fail=1; }
   [ "${f1:-0}" -ge 200 ] && echo "$t: the focus went down to row $f1: Home answered the remote all the way" || { echo "error: $t: the focus stopped at row ${f1:-?} (Home stuck, or rows missing)"; fail=1; }

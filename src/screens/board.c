@@ -286,7 +286,7 @@ static void on_catalog(ItemList *l, int cached, void *ud) {
 static void rows_pump(Board *b) {
   if (!b->n) return; int f = b->rowIdx > 0 ? b->rowIdx : 0, ahead = 0, asked = 0, cat = 0, done = 0;
   for (int i = 0; i < b->n; i++) { Row *r = &b->rows[i]; if (!r->hasDef || r->closing) continue; cat++;
-    if (r->asked || r->answered) { done++; if (i > f && (r->answered ? !r->hidden : app_now() - r->askedAt < 10)) ahead++; continue; } /* (OUSWISFLIX: a row still waiting after 10 s, a slow or failing addon, no longer holds back the rows after it) */
+    if (r->asked || r->answered) { done++; if (i > f && (r->answered ? !r->hidden : app_now() - r->askedAt < 4)) ahead++; continue; } /* (OUSWISFLIX: a row still waiting after 4 s, a slow or failing addon, no longer holds back the rows after it) */
     if (i > f && ahead >= AHEAD) continue;
     r->asked = 1; r->askedAt = app_now(); sb_catalog(&r->def, on_catalog, tok(b, i)); asked++; rowsAsked++; done++; if (i > f) ahead++; }
   if (asked) fprintf(stderr, "[home] rows asked as the focus comes: %d now, %d of %d catalog rows (the focus on row %d of %d)\n", asked, done, cat, f, b->n); }
