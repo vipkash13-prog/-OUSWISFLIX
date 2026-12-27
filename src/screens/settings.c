@@ -1089,7 +1089,7 @@ static void preview_look(float x, float y, float w, float h) {
 }
 /* About: the app's icon, name, version and update state, then what the new version brings */
 #define AB_ICO 140.0f
-#define AB_TM (1.0f + 22 + 72) /* OUSWISFLIX: the TMDB line under the head: its rule, its gap, the logo's height */
+#define AB_TM (1.0f + 22 + 72 + 18 + 34) /* OUSWISFLIX: the TMDB line under the head: its rule, its gap, the logo's height; then the AIOStreams line */
 static float about_hd(void) { float b = text_line_height(46) + 4 + text_line_height(28) + 14 + 16 + text_line_height(26); return b > AB_ICO ? b : AB_ICO; } /* the head: icon and words, centred */
 static float about_h(void) {
   static float h; static unsigned ser = ~0u; static const char *lang; if (ser == update_serial() && lang == i18n_lang()) return h; /* measured once per change, not per frame */
@@ -1117,7 +1117,9 @@ static void preview_about(float x, float y, float w) {
     static char tm[1100]; if (!tm[0]) snprintf(tm, sizeof tm, "file://%s/tmdb.png", plat_asset_dir());
     float lx = rtl ? x + w - 30 - 72 : x + 30, tasp; GLuint tt = img_get(tm, 256, 256, &tasp); if (tt) gfx_image(tt, lx, ty2, 72, 72, 0, WHITE_A(255), 0, 0, 1, 1);
     const char *tl = T("This app uses the TMDB API but is not endorsed or certified by TMDB"); float tw2 = w - 60 - 72 - 24;
-    int k = text_wrap_count(tl, tw2, 2, 26, 500, 0); text_draw_wrapped(tl, rtl ? lx - 24 : lx + 72 + 24, ty2 + 36 - k * 34 / 2.0f + (34 - text_line_height(26)) / 2, tw2, 2, 26, 500, WHITE_A(204), 0, al, 34); }
+    int k = text_wrap_count(tl, tw2, 2, 26, 500, 0); text_draw_wrapped(tl, rtl ? lx - 24 : lx + 72 + 24, ty2 + 36 - k * 34 / 2.0f + (34 - text_line_height(26)) / 2, tw2, 2, 26, 500, WHITE_A(204), 0, al, 34);
+    /* OUSWISFLIX: AIOStreams, whose way of joining the same file from several addons and of reading files' names the sources page follows (written again in this app's code) */
+    text_draw(T("The sources page joins and reads streams the way AIOStreams does (github.com/Viren070/AIOStreams, AGPL-3.0)"), rtl ? x + w - 30 : x + 30, ty2 + 72 + 18 + (34 - text_line_height(24)) / 2, 24, 500, WHITE_A(180), 0, w - 60, al); }
   int n = update_note_count(); if (!n) return;
   float ny = y + 28 + about_hd() + 22 + AB_TM; gfx_rect(x + 30, ny, w - 60, 1, WHITE_A(20)); ny += 20;
   text_draw(T1("What’s new in {v}", "v", av), rtl ? x + w - 30 : x + 30, ny, 26, 600, WHITE_A(230), 0, w - 60, al); ny += text_line_height(26) + 12;

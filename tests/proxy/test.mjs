@@ -67,6 +67,13 @@ r = await ask(env, "/subsource/api/v1/movies/search?searchType=imdb&imdb=tt09037
 check(r.st === 200 && calls[1].h.get("x-api-key") === KEYS.SUBSOURCE_API_KEY && r.j.data[0].movieId === 7, "Subsource's search with the server's key");
 r = await ask(env, "/subsource/api/v1/subtitles/9001/download");
 check(r.st === 200 && r.buf[0] === 80 && r.buf[1] === 75, "Subsource's file passed on as it comes");
+// a work with no IMDb number: SubDL by its name and year (or its TMDB number), Subsource by its name
+calls = []; r = await ask(env, "/subdl/api/v1/subtitles?film_name=" + encodeURIComponent("دراما تجريبية Mock") + "&year=2023&type=tv&season_number=1&episode_number=2&languages=AR,EN&subs_per_page=30");
+check(r.st === 200 && calls[0] && calls[0].url.includes("film_name=") && calls[0].url.includes("year=2023"), "SubDL by name and year");
+check((await ask(env, "/subdl/api/v1/subtitles?tmdb_id=12345&type=tv")).st === 200, "SubDL by the TMDB number");
+check((await ask(env, "/subdl/api/v1/subtitles?film_name=x&year=99999&type=movie")).st === 400 && (await ask(env, "/subdl/api/v1/subtitles?year=2023&type=movie")).st === 400, "SubDL by name: a year that isn't one, or no name: turned down");
+check((await ask(env, "/subsource/api/v1/movies/search?searchType=text&q=Mock%20Drama&season=1")).st === 200, "Subsource by name");
+check((await ask(env, "/subsource/api/v1/movies/search?searchType=text&imdb=tt0133093")).st === 400 && (await ask(env, "/subsource/api/v1/movies/search?searchType=imdb&q=x")).st === 400, "Subsource: a search not as the app asks it: turned down");
 // the limits
 env = fresh({ DEVICE_DAILY: "3" }); for (let i = 0; i < 3; i++) await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie");
 r = await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie"); check(r.st === 429 && r.text.includes("PerDay"), "a TV's day spent: 429 (the TV rests an hour)");

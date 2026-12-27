@@ -63,11 +63,12 @@ void best_stream_info(const Stream *s, char *out, size_t cap) {
 
 const char *best_res_of(const char *label) {
   char s[2048]; lower(label, s, sizeof s);
-  if (strstr(s, "2160p") || has_word(s, "4k") || has_word(s, "uhd")) return "4K";
-  if (strstr(s, "1440p") || has_word(s, "2k")) return "1440p";
-  if (strstr(s, "1080p") || has_word(s, "fhd")) return "1080p";
-  if (strstr(s, "720p")) return "720p";
-  if (strstr(s, "576p") || strstr(s, "480p") || has_word(s, "sd")) return "SD";
+  /* (OUSWISFLIX: the ways AIOStreams reads them too, github.com/Viren070/AIOStreams: "3840x2160", "2160", "QHD", "1080i"...) */
+  if (strstr(s, "2160p") || has_word(s, "4k") || has_word(s, "uhd") || strstr(s, "3840x2160")) return "4K";
+  if (strstr(s, "1440p") || has_word(s, "2k") || has_word(s, "qhd") || strstr(s, "2560x1440")) return "1440p";
+  if (strstr(s, "1080p") || has_word(s, "fhd") || strstr(s, "1920x1080") || has_word(s, "1080i")) return "1080p";
+  if (strstr(s, "720p") || strstr(s, "1280x720")) return "720p";
+  if (strstr(s, "576p") || strstr(s, "480p") || has_word(s, "sd") || strstr(s, "360p") || strstr(s, "240p")) return "SD";
   return "";
 }
 void best_hdr_of(const char *label, char *out, size_t cap) {
@@ -105,7 +106,9 @@ void best_audio_of(const char *label, char *out, size_t cap) {
   else if (find_w(s, "ddp", 1, 0) || strstr(s, "dd+") || strstr(s, "eac3") || strstr(s, "e-ac3") || strstr(s, "eac-3") || strstr(s, "e-ac-3") || strstr(s, "dolby digital plus")) au = "EAC3";
   else if (has_word(s, "dd") || codec_ch(s, "dd", 1) || has_word(s, "ac3") || has_word(s, "ac-3") || strstr(s, "dolby digital")) au = "AC3";
   else if (has_word(s, "aac") || codec_ch(s, "aac", 0) || strstr(s, "aac2")) au = "AAC"; else if (has_word(s, "opus")) au = "Opus"; else if (has_word(s, "flac")) au = "FLAC"; else if (has_word(s, "mp3")) au = "MP3";
-  int atmos = strstr(s, "atmos") != NULL; char a[24]; snprintf(a, sizeof a, "%s%s%s", au, *au && atmos ? " " : "", atmos ? "Atmos" : "");
+  else if (has_word(s, "pcm") || has_word(s, "lpcm")) au = "PCM"; /* (OUSWISFLIX: as AIOStreams reads it) */
+  if (!*au && find_w(s, "ddpa", 1, 0)) au = "EAC3"; /* ("DDPA": Dolby Digital Plus with Atmos) */
+  int atmos = strstr(s, "atmos") != NULL || find_w(s, "ddpa", 1, 0); char a[24]; snprintf(a, sizeof a, "%s%s%s", au, *au && atmos ? " " : "", atmos ? "Atmos" : "");
   /* channels: the first "5 1" not glued to another number */
   char ch[8] = "";
   if (*a) for (const char *p = s; *p; p++) if (p[0] >= '1' && p[0] <= '9' && (p == s || (!is_dig((unsigned char)p[-1]) && p[-1] != '.')) && (p[1] == ' ' || p[1] == '.') && (p[2] == '0' || p[2] == '1') && !is_dig((unsigned char)p[3])) { snprintf(ch, sizeof ch, "%c.%c", p[0], p[2]); break; }
@@ -335,11 +338,13 @@ void best_card(const Stream *s, double durMin, BestCard *c) {
   if (has_word(l, "x265") || has_word(l, "h265") || has_word(l, "hevc") || strstr(l, "h 265")) snprintf(c->codec, sizeof c->codec, "HEVC");
   else if (has_word(l, "av1")) snprintf(c->codec, sizeof c->codec, "AV1");
   else if (has_word(l, "x264") || has_word(l, "h264") || strstr(l, "h 264") || has_word(l, "avc")) snprintf(c->codec, sizeof c->codec, "x264");
+  else if (has_word(l, "vc1") || strstr(l, "vc 1")) snprintf(c->codec, sizeof c->codec, "VC-1"); /* (OUSWISFLIX: as AIOStreams reads the older ones) */
+  else if (has_word(l, "xvid")) snprintf(c->codec, sizeof c->codec, "XviD"); else if (has_word(l, "divx")) snprintf(c->codec, sizeof c->codec, "DivX");
   char hd[32]; best_hdr_of(t, hd, sizeof hd); c->dv = !strncmp(hd, "DV", 2); c->hdr = strstr(hd, "HDR") != NULL || strstr(hd, "HLG") != NULL;
   c->bit10 = has_word(l, "10bit") || strstr(l, "10 bit") != NULL;
   { char au[32]; best_audio_of(t, au, sizeof au); /* "EAC3 Atmos 5.1" read as the card says it: "Atmos 5.1", "DD+ 5.1", "DTS 7.1", "TrueHD", "AAC 2.0" */
     const char *ch = NULL; for (const char *p = au; *p; p++) if (p[0] >= '1' && p[0] <= '9' && p[1] == '.' && (p == au || p[-1] == ' ')) ch = p;
-    const char *k = strstr(au, "Atmos") ? "Atmos" : !strncmp(au, "TrueHD", 6) ? "TrueHD" : !strncmp(au, "DTS", 3) ? "DTS" : !strncmp(au, "EAC3", 4) ? "DD+" : !strncmp(au, "AC3", 3) ? "DD" : !strncmp(au, "AAC", 3) ? "AAC" : !strncmp(au, "FLAC", 4) ? "FLAC" : !strncmp(au, "Opus", 4) ? "Opus" : "";
+    const char *k = strstr(au, "Atmos") ? "Atmos" : !strncmp(au, "TrueHD", 6) ? "TrueHD" : !strncmp(au, "DTS", 3) ? "DTS" : !strncmp(au, "EAC3", 4) ? "DD+" : !strncmp(au, "AC3", 3) ? "DD" : !strncmp(au, "AAC", 3) ? "AAC" : !strncmp(au, "FLAC", 4) ? "FLAC" : !strncmp(au, "Opus", 4) ? "Opus" : !strncmp(au, "PCM", 3) ? "PCM" : "";
     if (*k || ch) snprintf(c->audio, sizeof c->audio, "%s%s%.3s", k, *k && ch ? " " : "", ch ? ch : ""); }
   c->p2p = s->p2p; c->seeds = c->p2p ? seeds_of(t) : -1; c->few = c->p2p && c->seeds >= 0 && c->seeds < 8;
   { static const char *CAM[] = { "cam", "camrip", "hdcam", "hdts", "telesync", "telecine", "screener", "dvdscr" }; for (size_t i = 0; i < sizeof CAM / sizeof CAM[0]; i++) if (has_word(l, CAM[i])) c->cam = 1; }

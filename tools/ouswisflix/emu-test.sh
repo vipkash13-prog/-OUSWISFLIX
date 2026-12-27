@@ -642,6 +642,82 @@ dbwalk() { # tag
 # of them every night on main); unset, as on a computer, every one
 . "$(dirname "$0")/emu-heavy.sh"
 HEAVY="${HEAVY-all}"
+# OUSWISFLIX: an Arabic subtitle that doesn't work (no file; a file with nothing to show in it): the next Arabic one by
+# itself, the film playing on; every Arabic one failing: machine Arabic from another language; the machine Arabic row
+# offered with Arabic there too, and plainly said when there is nothing to translate from (core and the files: the
+# test's stand-ins, gemini-mock.py; machine Arabic through the server's copy)
+subfallwalk() { # tag
+  local t="$1" M="http://10.0.2.2:$GMPORT" L FILM="https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4"
+  local en="https://raw.githubusercontent.com/vipkash13-prog/-OUSWISFLIX/${GITHUB_SHA:-main}/tools/ouswisflix/fixtures/sample-en.srt"
+  sfplay() { # name subs extra-env wait-for
+    adb shell am force-stop "$PKG"; adb shell "run-as $PKG rm -rf files/data/cache/st" 2>/dev/null; adb logcat -c
+    adb shell "run-as $PKG sh -c 'echo SB_SKIP_LOGIN=1 > files/test.env'" 2>/dev/null
+    adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_SUBS_LANG=ara;SB_PLAY=$FILM;SB_PLAY_TITLE=Sample;SB_PLAY_VID=tt27369017;SB_PLAY_SUBS=$2$3'" >/dev/null
+    for i in $(seq 1 80); do adb logcat -d | grep -qE "$4" && break; sleep 1; done; sleep 4
+    L="$OUT/$t-subfall-$1-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[subs\] (chose|external|the Arabic|every Arabic|machine Arabic|first line|\(test\))|\[subtr\] first" "$L" | head -12 | cut -c1-200; }
+  sfplay next "$M/nosub/a.srt|ara,$M/subfile/good-ar.zip|ara,$en" "" '\[subs\] first line on screen'; shot "$t-206-subs-next"
+  grep -q "\[subs\] the Arabic subtitle didn't load (1 tried): the next Arabic one by itself" "$L" && grep -q "\[subs\] chose external $M/subfile/good-ar.zip" "$L" && grep -q "\[subs\] first line on screen" "$L" && echo "$t: an Arabic subtitle with no file: the next Arabic one came on by itself, its lines on the film" || { echo "error: $t: the Arabic subtitle that didn't load wasn't followed by the next one"; fail=1; }
+  sfplay empty "$M/emptysub/a.srt|ara,$M/subfile/good2-ar.zip|ara" "" '\[subs\] first line on screen'
+  grep -q "\[subs\] external: failed (HTTP 200, nothing readable in it)" "$L" && grep -q "\[subs\] chose external $M/subfile/good2-ar.zip" "$L" && grep -q "\[subs\] first line on screen" "$L" && echo "$t: an Arabic file with nothing to show in it: the next Arabic one came on by itself" || { echo "error: $t: the Arabic file with nothing to show wasn't followed by the next one"; fail=1; }
+  sfplay machine "$M/nosub/a.srt|ara,$M/nosub/b.srt|ara,$en" "" '\[subtr\] first lines in Arabic|\[subs\] every Arabic subtitle tried, nothing'; shot "$t-207-subs-machine"
+  grep -q "\[subs\] every Arabic subtitle tried: machine Arabic" "$L" && grep -q "\[subs\] machine Arabic on (by itself)" "$L" && grep -q "\[subtr\] first lines in Arabic" "$L" && echo "$t: every Arabic subtitle failing: machine Arabic came on by itself, from the English" || { echo "error: $t: with every Arabic subtitle failing, machine Arabic didn't come on"; fail=1; }
+  sfplay nothing "$M/subfile/good-ar.zip|ara" ";SB_SUBS_PICK_MT=1" '\[subs\] \(test\) the machine Arabic row'; shot "$t-208-mt-nothing"
+  grep -q "\[subs\] (test) the machine Arabic row offered: yes" "$L" && echo "$t: the machine Arabic row offered with an Arabic subtitle there" || { echo "error: $t: the machine Arabic row wasn't offered with an Arabic subtitle there"; fail=1; }
+  grep -q "\[subs\] machine Arabic: no subtitle in another language to translate from" "$L" && echo "$t: nothing to translate from: said plainly" || { echo "error: $t: choosing machine Arabic with nothing to translate from said nothing"; fail=1; }
+  grep -hE "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-subfall-*-logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the subtitles' fallback"; fail=1; }
+  if alive; then echo "$t: the app is running after the subtitles' fallback"; else echo "error: $t: the app is not running after the subtitles' fallback"; fail=1; fi
+  adb shell am force-stop "$PKG"
+}
+
+# OUSWISFLIX: the same file (its name and size) from three addons on one card with each one's badge and how many; played
+# from the first ready one, whose address doesn't play: the same file from the next addon by itself (stream-mock.py dups)
+samewalk() { # tag
+  local t="$1" SP=8097 lst="$OUT/../ox-dups.json" L="$OUT/$1-209-same-file-logcat.txt" env
+  python3 "$(dirname "$0")/stream-mock.py" "$SP" "$lst" dups > "$OUT/../dupmock.log" 2>&1 & local mp=$!; sleep 2; head -1 "$OUT/../dupmock.log"
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "run-as $PKG sh -c 'echo $(base64 -w0 "$lst") | base64 -d > files/data/ox-dups.json'"
+  env="SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-dups.json;SB_OPEN=streams:movie:tt1375666"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+  for i in $(seq 1 40); do adb logcat -d | grep -q '\[streams\] the list:' && break; sleep 1; done; sleep 3
+  shot "$t-209-sources-same-file"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[streams\] (the list|[0-9]\)|the same file)" "$L" | head -6 | cut -c1-200
+  grep -q "\[streams\] the same file from more than one add-on: 1 cards hold 3 streams" "$L" && echo "$t: the same file from three addons: one card" || { echo "error: $t: the same file from three addons wasn't one card"; fail=1; }
+  grep "\[streams\] [0-9]) " "$L" | tail -n +1 | grep -q "· Same A + Same B, Same C$" && echo "$t: its card: Same A first (ready), then Same B, Same C" || { echo "error: $t: the same file's card not as it should be ($(grep '\[streams\] [0-9]) ' "$L" | head -2 | tr '\n' ' ' | cut -c1-200))"; fail=1; }
+  [ "$(grep -c '\[streams\] [0-9]) ' "$L")" = 2 ] && echo "$t: the other file its own card (2 cards in all, 4 streams kept)" || { echo "error: $t: not 2 cards ($(grep -c '\[streams\] [0-9]) ' "$L"))"; fail=1; }
+  key DPAD_CENTER 3; for i in $(seq 1 60); do adb logcat -d | grep -q "the same file from the next addon" && break; sleep 1; done; sleep 15; shot "$t-210-same-file-next"; adb logcat -d > "$L" 2>/dev/null
+  grep -q "\[streams\] the same file from 3 add-ons: Same A first" "$L" && grep -q "the same file from the next addon, Same B (2 of 3)" "$L" && echo "$t: Same A didn't play: the same file from Same B by itself" || { echo "error: $t: the same file from the next addon wasn't tried ($(grep -E '\[player\] .*(same file|\|)' "$L" | head -2 | cut -c1-160))"; fail=1; }
+  ! sed -n '/the same file from the next addon, Same B/,$p' "$L" | grep -q "\[player\] .* | movie tt1375666" && echo "$t: the same file from Same B plays (no failure after it)" || { echo "error: $t: the same file from Same B failed too"; fail=1; }
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the same file's card"; fail=1; }
+  if alive; then echo "$t: the app is running after the same file's card"; else echo "error: $t: the app is not running after the same file's card"; fail=1; fi
+  kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"
+}
+
+# OUSWISFLIX: a series with no IMDb number (its own ids, as some addons' Chinese and Korean ones), its episodes named only
+# by their numbers ("Season 1 Episode 2"): its subtitles found by its name and year (SubDL by name gives its IMDb number,
+# then OpenSubtitles and Subsource by it), and in the player's episodes «الحلقة 2» under a season label that reads
+dramawalk() { # tag
+  local t="$1" SP=8098 lst="$OUT/../ox-drama.json" L="$OUT/$1-211-drama-logcat.txt" env fw=DPAD_RIGHT FILM="https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4"; [ "$t" = ar ] && fw=DPAD_LEFT
+  python3 "$(dirname "$0")/stream-mock.py" "$SP" "$lst" dups > "$OUT/../dramamock.log" 2>&1 & local mp=$!; sleep 2
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "run-as $PKG sh -c 'echo $(base64 -w0 "$lst") | base64 -d > files/data/ox-drama.json'"
+  adb shell "run-as $PKG sh -c 'echo SB_SKIP_LOGIN=1 > files/test.env'" 2>/dev/null
+  adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-drama.json;SB_SUBS_LANG=ara;SB_PLAY=$FILM;SB_PLAY_TYPE=series;SB_PLAY_ID=mockdrama:77;SB_PLAY_VID=mockdrama:77:1:2;SB_PLAY_TITLE=Mock'" >/dev/null
+  for i in $(seq 1 70); do adb logcat -d | grep -q '\[subs\] by name and year' && break; sleep 1; done; sleep 10
+  adb logcat -d > "$L" 2>/dev/null; grep -E "\[subs\] (no IMDb|by name|the built-in lists|chose external)" "$L" | head -5 | cut -c1-220
+  grep -q '\[subs\] by name and year ("Mock Drama"' "$L" && grep -q "the IMDb number: tt0903747" "$L" && grep -qE '\[subs\] by name and year .*SubDL [1-9][0-9]* Arabic' "$L" && echo "$t: a series with no IMDb number: its subtitles found by its name ($(grep -o 'by name and year.*' "$L" | head -1 | cut -c1-200))" || { echo "error: $t: the series with no IMDb number: no subtitles by its name"; fail=1; }
+  grep -qE "\[subs\] chose external .* \(ara," "$L" && echo "$t: an Arabic subtitle on the series with no IMDb number" || { echo "error: $t: no Arabic subtitle came on the series with no IMDb number"; fail=1; }
+  # the player's episodes: the season label and the episodes' names (the buttons' row, Episodes, as the series walk)
+  local w=0; for i in 1 2 3; do key DPAD_DOWN 1.5; adb logcat -d | grep -q '\[player\] focus: buttons' && { w=1; break; }; done
+  local e=0; for i in 1 2 3 4 5 6 7 8 9; do adb logcat -d | grep -q '\[player\] button: eps' && { e=1; break; }; key "$fw" 1.2; done
+  [ "$e" = 1 ] || { echo "error: $t: the focus didn't reach Episodes along the buttons (focus on the buttons: $w)"; fail=1; }
+  key DPAD_CENTER 3; sleep 2; shot "$t-211-drama-episodes"; adb logcat -d > "$L" 2>/dev/null; grep -o "\[player\] the episodes tray: .*" "$L" | tail -1 | cut -c1-240
+  grep "\[player\] the episodes tray: " "$L" | tail -1 | grep -q 'tabs: "الموسم 1"' && echo "$t: the season label reads «الموسم 1»" || { echo "error: $t: the season label isn't «الموسم 1» ($(grep -o 'the episodes tray: tabs: [^;]*' "$L" | tail -1))"; fail=1; }
+  grep "\[player\] the episodes tray: " "$L" | tail -1 | grep -q '"الحلقة 1", "الحلقة 2"' && echo "$t: the episodes named only by their numbers read «الحلقة 1», «الحلقة 2»" || { echo "error: $t: the episodes' names not «الحلقة N» ($(grep -o 'episodes: .*' "$L" | tail -1 | cut -c1-160))"; fail=1; }
+  key BACK 1.5
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the series with no IMDb number"; fail=1; }
+  if alive; then echo "$t: the app is running after the series with no IMDb number"; else echo "error: $t: the app is not running after the series with no IMDb number"; fail=1; fi
+  kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"
+}
+
 # the Arabic auto-dub (screens/player.c dub_*, core/dubtts.c) with the stand-in speech engine (SB_TTS_FAKE): a series with
 # Arabic subtitles (tools/ouswisflix/fixtures/sample-ar.srt): each line read in its time, what is between brackets and
 # signs never read, a long line in a short time read faster, the film's sound down while it speaks and back to normal
@@ -763,20 +839,20 @@ case "$PART" in
   all)
     english; arabic
     start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
-    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; aiwalk ar; dbwalk ar; srcwalk ar; dubwalk ar
+    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; subfallwalk ar; dubwalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
     english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar ;;
   live-guide)      # a series in the player, Home's rows and the old layout, Live TV, two channels at once, its full guide
     arabic; start; SHOTQ=1; pwalk ar; SHOTQ=0; swalk ar; hwalk ar; owalk ar; lwalk ar; lstart ar; dwalk ar; heavy guide && gdwalk ar ;;
   story-subs)      # the remote's arrows, the genres, machine Arabic and the subtitle sources
-    arabic; start; play_setup; rwalk ar; gwalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar ;;
+    arabic; start; play_setup; rwalk ar; gwalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar; subfallwalk ar ;;
   story-world)     # the Story World, the Arabic auto-dub
     arabic; start; play_setup; live_setup; ywalk ar; heavy storynew && storynew; dubwalk ar ;;
   addons-torrent)  # the rows kept, What's new, the torrent lock, the addons
     arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar ;;
   ai-debrid)       # the AI after Gemini, debrid addons' streams, 200 catalogs
-    arabic; start; play_setup; live_setup; aiwalk ar; dbwalk ar; srcwalk ar; heavy rows && cwalk ar ;;
+    arabic; start; play_setup; live_setup; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; heavy rows && cwalk ar ;;
   *) echo "error: no such part of the test: $PART"; exit 1 ;;
 esac
 

@@ -38,16 +38,32 @@ SHOWCASE = [
   ("Comet RD", "/show/comet", {"name": "[RD download] Comet\n720p", "title": "Inception.2010.720p.AMZN.WEBRip.AAC2.0.x264\n💾 1.1 GB", "url": FILM}),
   ("Torrentio", "/show/torrentio", {"name": "Torrentio\nCAM", "title": "Inception.2010.HDCAM\n👤 3 💾 0.9 GB ⚙️ 1337x", "infoHash": "08ada5a7a6183aae1e09d831df6748d566095a10", "fileIdx": 0}),
 ]
+# "dups" (a third argument): the same file (its name and size) from three addons, one of them giving an address that
+# doesn't play (the first ready one: the card plays it first, then the same file from the next addon), and another file
+# from a fourth; and "Mock Drama", a series with no IMDb number (its own ids, as some addons' Chinese and Korean series),
+# its episodes named only by their numbers ("Season 1 Episode 2"), one season
+DUPS = sys.argv[3] == "dups" if len(sys.argv) > 3 else False
+SAME_T = "Mock.Show.2023.1080p.WEB-DL.DDP5.1.x264-GRP\n💾 2.5 GB"
+DUPSET = [
+  ("Same A", "/dup/a", {"name": "[RD+] Same A\n1080p", "title": SAME_T, "url": BASE + "/broken/same-a.mkv"}),
+  ("Same B", "/dup/b", {"name": "[RD+] Same B\n1080p", "title": SAME_T, "url": FILM}),
+  ("Same C", "/dup/c", {"name": "[RD download] Same C\n1080p", "title": SAME_T, "url": FILM}),
+  ("Other D", "/dup/d", {"name": "Other D\n720p", "title": "Mock.Show.2023.720p.WEBRip.x264-OTHER\n💾 1.1 GB", "url": FILM}),
+]
+DRAMA = {"id": "mockdrama:77", "type": "series", "name": "Mock Drama", "releaseInfo": "2023", "poster": "", "description": "A made-up series for the test.",
+         "videos": [{"id": "mockdrama:77:1:%d" % e, "title": "Season 1 Episode %d" % e, "season": 1, "episode": e, "released": "2023-01-0%dT00:00:00.000Z" % e} for e in range(1, 5)]}
+DRAMA_MAN = {"id": "mock.drama", "version": "1.0.0", "name": "Mock Drama Addon", "types": ["series"], "catalogs": [], "resources": [{"name": "meta", "types": ["series"], "idPrefixes": ["mockdrama:"]}, {"name": "stream", "types": ["series"], "idPrefixes": ["mockdrama:"]}], "idPrefixes": ["mockdrama:"]}
 def plain_man(n): return {"id": "test.plain.%d" % n, "version": "1.0.0", "name": "Plain %d" % n, "resources": ["stream"], "types": ["movie", "series"], "catalogs": [], "idPrefixes": ["tt"]}
 def entry(url, m): return {"transportUrl": url, "transportName": "http", "manifest": m, "flags": {}}
 addons = [entry("https://v3-cinemeta.strem.io/manifest.json", {"id": "com.linvo.cinemeta", "version": "3.0.0", "name": "Cinemeta", "resources": ["catalog", "meta", "addon_catalog"], "types": ["movie", "series"], "catalogs": []})]
 def show_man(name, path): return {"id": "show" + path.replace("/", "."), "version": "1.0.0", "name": name, "resources": ["stream"], "types": ["movie", "series"], "catalogs": [], "idPrefixes": ["tt"]}
 if SHOW: addons += [entry(BASE + path + "/manifest.json", show_man(name, path)) for name, path, _ in SHOWCASE]
+elif DUPS: addons += [entry(BASE + path + "/manifest.json", show_man(name, path)) for name, path, _ in DUPSET] + [entry(BASE + "/drama/manifest.json", DRAMA_MAN)]
 else:
   addons += [entry(BASE + "/plain/%d/manifest.json" % n, plain_man(n)) for n in range(1, NPLAIN + 1)]
   addons += [entry(BASE + p + "/manifest.json", d[1]) for p, d in DEBRID.items()]
 with open(LIST, "w") as f: json.dump(addons, f)
-print(("stream-mock: showcase: %s" % ", ".join(x[0] for x in SHOWCASE)) if SHOW else ("stream-mock: %d addons giving streams (%d plain, then %s); the longest address %d characters" % (NPLAIN + len(DEBRID), NPLAIN, ", ".join(d[0] for d in DEBRID.values()), max(len(a["transportUrl"]) for a in addons))), flush=True)
+print(("stream-mock: dups: %s, and Mock Drama" % ", ".join(x[0] for x in DUPSET)) if DUPS else ("stream-mock: showcase: %s" % ", ".join(x[0] for x in SHOWCASE)) if SHOW else ("stream-mock: %d addons giving streams (%d plain, then %s); the longest address %d characters" % (NPLAIN + len(DEBRID), NPLAIN, ", ".join(d[0] for d in DEBRID.values()), max(len(a["transportUrl"]) for a in addons))), flush=True)
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -69,6 +85,15 @@ class H(BaseHTTPRequestHandler):
             if p.startswith(path + "/"):
                 if p.endswith("/manifest.json"): return self.send(200, show_man(name, path))
                 if "/stream/" in p: print("stream-mock: %s asked (showcase)" % name, flush=True); return self.send(200, {"streams": [st]})
+        for name, path, st in DUPSET:
+            if DUPS and p.startswith(path + "/"):
+                if p.endswith("/manifest.json"): return self.send(200, show_man(name, path))
+                if "/stream/" in p: print("stream-mock: %s asked (dups)" % name, flush=True); time.sleep({"Same B": 1.5, "Same C": 3}.get(name, 0)); return self.send(200, {"streams": [st]})   # (Same A answers first: the card's first)
+        if p.startswith("/broken/"): print("stream-mock: the address that doesn't play asked (%s)" % p, flush=True); return self.send(404, {})
+        if p.startswith("/drama/"):
+            if p.endswith("/manifest.json"): return self.send(200, DRAMA_MAN)
+            if p.startswith("/drama/meta/"): print("stream-mock: Mock Drama's page asked", flush=True); return self.send(200, {"meta": DRAMA})
+            if p.startswith("/drama/stream/"): print("stream-mock: Mock Drama's episode asked (%s)" % p.rsplit("/", 1)[-1], flush=True); return self.send(200, {"streams": [{"name": "Mock Drama\n720p", "title": "Mock Drama episode", "url": FILM}]})
         if p.startswith("/plain/"):
             n = p.split("/")[2]
             if p.endswith("/manifest.json"): return self.send(200, plain_man(int(n)))
