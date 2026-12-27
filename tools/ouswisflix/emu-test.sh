@@ -14,7 +14,7 @@ has() { grep "$@" >/dev/null; }
 # after a wait of its own, reads it through these: a slower moment on the emulator then waits longer, the check the same
 settle() { local a b i; a=$(nlines); for i in 1 2 3 4 5 6; do sleep 2; b=$(nlines); [ "$a" = "$b" ] && return 0; a=$b; done; return 0; }
 nlines() { adb logcat -d 2>/dev/null | grep "StremioOrigin" | grep -cvE "\[(mem|img|frame|fps|gfx|perf|warm)\]"; }
-snap() { settle; adb logcat -d > "$1" 2>/dev/null; }
+snap() { settle; snap "$1"; }
 APK="$1"; OUT="$2"; mkdir -p "$OUT"
 PKG=io.ouswis.flix; ACT=app.stremioorigin.tv.MainActivity
 fail=0
@@ -598,13 +598,13 @@ guestwalk() { # tag
   c1=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "${B}http%3A%2F%2F10.0.2.2%3A$AP%2Fbig%2F1%2Fmanifest.json"); c2=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "${B}http%3A%2F%2F10.0.2.2%3A$AP%2Fbig%2F1%2Fmanifest.json")
   c3=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "${B}not-a-link"); c4=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "${B}http%3A%2F%2F10.0.2.2%3A$AP%2Fnope%2Fmanifest.json")
   c5=$(curl -s -m 15 "http://127.0.0.1:$PP/t/$TOK/addon" | grep -c "رابط الإضافة"); adb forward --remove tcp:$PP >/dev/null 2>&1; sleep 3
-  L="$OUT/$t-185-guest-addon-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -E "\[start\]|\[addons\] (added|already|not an|a link)" "$L" | head -6 | cut -c1-160
+  L="$OUT/$t-185-guest-addon-logcat.txt"; snap "$L"; grep -E "\[start\]|\[addons\] (added|already|not an|a link)" "$L" | head -6 | cut -c1-160
   grep -q "\[start\] a guest (no account): Home" "$L" && echo "$t: the next start: a guest, straight to Home" || { echo "error: $t: the next start didn't go to Home as a guest"; fail=1; }
   [ "$c5" -ge 1 ] && echo "$t: the phone's page to add an addon opens, in Arabic" || { echo "error: $t: the phone's addon page didn't open"; fail=1; }
   [ "$c1" = 204 ] && [ "$c2" = 409 ] && [ "$c3" = 400 ] && [ "$c4" = 422 ] && grep -q "\[addons\] added on this TV: «Big Catalogs 1» (1 on this TV)" "$L" && echo "$t: an addon added from the phone, kept on the TV; again: already there; a wrong link and a link that isn't an addon turned down ($c1 $c2 $c3 $c4)" || { echo "error: $t: adding an addon from the phone didn't go as it should ($c1 $c2 $c3 $c4)"; fail=1; }
   adb shell am force-stop "$PKG"; adb logcat -c; env="SB_OPEN=addaddon:http://10.0.2.2:$AP/big/2/manifest.json"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 25; shot "$t-186-guest-home-addons"
-  L="$OUT/$t-186-guest-typed-logcat.txt"; adb logcat -d > "$L" 2>/dev/null
+  L="$OUT/$t-186-guest-typed-logcat.txt"; snap "$L"
   grep -q "\[addons\] a link typed on the TV: checked" "$L" && grep -q "\[addons\] added on this TV: «Big Catalogs 2» (2 on this TV)" "$L" && echo "$t: an addon typed on the TV, kept beside the first" || { echo "error: $t: the addon typed on the TV wasn't added"; fail=1; }
   grep -o "\[home\] the addons. catalogs on Home: .*" "$L" | tail -1 | has "«Big Catalogs 1» 45 of 45.*«Big Catalogs 2» 45 of 45" && echo "$t: both addons' catalogs on Home" || { echo "error: $t: the guest's addons' catalogs aren't on Home ($(grep -o 'catalogs on Home: .*' "$L" | tail -1 | cut -c1-200))"; fail=1; }
   grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-18[0-6]-guest*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash as a guest"; fail=1; }
