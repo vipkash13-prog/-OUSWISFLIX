@@ -640,18 +640,18 @@ guestwalk() { # tag
   adb shell am force-stop "$PKG"; adb logcat -c; env="SB_PHONE_TOKEN=$TOK;SB_XT_PHONE=1;SB_OPEN=settings:Addons"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 20; shot "$t-184-guest-addons-page"
   adb forward tcp:$PP tcp:8099 >/dev/null; local B="http://127.0.0.1:$PP/t/$TOK/addon/set?url="
-  c1=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "${B}http%3A%2F%2F10.0.2.2%3A$AP%2Fbig%2F1%2Fmanifest.json"); c2=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "${B}http%3A%2F%2F10.0.2.2%3A$AP%2Fbig%2F1%2Fmanifest.json")
+  c1=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "${B}http%3A%2F%2F10.0.2.2%3A$AP%2Fnoname%2Fmanifest.json"); c2=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "${B}http%3A%2F%2F10.0.2.2%3A$AP%2Fnoname%2Fmanifest.json")
   c3=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "${B}not-a-link"); c4=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "${B}http%3A%2F%2F10.0.2.2%3A$AP%2Fnope%2Fmanifest.json")
   c5=$(curl -s -m 15 "http://127.0.0.1:$PP/t/$TOK/addon" | grep -c "رابط الإضافة"); adb forward --remove tcp:$PP >/dev/null 2>&1; sleep 3
   L="$OUT/$t-185-guest-addon-logcat.txt"; snap "$L"; grep -E "\[start\]|\[addons\] (added|already|not an|a link)" "$L" | head -6 | cut -c1-160
   grep -q "\[start\] a guest (no account): Home" "$L" && echo "$t: the next start: a guest, straight to Home" || { echo "error: $t: the next start didn't go to Home as a guest"; fail=1; }
   [ "$c5" -ge 1 ] && echo "$t: the phone's page to add an addon opens, in Arabic" || { echo "error: $t: the phone's addon page didn't open"; fail=1; }
-  [ "$c1" = 204 ] && [ "$c2" = 409 ] && [ "$c3" = 400 ] && [ "$c4" = 422 ] && grep -q "\[addons\] added on this TV: «Big Catalogs 1» (1 on this TV)" "$L" && echo "$t: an addon added from the phone, kept on the TV; again: already there; a wrong link and a link that isn't an addon turned down ($c1 $c2 $c3 $c4)" || { echo "error: $t: adding an addon from the phone didn't go as it should ($c1 $c2 $c3 $c4)"; fail=1; }
-  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_OPEN=addaddon:http://10.0.2.2:$AP/big/2/manifest.json"
+  [ "$c1" = 204 ] && [ "$c2" = 409 ] && [ "$c3" = 400 ] && [ "$c4" = 422 ] && grep -q "\[addons\] added on this TV: «Named From Site» (1 on this TV)" "$L" && echo "$t: an addon added from the phone, kept on the TV; again: already there; a wrong link and a link that isn't an addon turned down ($c1 $c2 $c3 $c4)" || { echo "error: $t: adding an addon from the phone didn't go as it should ($c1 $c2 $c3 $c4)"; fail=1; }
+  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_OPEN=addaddon:http://10.0.2.2:$AP/nocat/manifest.json"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 25; shot "$t-186-guest-home-addons"
   L="$OUT/$t-186-guest-typed-logcat.txt"; snap "$L"
-  grep -q "\[addons\] a link typed on the TV: checked" "$L" && grep -q "\[addons\] added on this TV: «Big Catalogs 2» (2 on this TV)" "$L" && echo "$t: an addon typed on the TV, kept beside the first" || { echo "error: $t: the addon typed on the TV wasn't added"; fail=1; }
-  grep -o "\[home\] the addons. catalogs on Home: .*" "$L" | tail -1 | has "«Big Catalogs 1» 45 of 45.*«Big Catalogs 2» 45 of 45" && echo "$t: both addons' catalogs on Home" || { echo "error: $t: the guest's addons' catalogs aren't on Home ($(grep -o 'catalogs on Home: .*' "$L" | tail -1 | cut -c1-200))"; fail=1; }
+  grep -q "\[addons\] a link typed on the TV: checked" "$L" && grep -q "\[addons\] added on this TV: «Test No Catalogs» (2 on this TV)" "$L" && echo "$t: an addon typed on the TV, kept beside the first" || { echo "error: $t: the addon typed on the TV wasn't added"; fail=1; }
+  grep -o "\[home\] the addons. catalogs on Home: .*" "$L" | tail -1 | has "«Named From Site» 2 of 2" && grep -o "\[home\] the addons. catalogs on Home: .*" "$L" | tail -1 | has "«Test No Catalogs» 1 of 1" && echo "$t: both addons' catalogs on Home" || { echo "error: $t: the guest's addons' catalogs aren't on Home ($(grep -o 'catalogs on Home: .*' "$L" | tail -1 | cut -c1-200))"; fail=1; }
   grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-18[0-6]-guest*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash as a guest"; fail=1; }
   if alive; then echo "$t: the app is running as a guest"; else echo "error: $t: the app is not running as a guest"; fail=1; fi
   kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"; adb shell pm clear "$PKG" >/dev/null   # (the next walks: a TV as before, no guest)
