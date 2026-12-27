@@ -31,7 +31,7 @@ static const char *const MODELS[] = { "gemini-2.5-flash", "gemini-2.5-flash-lite
 #define NMOD ((int)(sizeof MODELS / sizeof *MODELS))
 
 #define MAXS 40
-static struct { char imdb[24], title[200], year[16]; int series, state, ai, tmdb, n, model, tries, busy; StoryChar c[STORY_MAXC]; unsigned gen, tok; double nextAt, aiSince, wikiAt; int wikiState, oldBonds; char *wiki, olang[8], wiki1[16], wiki2[16], wiki2t[300];
+static struct { char imdb[24], title[200], year[16]; int series, state, ai, tmdb, n, model, tries, busy, relAgain; StoryChar c[STORY_MAXC]; unsigned gen, tok; double nextAt, aiSince, wikiAt; int wikiState, oldBonds; char *wiki, olang[8], wiki1[16], wiki2[16], wiki2t[300];
   int rel, nl, ng, nw, gfs[STORY_MAXC], gfe[STORY_MAXC], tfs[STORY_MAXC]; StoryLink l[STORY_MAXL], g[STORY_MAXL], w[STORY_MAXL]; /* rel: Gemini's bonds (SWA_*); g its links, w Wikidata's, l both */
   int nseas, seasNo[MAXS], seasEps[MAXS], seasState, seasNext, seasBusy, wdState, ptS, ptE, ptDone; } S; /* seasState: 0 asked, 1 known; wdState: 0 not asked, 1 asked, 2 in */
 static void *tok_ud(void) { return (void *)(uintptr_t)S.tok; }
@@ -182,7 +182,10 @@ static void on_ai(int st, const unsigned char *b, size_t n, void *ud) {
       for (int i = 0; i < S.n; i++) if (!tfs[i]) { tfs[i] = S.gfs[i]; tfe[i] = S.gfe[i]; } if (add) fprintf(stderr, "[storyw] %d earlier bonds kept beside the new ones\n", add); }
     if (got >= 0) { memcpy(S.g, tg, sizeof tg); memcpy(S.gfs, tfs, sizeof tfs); memcpy(S.gfe, tfe, sizeof tfe); S.oldBonds = 0; S.ng = got; S.rel = SWA_DONE; S.tries = 0; relink(); if (bonds_whole(S.ng)) { char *kp = storyfmt_rel_keep(S.g, S.ng, S.gfs, S.gfe, S.n); if (kp) { char k[64]; snprintf(k, sizeof k, "sw3r%s:%s", sw_en() ? ".en" : "", S.imdb); cache_write(k, (const unsigned char *)kp, strlen(kp)); free(kp); } } else fprintf(stderr, "[storyw] the bonds are not whole (%d for %d faces): shown, not kept on the device\n", S.ng, S.n);
       int lab = 0; for (int i = 0; i < S.ng; i++) lab += S.g[i].label[0] != 0; fprintf(stderr, "[storyw] %s%s: %d bonds (%d with words)\n", m, S.wiki ? " (with the Wikipedia page)" : "", S.ng, lab);
-      for (int i = 0; i < S.ng && i < 24; i++) fprintf(stderr, "[storyw] bond: %.40s - %.40s %d s%de%d\n", S.c[S.g[i].a].ch, S.c[S.g[i].b].ch, S.g[i].kind, S.g[i].season, S.g[i].episode); return; }
+      for (int i = 0; i < S.ng && i < 24; i++) fprintf(stderr, "[storyw] bond: %.40s - %.40s %d s%de%d\n", S.c[S.g[i].a].ch, S.c[S.g[i].b].ch, S.g[i].kind, S.g[i].season, S.g[i].episode);
+      if (!bonds_whole(S.ng) && !S.relAgain) { S.relAgain = 1; S.oldBonds = 1; S.rel = SWA_WAIT; S.nextAt = app_now() + 1; /* OUSWISFLIX: a short answer: asked once more at once, the two joined (each pair once) */
+        fprintf(stderr, "[storyw] the bonds are not whole (%d for %d faces): asked once more, the two answers joined\n", S.ng, S.n); }
+      return; }
     fprintf(stderr, "[storyw] %s: bonds that can't be read\n", m); ai_next(1); return; }
   { char why[200] = ""; cJSON *e = b && n ? cJSON_ParseWithLength((const char *)b, n) : NULL; const char *msg = cJSON_GetStringValue(cJSON_GetObjectItem(cJSON_GetObjectItem(e, "error"), "message"));
     if (msg) snprintf(why, sizeof why, "%s", msg); for (char *q = why; *q; q++) if (*q == '\n') *q = ' '; cJSON_Delete(e); /* (Google's own reason, which names no key) */

@@ -42,6 +42,11 @@ for IMDB in "$@"; do
     t0=$(date +%s.%N); code=$(curl -s -m $((wait + 10)) -o "$W/$what.ans" -w '%{http_code}' -H 'content-type: application/json' -H "X-OX-Device: $DEV" --data-binary @"$W/$what.req" "$URL/gemini/v1beta/models/gemini-2.5-flash:generateContent"); t1=$(date +%s.%N)
     secs=$(python3 -c "print(round($t1-$t0,1))"); by=$(python3 tools/ouswisflix/probe/by.py "$W/$what.ans"); got=$(/tmp/ox-probe wcheck $what "$W/credits.json" "$SERIES" "$W/$what.ans"); ok=$?
     echo "   $what: HTTP $code in ${secs} s (the TV waits ${wait} s; the request $(wc -c < "$W/$what.req") bytes), answered by: $by; $got"
+    if [ $what = bonds ] && [ "$code" = 200 ] && [ $ok != 0 ]; then   # (as the TV does: a short answer asked once more at once, the two joined)
+      local_t0=$(date +%s.%N); code=$(curl -s -m $((wait + 10)) -o "$W/$what.ans2" -w '%{http_code}' -H 'content-type: application/json' -H "X-OX-Device: $DEV" --data-binary @"$W/$what.req" "$URL/gemini/v1beta/models/gemini-2.5-flash:generateContent"); t1=$(date +%s.%N)
+      secs=$(python3 -c "print(round($t1-$local_t0,1))"); cp "$W/$what.ans" "$W/$what.ans1"; python3 tools/ouswisflix/probe/join.py "$W/$what.ans1" "$W/$what.ans2" "$W/$what.ans" >/dev/null
+      got=$(/tmp/ox-probe wcheck $what "$W/credits.json" "$SERIES" "$W/$what.ans"); ok=$?
+      echo "   $what: short: asked once more, as the TV does: HTTP $code in ${secs} s; the two joined: $got"; fi
     if [ "$code" != 200 ] || [ $ok != 0 ] || python3 -c "import sys; sys.exit(0 if $secs > $wait else 1)"; then echo "error: $IMDB: the $what not as the TV needs"; fail=1; fi
   done
 done
