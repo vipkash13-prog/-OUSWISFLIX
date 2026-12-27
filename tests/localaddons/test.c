@@ -25,7 +25,7 @@ static int handlerSet; void httpd_set_addon_handler(int (*fn)(const char *)) { h
 static char lastToast[400]; void toast(const char *m, int ms, const char *k) { (void)ms; (void)k; snprintf(lastToast, sizeof lastToast, "%s", m); }
 const char *T(const char *s) { return s; }
 const char *T1(const char *s, const char *k, const char *v) { (void)k; static char b[400]; snprintf(b, sizeof b, "%s %s", s, v); return b; }
-static int invalidated; void board_invalidate(void) { invalidated++; } void settings_addons_changed(void) {}
+static int invalidated, refreshed; void board_addons_changed(void) { invalidated++; } void board_refresh_quiet(void) { refreshed++; } void settings_addons_changed(void) {} /* (Home and Discover marked to be made again, and the one on screen made again now) */
 #include "core/localaddons.c"
 static int fails;
 #define CHECK(c, w) do { if (!(c)) { printf("FAIL: %s\n", w); fails++; } else printf("ok: %s\n", w); } while (0)
@@ -36,7 +36,7 @@ int main(void) {
   CHECK(localaddons_add("not a link") == 400 && localaddons_add("ftp://x/manifest.json") == 400 && localaddons_add("https://a b/manifest.json") == 400, "not a link: 400 (nothing asked)");
   asked = 0; CHECK(localaddons_add("  stremio://good.example/abc/manifest.json ") == 204 && asked == 1, "stremio:// read as https://, spaces trimmed: added");
   CHECK(localaddons_add("https://good.example/abc/manifest.json") == 409, "the same addon again: 409 (before it is even kept)");
-  localaddons_pump(); { const cJSON *l = localaddons_list(); CHECK(l && cJSON_GetArraySize(l) == 1 && !strcmp(cJSON_GetObjectItem(cJSON_GetArrayItem(l, 0), "transportUrl")->valuestring, "https://good.example/abc/manifest.json") && invalidated == 1, "kept on the TV (the store's root), Home made again"); }
+  localaddons_pump(); { const cJSON *l = localaddons_list(); CHECK(l && cJSON_GetArraySize(l) == 1 && !strcmp(cJSON_GetObjectItem(cJSON_GetArrayItem(l, 0), "transportUrl")->valuestring, "https://good.example/abc/manifest.json") && invalidated == 1 && refreshed == 1, "kept on the TV (the store's root), Home made again"); }
   CHECK(strstr(lastToast, "بقالة تجريبية") != NULL, "its Arabic name said as it is");
   CHECK(localaddons_add("https://good.example/plain") == 204, "a link without /manifest.json: it is added to it");
   CHECK(localaddons_add("https://acct.example/manifest.json") == 409, "one the account already has: 409");

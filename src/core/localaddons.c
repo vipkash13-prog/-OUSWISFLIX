@@ -65,7 +65,7 @@ void localaddons_pump(void) {
     cJSON *l = store_root_node("oxLocalAddons"); cJSON *nl = cJSON_IsArray(l) ? cJSON_Duplicate(l, 1) : cJSON_CreateArray(); cJSON_AddItemToArray(nl, e); store_root_set_node("oxLocalAddons", nl); gen++;
     fprintf(stderr, "[addons] added on this TV: «%s» (%d on this TV)\n", nm[i], cJSON_GetArraySize(nl));
     snprintf(lastMsg, sizeof lastMsg, "%s", T1("Addon added: {name}", "name", nm[i])); toast(lastMsg, 3000, NULL);
-    extern void board_invalidate(void), settings_addons_changed(void); board_invalidate(); settings_addons_changed(); } /* (Home made again with its catalogs; the addons' page with it) */
+    extern void board_addons_changed(void), board_refresh_quiet(void), settings_addons_changed(void); board_addons_changed(); board_refresh_quiet(); settings_addons_changed(); } /* (Home and Discover made again with its catalogs: made in place now when one is on screen, the rows keeping what they have, as an addon filled from its own manifest is; else when next shown. The addons' page with it) */
   if (st && st != 204) toast(T(st == 400 ? "That isn\xe2\x80\x99t an addon\xe2\x80\x99s link" : st == 409 ? "This addon is already on the TV" : st == 422 ? "That link isn\xe2\x80\x99t an addon" : "The addon didn\xe2\x80\x99t answer. Check the link and try again"), 3500, NULL); }
 
 static int from_phone(const char *link) { return localaddons_add(link); } /* (the phone page's Save: the server thread) */
