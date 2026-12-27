@@ -657,6 +657,25 @@ json.dump([{"transportUrl":"https://torrentio.strem.fun/manifest.json","transpor
   adb shell am force-stop "$PKG"
 }
 
+# a live channel after a film with Arabic subtitles (OUSWISFLIX: screens/player.c): the film's subtitles on screen;
+# then a channel (beIN Sports 2's kind: type tv), the same subtitles offered to it: none looked for, none chosen by
+# themselves, no machine Arabic, nothing on screen
+livesubswalk() { # tag
+  local t="$1" M="http://10.0.2.2:$GMPORT" L FILM="https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4"
+  adb shell am force-stop "$PKG"; adb shell "run-as $PKG rm -rf files/data/cache/st" 2>/dev/null; adb logcat -c
+  adb shell "run-as $PKG sh -c 'echo SB_SKIP_LOGIN=1 > files/test.env'" 2>/dev/null
+  adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_SUBS_LANG=ara;SB_PLAY=$FILM;SB_PLAY_TITLE=Sample;SB_PLAY_VID=tt27369017;SB_PLAY_SUBS=$M/subfile/good-ar.zip|ara'" >/dev/null
+  for i in $(seq 1 80); do adb logcat -d | has '\[subs\] first line on screen' && break; sleep 1; done; snap "$OUT/$t-245-film-subs-logcat.txt"; shot "$t-245-film-subs"
+  grep -q "\[subs\] first line on screen" "$OUT/$t-245-film-subs-logcat.txt" && echo "$t: the film's Arabic subtitles on screen" || { echo "error: $t: the film's subtitles didn't show (the channel's check needs them first)"; fail=1; }
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_SUBS_LANG=ara;SB_PLAY=$FILM;SB_PLAY_TITLE=beIN-Sports-2;SB_PLAY_TYPE=tv;SB_PLAY_ID=xtl:102;SB_PLAY_VID=xtl:102;SB_PLAY_SUBS=$M/subfile/good-ar.zip|ara'" >/dev/null
+  for i in $(seq 1 80); do adb logcat -d | has '\[subs\] a live channel' && break; sleep 1; done; sleep 25
+  L="$OUT/$t-246-channel-subs-logcat.txt"; snap "$L"; shot "$t-246-channel-no-subs"; grep -E "\[subs\]|\[subtr\]" "$L" | head -6 | cut -c1-200
+  grep -q "\[subs\] a live channel: no subtitles looked for, none chosen by themselves" "$L" && ! grep -qE "\[subs\] (first line on screen|chose external|chose embedded|machine Arabic on)|\[subtr\] first lines" "$L" && echo "$t: a channel after the film: no subtitles on it (none looked for, none chosen, no machine Arabic)" || { echo "error: $t: subtitles on the channel ($(grep -oE '\[subs\] (first line on screen|chose [a-z]+|machine Arabic on).*' "$L" | head -2 | tr '\n' ' ' | cut -c1-200))"; fail=1; }
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-24[56]-*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in the channel after the film"; fail=1; }
+  adb shell am force-stop "$PKG"
+}
+
 # a guest (no account: screens/login.c, core/localaddons.c): «ادخل كضيف» on the sign-in page, the welcome, Home; the
 # next start straight to Home; addons added on the TV by their link (from the phone's page and typed on the TV), checked,
 # kept on the TV only, their catalogs on Home; a wrong link, a page that isn't an addon, the same one twice: turned down
@@ -1154,14 +1173,14 @@ case "$PART" in
   all)
     firstrun; english; arabic
     start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
-    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; tmdbwalk ar; subfallwalk ar; dubwalk ar
+    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; tmdbwalk ar; subfallwalk ar; livesubswalk ar; dubwalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar; offwalk ar; guestwalk ar; stylewalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
     firstrun; english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar ;;
   live-guide)      # a series in the player, Home's rows and the old layout, Live TV, two channels at once, its full guide
     arabic; start; SHOTQ=1; pwalk ar; SHOTQ=0; swalk ar; hwalk ar; owalk ar; lwalk ar; lstart ar; dwalk ar; heavy guide && gdwalk ar ;;
   story-subs)      # the remote's arrows, the genres, machine Arabic and the subtitle sources
-    arabic; start; play_setup; rwalk ar; gwalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar; subfallwalk ar; offwalk ar; stylewalk ar ;;
+    arabic; start; play_setup; rwalk ar; gwalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar; subfallwalk ar; offwalk ar; stylewalk ar; livesubswalk ar ;;
   story-world)     # the Story World, the Arabic auto-dub
     arabic; start; play_setup; live_setup; ywalk ar; heavy storynew && storynew; dubwalk ar ;;
   addons-torrent)  # the rows kept, What's new, the torrent lock, the addons

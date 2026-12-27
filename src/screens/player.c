@@ -127,7 +127,7 @@ static float fill_ease(double t);
 static void credits_pill(float x, float y, float w, const char *lb, const char *ic, int f, float fill, int i); static void marks_capsule(float right, float bottom);
 typedef struct { int k; /* 0 none 1 intro 2 recap 3 outro */ int big, nbtn, idx, autoN, nmk; double t0, adur; struct { const char *id; char lb[48]; double to; int main; } b[5]; } PPrompt; /* nmk: the credits card's marks (Love, Like, Not for me) first, b[0..2] */
 static struct {
-  int open, closing, live, failed, started; double openedAt;
+  int open, closing, live, failed, started, liveSubsSaid; double openedAt;
   char type[16], id[SB_ID], vid[SB_VID], name[256], logo[512], bg[512], poster[512], sname[600], saddon[96], url[SB_URL_MAX], alt[SB_URL_MAX], relay[SB_URL_MAX]; int altTried, p2pRetried, relayOff; char hdrNow[24], hdrTrail[120]; int hdrN; double hdrAt; /* (the HDR mode the TV reported through the film: its changes, for the reports) */ double lastPos; int quiet, adopt, isTrailer, isHls, liveStream, hlsVod; /* liveStream: its HLS playlist has no end (a live broadcast); hlsVod: it has an end (a replay) */
   cJSON *meta; const cJSON *videos; int season, episode; char epTitle[256], year[8], genre[64]; int infoOn, lastIcon, infoFoc, infoAuto; double keyAt; /* (infoFoc: 0 the words, 1.. the card's round buttons; infoAuto: opened by itself this pause) */ /* (OUSWISFLIX: More info open; the icon the focus left for the words under the bar) */
   struct { int has; char vid[SB_VID], se[32], title[256], thumb[512], ov[600]; } next; int sim; double startAt;
@@ -641,9 +641,10 @@ static int mt_src(int *list, int *idx) { int bl = 0, bi = -1, bs = -1;
     int sc = (t->forced ? 0 : 100) + (lang_match(t->lang, "eng") ? 20 : 0) + 5; if (sc > bs) { bs = sc; bl = 3; bi = i; } }
   if (bi < 0) return 0; if (list) *list = bl; if (idx) *idx = bi; return 1; }
 static int mt_offer(void) { return !P.isTrailer; } /* (OUSWISFLIX: its row always there, Arabic subtitles or not; nothing to translate from: said when it is chosen) */
-static int mt_auto_ok(void) { return !P.isTrailer && !MT.on && !P.extLoading && !P.adxLoading && !mt_any_arabic() && mt_src(NULL, NULL) && mtrans_has_key(); }
+static int mt_auto_ok(void) { return !P.isTrailer && !live_title() && !MT.on && !P.extLoading && !P.adxLoading && !mt_any_arabic() && mt_src(NULL, NULL) && mtrans_has_key(); }
 static void set_emb_sub(int n);
 static void mt_start(int byHand) {
+  if (!byHand && live_title()) return; /* OUSWISFLIX: a live channel: machine Arabic only when chosen */
   int keep = !strncmp(P.curSub, "ext:", 4) && P.pick.list && !mt_is_ar(P.pick.lang), li = 0, ix = -1; /* (a subtitle in another language on: that one) */
   int keepEmb = -1; if (!keep && !strncmp(P.curSub, "emb:", 4) && SL.mkv && !SL.tv && mkv) { int en = atoi(P.curSub + 4); for (int i = 0; i < P.nEmb && i < 16; i++) if (P.emb[i].idx == en && (embKind[i] == 1 || embKind[i] == 2) && !mt_is_ar(P.emb[i].lang)) keepEmb = i; } /* (the file's own track in another language on: that one) */
   if (!keep && keepEmb < 0 && !mt_src(&li, &ix)) { /* OUSWISFLIX: no subtitle in another language to translate from: said plainly */
@@ -944,6 +945,7 @@ static void auto_sub(void) { inAuto = 1; auto_sub_(); inAuto = 0; } /* (what set
 static int picWait; /* (the automatic choice waits for the picture decoders to be looked for: tried again then) */
 static void auto_sub_(void) {
   if (P.autoSubDone || strcmp(P.curSub, "off") || offByHand) return;
+  if (live_title()) { P.autoSubDone = 1; return; } /* OUSWISFLIX: a live channel: no subtitles of its own choosing, machine Arabic neither */
   const cJSON *sp = show_pref(); const char *pk = js_str(sp, "sk", ""), *pn = js_str(sp, "sn", "");
   { int pic = 0, txt = 0; for (int i = 0; i < P.nEmb && i < 16; i++) { if (embKind[i] == 3) pic = 1; else if (embKind[i]) txt = 1; }
     if (pic && (!txt || (!strcmp(pk, "emb") && *pn)) && P.mkvTracksOk && mkv && pics_here() && !picsubs_known()) { picWait = 1; return; } } /* (a picture track this choice may take: a moment, whether this app can draw it decides) */
@@ -1011,7 +1013,9 @@ static int sub_ids(char *ty, size_t tc, char *vid, size_t vc) {
   char t2[16], v2[SB_VID]; int r = xt_sub_id(P.type, P.vid, t2, sizeof t2, v2, sizeof v2);
   if (r > 0) { snprintf(ty, tc, "%s", t2); snprintf(vid, vc, "%s", v2); return 1; }
   if (r == 0 && (!xtSubWait || now_() - xtSubWait < 10)) { if (!xtSubWait) xtSubWait = now_(); return 0; } return 1; }
-static void load_ext_subs(int n) { if (!P.type[0] || !P.vid[0] || P.isTrailer) return; P.extLoading = 1;
+static void load_ext_subs(int n) { if (!P.type[0] || !P.vid[0] || P.isTrailer) return;
+  if (live_title()) { if (!P.liveSubsSaid) { P.liveSubsSaid = 1; fprintf(stderr, "[subs] a live channel: no subtitles looked for, none chosen by themselves\n"); } return; } /* OUSWISFLIX: a channel: its name found a film's subtitles (beIN Sports 2: someone's film), shown over the match */
+  P.extLoading = 1;
   char sty[16], svid[SB_VID]; if (!sub_ids(sty, sizeof sty, svid, sizeof svid)) { xtSubExt = n; return; } xtSubExt = -1; /* (its IMDb number still on its way: asked again in a moment) */
   if (castSubsN >= 0) { int k = castSubsN; castSubsN = -1; SubEntry *l = calloc(16, sizeof *l); memcpy(l, castSubs, sizeof castSubs); P.subReq++; on_subs(l, k, 1, (void *)(uintptr_t)P.subReq); return; } /* cast: the phone's own list */
   if (getenv("SB_PLAY_SUBS")) { SubEntry *l = calloc(16, sizeof *l); int k = 0; char b[4096]; snprintf(b, sizeof b, "%s", getenv("SB_PLAY_SUBS")); /* development: "url,url,..." as the external list */
