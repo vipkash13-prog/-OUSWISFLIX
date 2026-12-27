@@ -511,6 +511,89 @@ awalk() { # tag
   kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"
 }
 
+# the welcome for a new user (screens/oxwelcome.c): its four steps, each with Skip, Start at the end; shown once (not
+# again at the next start); its addons button opens Settings › Addons; Home with no addons: its card, Add an addon there
+welwalk() { # tag
+  local t="$1" fw=DPAD_RIGHT L env; [ "$t" = ar ] && fw=DPAD_LEFT
+  wl_open() { # env-extra wait-for
+    adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1$1"
+    adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+    for i in $(seq 1 60); do adb logcat -d | grep -qE "$2" && break; sleep 1; done; sleep 2; }
+  wl_open ";SB_WELCOME=1" '\[welcome\] the welcome steps open'; shot "$t-160-welcome-1"
+  key DPAD_CENTER 1.5; shot "$t-161-welcome-2-addons"
+  key "$fw" 0.8; key DPAD_CENTER 1.5; shot "$t-162-welcome-3-live"
+  key "$fw" 0.8; key DPAD_CENTER 1.5; shot "$t-163-welcome-4-features"
+  key DPAD_CENTER 2; shot "$t-164-welcome-done"; L="$OUT/$t-160-welcome-logcat.txt"; adb logcat -d > "$L" 2>/dev/null; grep -o '\[welcome\] .*' "$L" | head -8
+  grep -q "\[welcome\] the welcome steps open: step 1 of 4" "$L" && grep -q "\[welcome\] step 2 of 4" "$L" && grep -q "\[welcome\] step 3 of 4" "$L" && grep -q "\[welcome\] step 4 of 4" "$L" && grep -q "\[welcome\] closed (start)" "$L" \
+    && echo "$t: the welcome: its four steps, Start at the end" || { echo "error: $t: the welcome's steps didn't go as they should"; fail=1; }
+  sleep 4   # (its "seen" kept on the TV: the store writes 1.5 s after a change)
+  wl_open ";SB_WELCOME=1" '\[welcome\] (seen before|the welcome steps open)'; sleep 3; L="$OUT/$t-165-welcome-again-logcat.txt"; adb logcat -d > "$L" 2>/dev/null
+  grep -q "\[welcome\] seen before: not shown again" "$L" && ! grep -q "\[welcome\] the welcome steps open" "$L" && echo "$t: the welcome shown once: not again at the next start" || { echo "error: $t: the welcome came again"; fail=1; }
+  wl_open ";SB_WELCOME=2" '\[welcome\] the welcome steps open'; key DPAD_CENTER 1.5; key DPAD_CENTER 3; shot "$t-166-welcome-to-addons"; L="$OUT/$t-166-welcome-addons-logcat.txt"; adb logcat -d > "$L" 2>/dev/null
+  grep -q "\[welcome\] closed (to the addons page)" "$L" && echo "$t: the welcome's button: Settings › Addons" || { echo "error: $t: the welcome's addons button didn't open the addons page"; fail=1; }
+  wl_open ";SB_WELCOME=2" '\[welcome\] the welcome steps open'; key BACK 2; L="$OUT/$t-167-welcome-skip-logcat.txt"; adb logcat -d > "$L" 2>/dev/null
+  grep -q "\[welcome\] closed (skip)" "$L" && echo "$t: the welcome skipped (Back)" || { echo "error: $t: Skip didn't close the welcome"; fail=1; }
+  wl_open ";SB_WELCOME_EMPTY=1" '\[welcome\] Home with no addons'; shot "$t-168-no-addons"; key DPAD_CENTER 3; L="$OUT/$t-168-no-addons-logcat.txt"; adb logcat -d > "$L" 2>/dev/null
+  grep -q "\[welcome\] Home with no addons: the card shown" "$L" && grep -q "\[welcome\] closed (to the addons page)" "$L" && echo "$t: Home with no addons: its card, Add an addon opens the addons page" || { echo "error: $t: the card for no addons didn't come or its button didn't work"; fail=1; }
+  grep -hE "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-16[0-8]-*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in the welcome"; fail=1; }
+  if alive; then echo "$t: the app is running after the welcome"; else echo "error: $t: the app is not running after the welcome"; fail=1; fi
+  adb shell am force-stop "$PKG"
+}
+
+# Home Studio's Arrange rows with many rows (screens/board.c arr_*): the stand-in addons' 230 catalogs on Home; the last
+# row carried to the first place key by key (Up, fast), set down: the order saved once, on the drop, and while it was
+# carried nothing saved, Home's rows never made again and no catalog asked; then to the end and back to the top at
+# once (Move to the end / Move to the top); Back puts a carried row back as it was, nothing saved
+arrwalk() { # tag
+  local t="$1" L="$OUT/$1-175-arrange-logcat.txt" AP=8090 lst="$OUT/../ox-addons.json" fw=DPAD_RIGHT bk=DPAD_LEFT env r p n last i k
+  [ "$t" = ar ] && { fw=DPAD_LEFT; bk=DPAD_RIGHT; }
+  python3 "$(dirname "$0")/addon-mock.py" "$AP" "$lst" > "$OUT/../addonmock.log" 2>&1 & local mp=$!; sleep 2
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "run-as $PKG sh -c 'echo $(base64 -w0 "$lst") | base64 -d > files/data/ox-addons.json'"
+  env="SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-addons.json;SB_HOMEEDIT=25;SB_HOMEEDIT_ROWS=1"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+  for i in $(seq 1 60); do adb logcat -d | grep -q '\[home\] arrange rows: [0-9]' && break; sleep 1; done; sleep 3
+  adb logcat -d | grep -o '\[home\] arrange rows: [0-9].*' | tail -1
+  # down to the last row (the rows ahead asked as the focus comes: on until the last place stays the last)
+  for r in 1 2 3 4 5 6 7 8; do for i in $(seq 1 60); do adb shell input keyevent DPAD_DOWN; done; sleep 4
+    last=$(adb logcat -d | grep -o '\[home\] arrange rows: on place [0-9]* of [0-9]*' | tail -1); p=$(echo "$last" | sed 's/.*place \([0-9]*\) of.*/\1/'); n=$(echo "$last" | sed 's/.* of //')
+    [ -n "$p" ] && [ "$p" = "$n" ] && [ "${n:-0}" -ge 50 ] && [ "$r" -ge 3 ] && break; done
+  echo "$t: Arrange rows: $last"; shot "$t-175-arrange-last"
+  [ "${n:-0}" -ge 50 ] && [ "$p" = "$n" ] && echo "$t: Arrange rows with $n rows, the focus on the last" || { echo "error: $t: Arrange rows didn't reach the last of at least 50 rows ($last)"; fail=1; }
+  # the last one carried to the first place, one place at a time, fast (as a key held down)
+  key DPAD_CENTER 1.5; shot "$t-176-arrange-picked"; adb logcat -d | grep -o '\[home\] arrange rows: «.*picked up.*' | tail -1
+  for i in $(seq 1 $(( ${n:-60} + 5 ))); do adb shell input keyevent DPAD_UP; done; sleep 3; shot "$t-177-arrange-carried-top"
+  key DPAD_CENTER 3
+  for i in $(seq 1 30); do adb logcat -d | grep -q '\[home\] arrange rows: «.*set down' && break; sleep 1; done
+  adb logcat -d > "$L" 2>/dev/null; grep -E "\[home\] arrange rows: («|the order saved)" "$L" | tail -4 | cut -c1-260
+  k=$(grep -o '\[home\] arrange rows: «[^»]*» set down.*' "$L" | tail -1)
+  echo "$k" | grep -qE "set down at place 1 of $n \(picked up at $n\)" && echo "$t: the last row carried to the first place and set down ($(echo "$k" | grep -o '[0-9]* moves'))" || { echo "error: $t: the last row didn't reach the first place ($k)"; fail=1; }
+  echo "$k" | grep -q "while carried: 0 saves, Home made again 0 times, 0 catalogs asked" && echo "$t: while carried: nothing saved, Home's rows not made again, no catalog asked (the longest frame: $(echo "$k" | grep -o 'the longest frame [0-9]* ms' | grep -o '[0-9]* ms'))" || { echo "error: $t: work done while the row was carried ($k)"; fail=1; }
+  local ck; ck=$(echo "$k" | sed 's/.*«\([^»]*\)».*/\1/')
+  [ "$(grep -c '\[home\] arrange rows: the order saved' "$L")" = 1 ] && grep -qF "the order saved (the first: $ck," "$L" && echo "$t: the order saved once, on the drop, the carried row first" || { echo "error: $t: the order not saved once on the drop with the carried row first ($(grep -c '\[home\] arrange rows: the order saved' "$L") saves)"; fail=1; }
+  local ms; ms=$(echo "$k" | sed -n 's/.*the longest frame \([0-9]*\) ms.*/\1/p'); [ -n "$ms" ] && [ "$ms" -lt 5000 ] || { echo "error: $t: a frame of ${ms:-?} ms while the row was carried (the screen stood still)"; fail=1; }
+  # at once to the end, then back to the top (the hint's Move to the end / Move to the top)
+  adb logcat -c; key DPAD_CENTER 1.2; key "$fw" 1.5; shot "$t-178-arrange-to-end"; key DPAD_CENTER 3; adb logcat -d > "$L.2" 2>/dev/null
+  grep -qE "\[home\] arrange rows: «[^»]*» set down at place $n of $n \(picked up at 1\), 1 moves" "$L.2" && echo "$t: Move to the end: the row at the last place at once" || { echo "error: $t: Move to the end didn't put it last ($(grep -o 'set down.*' "$L.2" | tail -1))"; fail=1; }
+  adb logcat -c; key DPAD_CENTER 1.2; key "$bk" 1.5; key DPAD_CENTER 3; adb logcat -d > "$L.3" 2>/dev/null
+  grep -qE "\[home\] arrange rows: «[^»]*» set down at place 1 of $n \(picked up at $n\), 1 moves" "$L.3" && echo "$t: Move to the top: back at the first place at once" || { echo "error: $t: Move to the top didn't put it first ($(grep -o 'set down.*' "$L.3" | tail -1))"; fail=1; }
+  # Back while carried: put back where it was, nothing saved
+  adb logcat -c; key DPAD_CENTER 1.2; key DPAD_DOWN 0.6; key DPAD_DOWN 0.6; key DPAD_DOWN 1.2; key BACK 2; adb logcat -d > "$L.4" 2>/dev/null
+  grep -q "\[home\] arrange rows: «[^»]*» put back at place 1 (nothing saved)" "$L.4" && ! grep -q '\[home\] arrange rows: the order saved' "$L.4" && echo "$t: Back while carried: the row back at its place, nothing saved" || { echo "error: $t: Back while carried didn't put it back unsaved"; fail=1; }
+  cat "$L.2" "$L.3" "$L.4" >> "$L"; rm -f "$L.2" "$L.3" "$L.4"
+  # the addons named in Arabic: every catalog of theirs on Home and in this list, their Arabic names as they are; asked
+  # while a slow addon before them still waits; the empty one said so
+  local M2="$OUT/../addonmock.log" ac; ac=$(grep -o '\[home\] the addons. catalogs on Home: .*' "$L" | head -1); echo "$t: ${ac:0:400}"
+  [ "$(echo "$ac" | grep -o '«بقالة جيهيو التجريبية» 5 of 5' | wc -l)" = 2 ] && echo "$t: the Arabic-named addon (installed twice): its 5 catalogs on Home, each copy" || { echo "error: $t: the Arabic-named addon's catalogs not all on Home"; fail=1; }
+  for c in "/baqala/one/catalog/series/yadisk-default.json" "/baqala/two/catalog/series/yadisk-default.json" "/baqala/one/catalog/movie/%D8%A3%D9%81%D9%84%D8%A7%D9%85-%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9.json" "/baqala/one/catalog/movie/genre-req/genre=%D8%AF%D8%B1%D8%A7%D9%85%D8%A7.json" "/baqala/one/catalog/series/long-ar.json"; do
+    grep -qF "GET $c" "$M2" && echo "$t: asked: $c" || { echo "error: $t: the Arabic addon's catalog never asked: $c"; fail=1; }; done
+  grep -q "asked while the slow ones still wait" "$M2" && echo "$t: the Arabic addon's rows asked while a slow addon before them still waited" || { echo "error: $t: a slow addon held back the rows after it"; fail=1; }
+  grep -q "\[home\] «قائمة فاضية[^»]*»: the addon answered with an empty list" "$L" && echo "$t: the empty catalog: said so (in the log and in Arrange rows)" || { echo "error: $t: the empty catalog wasn't said"; fail=1; }
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT|ANR in" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash or the app not answering in Arrange rows"; fail=1; }
+  if alive; then echo "$t: the app is running after Arrange rows"; else echo "error: $t: the app is not running after Arrange rows"; fail=1; fi
+  kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"
+}
+
 # the AI after Gemini (core/aichain.c), with the test's stand-ins only (gemini-mock.py answers as each of them; never the
 # owner's keys): Gemini made to fail, then Groq too, then OpenRouter: each time the next one answers the same subtitles;
 # DeepSeek's key added from the phone's page (never built in: a wrong one refused, the test's one checked and kept), then
@@ -664,6 +747,7 @@ subfallwalk() { # tag
   sfplay nothing "$M/subfile/good-ar.zip|ara" ";SB_SUBS_PICK_MT=1" '\[subs\] \(test\) the machine Arabic row'; shot "$t-208-mt-nothing"
   grep -q "\[subs\] (test) the machine Arabic row offered: yes" "$L" && echo "$t: the machine Arabic row offered with an Arabic subtitle there" || { echo "error: $t: the machine Arabic row wasn't offered with an Arabic subtitle there"; fail=1; }
   grep -q "\[subs\] machine Arabic: no subtitle in another language to translate from" "$L" && echo "$t: nothing to translate from: said plainly" || { echo "error: $t: choosing machine Arabic with nothing to translate from said nothing"; fail=1; }
+  grep -q "\[toast\] ما فيه ترجمة بلغة ثانية نترجم منها" "$L" && echo "$t: nothing to translate from: the notice on the screen" || { echo "error: $t: nothing to translate from: no notice on the screen"; fail=1; }
   grep -hE "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-subfall-*-logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with the subtitles' fallback"; fail=1; }
   if alive; then echo "$t: the app is running after the subtitles' fallback"; else echo "error: $t: the app is not running after the subtitles' fallback"; fail=1; fi
   adb shell am force-stop "$PKG"
@@ -737,9 +821,14 @@ dramawalk() { # tag
   grep -q '\[subs\] by name and year ("Mock Drama"' "$L" && grep -q "the IMDb number: tt0903747" "$L" && grep -qE '\[subs\] by name and year .*SubDL [1-9][0-9]* Arabic' "$L" && echo "$t: a series with no IMDb number: its subtitles found by its name ($(grep -o 'by name and year.*' "$L" | head -1 | cut -c1-200))" || { echo "error: $t: the series with no IMDb number: no subtitles by its name"; fail=1; }
   grep -qE "\[subs\] chose external .* \(ara," "$L" && echo "$t: an Arabic subtitle on the series with no IMDb number" || { echo "error: $t: no Arabic subtitle came on the series with no IMDb number"; fail=1; }
   # the player's episodes: the season label and the episodes' names (the buttons' row, Episodes, as the series walk)
-  local w=0; for i in 1 2 3; do key DPAD_DOWN 1.5; adb logcat -d | grep -q '\[player\] focus: buttons' && { w=1; break; }; done
-  local e=0; for i in 1 2 3 4 5 6 7 8 9; do adb logcat -d | grep -q '\[player\] button: eps' && { e=1; break; }; key "$fw" 1.2; done
+  # (the controls may be hidden, or the film still starting, when the first key comes: each step starts with them up
+  # (wake), Down until the focus is on the buttons' row (its log, or a button's), then along it to Episodes; twice)
+  local w=0 e=0 r; for r in 1 2; do
+    for i in 1 2 3 4 5; do adb logcat -d | grep -qE '\[player\] (focus: buttons|button: )' && { w=1; break; }; wake; key DPAD_DOWN 1.5; done
+    for i in 1 2 3 4 5 6 7 8 9 10; do adb logcat -d | grep -q '\[player\] button: eps' && { e=1; break; }; wake; key "$fw" 1.2; done
+    [ "$e" = 1 ] && break; echo "$t: Episodes not reached along the buttons (focus on the buttons: $w): once more"; key DPAD_UP 1.2; adb logcat -c; w=0; done
   [ "$e" = 1 ] || { echo "error: $t: the focus didn't reach Episodes along the buttons (focus on the buttons: $w)"; fail=1; }
+  wake
   key DPAD_CENTER 3; sleep 2; shot "$t-211-drama-episodes"; adb logcat -d > "$L" 2>/dev/null; grep -o "\[player\] the episodes tray: .*" "$L" | tail -1 | cut -c1-240
   grep "\[player\] the episodes tray: " "$L" | tail -1 | grep -q 'tabs: "الموسم 1"' && echo "$t: the season label reads «الموسم 1»" || { echo "error: $t: the season label isn't «الموسم 1» ($(grep -o 'the episodes tray: tabs: [^;]*' "$L" | tail -1))"; fail=1; }
   grep "\[player\] the episodes tray: " "$L" | tail -1 | grep -q '"الحلقة 1", "الحلقة 2"' && echo "$t: the episodes named only by their numbers read «الحلقة 1», «الحلقة 2»" || { echo "error: $t: the episodes' names not «الحلقة N» ($(grep -o 'episodes: .*' "$L" | tail -1 | cut -c1-160))"; fail=1; }
@@ -869,11 +958,11 @@ PART="${3:-all}"; echo "== the test's part: $PART (the long tests: ${HEAVY:-none
 case "$PART" in
   all)
     english; arabic
-    start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
-    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; subfallwalk ar; dubwalk ar
+    start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
+    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; subfallwalk ar; dubwalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar; offwalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
-    english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar ;;
+    english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar ;;
   live-guide)      # a series in the player, Home's rows and the old layout, Live TV, two channels at once, its full guide
     arabic; start; SHOTQ=1; pwalk ar; SHOTQ=0; swalk ar; hwalk ar; owalk ar; lwalk ar; lstart ar; dwalk ar; heavy guide && gdwalk ar ;;
   story-subs)      # the remote's arrows, the genres, machine Arabic and the subtitle sources
@@ -881,7 +970,7 @@ case "$PART" in
   story-world)     # the Story World, the Arabic auto-dub
     arabic; start; play_setup; live_setup; ywalk ar; heavy storynew && storynew; dubwalk ar ;;
   addons-torrent)  # the rows kept, What's new, the torrent lock, the addons
-    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar ;;
+    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar ;;
   ai-debrid)       # the AI after Gemini, debrid addons' streams, 200 catalogs
     arabic; start; play_setup; live_setup; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; heavy rows && cwalk ar ;;
   *) echo "error: no such part of the test: $PART"; exit 1 ;;

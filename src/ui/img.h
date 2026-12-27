@@ -39,4 +39,6 @@ void   img_cover_uv(float ta, float ba, int anchorTop, float *u0, float *v0, flo
 #endif
 void   img_queue_stats(int *queued, int *waiting); /* development: decodes queued, decoded pictures waiting for upload */
 void img_set_upload_budget(long bytes); /* pictures sent to the GPU per frame (bytes): the box's measured rate (Android TV) */
+void img_hold_new(int on); /* OUSWISFLIX: 1: no new picture asked for (those loaded still drawn); 0 again after */
+int  img_hold_skipped(void); /* pictures not asked for while held */
 void img_release_all(void); /* every texture but the pinned ones let go (the background, a small box) */

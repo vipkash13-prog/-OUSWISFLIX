@@ -10,6 +10,7 @@
 #include "core/mtrans.h"
 #include "core/aichain.h"
 #include "core/net.h"
+#include "core/oxproxy.h"
 #include "core/store.h"
 #include "core/app.h"
 #include <stdio.h>
@@ -23,6 +24,7 @@ typedef struct { char *src, *ar; double s, e; unsigned char st, tries; } Ln; /* 
 static Ln *L; static int nL, on, state, why, busy, doneN, batchMax = 30, failStreak, model, curModel, firstSaid;
 static unsigned tok, gen; static double nextAt, modRest[8]; static unsigned char modGone[8];
 static char path[700];
+static int lastSt = -1, viaSrv; /* OUSWISFLIX: the last answer's status (0: none came), and whether it was asked through the app's server: why it stopped, said plainly (subtr_reason) */
 static int bIdx[64], bN;
 /* OUSWISFLIX: a film's own track (lines that keep coming as the file is read): what is already in Arabic is kept by
    line, per track, on the device, so the list can grow and be begun again without asking twice */
@@ -56,6 +58,9 @@ int subtr_state(void) { return on ? state : 0; }
 int subtr_done(void) { return on ? doneN : 0; }
 int subtr_total(void) { return on ? nL : 0; }
 int subtr_why(void) { return why; }
+int subtr_reason(void) { if (!why) return 0; if (why == 1) return 1; if (why == 2) return viaSrv ? 2 : 3; /* (refused: through the server, this TV; else the user's own key) */
+  if (lastSt == 404 || lastSt == 400) return 6; if (lastSt <= 0) return 4; return 5; } /* (no model takes it; no answer at all; the service busy or failing) */
+int subtr_paused_day(void) { if (!on || state != 1 || ai_alt_ready()) return 0; double now = app_now(); int any = 0; for (int i = 0; i < NMOD; i++) { if (modGone[i]) continue; any = 1; if (modRest[i] < now + 600) return 0; } return any; } /* (every model resting on its day's allowance) */
 const char *subtr_text(int i) { return on && i >= 0 && i < nL && L[i].st == 2 ? L[i].ar : NULL; }
 
 static void stop(int w, const char *what) { state = -1; why = w; fprintf(stderr, "[subtr] stopped (%s): %d of %d lines in Arabic, the rest as they are\n", what, doneN, nL); }
@@ -70,7 +75,7 @@ static void prune(const char *dir) { /* the oldest go once there are many (each 
 void subtr_end(void) {
   if (on) fprintf(stderr, "[subtr] off: %d of %d lines in Arabic\n", doneN, nL);
   for (int i = 0; i < nL; i++) { free(L[i].src); free(L[i].ar); } free(L); L = NULL; nL = 0;
-  on = 0; state = 0; why = 0; busy = 0; doneN = 0; bN = 0; failStreak = 0; firstSaid = 0; batchMax = 30; tok++; gen++; }
+  on = 0; state = 0; why = 0; busy = 0; doneN = 0; bN = 0; failStreak = 0; firstSaid = 0; batchMax = 30; lastSt = -1; tok++; gen++; }
 
 static void begin(const Cue *cues, int n, const char *key);
 void subtr_begin(const Cue *cues, int n) { begin(cues, n, NULL); }
@@ -99,7 +104,7 @@ static int pick_model(double now, double *soonest) { *soonest = 0; int any = 0;
 static void unask(void) { for (int i = 0; i < bN; i++) if (bIdx[i] < nL && L[bIdx[i]].st == 1) L[bIdx[i]].st = 0; bN = 0; }
 
 static void on_answer(int st, const unsigned char *body, size_t len, void *ud) {
-  if ((unsigned)(uintptr_t)ud != tok || !on) return; busy = 0; double now = app_now(); int cm = curModel;
+  if ((unsigned)(uintptr_t)ud != tok || !on) return; busy = 0; double now = app_now(); int cm = curModel; lastSt = st;
   if (st == 200) {
     const char *src[64]; char *out[64]; for (int i = 0; i < bN; i++) src[i] = L[bIdx[i]].src;
     if (subtrfmt_answer((const char *)body, len, src, bN, out) == bN) {
@@ -128,5 +133,5 @@ void subtr_tick(double t) {
   for (int i = start; i < nL && bN < batchMax && bN < 64; i++) { if (L[i].st) continue; int c = (int)strlen(L[i].src); if (bN && chars + c > MAXCH) break; bIdx[bN] = i; src[bN] = L[i].src; bN++; chars += c; }
   char *body = subtrfmt_request(src, bN); if (!body) { bN = 0; nextAt = now + GAP; return; }
   for (int i = 0; i < bN; i++) L[bIdx[i]].st = 1;
-  char url[300] = "", hd[220] = ""; if (gm >= 0) { mtrans_gemini_req(key, MODELS[gm], url, sizeof url, hd, sizeof hd); curModel = gm; } /* (OUSWISFLIX: the user's key straight, else the app's server) */ memset(key, 0, sizeof key);
+  char url[300] = "", hd[220] = ""; if (gm >= 0) { mtrans_gemini_req(key, MODELS[gm], url, sizeof url, hd, sizeof hd); curModel = gm; viaSrv = oxp_is(key); } else viaSrv = oxp_on(); /* (OUSWISFLIX: the user's key straight, else the app's server) */ memset(key, 0, sizeof key);
   busy = 1; nextAt = now + GAP; if (!ai_post("subtr", gm >= 0 ? url : NULL, gm >= 0 ? hd : NULL, body, 45000, on_answer, (void *)(uintptr_t)tok)) { busy = 0; unask(); } memset(hd, 0, sizeof hd); free(body); }

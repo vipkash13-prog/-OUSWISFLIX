@@ -17,5 +17,7 @@ unsigned subtr_gen(void);                     /* changes as translated lines com
 int  subtr_state(void);                       /* 0 off, 1 translating, 2 every line done, -1 stopped (no key, a key refused, no answers): the rest stays as it is */
 int  subtr_done(void);                        /* lines in Arabic so far */
 int  subtr_total(void);
+int  subtr_reason(void);                    /* OUSWISFLIX: why it stopped, plainly: 1 no key, 2 the app's server refused this TV, 3 the key refused, 4 no answer at all (no network, the server down), 5 the service busy or failing, 6 no model takes the request */
+int  subtr_paused_day(void);                 /* OUSWISFLIX: waiting: every model has used its day's allowance (it goes on when one is back) */
 int  subtr_why(void);                         /* when stopped: 1 no key, 2 the key refused, 3 no answers */
 #endif

@@ -65,7 +65,7 @@ typedef struct { char title[96]; ItemList items; int col, wide, lcat, label, hid
   Item *gone; short goneIdx[8]; int ngone, opening; double goneAt, openAt; float goneOff; /* cards just taken out: fading and shrinking where they stood (the row's scroll then) as the rest glide into their places; opening: a row just come, growing in */
   CardPrep *cp; unsigned char *cpSt; int ncp; unsigned cpGen, cpLg; int pf[3][2]; unsigned char pfWait[3];
   /* a catalog that pages: where its next page starts (the items its addon sent so far), one page asked at a time */
-  CatalogDef def; int hasDef, skipAt, skipAlt, more, paging; double pageAt; int retries; double retryAt;
+  CatalogDef def; int hasDef, skipAt, skipAlt, more, paging; double pageAt; int retries; double retryAt, askedAt; signed char ans; /* (OUSWISFLIX askedAt: when its catalog was asked; ans: 0 not yet, 1 titles, 2 an empty list, 3 no answer) */
   unsigned char shape, answered, cpLand, home, ukSet, dim, asked; Tween uk, fc; } Row; /* (OUSWISFLIX asked: its catalog asked for: rows_pump) */ /* (dim: hidden by the person, made and shown dimmed only while Arrange rows is open) */ /* shape: a layout's own (SH_*); answered: its catalog has answered; cpLand: its cards prepared with landscape art; home: one of Home's rows (its layout applies); uk: Unfold's opening (0 compact, 1 the stage); fc: the column its unit is at, as drawn (gliding from card to card) */ /* skipAlt: the offset to try instead when the first next page brought nothing new (an addon that pages only by its page size) */
 #define NFEAT 12 /* (For you's picks, or the trending titles when there are none yet) */
 /* what the hero shows: put in while it is invisible, all together */
@@ -105,6 +105,7 @@ static struct { int on, pending, fromSet, cat, inCard, sel, confirm, arr, picked
 static void home_size_tick(float dt);
 static void st_rest_ring(float x, float y, float w, float h, float r, int ring);
 static int arrSnap;
+static int arrSaves, homeRemade, rowsAsked; /* OUSWISFLIX: Arrange rows' order saved, Home's rows made again, catalogs asked (a carried row's drop tells how many of each came while it was carried) */
 static struct { int on, btn; Tween k; char id[SB_ID]; Item it; } HB; /* OUSWISFLIX: Home's banner (hb_draw) */
 static void hb_fresh(void);
 static int hb_layout(void); static const Item *hb_item(Board *b); static int hb_key(Board *b, int k);
@@ -271,7 +272,9 @@ static void on_catalog(ItemList *l, int cached, void *ud) {
   Row *r = &b->rows[row]; row_clear(r); r->items = *l; free(l); r->locAt = 0; r->answered = 1;
   row_lcat(r);
   r->skipAt = got; r->skipAlt = r->items.total > got ? r->items.total : 0; r->more = r->hasDef && r->def.skip && r->items.n > 0; r->paging = 0; /* the next page from where the row stopped (16 kept of 100: asked from 100, titles 17-100 never showed), from the page's end if the addon only pages by its size */
-  r->hidden = r->items.n == 0; if (r->col >= r->items.n) r->col = r->items.n ? r->items.n - 1 : 0;
+  r->hidden = r->items.n == 0; r->ans = r->items.n ? 1 : got || r->items.total >= 0 || r->items.total == -2 ? 2 : 3;
+  if (r->hasDef && r->ans > 1) fprintf(stderr, "[home] «%s»: %s\n", r->title, r->ans == 2 ? "the addon answered with an empty list (not shown on Home)" : "no answer from the addon (not shown on Home)");
+  if (r->col >= r->items.n) r->col = r->items.n ? r->items.n - 1 : 0;
   if (r->hidden && b->rowIdx == row) { int v = first_visible_row(b, row + 1, 1); if (v < 0) v = first_visible_row(b, row - 1, -1); if (v >= 0) b->rowIdx = v; } /* (the focused row came back empty, a list asked again in place: the focus never left on a hidden row) */
   if (cur() == b) { slide_row(r); b->heroPending = b->heroPending || (b->rowIdx == row); if (b->rowIdx == row && !b->heroPending) { b->heroAt = app_now(); b->heroPending = 1; } }
 }
@@ -283,9 +286,9 @@ static void on_catalog(ItemList *l, int cached, void *ud) {
 static void rows_pump(Board *b) {
   if (!b->n) return; int f = b->rowIdx > 0 ? b->rowIdx : 0, ahead = 0, asked = 0, cat = 0, done = 0;
   for (int i = 0; i < b->n; i++) { Row *r = &b->rows[i]; if (!r->hasDef || r->closing) continue; cat++;
-    if (r->asked || r->answered) { done++; if (i > f && (!r->answered || !r->hidden)) ahead++; continue; }
+    if (r->asked || r->answered) { done++; if (i > f && (r->answered ? !r->hidden : app_now() - r->askedAt < 10)) ahead++; continue; } /* (OUSWISFLIX: a row still waiting after 10 s, a slow or failing addon, no longer holds back the rows after it) */
     if (i > f && ahead >= AHEAD) continue;
-    r->asked = 1; sb_catalog(&r->def, on_catalog, tok(b, i)); asked++; done++; if (i > f) ahead++; }
+    r->asked = 1; r->askedAt = app_now(); sb_catalog(&r->def, on_catalog, tok(b, i)); asked++; rowsAsked++; done++; if (i > f) ahead++; }
   if (asked) fprintf(stderr, "[home] rows asked as the focus comes: %d now, %d of %d catalog rows (the focus on row %d of %d)\n", asked, done, cat, f, b->n); }
 static int fits_below(Board *b, int vi, int i);
 static void lay_shapes(Board *b);
@@ -1388,7 +1391,7 @@ static void board_tick(float dt) {
   disc_wait_tick(); fy_tick(&boards[1], dt);
   { static int offered; if (!offered && getenv("SB_TASTE_OFFER") && app_now() > 14 && SCR == SCR_HOME) { offered = 1; ItemList r; if (taste_row(&r, 1) > 0) tasteoffer_show(&r.items[0]); itemlist_clear(&r); } } /* (development: the end-of-film marks, for a picture) */
   for (int k = 0; k < 2; k++) rows_pump(&boards[k]); /* (OUSWISFLIX: the rows near the focus asked for) */
-  for (int k = 0; k < 2; k++) { Board *bb = &boards[k]; double now = app_now(); for (int i = 0; i < bb->n; i++) { Row *r = &bb->rows[i]; if (r->retryAt > 0 && now >= r->retryAt && r->hasDef) { r->retryAt = 0; r->asked = 1; sb_catalog(&r->def, on_catalog, tok(bb, i)); } } } /* (rows that had no answer: asked again) */
+  for (int k = 0; k < 2; k++) { Board *bb = &boards[k]; double now = app_now(); for (int i = 0; i < bb->n; i++) { Row *r = &bb->rows[i]; if (r->retryAt > 0 && now >= r->retryAt && r->hasDef) { r->retryAt = 0; r->asked = 1; r->askedAt = now; sb_catalog(&r->def, on_catalog, tok(bb, i)); } } } /* (rows that had no answer: asked again) */
   Board *b = cur(); if (!b) return; tween_tick(&FL.a, dt); if (FL.open && !filtOn(b)) filt_close(); if (b->kind == 1) filt_live(b);
   timer_tick(&b->fade, dt); nudge_tick(&b->nudge, dt);
   if (b->kind == 1) { int sp = spotOn(b), hs = b->heroSet && b->heroSpot;
@@ -2474,7 +2477,7 @@ int board_sample(Item *out, int max, char *rowTitle, int cap) {
       if (got && cap > 0 && !rowTitle[0]) snprintf(rowTitle, (size_t)cap, "%s", T(r->title)); } }
   return n;
 }
-void board_home_relayout(void) { Board *b = &boards[0]; if (!b->built) return; keepItems = 1; load_catalog_rows(b, 0, b->n > 0); keepItems = 0; }
+void board_home_relayout(void) { Board *b = &boards[0]; if (!b->built) return; homeRemade++; keepItems = 1; load_catalog_rows(b, 0, b->n > 0); keepItems = 0; }
 void board_home_rescale(void) { } /* (the size glides there by itself: home_size_tick) */
 static void home_size_tick(float dt) { Board *b = &boards[0]; float t = home_k();
   { int st = home_style(); if (hsShown < 0) { tween_set(&hsA, 1); hsShown = st; }
@@ -2632,19 +2635,38 @@ static const char *row_origin(const Row *r, char *buf, size_t cap) {
   return buf[0] ? buf : NULL; }
 #define OV_GAP 34.0f
 static float ov_rh(const Row *r) { return OV_NAME + (row_h(r) - cards_dy(r)) * OV_S; } /* a row's height in the list (screen pixels) */
-static int ov_row(const Board *b, int i) { const Row *r = &b->rows[i]; return !r->hidden && !r->filt && r->key[0]; }
-static float ov_y(const Board *b, int upto) { float y = 0; for (int i = 0; i < upto && i < b->n; i++) if (ov_row(b, i)) y += ov_rh(&b->rows[i]) + OV_GAP; return y; }
+/* OUSWISFLIX: the list's order. Home's rows stay as they are while a row is carried (never made again, nothing asked,
+   nothing saved: the order is saved once, on the drop); the list shows them in the order of the slots (ED.sl), which a
+   move changes. RS: each row's slot; OR: the rows the list shows, in that order (made again only when it changed) */
+static int OR[MAXROWS], ORn, orDirty = 1, orCnt = -1, orSum = -1; static short RS[MAXROWS]; static unsigned orGen = ~0u;
+static int arr_slot(const char *key);
+static void rs_build(const Board *b) { for (int i = 0; i < b->n && i < MAXROWS; i++) RS[i] = (short)(b->rows[i].key[0] ? arr_slot(b->rows[i].key) : -1); orGen = b->gen; orDirty = 1; }
+/* OUSWISFLIX: the list holds every row Home can have, a catalog not loaded yet or that came back empty too (its place
+   kept, said under its name): no addon's row is missing from it */
+static int ov_in(const Board *b, int i) { const Row *r = &b->rows[i]; return !r->filt && r->key[0] && (!r->hidden || (i < MAXROWS && RS[i] >= 0)); }
+static void ov_order(const Board *b) { if (orGen != b->gen) rs_build(b); int c = 0, sm = 0; for (int i = 0; i < b->n; i++) if (ov_in(b, i)) { c++; sm += i; }
+  if (!orDirty && c == orCnt && sm == orSum) return; orCnt = c; orSum = sm; orDirty = 0; ORn = 0;
+  for (int i = 0; i < b->n && ORn < MAXROWS; i++) { if (!ov_in(b, i)) continue; int ki = RS[i] >= 0 ? RS[i] : 100000 + i, p = ORn++;
+    while (p > 0) { int o = OR[p - 1], ko = RS[o] >= 0 ? RS[o] : 100000 + o; if (ko <= ki) break; OR[p] = o; p--; } OR[p] = i; } }
+static int ov_pos(const Board *b, int row) { ov_order(b); for (int p = 0; p < ORn; p++) if (OR[p] == row) return p; return -1; }
+static float ov_y(const Board *b, int upto) { float y = 0; for (int p = 0; p < upto && p < ORn; p++) y += ov_rh(&b->rows[OR[p]]) + OV_GAP; return y; } /* (upto: a place in the list) */
+static int EQ[MAXROWS]; static unsigned eqGen = ~0u; /* each row's motion (ed_i), found once per making of the rows: never a search of every key per row per frame */
+static int ed_q(const Board *b, int i) { if (eqGen != b->gen) { for (int k = 0; k < MAXROWS; k++) EQ[k] = -2; eqGen = b->gen; } if (i < 0 || i >= MAXROWS) return -1; if (EQ[i] == -2) EQ[i] = ed_i(b->rows[i].key); return EQ[i]; }
 /* the list's scroll: the selected row in the middle of the room, never past the list's ends */
-static void ov_tick(Board *b, float dt) { if (!ED.arr || b->rowIdx >= b->n) { tween_tick(&ED.scroll, dt); return; }
-  float view = OV_BOT - OV_TOP, tot = ov_y(b, b->n) - OV_GAP, fy = ov_y(b, b->rowIdx), fh = ov_rh(&b->rows[b->rowIdx]), want = fy - (view - fh) / 2;
+static double carryMax, carryLast; /* the longest frame while a row is carried (its drop's log) */
+static void ov_tick(Board *b, float dt) { if (ED.picked) { double nw = app_now(); if (carryLast > 0 && nw - carryLast > carryMax) carryMax = nw - carryLast; carryLast = nw; }
+  if (!ED.arr || b->rowIdx >= b->n) { tween_tick(&ED.scroll, dt); return; }
+  int fp = ov_pos(b, b->rowIdx); if (fp < 0) { tween_tick(&ED.scroll, dt); return; }
+  float view = OV_BOT - OV_TOP, tot = ov_y(b, ORn) - OV_GAP, fy = ov_y(b, fp), fh = ov_rh(&b->rows[b->rowIdx]), want = fy - (view - fh) / 2;
   if (want > tot - view) want = tot - view; if (want < 0) want = 0;
   if (ED.ak.v < 0.02f) tween_set(&ED.scroll, want); else if (ED.scroll.to != want) tween_to(&ED.scroll, want, 0.28f, EASE_CSS_EASE); tween_tick(&ED.scroll, dt); }
 /* the list: each row a small screen (its cards cut at its edges) under its name; the carried one drawn last, over all */
 static void ov_draw(Board *b, float kk) { int rtl = app_rtl(), h0 = hit_count(); float s = OV_S, W = SB_W * s, ox = (SB_W - W) / 2, z = 1 + 0.08f * (1 - kk), lift = ED.lift.v;
   gfx_opacity_push(kk); gfx_scale_push(z, z, SB_W / 2, SB_H / 2); gfx_clip_push(0, OV_TOP - 44, SB_W, OV_BOT - OV_TOP + 44);
+  ov_order(b);
   for (int pass = 0; pass < 2; pass++) { float y = OV_TOP - ED.scroll.v;
-    for (int i = 0; i < b->n; i++) { if (!ov_row(b, i)) continue; Row *r = &b->rows[i]; float rh = ov_rh(r), sy = y; y += rh + OV_GAP;
-      int q = ed_i(r->key), me = i == b->rowIdx; float fk = q >= 0 ? ED.fT[q].v : 0, ek = q >= 0 ? ED.eT[q].v : 0, lk = me ? lift : 0; sy += q >= 0 ? ED.yT[q].v : 0;
+    for (int pi = 0; pi < ORn; pi++) { int i = OR[pi]; Row *r = &b->rows[i]; float rh = ov_rh(r), sy = y; y += rh + OV_GAP;
+      int q = ed_q(b, i), me = i == b->rowIdx; float fk = q >= 0 ? ED.fT[q].v : 0, ek = q >= 0 ? ED.eT[q].v : 0, lk = me ? lift : 0; sy += q >= 0 ? ED.yT[q].v : 0;
       if ((pass == 1) != (lk > 0.001f)) continue; if (sy > OV_BOT + 30 || sy + rh < OV_TOP - 70) continue;
       float px = ox - 28 - 8 * lk, pw = W + 56 + 16 * lk, py = sy - 10 - 4 * lk, ph = rh + 14 + 8 * lk;
       if (lk > 0.001f) gfx_offset_push(0, -6 * lk);
@@ -2671,8 +2693,12 @@ static void ov_draw(Board *b, float kk) { int rtl = app_rtl(), h0 = hit_count();
         { char ob[96]; const char *og = row_origin(r, ob, sizeof ob); if (og) { float hw = (text_width(T("Hidden"), 22, 600, 0) + 14) * fminf(1, 2 * dk), sh = (44 + 14) * ev + hw, /* (out of "Hidden"'s way in the first half of its fade: never over it) */ tw2 = text_width(og, 20, 600, 0.2f), cw = tw2 + 28, ch = 34, end = rtl ? ox + in + sh : ox + W - in - sh, cx = rtl ? end : end - cw;
           gfx_opacity_push(na * (me ? 1 : 1 - 0.4f * lift)); gfx_rrect(cx, my - ch / 2, cw, ch, ch / 2, WHITE_A(18)); gfx_ring(cx, my - ch / 2, cw, ch, ch / 2, 1, WHITE_A(30)); text_draw(og, cx + 14, my - text_line_height(20) / 2.0f, 20, 600, WHITE_A(170), 0.2f, 0, ALIGN_LEFT); gfx_opacity_pop(); } } }
       /* the row itself, as Home draws it, smaller */
-      gfx_clip_push(ox, sy + OV_NAME - 6, W, rh - OV_NAME + 6); gfx_offset_push(ox, sy + OV_NAME - cards_dy(r) * s); gfx_scale_push(s, s, 0, 0);
-      ovNoTitle = 1; row_draw0(b, r, i, 0, 1, ra); ovNoTitle = 0; gfx_scale_pop(); gfx_offset_pop(); gfx_clip_pop();
+      if (r->hidden) { /* OUSWISFLIX: a row with nothing to show (yet): its place, and why, where its cards would be */
+        const char *st = r->ans == 2 ? T("This addon sent an empty list") : r->ans == 3 ? T("No answer from this addon") : r->asked ? T("Loading…") : T("Loads when you reach it");
+        float bh = rh - OV_NAME - 8, by = sy + OV_NAME; gfx_rrect(ox + in, by, W - 2 * in, bh, 18, WHITE_A((int)(14 * ra))); gfx_ring(ox + in, by, W - 2 * in, bh, 18, 1, WHITE_A((int)(26 * ra)));
+        text_draw(st, rtl ? ox + W - in - 28 : ox + in + 28, by + bh / 2 - text_line_height(24) / 2.0f, 24, 600, WHITE_A((int)(170 * ra)), 0, W - 2 * in - 56, rtl ? ALIGN_RIGHT : ALIGN_LEFT); }
+      else { gfx_clip_push(ox, sy + OV_NAME - 6, W, rh - OV_NAME + 6); gfx_offset_push(ox, sy + OV_NAME - cards_dy(r) * s); gfx_scale_push(s, s, 0, 0);
+      ovNoTitle = 1; row_draw0(b, r, i, 0, 1, ra); ovNoTitle = 0; gfx_scale_pop(); gfx_offset_pop(); gfx_clip_pop(); }
       if (lk > 0.001f) gfx_offset_pop(); } }
   gfx_clip_pop(); gfx_scale_pop(); gfx_opacity_pop(); hit_trim(h0); } /* (the small cards take no pointer: the keys arrange) */
 static void arr_load(void) { /* the slots again (a row moved or hidden): each one's hidden fade and eye pop carried over by its key; opened: each row as it is, no fading */
@@ -2685,42 +2711,59 @@ static int arr_slot(const char *key) { for (int i = 0; i < ED.nsl; i++) if (!str
 static void arr_save(void) { /* homeLayout: the keys in order, the hidden ones */
   cJSON *o = cJSON_CreateObject(), *ord = cJSON_AddArrayToObject(o, "o"), *hid = cJSON_AddArrayToObject(o, "h");
   for (int i = 0; i < ED.nsl; i++) { if (!ED.sl[i].key[0]) continue; cJSON_AddItemToArray(ord, cJSON_CreateString(ED.sl[i].key)); if (ED.sl[i].hidden) cJSON_AddItemToArray(hid, cJSON_CreateString(ED.sl[i].key)); }
-  char *t = cJSON_PrintUnformatted(o); cJSON_Delete(o); if (t) { store_set("homeLayout", t); free(t); } }
+  char *t = cJSON_PrintUnformatted(o); cJSON_Delete(o); if (t) { store_set("homeLayout", t); free(t); } arrSaves++;
+  fprintf(stderr, "[home] arrange rows: the order saved (the first: %s, the last: %s)\n", ED.nsl ? ED.sl[0].key : "-", ED.nsl ? ED.sl[ED.nsl - 1].key : "-"); }
 /* Home's rows made again from the order as it is now, the selection on the row of that key (it does not move on screen:
    the layouts' pages are put, not glided) */
 static void arr_reflow(Board *b, const char *key) { char k[80]; snprintf(k, sizeof k, "%s", key ? key : "");
-  board_home_relayout(); arr_load(); for (int i = 0; i < b->n; i++) if (k[0] && !strcmp(b->rows[i].key, k) && !b->rows[i].hidden) b->rowIdx = i;
-  if (b->rowIdx >= b->n || b->rows[b->rowIdx].hidden) { int n = first_visible_row(b, 0, 1); b->rowIdx = n >= 0 ? n : 0; }
+  board_home_relayout(); arr_load(); for (int i = 0; i < b->n; i++) if (k[0] && !strcmp(b->rows[i].key, k) && (!b->rows[i].hidden || ED.arr)) b->rowIdx = i; /* (OUSWISFLIX: in the list, a row with nothing to show yet is a place too) */
+  if (b->rowIdx >= b->n || (b->rows[b->rowIdx].hidden && !(ED.arr && b->rows[b->rowIdx].key[0]))) { int n = first_visible_row(b, 0, 1); b->rowIdx = n >= 0 ? n : 0; }
   int a = b->rowIdx < b->n ? arr_slot(b->rows[b->rowIdx].key) : -1; ED.ai = a >= 0 ? a : 0; LS.snap = 1; arrSnap = 1; }
 static void arr_sync(Board *b) { int a = b->rowIdx < b->n ? arr_slot(b->rows[b->rowIdx].key) : -1; if (a >= 0) ED.ai = a; }
 static void arr_enter(Board *b) { char fk[80]; snprintf(fk, sizeof fk, "%s", b->rowIdx < b->n ? b->rows[b->rowIdx].key : "");
-  editAll = 1; ED.ny = 0; arr_reflow(b, fk); ED.arr = 1; ED.eye = 0; ED.picked = 0; ED.arrAt = app_now(); tween_set(&ED.lift, 0); sound_play(SND_TAB); fprintf(stderr, "[home] arrange rows: %d\n", ED.nsl); }
-/* a row carried: its move applies only on OK; Back (or leaving) puts the order back as it was when it was picked up */
-static char *pickSnap; static char pickKey[80];
-static void ed_pick(void) { free(pickSnap); pickSnap = strdup(store_kept("homeLayout", "")); snprintf(pickKey, sizeof pickKey, "%s", ED.sl[ED.ai].key); ED.picked = 1; tween_to(&ED.lift, 1, 0.16f, EASE_SNAP); }
-static void ed_unpick(int keep) { if (!ED.picked) return; ED.picked = 0; tween_to(&ED.lift, 0, 0.16f, EASE_SNAP);
-  if (!keep && pickSnap && strcmp(pickSnap, store_kept("homeLayout", ""))) { store_set("homeLayout", pickSnap); arr_reflow(&boards[0], pickKey); app_edit_kick(-1, 0.6f); } /* (back where it was) */
-  free(pickSnap); pickSnap = NULL; }
+  editAll = 1; ED.ny = 0; eqGen = ~0u; arr_reflow(b, fk); ED.arr = 1; ED.eye = 0; ED.picked = 0; ED.arrAt = app_now(); tween_set(&ED.lift, 0); sound_play(SND_TAB); fprintf(stderr, "[home] arrange rows: %d\n", ED.nsl); }
+/* a row carried: its move applies only on OK; Back (or leaving) puts the order back as it was when it was picked up.
+   OUSWISFLIX: while it is carried nothing is saved and Home's rows are not made again (no catalog asked, no picture
+   loaded again): only the list's order changes (ED.sl, RS, OR); OK saves it once and makes Home's rows once. (Before,
+   every Up / Down saved the order and made all of Home's rows again: each catalog not yet answered asked again, the
+   cards made again, on the TV a long frame per step; keys held down piled up behind them and the TV stopped answering) */
+static char pickKey[80]; static int pickFrom, pickMoves, pickSaves, pickRemade, pickAsked;
+static void ed_pick(void) { snprintf(pickKey, sizeof pickKey, "%s", ED.sl[ED.ai].key); ED.picked = 1; tween_to(&ED.lift, 1, 0.16f, EASE_SNAP);
+  Board *b = &boards[0]; pickFrom = ov_pos(b, b->rowIdx); pickMoves = 0; pickSaves = arrSaves; pickRemade = homeRemade; pickAsked = rowsAsked; carryMax = 0; carryLast = 0; img_hold_new(1); /* (no new picture while it is carried) */
+  fprintf(stderr, "[home] arrange rows: «%s» picked up at place %d of %d\n", pickKey, pickFrom + 1, ORn); }
+static void ed_unpick(int keep) { if (!ED.picked) return; ED.picked = 0; tween_to(&ED.lift, 0, 0.16f, EASE_SNAP); Board *b = &boards[0]; int pics = img_hold_skipped(); img_hold_new(0);
+  int at = ov_pos(b, b->rowIdx), tot = ORn, sv = arrSaves - pickSaves, rm = homeRemade - pickRemade, ak = rowsAsked - pickAsked;
+  if (keep) fprintf(stderr, "[home] arrange rows: «%s» set down at place %d of %d (picked up at %d), %d moves; while carried: %d saves, Home made again %d times, %d catalogs asked, the longest frame %d ms; %d pictures left for after\n",
+    pickKey, at + 1, tot, pickFrom + 1, pickMoves, sv, rm, ak, (int)(carryMax * 1000 + 0.5), pics);
+  if (keep && pickMoves) { arr_save(); arr_reflow(b, pickKey); app_edit_kick(-1, 0.6f); } /* (the drop: saved once, Home made once) */
+  else if (!keep && pickMoves) { arr_load(); rs_build(b); for (int q = 0; q < ED.ny; q++) tween_set(&ED.yT[q], 0); arr_sync(b); app_edit_kick(-1, 0.6f); /* (back where it was: nothing was saved) */
+    fprintf(stderr, "[home] arrange rows: «%s» put back at place %d (nothing saved)\n", pickKey, ov_pos(b, b->rowIdx) + 1); } }
 static void arr_leave(Board *b) { ed_unpick(0); ED.arr = 0; ED.eye = 0; editAll = 0; char fk[80]; snprintf(fk, sizeof fk, "%s", b->rowIdx < b->n ? b->rows[b->rowIdx].key : ""); arr_reflow(b, fk); app_edit_kick(1, 0.6f); /* Home as it will be: the hidden rows gone, its focus on the same row (the first one when that row was hidden) */
   hero_soon(b, hs_ms(b)); }
-/* the carried row one place up or down: past the next row Home shows (a row with nothing to show yet keeps its place in
-   the order beside it) */
-static void arr_move(Board *b, int dir) { int n = first_visible_row(b, b->rowIdx + dir, dir), i = ED.ai, j = n >= 0 ? arr_slot(b->rows[n].key) : -1;
-  if (n < 0 || i < 0 || j < 0 || i >= ED.nsl) { nudge_start(&b->nudge, dir > 0 ? K_DOWN : K_UP); return; }
-  float hC = ov_rh(&b->rows[b->rowIdx]) + OV_GAP, hP = ov_rh(&b->rows[n]) + OV_GAP; char pk[80]; snprintf(pk, sizeof pk, "%s", b->rows[n].key);
-  HomeSlot t = ED.sl[i]; if (j > i) memmove(&ED.sl[i], &ED.sl[i + 1], sizeof t * (size_t)(j - i)); else memmove(&ED.sl[j + 1], &ED.sl[j], sizeof t * (size_t)(i - j)); ED.sl[j] = t; ED.ai = j; arr_save();
-  { int q = ed_i(pk); if (q >= 0) { tween_set(&ED.yT[q], hC * dir); tween_to(&ED.yT[q], 0, 0.26f, EASE_CSS_EASE); } q = ed_i(t.key); if (q >= 0) { tween_set(&ED.yT[q], -hP * dir); tween_to(&ED.yT[q], 0, 0.26f, EASE_CSS_EASE); } } /* (both glide from where they stood: the one passed round the carried one) */
-  arr_reflow(b, t.key); app_edit_kick(dir, 0.6f); sound_play(SND_FOCUS); }
+/* the carried row to place q of the list (one up or down, or the first or the last): past the rows Home shows between
+   (a row with nothing to show yet keeps its place in the order beside it); each one passed glides round it */
+static void arr_move_to(Board *b, int q, int dir) { int p = ov_pos(b, b->rowIdx), i = ED.ai;
+  if (p < 0 || q < 0 || q >= ORn || q == p || i < 0 || i >= ED.nsl) { nudge_start(&b->nudge, dir > 0 ? K_DOWN : K_UP); return; }
+  int d = q > p ? 1 : -1, j = arr_slot(b->rows[OR[q]].key); if (j < 0) { nudge_start(&b->nudge, dir > 0 ? K_DOWN : K_UP); return; }
+  float hC = ov_rh(&b->rows[b->rowIdx]) + OV_GAP, y0 = ov_y(b, p);
+  for (int pp = p + d;; pp += d) { int e = ed_q(b, OR[pp]); if (e >= 0) { tween_set(&ED.yT[e], hC * d + ED.yT[e].v); tween_to(&ED.yT[e], 0, 0.26f, EASE_CSS_EASE); } if (pp == q) break; } /* (from where they stood) */
+  HomeSlot t = ED.sl[i]; if (j > i) memmove(&ED.sl[i], &ED.sl[i + 1], sizeof t * (size_t)(j - i)); else memmove(&ED.sl[j + 1], &ED.sl[j], sizeof t * (size_t)(i - j)); ED.sl[j] = t; ED.ai = j;
+  for (int r = 0; r < b->n && r < MAXROWS; r++) { if (RS[r] < 0) continue; if (j > i && RS[r] > i && RS[r] <= j) RS[r]--; else if (j < i && RS[r] >= j && RS[r] < i) RS[r]++; }
+  if (b->rowIdx < MAXROWS) RS[b->rowIdx] = (short)j; orDirty = 1; ov_order(b);
+  { int e = ed_q(b, b->rowIdx); if (e >= 0) { tween_set(&ED.yT[e], y0 - ov_y(b, q) + ED.yT[e].v); tween_to(&ED.yT[e], 0, 0.26f, EASE_CSS_EASE); } }
+  pickMoves++; app_edit_kick(d, 0.6f); sound_play(SND_FOCUS); }
+static void arr_move(Board *b, int dir) { int p = ov_pos(b, b->rowIdx); arr_move_to(b, p < 0 ? -1 : p + dir, dir); }
 static int arr_key(Board *b, int k) {
   arr_sync(b); if (ED.ai >= ED.nsl) ED.ai = ED.nsl ? ED.nsl - 1 : 0;
   if (!ED.nsl || b->rowIdx >= b->n) { if (k == K_BACK) { arr_leave(b); sound_play(SND_TAB); } return 1; }
   if (ED.picked) {
     if (k == K_UP || k == K_DOWN) arr_move(b, k == K_DOWN ? 1 : -1);
+    else if (k == K_LEFT || k == K_RIGHT) { ov_order(b); arr_move_to(b, k == K_LEFT ? 0 : ORn - 1, k == K_LEFT ? -1 : 1); } /* OUSWISFLIX: to the first place, to the last (the hint: Move to the top, Move to the end) */
     else if (k == K_OK) { ed_unpick(1); sound_play(SND_TOGGLE); } /* set down: the move applies */
     else if (k == K_BACK) { ed_unpick(0); sound_play(SND_TAB); } /* put back: as it was */
     else nudge_start(&b->nudge, k);
     return 1; }
-  if (k == K_UP || k == K_DOWN) { int d = k == K_DOWN ? 1 : -1, n = first_visible_row(b, b->rowIdx + d, d); if (n >= 0) { uf_carry(b, b->rowIdx, n); b->rowIdx = n; arr_sync(b); hero_soon(b, hs_ms(b)); sound_play(SND_FOCUS); } else nudge_start(&b->nudge, k); } /* (from row to row, as on Home) */
+  if (k == K_UP || k == K_DOWN) { int d = k == K_DOWN ? 1 : -1, p0 = ov_pos(b, b->rowIdx), n = p0 >= 0 && p0 + d >= 0 && p0 + d < ORn ? OR[p0 + d] : p0 < 0 ? first_visible_row(b, b->rowIdx + d, d) : -1; if (n >= 0) { uf_carry(b, b->rowIdx, n); b->rowIdx = n; arr_sync(b); hero_soon(b, hs_ms(b)); sound_play(SND_FOCUS); fprintf(stderr, "[home] arrange rows: on place %d of %d\n", ov_pos(b, n) + 1, ORn); } else nudge_start(&b->nudge, k); } /* (from row to row, as on Home) */
   else if (k == K_RIGHT) { /* (keys come mirrored already: toward the panel, as the hint shows) */ HomeSlot *sl = &ED.sl[ED.ai]; char key[80]; snprintf(key, sizeof key, "%s", sl->key); sl->hidden = !sl->hidden; int hid = sl->hidden; if (ED.ai < MAXROWS + 3) ED.hidAt[ED.ai] = app_now(); arr_save(); arr_reflow(b, key); app_edit_kick(hid ? -1 : 1, 0.75f); sound_play(SND_TOGGLE); } /* (Right: hidden or shown at once, where it stands) */
   else if (k == K_OK) { ed_pick(); sound_play(SND_HOLD); }
   else if (k == K_BACK) { arr_leave(b); sound_play(SND_TAB); }
@@ -2732,7 +2775,8 @@ void homeedit_open(void) { Board *b = &boards[0]; if (!home_edit_available() || 
   { static HomeSlot hs[MAXROWS + 3]; int m = board_home_slots(hs, MAXROWS + 3), sh = 0; for (int i = 0; i < m; i++) sh += !hs[i].hidden; fprintf(stderr, "[studio] open: Arrange rows: %d shown of %d\n", sh, m); } /* (OUSWISFLIX: what its rows list holds) */
   int c = home_rows_only() ? C_ROWS : edFromSet ? C_LAYOUT : lastCat; ED.on = 1; ED.cat = c; ED.inCard = 0; ED.confirm = 0; ED.arr = 0; ED.picked = 0; ED.eye = 0; ED.openAt = ED.restAt = app_now();
   tween_set(&ED.ry, (float)st_stop(c)); tween_set(&ED.cf, 1); SLo.n = 0; st_build(); tween_set(&ED.ch, SL.h); tween_set(&ED.cy, st_card_y(c, SL.h)); tween_set(&ED.inK, 0); tween_set(&ED.rk, 0);
-  topnav_release(); accent_fade_time(0.24f); sound_play(SND_TAB); fprintf(stderr, "[home] studio: %s\n", CAT_NAME[c]); }
+  topnav_release(); accent_fade_time(0.24f); sound_play(SND_TAB); fprintf(stderr, "[home] studio: %s\n", CAT_NAME[c]);
+  if (getenv("SB_HOMEEDIT_ROWS")) { ED.cat = C_ROWS; tween_set(&ED.ry, (float)st_stop(C_ROWS)); st_build(); arr_enter(b); } } /* (OUSWISFLIX, the emulator's test: straight into Arrange rows) */
 void homeedit_open_home(void) { ED.pending = 1; edFromSet = 1; app_go(SCR_HOME, NULL, 1); }
 int homeedit_on(void) { return ED.on; }
 void homeedit_home_tick(void) { static int dev = -1; static double devAt; if (dev < 0) { const char *e = getenv("SB_HOMEEDIT"); dev = e != NULL; devAt = e ? atof(e) : 0; } if (dev && app_now() >= devAt && devAt >= 0) { ED.pending = 1; devAt = -1; } /* (development: SB_HOMEEDIT=<seconds> opens it then) */
@@ -3015,12 +3059,12 @@ static void st_hint(float x, float y, int k, int k2, const char *lb) { float s =
 static void arr_draw(Board *b, float ak) {
   int rtl = app_rtl();
   /* the hint: the three keys that do something here, now */
-  { int kE = rtl ? K_LEFT : K_RIGHT; int k1[3], k2[3]; const char *lb[3]; int eh = ED.nsl && ED.sl[ED.ai < ED.nsl ? ED.ai : 0].hidden;
-    if (ED.picked) { k1[0] = K_UP; k2[0] = K_DOWN; lb[0] = T("Move"); k1[1] = K_OK; k2[1] = 0; lb[1] = T("Drop"); k1[2] = K_BACK; k2[2] = 0; lb[2] = T("Cancel"); }
+  { int kE = rtl ? K_LEFT : K_RIGHT, kS = rtl ? K_RIGHT : K_LEFT; int k1[5], k2[5], nh = 3; const char *lb[5]; int eh = ED.nsl && ED.sl[ED.ai < ED.nsl ? ED.ai : 0].hidden;
+    if (ED.picked) { k1[0] = K_UP; k2[0] = K_DOWN; lb[0] = T("Move"); k1[1] = kS; k2[1] = 0; lb[1] = T("Move to the top"); k1[2] = kE; k2[2] = 0; lb[2] = T("Move to the end"); k1[3] = K_OK; k2[3] = 0; lb[3] = T("Drop"); k1[4] = K_BACK; k2[4] = 0; lb[4] = T("Cancel"); nh = 5; } /* (OUSWISFLIX: the first place and the last) */
     else { k1[0] = K_OK; k2[0] = 0; lb[0] = T("Move"); k1[1] = kE; k2[1] = 0; lb[1] = eh ? T("Show") : T("Hide"); k1[2] = K_BACK; k2[2] = 0; lb[2] = T("Done"); }
-    float w[3], tot = 0; for (int i = 0; i < 3; i++) { w[i] = st_hint_w(k2[i], lb[i]); tot += w[i]; } float gap = 56, cw = fmaxf(700, tot + 2 * gap + 80), hx = 960 - cw / 2, hy = 950;
+    float w[5], tot = 0; for (int i = 0; i < nh; i++) { w[i] = st_hint_w(k2[i], lb[i]); tot += w[i]; } float gap = nh > 3 ? 44 : 56, cw = fmaxf(700, tot + (nh - 1) * gap + 80), hx = 960 - cw / 2, hy = 950;
     gfx_opacity_push(ak); gfx_rrect(hx, hy, cw, 64, 32, RGBA(18, 19, 25, 238)); gfx_ring(hx, hy, cw, 64, 32, 1, WHITE_A(30));
-    float x = 960 - (tot + 2 * gap) / 2; for (int i = 0; i < 3; i++) { int ii = rtl ? 2 - i : i; st_hint(x, hy + 32, k1[ii], k2[ii], lb[ii]); x += w[ii] + gap; }
+    float x = 960 - (tot + (nh - 1) * gap) / 2; for (int i = 0; i < nh; i++) { int ii = rtl ? nh - 1 - i : i; st_hint(x, hy + 32, k1[ii], k2[ii], lb[ii]); x += w[ii] + gap; }
     gfx_opacity_pop(); } }
 static void studio_draw(Board *b) {
   float rk = ED.rk.v, ak = ED.ak.v, vis = rk * (1 - ak); int rtl = app_rtl();
