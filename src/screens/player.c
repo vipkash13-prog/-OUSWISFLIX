@@ -4514,7 +4514,7 @@ static void font_grid_key(int k) {
   P.fsec = s; P.fpos = p; fg_set(); }
 static void font_grid_draw_(float a) {
   const float TW = 222, TH = 80, G = 12, PAD = 36, HD = 86, SL = 42; int nA = fg_n(0), nL = fg_n(1), rA = (nA + FG_C - 1) / FG_C, rL = (nL + FG_C - 1) / FG_C;
-  float gw = FG_C * TW + (FG_C - 1) * G, w = gw + 2 * PAD, h = HD + SL + rA * (TH + G) + SL + rL * (TH + G) + 18, x = SB_W / 2 - w / 2, y = 34 - 24 * (1 - a); int rtl = app_rtl();
+  float gw = FG_C * TW + (FG_C - 1) * G, w = gw + 2 * PAD, h = HD + SL + rA * (TH + G) + SL + rL * (TH + G) + 18, x = SB_W / 2 - w / 2, y = (fgStand ? 112 : 34) - 24 * (1 - a); int rtl = app_rtl(); /* (over Settings: under its top bar) */
   static TMemo dW; const char *dn = T("Done"); float dw = tm_width(&dW, dn, 24, 700, 0) + 56, B = 58;
   gfx_opacity_push(a); gfx_offset_push(nudge_x(&P.nudge), nudge_y(&P.nudge));
   gfx_shadow(x, y + 14, w, h, 30, 40, BLACK_A(110)); gfx_rrect(x, y, w, h, 30, RGBA(18, 16, 28, 232)); gfx_rrect_v(x, y, w, h, 30, WHITE_A(18), WHITE_A(4)); gfx_ring(x, y, w, h, 30, 1, WHITE_A(36));
@@ -4539,7 +4539,7 @@ static void font_grid_draw_(float a) {
 void fontgrid_show(void) { fgStand = 1; P.fsec = !strcmp(i18n_lang(), "ar") ? 0 : 1; P.fpos = subf_pos(P.fsec == 0); P.posAt = now_();
   fprintf(stderr, "[subs] the fonts' card (Settings): %d Arabic fonts, %d for English letters, on %s %d\n", subf_count(1), subf_count(0), P.fsec ? "English letters" : "Arabic", P.fpos); }
 int fontgrid_on(void) { return fgStand; }
-void fontgrid_key(int k) { if (k == K_BACK) { fgStand = 0; return; } font_grid_key(k); }
+void fontgrid_key(int k) { if (k == K_BACK) { fgStand = 0; return; } font_grid_key(app_mirror_key(k)); } /* (Settings has its keys mirrored in Arabic: the grid is laid out left to right, so Right goes right here as in the player) */
 void fontgrid_draw(void) { if (!fgStand) return; gfx_rect(0, 0, SB_W, SB_H, BLACK_A(150)); font_grid_draw_(1); }
 static void style_draw(float a);
 void player_dev_fontcard(int k) { P.styK = k; P.posAt = 0; if (k == 8) { P.fsec = 0; P.fpos = subf_pos(1); } style_draw(1); } /* (8: the fonts' card) */ /* (development: SB_FONTCARD=5|6 draws the fonts' card over any screen, 1 the size row) */
