@@ -75,11 +75,13 @@ typedef struct Req {
 } Req;
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
-static Req *queue, *queueTail, *slowQ, *slowTail, *finished, *inflight[11], *fqueue, *fqueueTail;
+static Req *queue, *queueTail, *slowQ, *slowTail, *finished, *inflight[29 /* WORKERS, below */], *fqueue, *fqueueTail;
 static pthread_cond_t slowCv = PTHREAD_COND_INITIALIZER;
 static pthread_cond_t fcv = PTHREAD_COND_INITIALIZER;
 static unsigned nextId = 1; static int npending;
-#define WORKERS 11  /* 0-4 take the quick requests (catalogs, details, the account); 5-10 the slow ones (stream addons, up to
+#define WORKERS 29  /* OUSWISFLIX: 0-4 the quick requests; 5-28 the slow ones: every stream addon asked at once, as Stremio
+                       does (24), each one's streams shown as they come; six made the fast ones wait behind the debrid ones */
+/* (as it was:) 0-4 take the quick requests (catalogs, details, the account); 5-10 the slow ones (stream addons, up to
                        60 s each): details never wait behind a debrid addon thinking. Six, not three: the official apps ask
                        every stream addon at once, and three made the fourth addon onward wait behind the slow ones */
 #define SLOW0 5
@@ -286,6 +288,9 @@ static void ssl_locks(void) {
   setLock(ssl_lock); fprintf(stderr, "[net] tls: OpenSSL 1.0 given %d locks for the request threads\n", n);
 }
 #endif
+/* OUSWISFLIX: the sources' sheet open: Home's lookups (the Arabic store, TMDB: core/tmdb.c) wait, the addons have the
+   network to themselves */
+static volatile int hush; void net_hush(int on) { hush = on; } int net_hushed(void) { return hush; }
 int net_init(const char *ca) {
   static int done; if (done) return 1; done = 1; /* (once: the crash report may start it early, before the window) */
   (void)ua(); /* made once here, before any worker thread reads it */

@@ -1,6 +1,7 @@
 #include "sbkeys.h" /* the app's own TMDB key, from the private keys file (tools/build.sh) */
 #include "platform/plat.h"
 #include "core/tmdb.h"
+#include "core/net.h"
 #include "core/httpd.h"
 #include "core/fanart.h"
 #include "core/mtrans.h"
@@ -266,6 +267,7 @@ static void *worker(void *arg) { plat_thread_background(10);
   for (;;) {
     pthread_mutex_lock(&mu); while (!qHead) pthread_cond_wait(&cv, &mu);
     Job *j = qHead; qHead = j->next; if (!qHead) qTail = NULL; j->next = NULL; pthread_mutex_unlock(&mu);
+    { int w = 0; while (net_hushed() && w < 300) { struct timespec ts = { 0, 100000000 }; nanosleep(&ts, NULL); w++; } if (w >= 5) fprintf(stderr, "[tmdb] waited %.1f s: the sources' sheet was open\n", w / 10.0); } /* OUSWISFLIX: the sources' sheet open: Home's lookups wait (30 s at most) */
     run(j);
     pthread_mutex_lock(&mu); j->next = done; done = j; haveDone = 1; pthread_mutex_unlock(&mu);
   }
