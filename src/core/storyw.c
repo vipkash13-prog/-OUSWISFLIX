@@ -84,15 +84,19 @@ static void ai_from_store(void) {
   else { S.ai = SWA_WAIT; S.aiSince = app_now(); if (nr >= 1) fprintf(stderr, "[storyw] the names kept on the device are not whole (%d of %d): asked again\n", nr, S.n); }
   free(d); snprintf(k, sizeof k, "sw3r2%s:%s", sw_en() ? ".en" : "", S.imdb); len = 0; d = cache_read(k, AI_AGE, &len);
   int r = d ? storyfmt_rel_restore((const char *)d, len, S.n, S.g, STORY_MAXL, S.gfs, S.gfe) : -1; free(d);
+  if (r > 0) { int lab = 0, dc = 0, kn[5] = { 0 }; for (int i = 0; i < r; i++) { lab += S.g[i].label[0] != 0; dc += S.g[i].doc != 0; kn[S.g[i].kind >= 1 && S.g[i].kind <= 4 ? S.g[i].kind : 0]++; }
+    fprintf(stderr, "[storyw] the bonds kept on the device: %d (friend %d, enemy %d, family %d, key %d; %d with words, %d documented)\n", r, kn[1], kn[2], kn[3], kn[4], lab, dc); /* OUSWISFLIX: what the kept copy holds */
+    for (int i = 0; i < r && i < 24; i++) fprintf(stderr, "[storyw] kept bond: %.40s - %.40s %d%s%s\n", S.c[S.g[i].a].ch, S.c[S.g[i].b].ch, S.g[i].kind, S.g[i].label[0] ? " (words)" : " (no words)", S.g[i].doc ? " (documented)" : "");
+    if (!lab) { fprintf(stderr, "[storyw] the kept bonds have no words: asked again, not shown\n"); r = -1; S.ng = 0; } } /* OUSWISFLIX: a kept copy with no bond's words is not used */
   if (r >= 0 && bonds_whole(r)) { S.ng = r; S.rel = SWA_DONE; relink(); fprintf(stderr, "[storyw] %d bonds from the device\n", r); return; }
   if (r >= 0) { S.ng = r; S.rel = SWA_WAIT; if (r > 0) { S.oldBonds = 1; relink(); } fprintf(stderr, "[storyw] the bonds kept on the device are not whole (%d for %d faces): asked again\n", r, S.n); return; }
   S.rel = SWA_WAIT; S.ng = 0; /* (the bonds earlier versions kept, both kinds: shown while new ones are asked, and kept beside them) */
   static const char *const OLD[] = { "sw2r", "sw1r" };
   for (int o = 0; o < 2; o++) { snprintf(k, sizeof k, "%s:%s", OLD[o], S.imdb); len = 0; d = cache_read(k, AI_AGE, &len); if (!d) continue;
     StoryLink ol[STORY_MAXL]; int ofs[STORY_MAXC], ofe[STORY_MAXC]; r = storyfmt_rel_restore((const char *)d, len, S.n, ol, STORY_MAXL, ofs, ofe); free(d);
-    for (int i = 0; i < r && S.ng < STORY_MAXL; i++) { int dup = 0; for (int q = 0; q < S.ng && !dup; q++) dup = (S.g[q].a == ol[i].a && S.g[q].b == ol[i].b) || (S.g[q].a == ol[i].b && S.g[q].b == ol[i].a); if (!dup) S.g[S.ng++] = ol[i]; }
+    for (int i = 0; i < r && S.ng < STORY_MAXL; i++) { int dup = !ol[i].label[0]; /* (OUSWISFLIX: an old copy's bond without words: left out) */ for (int q = 0; q < S.ng && !dup; q++) dup = (S.g[q].a == ol[i].a && S.g[q].b == ol[i].b) || (S.g[q].a == ol[i].b && S.g[q].b == ol[i].a); if (!dup) S.g[S.ng++] = ol[i]; }
     for (int i = 0; r >= 0 && i < S.n; i++) if (!S.gfs[i]) { S.gfs[i] = ofs[i]; S.gfe[i] = ofe[i]; } }
-  if (S.ng > 0) { S.oldBonds = 1; relink(); fprintf(stderr, "[storyw] %d earlier bonds shown while new ones are asked\n", S.ng); } }
+  if (S.ng > 0) { S.oldBonds = 0; relink(); fprintf(stderr, "[storyw] %d earlier bonds (with words) shown while new ones are asked; not kept beside them\n", S.ng); } } /* OUSWISFLIX: older versions' copies were joined to every new answer and kept with it: their bonds with no words (all family) came back each time */
 static void take_cast(const unsigned char *b, size_t len) {
   S.n = storyfmt_cast((const char *)b, len, S.series, S.c, STORY_MAXC); S.state = S.n > 0 ? SW_READY : SW_NONE; S.gen++;
   fprintf(stderr, "[storyw] %d characters (%s)\n", S.n, S.series ? "series" : "film"); if (S.n > 0) ai_from_store(); }
