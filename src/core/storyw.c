@@ -20,6 +20,7 @@
 static int sw_en(void) { int e = !strcmp(i18n_lang(), "en"); storyfmt_set_english(e); return e; }
 
 #define CRED_AGE (3 * 86400)    /* the characters, as TMDB lists them */
+/* (OUSWISFLIX: the bonds kept as sw3r2: the ones kept by 1.5.8, asked with "a bond for every character", asked again) */
 #define AI_AGE (60L * 86400)    /* Gemini's names, introductions and bonds: they don't change */
 #define WORK_AGE (7 * 86400)
 #define WD_AGE (14 * 86400)
@@ -81,7 +82,7 @@ static void ai_from_store(void) {
   int nr = d ? storyfmt_restore((const char *)d, len, S.c, S.n) : -1;
   if (nr >= 1 && names_whole(nr)) { S.ai = SWA_DONE; fprintf(stderr, "[storyw] names and introductions from the device\n"); }
   else { S.ai = SWA_WAIT; S.aiSince = app_now(); if (nr >= 1) fprintf(stderr, "[storyw] the names kept on the device are not whole (%d of %d): asked again\n", nr, S.n); }
-  free(d); snprintf(k, sizeof k, "sw3r%s:%s", sw_en() ? ".en" : "", S.imdb); len = 0; d = cache_read(k, AI_AGE, &len);
+  free(d); snprintf(k, sizeof k, "sw3r2%s:%s", sw_en() ? ".en" : "", S.imdb); len = 0; d = cache_read(k, AI_AGE, &len);
   int r = d ? storyfmt_rel_restore((const char *)d, len, S.n, S.g, STORY_MAXL, S.gfs, S.gfe) : -1; free(d);
   if (r >= 0 && bonds_whole(r)) { S.ng = r; S.rel = SWA_DONE; relink(); fprintf(stderr, "[storyw] %d bonds from the device\n", r); return; }
   if (r >= 0) { S.ng = r; S.rel = SWA_WAIT; if (r > 0) { S.oldBonds = 1; relink(); } fprintf(stderr, "[storyw] the bonds kept on the device are not whole (%d for %d faces): asked again\n", r, S.n); return; }
@@ -180,7 +181,7 @@ static void on_ai(int st, const unsigned char *b, size_t n, void *ud) {
     if (got >= 0 && S.oldBonds) { int add = 0; for (int i = 0; i < S.ng && got < STORY_MAXL; i++) { int dup = 0; /* (the bonds shown before that the new answer leaves out: kept, so nothing that showed is lost) */
         for (int k = 0; k < got && !dup; k++) dup = (tg[k].a == S.g[i].a && tg[k].b == S.g[i].b) || (tg[k].a == S.g[i].b && tg[k].b == S.g[i].a); if (!dup) { tg[got++] = S.g[i]; add++; } }
       for (int i = 0; i < S.n; i++) if (!tfs[i]) { tfs[i] = S.gfs[i]; tfe[i] = S.gfe[i]; } if (add) fprintf(stderr, "[storyw] %d earlier bonds kept beside the new ones\n", add); }
-    if (got >= 0) { memcpy(S.g, tg, sizeof tg); memcpy(S.gfs, tfs, sizeof tfs); memcpy(S.gfe, tfe, sizeof tfe); S.oldBonds = 0; S.ng = got; S.rel = SWA_DONE; S.tries = 0; relink(); if (bonds_whole(S.ng)) { char *kp = storyfmt_rel_keep(S.g, S.ng, S.gfs, S.gfe, S.n); if (kp) { char k[64]; snprintf(k, sizeof k, "sw3r%s:%s", sw_en() ? ".en" : "", S.imdb); cache_write(k, (const unsigned char *)kp, strlen(kp)); free(kp); } } else fprintf(stderr, "[storyw] the bonds are not whole (%d for %d faces): shown, not kept on the device\n", S.ng, S.n);
+    if (got >= 0) { memcpy(S.g, tg, sizeof tg); memcpy(S.gfs, tfs, sizeof tfs); memcpy(S.gfe, tfe, sizeof tfe); S.oldBonds = 0; S.ng = got; S.rel = SWA_DONE; S.tries = 0; relink(); if (bonds_whole(S.ng)) { char *kp = storyfmt_rel_keep(S.g, S.ng, S.gfs, S.gfe, S.n); if (kp) { char k[64]; snprintf(k, sizeof k, "sw3r2%s:%s", sw_en() ? ".en" : "", S.imdb); cache_write(k, (const unsigned char *)kp, strlen(kp)); free(kp); } } else fprintf(stderr, "[storyw] the bonds are not whole (%d for %d faces): shown, not kept on the device\n", S.ng, S.n);
       int lab = 0; for (int i = 0; i < S.ng; i++) lab += S.g[i].label[0] != 0; fprintf(stderr, "[storyw] %s%s: %d bonds (%d with words)\n", m, S.wiki ? " (with the Wikipedia page)" : "", S.ng, lab);
       for (int i = 0; i < S.ng && i < 24; i++) fprintf(stderr, "[storyw] bond: %.40s - %.40s %d s%de%d\n", S.c[S.g[i].a].ch, S.c[S.g[i].b].ch, S.g[i].kind, S.g[i].season, S.g[i].episode);
       if (!bonds_whole(S.ng) && !S.relAgain) { S.relAgain = 1; S.oldBonds = 1; S.rel = SWA_WAIT; S.nextAt = app_now() + 1; /* OUSWISFLIX: a short answer: asked once more at once, the two joined (each pair once) */

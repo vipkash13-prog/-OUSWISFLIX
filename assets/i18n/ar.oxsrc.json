@@ -163,5 +163,6 @@
  "Send it to the developer. Your log is on the app’s server only, and is deleted after 7 days.": "أرسله للمطوّر. سجلك على خادم التطبيق بس، وينمسح بعد ٧ أيام.",
  "Sending to the developer…": "يرسل للمطوّر…",
  "It didn’t send: check the internet, then press OK to try again": "ما انرسل: تأكد من النت، واضغط OK تحاول مرة ثانية",
- "Or press OK to send it to the developer: you get a short code to send him. Its keys, passwords and e-mails are taken out.": "أو اضغط OK وينرسل للمطوّر: يطلع لك رمز قصير ترسله له. المفاتيح وكلمات السر والإيميلات تنشال منه."
+ "Or press OK to send it to the developer: you get a short code to send him. Its keys, passwords and e-mails are taken out.": "أو اضغط OK وينرسل للمطوّر: يطلع لك رمز قصير ترسله له. المفاتيح وكلمات السر والإيميلات تنشال منه.",
+ "For English letters": "للحروف الإنجليزية"
 }

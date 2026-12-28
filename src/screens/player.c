@@ -138,7 +138,7 @@ static struct {
      the loading line, the seek pill, the knob, the prompt, the subtitles' lift */
   Mo in, artA, ttlA, ttlX, ttlY, barA, barY, btnA, btnY, topR, topY, dim, dimT, vig, pzA, bufA, lnA, skA, skS, knA, prA, prY, prB, subB, ccS, pgA, pgY, pwA, pwF;
   struct { ParGuide g; int age, certAge, guideIn, certIn, asked; unsigned sess; double at, askAt; char cert[24], desc[120]; } pg; /* the viewer notice: an age and what for, as the picture comes, gone in 5 s */
-  Mo posA; double posAt; int styK; /* the subtitle style card (mode 5): its showing, when the value last changed, which one (0 position, 1 size, 2 colour, 3 background, 4 brightness) */
+  Mo posA; double posAt; int styK, fsec, fpos; /* (OUSWISFLIX: fsec, fpos: the fonts' card (8): Arabic 0 / English letters 1, and the font lit) */ /* the subtitle style card (mode 5): its showing, when the value last changed, which one (0 position, 1 size, 2 colour, 3 background, 4 brightness) */
   Mo dlyA, dlyR; int dlyF; double dlyAt; /* the delay card (mode 4): its showing, its focus ring's place, the focused button, when the value last changed */
   double hideAt; int osd;
   /* the info chips: kept per place, each with its own entrance */
@@ -2127,8 +2127,10 @@ static void tray_data(void) {
       if ((ek >= 0 && embKind[ek] == 2) || (!strncmp(P.curSub, "ext:", 4) && extAss)) { /* a SubStation track on: Styled or Plain, switched here (the Player studio's switch, at hand) */
         x = col_add(cs, 4); x->tool = 1; snprintf(x->lb, 200, "%s", T("Styled subtitles")); snprintf(x->vl, 48, "%s", strcmp(store_get("subsAssStyle", "styled"), "plain") ? T("On") : T("Off")); snprintf(x->u, 1024, "assstyle"); } }
     int ci = color_idx(); x = col_add(cs, 4); x->tool = 1; snprintf(x->lb, 200, "%s", T("Size")); snprintf(x->vl, 48, "%d%%", SUB_SIZES[size_idx()]); snprintf(x->u, 1024, "size");
-    { int fl = subfont_lat(), fa = subfont_ar(); x = col_add(cs, 4); x->tool = 1; snprintf(x->lb, 200, "%s", T("Font")); snprintf(x->vl, 48, "%s", fl ? subf_label(0, subf_pos(0)) : T("Default")); x->vwt = text_sub_weight(700, fl, 0); snprintf(x->u, 1024, "font");
-      if (sub_is_arabic()) { x = col_add(cs, 4); x->tool = 1; snprintf(x->lb, 200, "%s", T("Arabic font")); snprintf(x->vl, 48, "%s  \xd9\x85\xd8\xb1\xd8\xad\xd8\xa8\xd8\xa7", fa ? subf_label(1, subf_pos(1)) : T("Default")); x->vwt = text_sub_weight(700, 0, fa); snprintf(x->u, 1024, "fontar"); } } /* (the Arabic font only while Arabic subtitles are on) */ /* (each in its own font; the Arabic one with a sample beside its name) */
+    { int fl = subfont_lat(), fa = subfont_ar(), arS = sub_is_arabic(); x = col_add(cs, 4); x->tool = 1; snprintf(x->lb, 200, "%s", T("Font"));
+      if (arS) { snprintf(x->vl, 48, "%s", fa ? (subf_ar_name(subf_pos(1))[0] ? subf_ar_name(subf_pos(1)) : subf_label(1, subf_pos(1))) : T("Default")); x->vwt = text_sub_weight(700, 0, fa); }
+      else { snprintf(x->vl, 48, "%s", fl ? subf_label(0, subf_pos(0)) : T("Default")); x->vwt = text_sub_weight(700, fl, 0); }
+      snprintf(x->u, 1024, "font"); } /* OUSWISFLIX: one Font row for both (the Arabic font and the English letters' one, on one card: font_grid_draw); its value the font the subtitles on now use, written in it */
     x = col_add(cs, 4); x->tool = 1; snprintf(x->lb, 200, "%s", T("Colour")); snprintf(x->u, 1024, "color");
     x = col_add(cs, 4); x->tool = 1; snprintf(x->lb, 200, "%s", T("Outline colour")); snprintf(x->u, 1024, "olcolor"); /* OUSWISFLIX: the outline's colour on its own */ /* colour and background: shown by their swatch (drawn with the column) */
     x = col_add(cs, 4); x->tool = 1; snprintf(x->lb, 200, "%s", T("Background")); snprintf(x->u, 1024, "bg"); (void)ci;
@@ -2136,7 +2138,7 @@ static void tray_data(void) {
     x = col_add(cs, 4); x->tool = 1; snprintf(x->lb, 200, "%s", T("Position")); snprintf(x->vl, 48, "%d%%", pos_pct()); snprintf(x->u, 1024, "pos");
     if (styleTab && !STUDIO_TAB) { x = col_add(cs, 4); x->tool = 1; snprintf(x->lb, 200, "%s", T("Customise")); snprintf(x->u, 1024, "studio"); } /* (a phone: its studio at the end of Style, as before) */
     { int sc = P.isTrailer ? 0 : player_sub_scope(); /* what the subtitles shown can't take: greyed, one line why (styled lines keep their colours and boxes; pictures, or lines the TV draws, take nothing) */
-      if (sc) { for (int i = 0; i < cs->n; i++) { TItem *y = &cs->items[i]; if (y->tool && strcmp(y->u, "studio") && (strcmp(y->u, "assstyle") || sc == 2) && (sc == 2 || !strcmp(y->u, "color") || !strcmp(y->u, "olcolor") || !strcmp(y->u, "bg") || !strcmp(y->u, "font") || !strcmp(y->u, "fontar"))) y->grey = 1; }
+      if (sc) { for (int i = 0; i < cs->n; i++) { TItem *y = &cs->items[i]; if (y->tool && strcmp(y->u, "studio") && (strcmp(y->u, "assstyle") || sc == 2) && (sc == 2 || !strcmp(y->u, "color") || !strcmp(y->u, "olcolor") || !strcmp(y->u, "bg") || !strcmp(y->u, "font"))) y->grey = 1; }
         x = col_add(cs, 0); snprintf(x->lb, 200, "%s", sc == 2 ? (sub_pictures() ? T("These subtitles are pictures: their look can\xe2\x80\x99t be changed.") : T("The TV draws these subtitles: their look can\xe2\x80\x99t be changed.")) : T("Styled subtitles keep their own fonts, colours and background.")); } }
     if (!P.isTrailer && !strncmp(P.curSub, "ext:", 4)) { x = col_add(cd, 4); x->tool = 1; snprintf(x->lb, 200, "%s", T("Auto-sync")); snprintf(x->sub, 120, "%s", SY.st); snprintf(x->u, 1024, "sync"); } /* a downloaded subtitle: lined up with the file's own */
     x = col_add(cd, 4); x->tool = 1; snprintf(x->lb, 200, "%s", T("Adjust")); snprintf(x->sub, 120, "%s", T("While you watch")); snprintf(x->u, 1024, "dlyopen"); /* the small card at the top: the film stays in view */
@@ -2261,7 +2263,7 @@ static void choose(TItem *it) {
     if (it->tool && !strcmp(it->u, "styletab")) { tray_tab(P.tray.ntabs - 1 - STUDIO_TAB); return; } /* (the subtitles' look: its own tab) */
     if (!strncmp(it->u, "lang:", 5)) { snprintf(P.subLang, sizeof P.subLang, "%s", it->u + 5); render_tray(0); if (P.tray.ncols > 1) { int r = first_on(P.tray.cols[1].items, P.tray.cols[1].n); if (r >= 0) { P.tray.c = 1; P.tray.r[1] = r; } } } /* its subtitles: the focus goes over */
     else if (it->tool && !strcmp(it->u, "assstyle")) { int on = strcmp(store_get("subsAssStyle", "styled"), "plain") != 0; store_set("subsAssStyle", on ? "plain" : "styled"); sound_play(SND_TOGGLE); fprintf(stderr, "[subs] styled %s (the tray)\n", on ? "off" : "on"); refresh_tray(4); } /* (ass_sync takes it on the next frame: styled tried again, the lines kept as read) */
-    else if (!strcmp(it->u, "mtsub")) { offByHand = 0; if (MT.on && subtr_state() == -1) { fprintf(stderr, "[subs] machine Arabic chosen again after it stopped: begun again\n"); mt_stop(); } if (!MT.on) mt_start(1); if (MT.on) show_pref_sub(); } /* OUSWISFLIX: machine Arabic */ else if (!strcmp(it->u, "off")) { subs_off(); offByHand = 1; fprintf(stderr, "[subs] off by hand: stays off\n"); show_pref_sub(); } else if (!strncmp(it->u, "emb:", 4)) { offByHand = 0; set_emb_sub(it->i); show_pref_sub(); } else if (it->tool && !strcmp(it->u, "studio")) { pstudio_open_film(); return; } else if (it->tool) { if (strcmp(it->u, "sync")) { TM.vkC = P.tray.c; snprintf(TM.vkU, sizeof TM.vkU, "%s", it->u); mo_set(&TM.vkA, 0); mo_to(&TM.vkA, 1, .2f, C_OUT, 0); } if (!strcmp(it->u, "sync")) sync_run(); else if (!strcmp(it->u, "dlyopen")) { dly_open(); return; } else if (!strcmp(it->u, "pos")) { pos_open(); return; } else if (!strcmp(it->u, "size") || !strcmp(it->u, "color") || !strcmp(it->u, "bg") || !strcmp(it->u, "bright") || !strcmp(it->u, "font") || !strcmp(it->u, "fontar") || !strcmp(it->u, "olcolor")) { style_open(!strcmp(it->u, "size") ? 1 : !strcmp(it->u, "color") ? 2 : !strcmp(it->u, "olcolor") ? 7 : !strcmp(it->u, "bright") ? 4 : !strcmp(it->u, "font") ? 5 : !strcmp(it->u, "fontar") ? 6 : 3); return; } else if (!strcmp(it->u, "dly")) { P.subDelay = it->d ? (double)((int)((P.subDelay + it->d) * 10 + (P.subDelay + it->d >= 0 ? 0.5 : -0.5))) / 10 : 0; if (!it->d) sync_undo(); render_tray(0); } else adjust(it->u); }
+    else if (!strcmp(it->u, "mtsub")) { offByHand = 0; if (MT.on && subtr_state() == -1) { fprintf(stderr, "[subs] machine Arabic chosen again after it stopped: begun again\n"); mt_stop(); } if (!MT.on) mt_start(1); if (MT.on) show_pref_sub(); } /* OUSWISFLIX: machine Arabic */ else if (!strcmp(it->u, "off")) { subs_off(); offByHand = 1; fprintf(stderr, "[subs] off by hand: stays off\n"); show_pref_sub(); } else if (!strncmp(it->u, "emb:", 4)) { offByHand = 0; set_emb_sub(it->i); show_pref_sub(); } else if (it->tool && !strcmp(it->u, "studio")) { pstudio_open_film(); return; } else if (it->tool) { if (strcmp(it->u, "sync")) { TM.vkC = P.tray.c; snprintf(TM.vkU, sizeof TM.vkU, "%s", it->u); mo_set(&TM.vkA, 0); mo_to(&TM.vkA, 1, .2f, C_OUT, 0); } if (!strcmp(it->u, "sync")) sync_run(); else if (!strcmp(it->u, "dlyopen")) { dly_open(); return; } else if (!strcmp(it->u, "pos")) { pos_open(); return; } else if (!strcmp(it->u, "size") || !strcmp(it->u, "color") || !strcmp(it->u, "bg") || !strcmp(it->u, "bright") || !strcmp(it->u, "font") || !strcmp(it->u, "olcolor")) { style_open(!strcmp(it->u, "size") ? 1 : !strcmp(it->u, "color") ? 2 : !strcmp(it->u, "olcolor") ? 7 : !strcmp(it->u, "bright") ? 4 : !strcmp(it->u, "font") ? 8 : 3); return; } else if (!strcmp(it->u, "dly")) { P.subDelay = it->d ? (double)((int)((P.subDelay + it->d) * 10 + (P.subDelay + it->d >= 0 ? 0.5 : -0.5))) / 10 : 0; if (!it->d) sync_undo(); render_tray(0); } else adjust(it->u); }
     else if (it->ls) { const SubEntry *l = it->ls == 1 ? P.ext : P.adx; int n = it->ls == 1 ? P.nExt : P.nAdx, k = it->i; /* the row's entry (found again by its file if the list moved) */
       if (k < 0 || k >= n || strncmp(l[k].url, it->u, sizeof it->u - 1)) for (k = 0; k < n && strncmp(l[k].url, it->u, sizeof it->u - 1); k++) ; /* (the row keeps as much of the address as fits) */
       if (k < n) { offByHand = 0; set_ext_sub(it->ls, &l[k]); show_pref_sub(); } }
@@ -2363,11 +2365,12 @@ static void dly_key(int k) {
 /* every subtitle style is set where it can be seen: the tray steps away, the subtitles (or a sample line) sit where they
    will, the card at the top holds that style's choices; size, colour and background move with Left / Right and show at
    once, the height with Up / Down */
-static void style_open(int kind) { close_tray(); P.osd = 0; P.mode = 5; P.styK = kind; P.posAt = 0; mo_to(&P.posA, 1, .28f, C_OUT, 0); }
+static void style_open(int kind) { close_tray(); P.osd = 0; P.mode = 5; P.styK = kind; P.posAt = 0; mo_to(&P.posA, 1, .28f, C_OUT, 0);
+  if (kind == 8) { P.fsec = sub_is_arabic() || !strcmp(i18n_lang(), "ar") ? 0 : 1; P.fpos = subf_pos(P.fsec == 0); fprintf(stderr, "[subs] the fonts' card: %d Arabic fonts, %d for English letters, on %s %d\n", subf_count(1), subf_count(0), P.fsec ? "English letters" : "Arabic", P.fpos); } }
 static void pos_open(void) { style_open(0); }
 static void style_back(int kind) { /* the subtitle tray again, its Style tab, the row of the style just set */
   subTab = (P.nSubAddons > 0 || P.nAdx > 0) ? 2 : 1; show_osd(1); open_tray(4); P.tray.zone = 2; P.tray.c = 0; /* (the controls with it, as it was opened: a tray never floats alone) */
-  static const char *const U[8] = { "pos", "size", "color", "bg", "bright", "font", "fontar", "olcolor" }; TCol *c = &P.tray.cols[0]; for (int i = 0; i < c->n; i++) if (!strcmp(c->items[i].u, U[kind >= 0 && kind < 8 ? kind : 0])) P.tray.r[0] = i; }
+  static const char *const U[9] = { "pos", "size", "color", "bg", "bright", "font", "font", "olcolor", "font" }; TCol *c = &P.tray.cols[0]; for (int i = 0; i < c->n; i++) if (!strcmp(c->items[i].u, U[kind >= 0 && kind < 9 ? kind : 0])) P.tray.r[0] = i; }
 static int style_idx(void) { int c = color_idx(); return P.styK == 1 ? size_idx() : P.styK == 2 ? (c < 0 ? 0 : c) : P.styK == 4 ? bright_idx() : P.styK == 5 ? subf_pos(0) : P.styK == 6 ? subf_pos(1) : P.styK == 7 ? ol_idx() : bg_idx(); }
 static int style_n(void) { return P.styK == 1 ? SUB_NSIZES : P.styK == 2 ? SUBC_NTEXT : P.styK == 4 ? 4 : P.styK == 5 || P.styK == 6 ? subf_count(P.styK == 6) : P.styK == 7 ? SUBC_NOL : 3; }
 static void style_change(int d) {
@@ -2377,7 +2380,9 @@ static void style_change(int d) {
   P.posAt = now_(); }
 static void pos_close(void) { P.mode = 0; mo_to(&P.posA, 0, .2f, C_EASE, 0); }
 static void pos_change(int d) { int v = pos_pct() + d; if (v < POS_MIN || v > POS_MAX) { nudge_start(&P.nudge, d > 0 ? K_UP : K_DOWN); return; } char b[8]; snprintf(b, sizeof b, "%d", v); store_set("subsPosPct", b); P.posAt = now_(); }
+static void font_grid_key(int k);
 static void pos_key(int k) {
+  if (P.styK == 8) { font_grid_key(k); return; } /* OUSWISFLIX: the fonts' card: a grid */
   if (P.styK) { if (k == K_LEFT || k == K_RIGHT) style_change(k == K_RIGHT ? 1 : -1); /* (OUSWISFLIX: the card is laid out left to right in every language: Right goes right, as the eye does) */ else if (k == K_OK) pos_close(); else if (k == K_UP || k == K_DOWN) nudge_start(&P.nudge, k); return; }
   if (k == K_UP) pos_change(1); else if (k == K_DOWN) pos_change(-1); else if (k == K_OK) pos_close(); else if (k == K_LEFT || k == K_RIGHT) nudge_start(&P.nudge, k); }
 static struct { float y, h, ux, uw, dx, dw, ox, ow; } PZ; /* the card's parts, for the pointer */
@@ -3465,7 +3470,7 @@ static void draw_subs_(void) {
   if (asssubs_on()) { asssubs_sample(a > 0.01f || (P.mode == 7 && pstudio_on_subs() && !demoAssOurs)); return; } /* (the Player studio on Subtitles: as while a style is set) */
   if (player_sub_scope() == 2) return; /* (the TV draws them: no sample of ours over its lines) */ /* a styled track: its own lines show the style being set (the file's nearest one when none is due), never a plain sample over them */
   if (a <= 0.01f || subDrew || video_text_showing()) return; /* (OUSWISFLIX: a line the TV's own view shows is the real one: no sample over it) */
-  const SubStyle *st = sub_style(); int px = st->px; float lh = px * 1.35f, y = SB_H - P.subB.v - lh; const char *t = P.styK == 6 || sub_is_arabic() ? "\xd8\xb3\xd8\xaa\xd8\xb8\xd9\x87\xd8\xb1\x20\xd8\xa7\xd9\x84\xd8\xaa\xd8\xb1\xd8\xac\xd9\x85\xd8\xa9\x20\xd9\x87\xd9\x86\xd8\xa7" : T("Subtitles appear here"); /* (Arabic subtitles, or their font being set: the sample in Arabic) */ float tw = text_width(t, px, subw(), 0);
+  const SubStyle *st = sub_style(); int px = st->px; float lh = px * 1.35f, y = SB_H - P.subB.v - lh; const char *t = P.styK == 6 || (P.styK == 8 && P.fsec == 0) || (!(P.styK == 8 && P.fsec == 1) && sub_is_arabic()) ? "\xd8\xb3\xd8\xaa\xd8\xb8\xd9\x87\xd8\xb1\x20\xd8\xa7\xd9\x84\xd8\xaa\xd8\xb1\xd8\xac\xd9\x85\xd8\xa9\x20\xd9\x87\xd9\x86\xd8\xa7" : T("Subtitles appear here"); /* (Arabic subtitles, or their font being set: the sample in Arabic) */ float tw = text_width(t, px, subw(), 0);
   gfx_opacity_push(a * 0.9f);
   if (st->bo > 0) gfx_rrect(SB_W / 2 - tw / 2 - 16, y - 2, tw + 32, lh + 4, 8, BLACK_A((int)(st->bo * 255)));
   text_flags_on(0); /* (the outline: words only, a flag once over the fill: #114) */
@@ -4490,10 +4495,48 @@ static void font_card_draw(float a) {
   float dx = sep + 2 + 28; lglass_accent(dx, cy - B / 2, dw, B, B / 2, 1); text_draw(dn, dx + dw / 2, cy - text_line_height(26) / 2.0f, 26, 700, ACC_FG, 0, 0, ALIGN_CENTER);
   { float hy = y + h + 22; key_hint(SB_W / 2 - 60, hy, K_LEFT, NULL, WHITE_A(150), 0); key_hint(SB_W / 2 + 22, hy, K_RIGHT, NULL, WHITE_A(150), 0); }
   gfx_offset_pop(); gfx_opacity_pop(); }
+/* OUSWISFLIX: the fonts' card (8): every font at once, each its name written in it: the Arabic ones (Arabic names, the
+   viewer's own last) above, the English letters' below; arrows move through them, each one lit is the one used (the
+   Arabic subtitles' or the English letters'), OK or Done closes */
+#define FG_C 6
+static int fg_n(int sec) { return subf_count(sec == 0); }
+static void fg_set(void) { char v[4]; snprintf(v, sizeof v, "%d", subf_value(P.fsec == 0, P.fpos)); store_set(P.fsec == 0 ? "subsFontAr" : "subsFont", v); P.posAt = now_(); }
+static void font_grid_key(int k) {
+  if (k == K_OK) { pos_close(); return; }
+  int n = fg_n(P.fsec), p = P.fpos, s = P.fsec; const char *how = NULL;
+  if (k == K_RIGHT) { if (p + 1 < n && (p + 1) % FG_C) { p++; how = "to the right"; } }
+  else if (k == K_LEFT) { if (p % FG_C) { p--; how = "to the left"; } }
+  else if (k == K_DOWN) { if (p + FG_C < n) { p += FG_C; how = "down"; } else if (s == 0) { s = 1; p = p % FG_C; if (p >= fg_n(1)) p = fg_n(1) - 1; how = "down, to the English letters"; } }
+  else if (k == K_UP) { if (p - FG_C >= 0) { p -= FG_C; how = "up"; } else if (s == 1) { int na = fg_n(0); s = 0; p = ((na - 1) / FG_C) * FG_C + p % FG_C; if (p >= na) p = na - 1; how = "up, to the Arabic"; } }
+  if (!how) { nudge_start(&P.nudge, k); return; }
+  fprintf(stderr, "[subs] the fonts' card: %s %d to %s %d of %d (%s)\n", P.fsec ? "English letters" : "Arabic", P.fpos, s ? "English letters" : "Arabic", p, fg_n(s), how);
+  P.fsec = s; P.fpos = p; fg_set(); }
+static void font_grid_draw_(float a) {
+  const float TW = 222, TH = 80, G = 12, PAD = 36, HD = 86, SL = 42; int nA = fg_n(0), nL = fg_n(1), rA = (nA + FG_C - 1) / FG_C, rL = (nL + FG_C - 1) / FG_C;
+  float gw = FG_C * TW + (FG_C - 1) * G, w = gw + 2 * PAD, h = HD + SL + rA * (TH + G) + SL + rL * (TH + G) + 18, x = SB_W / 2 - w / 2, y = 34 - 24 * (1 - a); int rtl = app_rtl();
+  static TMemo dW; const char *dn = T("Done"); float dw = tm_width(&dW, dn, 24, 700, 0) + 56, B = 58;
+  gfx_opacity_push(a); gfx_offset_push(nudge_x(&P.nudge), nudge_y(&P.nudge));
+  gfx_shadow(x, y + 14, w, h, 30, 40, BLACK_A(110)); gfx_rrect(x, y, w, h, 30, RGBA(18, 16, 28, 232)); gfx_rrect_v(x, y, w, h, 30, WHITE_A(18), WHITE_A(4)); gfx_ring(x, y, w, h, 30, 1, WHITE_A(36));
+  { float ty = y + HD / 2, tx = rtl ? x + w - PAD : x + PAD, ddx = rtl ? x + PAD : x + w - PAD - dw;
+    text_draw(T("Subtitle font"), tx, ty - text_line_height(30) / 2, 30, 700, WHITE_A(255), 0, gw - dw - 40, rtl ? ALIGN_RIGHT : ALIGN_LEFT);
+    lglass_accent(ddx, ty - B / 2, dw, B, B / 2, 1); text_draw(dn, ddx + dw / 2, ty - text_line_height(24) / 2.0f, 24, 700, ACC_FG, 0, 0, ALIGN_CENTER); }
+  float cy = y + HD;
+  for (int sec = 0; sec < 2; sec++) { int n = sec ? nL : nA, chosen = subf_pos(sec == 0), ar = sec == 0;
+    text_draw(T(sec ? "For English letters" : "Arabic"), rtl ? x + w - PAD : x + PAD, cy + (SL - text_line_height(20)) / 2, 20, 700, WHITE_A(150), 0.3f, gw, rtl ? ALIGN_RIGHT : ALIGN_LEFT); cy += SL;
+    for (int i = 0; i < n; i++) { int col = i % FG_C, row = i / FG_C; float tx = x + PAD + col * (TW + G), ty = cy + row * (TH + G); int on = sec == P.fsec && i == P.fpos, used = i == chosen, v = subf_value(ar, i);
+      gfx_rrect_v(tx, ty, TW, TH, 16, on ? RGB(64, 62, 82) : RGB(44, 46, 58), on ? RGB(30, 28, 40) : RGB(16, 16, 22));
+      const char *nm = i == 0 ? T("Default") : ar && subf_ar_name(i)[0] ? subf_ar_name(i) : subf_label(ar, i); const char *sub = i == 0 ? "" : ar && subf_ar_name(i)[0] ? subf_label(1, i) : "";
+      int fw = text_sub_weight(600, ar ? 0 : v, ar ? v : 0), npx = 28; { float nw = text_width(nm, 28, fw, 0); if (nw > TW - 20) { npx = (int)(28 * (TW - 20) / nw); if (npx < 17) npx = 17; } } /* (a long name a little smaller, whole) */
+      float ny = ty + (sub[0] ? 12 : (TH - text_line_height(npx)) / 2);
+      text_draw(nm, tx + TW / 2, ny, npx, fw, WHITE_A(on || used ? 255 : 215), 0, TW - 16, ALIGN_CENTER);
+      if (sub[0]) text_draw(sub, tx + TW / 2, ty + TH - 26, 15, 600, WHITE_A(120), 0.2f, TW - 16, ALIGN_CENTER);
+      if (on) gfx_ring_out(tx, ty, TW, TH, 16, 3, ACC2); else if (used) gfx_ring(tx, ty, TW, TH, 16, 2, WHITE_A(170)); else gfx_ring(tx, ty, TW, TH, 16, 1, WHITE_A(36)); }
+    cy += (sec ? rL : rA) * (TH + G); }
+  gfx_offset_pop(); gfx_opacity_pop(); }
 static void style_draw(float a);
-void player_dev_fontcard(int k) { P.styK = k; P.posAt = 0; if (k >= 5) font_card_draw(1); else style_draw(1); } /* (development: SB_FONTCARD=5|6 draws the fonts' card over any screen, 1 the size row) */
+void player_dev_fontcard(int k) { P.styK = k; P.posAt = 0; if (k == 8) { P.fsec = 0; P.fpos = subf_pos(1); } style_draw(1); } /* (8: the fonts' card) */ /* (development: SB_FONTCARD=5|6 draws the fonts' card over any screen, 1 the size row) */
 static void style_draw(float a) { /* [ value · what it is ]  [ the choices, the one in use lit ]  |  [ Done ] */
-  if (P.styK >= 5) { font_card_draw(a); return; }
+  if (P.styK == 8) { font_grid_draw_(a); return; } if (P.styK == 5 || P.styK == 6) { font_card_draw(a); return; } /* (OUSWISFLIX: 7, the outline colour, is a row of colours like 2: it drew the fonts' card) */
   static const char *const BN[3] = { "None", "Solid", "Transparent" }, *const TT[8] = { "", "Subtitle size", "Subtitle colour", "Subtitle background", "Subtitle brightness", "", "", "Outline colour" };
   int n = style_n(), cur = style_idx(); const float h = 120, VW = 250, B = 76; static TMemo dW; const char *dn = T("Done"); float dw = tm_width(&dW, dn, 26, 700, 0) + 64;
   float ow[16], tot = 0; for (int i = 0; i < n; i++) { if (P.styK == 1) { char v[8]; snprintf(v, sizeof v, "%d%%", SUB_SIZES[i]); ow[i] = text_width(v, 22, 700, 0) + 34; } else ow[i] = P.styK == 2 || P.styK == 7 ? 56 : 96; tot += ow[i] + (i ? 12 : 0); }

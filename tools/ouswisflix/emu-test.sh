@@ -598,7 +598,7 @@ logwalk() { # tag
 stylewalk() { # tag
   local t="$1" TOK=0123456789abcdef PP=18095 L env k c1 c2 st
   local V=https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4
-  for k in 6 2 7; do
+  for k in 8 2 7; do   # (8: the fonts' card, every font at once: the Arabic above, the English letters' below)
     adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_STYLECARD=$k;SB_PLAY=$V;SB_PLAY_TITLE=Sample"
     adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
     for i in $(seq 1 70); do adb logcat -d | has "\[dev\] the style card $k opened" && break; sleep 1; done
@@ -608,9 +608,15 @@ stylewalk() { # tag
     settle; sleep 2; shot "$t-230-style-$k-before"
     key DPAD_RIGHT 1.5; shot "$t-231-style-$k-right"; key DPAD_LEFT 1.5
     L="$OUT/$t-230-style-$k-logcat.txt"; snap "$L"; grep -E "\[subs\] style card|\[dev\] the style card" "$L" | head -4 | cut -c1-200
+    if [ "$k" = 8 ]; then   # (the grid: Down through the Arabic rows to the English letters' first, Up back to the Arabic row it came from)
+      key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_DOWN 1.5; shot "$t-231-style-8-english"; key DPAD_UP 1.5; snap "$L"
+      grep -q "\[subs\] the fonts' card: Arabic 18 to English letters 0 of 11 (down, to the English letters)" "$L" && grep -q "\[subs\] the fonts' card: English letters 0 to Arabic 18 of 21 (up, to the Arabic)" "$L" \
+        && echo "$t: the fonts' card: Down through the Arabic rows to the English letters' fonts, Up back" || { echo "error: $t: the fonts' card's Down and Up didn't go as they should ($(grep -o "\[subs\] the fonts' card: .*" "$L" | tail -2 | tr '\n' ' '))"; fail=1; }
+      grep -q "\[subs\] the fonts' card: Arabic 0 to Arabic 1 of [0-9]* (to the right)" "$L" && grep -q "\[subs\] the fonts' card: Arabic 1 to Arabic 0 of [0-9]* (to the left)" "$L" && echo "$t: style card $k: Right went right, Left back left" || { echo "error: $t: style card $k: the arrows didn't go the way pressed ($(grep -o "\[subs\] the fonts' card.*" "$L" | head -2 | tr '\n' ' '))"; fail=1; }
+      continue; fi
     grep -q "\[subs\] style card $k: 0 to 1 of [0-9]* (to the right)" "$L" && grep -q "\[subs\] style card $k: 1 to 0 of [0-9]* (to the left)" "$L" && echo "$t: style card $k: Right went right, Left back left" || { echo "error: $t: style card $k: the arrows didn't go the way pressed ($(grep -o '\[subs\] style card.*' "$L" | head -2 | tr '\n' ' '))"; fail=1; }
   done
-  grep -q "\[subs\] style card 6: 0 to 1 of 21 " "$OUT/$t-230-style-6-logcat.txt" && grep -q "\[subs\] style card 2: 0 to 1 of 10 " "$OUT/$t-230-style-2-logcat.txt" && grep -q "\[subs\] style card 7: 0 to 1 of 8 " "$OUT/$t-230-style-7-logcat.txt" && echo "$t: twenty Arabic fonts, ten colours for the words, eight for the outline" || { echo "error: $t: the fonts' and colours' counts aren't as they should be"; fail=1; }
+  grep -q "\[subs\] the fonts' card: 21 Arabic fonts, 11 for English letters" "$OUT/$t-230-style-8-logcat.txt" && grep -q "\[subs\] the fonts' card: Arabic 0 to Arabic 1 of 21 " "$OUT/$t-230-style-8-logcat.txt" && grep -q "\[subs\] style card 2: 0 to 1 of 10 " "$OUT/$t-230-style-2-logcat.txt" && grep -q "\[subs\] style card 7: 0 to 1 of 8 " "$OUT/$t-230-style-7-logcat.txt" && echo "$t: twenty Arabic fonts, ten colours for the words, eight for the outline" || { echo "error: $t: the fonts' and colours' counts aren't as they should be"; fail=1; }
   # Settings › Audio and subtitles: the same rows; a choice there is the player's
   # (one setting a start: the test settings' ";" parts each their own, SB_OPEN takes the first: 300 kept only the first)
   setkv() { adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=settings:Audio and subtitles:$1=$2'" >/dev/null; for w in $(seq 1 30); do adb logcat -d | has '\[dev\] opened settings:Audio' && break; sleep 1; done; sleep 4; adb shell am force-stop "$PKG"; }
@@ -629,14 +635,14 @@ stylewalk() { # tag
   [ "$js" = "31 Lalezar #ff9f1a #0a1f5c" ] && echo "$t: kept for every film: the own font, the orange words, the navy outline ($js)" || { echo "error: $t: the subtitles' look wasn't kept ($js)"; fail=1; }
   adb shell "run-as $PKG ls files/data/subfont.ttf" >/dev/null 2>&1 || adb shell "run-as $PKG ls files/subfont.ttf" >/dev/null 2>&1 && echo "$t: the own font's file on the TV" || { echo "error: $t: the own font's file isn't on the TV"; fail=1; }
   # the player again: its Arabic font card opens on the own font, last in the list, drawn in it
-  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_STYLECARD=6;SB_PLAY=$V;SB_PLAY_TITLE=Sample"
+  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_STYLECARD=8;SB_PLAY=$V;SB_PLAY_TITLE=Sample"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
-  for i in $(seq 1 70); do adb logcat -d | has "\[dev\] the style card 6 opened" && break; sleep 1; done
+  for i in $(seq 1 70); do adb logcat -d | has "\[dev\] the style card 8 opened" && break; sleep 1; done
   # (the film playing first, its previews made when they come first: as above)
   for i in $(seq 1 90); do adb logcat -d > "$OUT/../style-wait.txt" 2>/dev/null; has "\[player\] picture running" "$OUT/../style-wait.txt" && { ! has "\[player\] previews first: waiting" "$OUT/../style-wait.txt" || has "\[player\] previews first: .*the film starts" "$OUT/../style-wait.txt"; } && break; sleep 1; done
   settle; sleep 2; shot "$t-235-style-ownfont"; key DPAD_LEFT 1.5
   L="$OUT/$t-235-ownfont-player-logcat.txt"; snap "$L"
-  grep -q "\[text\] the viewer's own subtitle font: read" "$L" && grep -q "\[subs\] style card 6: 21 to 20 of 22 (to the left)" "$L" && echo "$t: the player's Arabic fonts end with the own one, chosen, read from its file" || { echo "error: $t: the own font isn't the player's choice ($(grep -o '\[subs\] style card.*' "$L" | head -1))"; fail=1; }
+  grep -q "\[text\] the viewer's own subtitle font: read" "$L" && grep -q "\[subs\] the fonts' card: 22 Arabic fonts, 12 for English letters, on Arabic 21" "$L" && grep -q "\[subs\] the fonts' card: Arabic 21 to Arabic 20 of 22 (to the left)" "$L" && echo "$t: the player's Arabic fonts end with the own one, chosen, read from its file" || { echo "error: $t: the own font isn't the player's choice ($(grep -o "\[subs\] the fonts' card.*" "$L" | head -1))"; fail=1; }
   grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-23[0-5]-*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in the subtitles' look"; fail=1; }
   if alive; then echo "$t: the app is running after the subtitles' look"; else echo "error: $t: the app is not running after the subtitles' look"; fail=1; fi
   adb shell am force-stop "$PKG"; adb shell "run-as $PKG sh -c 'rm -f files/data/subfont.ttf files/subfont.ttf'" 2>/dev/null

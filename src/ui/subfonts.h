@@ -5,6 +5,7 @@
 #define SB_SUBFONTS_H
 #define SUBF_NLAT 11
 #define SUBF_NAR 21
+const char *subf_ar_name(int pos); /* OUSWISFLIX: an Arabic font's name in Arabic letters ("" for the default and the own one) */
 #define SUBF_MAXN 22
 extern const char *const SUBF_LAT[SUBF_NLAT], *const SUBF_AR[SUBF_NAR]; /* [0] "Default" (translated where shown) */
 int subfont_lat(void);          /* the Latin choice: 0-10, or the own font's value (subsFont) */
