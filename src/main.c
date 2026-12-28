@@ -418,6 +418,10 @@ int main(int argc, char **argv) {
   crashrep_stage("account"); app_init(); player_init(); crashrep_stage("frame");
   app_register(SCR_LOGIN, &loginScreen); app_register(SCR_HOME, &homeScreen); app_register(SCR_DISC, &discScreen); app_register(SCR_LIB, &libScreen);
   app_register(SCR_DETAIL, &detailScreen); app_register(SCR_SIM, &simScreen); app_register(SCR_SEARCH, &searchScreen); app_register(SCR_SET, &setScreen); { extern Screen xliveScreen; app_register(SCR_LIVE, &xliveScreen); } /* OUSWISFLIX: Live TV */ app_card_menu_hook = cwmenu_show;
+  if (getenv("SB_TEST_SIGNOUT") && sb_signed_in() && !strcmp(sb_auth_key(), "test-auth-key-not-real")) { store_remove("authKey"); store_remove("user"); store_remove("addons"); store_remove("oxAddonsBackup"); store_flush(); fprintf(stderr, "[start] signed out of the stand-in's test account\n"); } /* OUSWISFLIX (tests only): the walks after it as before */
+  if (getenv("SB_STREMIO_API") && getenv("SB_TEST_SIGNIN") && !sb_signed_in()) { /* OUSWISFLIX (tests only): the stand-in's test account (tools/ouswisflix/stremio-mock.py), never a real one */
+    store_set("authKey", "test-auth-key-not-real"); cJSON *u = cJSON_CreateObject(); cJSON_AddStringToObject(u, "_id", "testuser0000"); cJSON_AddStringToObject(u, "email", "tester@example.invalid"); store_set_node("user", u); store_flush();
+    fprintf(stderr, "[start] signed in to the stand-in's test account\n"); }
   { if (!sb_signed_in() && ox_guest()) fprintf(stderr, "[start] a guest (no account): Home\n"); }
   if (sb_signed_in() || getenv("SB_SKIP_LOGIN") || ox_guest()) { app_go(SCR_HOME, NULL, 1); splash_start(1, 0); } /* SB_SKIP_LOGIN: the default rows without an account (development) */
   else { app_splash_done = 1; app_go(SCR_LOGIN, NULL, 1); }

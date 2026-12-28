@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""OUSWISFLIX (tests only): Stremio's own server stood in for, with a test account, for the emulator
+(SB_STREMIO_API=http://10.0.2.2:<port>, SB_TEST_SIGNIN=1): its addon list read and written as the app does
+(addonCollectionGet / addonCollectionSet), kept in a file the test reads. Never a real account.
+  stremio-mock.py <port> <state.json>    GET /state: the list now; POST /fail-get?on=1: reading the list fails"""
+import json, sys, os, threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs
+PORT, STATE = int(sys.argv[1]), sys.argv[2]
+LOCK = threading.Lock(); FAIL = {"get": False}; SETS = {"n": 0}
+def entry(url, mid, name, protected=False):
+    return {"transportUrl": url, "transportName": "http", "manifest": {"id": mid, "name": name, "version": "1.0.0", "resources": ["stream"], "types": ["movie"], "catalogs": []},
+            "flags": {"official": True, "protected": True} if protected else {}}
+if not os.path.exists(STATE):
+    json.dump([entry("https://v3-cinemeta.strem.io/manifest.json", "com.linvo.cinemeta", "Cinemeta", True),
+               entry("http://10.0.2.2:9/keep-a/manifest.json", "test.keep.a", "Keep A"),
+               entry("http://10.0.2.2:9/keep-b/manifest.json", "test.keep.b", "Keep B")], open(STATE, "w"))
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def send(self, code, obj):
+        b = json.dumps(obj).encode(); self.send_response(code); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    def do_GET(self):
+        if urlparse(self.path).path == "/state":
+            with LOCK: self.send(200, {"addons": json.load(open(STATE)), "sets": SETS["n"]}); return
+        self.send(404, {})
+    def do_POST(self):
+        u = urlparse(self.path); n = int(self.headers.get("Content-Length") or 0); body = self.rfile.read(n) if n else b"{}"
+        if u.path == "/fail-get": FAIL["get"] = parse_qs(u.query).get("on", ["0"])[0] == "1"; print("mock: reading the list fails:", FAIL["get"], flush=True); self.send(200, {}); return
+        try: req = json.loads(body or b"{}")
+        except Exception: req = {}
+        m = u.path.rsplit("/", 1)[-1]; print("mock: POST", m, flush=True)
+        if m in ("addonCollectionGet",):
+            if FAIL["get"]: self.send(500, {"error": {"message": "stand-in: down"}}); return
+            with LOCK: self.send(200, {"result": {"addons": json.load(open(STATE)), "lastModified": "2026-01-01T00:00:00.000Z"}}); return
+        if m == "addonCollectionSet":
+            if req.get("authKey") != "test-auth-key-not-real" or not isinstance(req.get("addons"), list): self.send(200, {"error": {"message": "bad request"}}); return
+            with LOCK: json.dump(req["addons"], open(STATE, "w")); SETS["n"] += 1
+            print("mock: the list written:", len(req["addons"]), "addons", flush=True); self.send(200, {"result": {"success": True}}); return
+        if m == "getUser": self.send(200, {"result": {"_id": "testuser0000", "email": "tester@example.invalid"}}); return
+        if m in ("datastoreGet", "datastoreMeta"): self.send(200, {"result": []}); return
+        self.send(200, {"result": {"success": True}})
+ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()

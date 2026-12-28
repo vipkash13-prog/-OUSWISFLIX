@@ -245,6 +245,11 @@ unsigned net_file(const char *path, NetCb cb, void *ud) {
   pthread_cond_signal(&fcv); pthread_mutex_unlock(&mu);
   return r->id;
 }
+/* OUSWISFLIX (tests only): SB_STREMIO_API set, Stremio's own server asked at that address instead (the emulator's
+   stand-in with a test account: tools/ouswisflix/stremio-mock.py); never set on a TV */
+static char *url_dup(const char *u) { const char *t = getenv("SB_STREMIO_API"), *P = "https://api.strem.io"; size_t pl = strlen(P);
+  if (t && *t && u && !strncmp(u, P, pl)) { size_t n = strlen(t) + strlen(u + pl) + 1; char *o = malloc(n); if (o) { snprintf(o, n, "%s%s", t, u + pl); return o; } }
+  return strdup(u ? u : ""); }
 static void *worker(void *arg) { plat_thread_background(5);
   int slot = (int)(size_t)arg;
   for (;;) {
@@ -312,11 +317,11 @@ static void push_req(Req *r) { /* under mu */
 /* one that is waited on as the user types (search suggestions): ahead of everything queued */
 unsigned net_get_first(const char *url, NetCb cb, void *ud) {
   if (xt_addon_is(url)) return xt_addon_get(url, cb, ud); /* OUSWISFLIX: the Live TV account's own addon, answered in the app */
-  Req *r = calloc(1, sizeof *r); r->url = strdup(url); r->cb = cb; r->ud = ud;
+  Req *r = calloc(1, sizeof *r); r->url = url_dup(url); r->cb = cb; r->ud = ud;
   pthread_mutex_lock(&mu); r->id = nextId++; r->next = queue; queue = r; if (!queueTail) queueTail = r; npending++; pthread_cond_signal(&cv); pthread_mutex_unlock(&mu); return r->id; }
 static unsigned enqueue_x(const char *url, const char *hdr, const char *post, const char *ctype, long timeoutMs, int size, NetCb cb, void *ud) {
   if (url && xt_addon_is(url)) return post || size ? 0 : xt_addon_get(url, cb, ud); /* OUSWISFLIX: the Live TV account's own addon, answered in the app (never on the network) */
-  Req *r = calloc(1, sizeof *r); r->url = strdup(url); r->hdr = hdr ? strdup(hdr) : NULL; r->post = post ? strdup(post) : NULL; r->ctype = ctype ? strdup(ctype) : NULL; r->cb = cb; r->ud = ud; r->timeoutMs = timeoutMs; r->size = size;
+  Req *r = calloc(1, sizeof *r); r->url = url_dup(url); r->hdr = hdr ? strdup(hdr) : NULL; r->post = post ? strdup(post) : NULL; r->ctype = ctype ? strdup(ctype) : NULL; r->cb = cb; r->ud = ud; r->timeoutMs = timeoutMs; r->size = size;
   pthread_mutex_lock(&mu);
   r->id = nextId++; push_req(r); npending++;
   pthread_mutex_unlock(&mu);
@@ -334,7 +339,7 @@ unsigned net_post_hdr_t(const char *url, const char *body, const char *contentTy
   return enqueue_c(url, headers, body ? body : "", contentType ? contentType : "", timeoutMs, cb, ud);
 }
 unsigned net_send(const char *method, const char *url, const char *headers, const void *body, size_t len, int timeoutMs, NetCb cb, void *ud) {
-  Req *r = calloc(1, sizeof *r); r->url = strdup(url); r->hdr = headers ? strdup(headers) : NULL; r->method = strcmp(method, "POST") ? strdup(method) : NULL; r->cb = cb; r->ud = ud; r->timeoutMs = timeoutMs;
+  Req *r = calloc(1, sizeof *r); r->url = url_dup(url); r->hdr = headers ? strdup(headers) : NULL; r->method = strcmp(method, "POST") ? strdup(method) : NULL; r->cb = cb; r->ud = ud; r->timeoutMs = timeoutMs;
   r->post = malloc(len + 1); memcpy(r->post, body, len); r->post[len] = 0; r->postLen = len;
   pthread_mutex_lock(&mu);
   r->id = nextId++; push_req(r); npending++;

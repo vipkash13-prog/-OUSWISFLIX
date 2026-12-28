@@ -14,5 +14,6 @@ unsigned localaddons_gen(void);       /* changes when one is added */
 int  localaddons_add(const char *link);
 void localaddons_add_async(const char *link); /* the same off the main thread; its outcome said in a notice */
 void localaddons_pump(void);          /* main thread, every frame */
-void localaddons_init(void);          /* the phone page's handler */
+void localaddons_init(void);
+void localaddons_urls_sync(void);     /* main thread: the links known again (the account's list changed) */          /* the phone page's handler */
 #endif

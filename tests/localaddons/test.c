@@ -16,12 +16,16 @@ static int asked;
 unsigned char *net_fetch_sync(const char *url, size_t *len, int *st, int t) { (void)t; asked++; const char *b = NULL; *st = 200;
   if (!strcmp(url, "https://good.example/abc/manifest.json")) b = "{\"id\":\"x.good\",\"name\":\"بقالة تجريبية\",\"version\":\"1.0.0\",\"resources\":[\"catalog\"],\"catalogs\":[]}";
   else if (!strcmp(url, "https://good.example/plain/manifest.json")) b = "{\"id\":\"x.plain\",\"name\":\"Plain\",\"version\":\"1.0.0\",\"resources\":[\"stream\"]}";
+  else if (!strcmp(url, "https://good.example/acct/manifest.json")) b = "{\"id\":\"x.acct\",\"name\":\"For the account\",\"version\":\"1.0.0\",\"resources\":[\"stream\"]}";
   else if (!strcmp(url, "https://page.example/manifest.json")) b = "<html>not an addon</html>";
   else if (!strcmp(url, "https://half.example/manifest.json")) b = "{\"id\":\"x.half\",\"name\":\"Half\"}";
   else if (!strcmp(url, "https://gone.example/manifest.json")) { *st = 404; b = "{}"; }
   else { *st = 0; return NULL; }
   *len = strlen(b); unsigned char *r = malloc(*len + 1); memcpy(r, b, *len + 1); return r; }
 static int handlerSet; void httpd_set_addon_handler(int (*fn)(const char *)) { handlerSet = fn != NULL; }
+/* OUSWISFLIX: signed in: the account's own way (core/acctaddons.c), stood in */
+static int signedIn, phoneAcct = -1, acctAdds; static char acctUrl[300]; int sb_signed_in(void) { return signedIn; } void httpd_set_addon_account(int on) { phoneAcct = on; }
+void acct_addon_add(const cJSON *e, const char *nm) { (void)nm; acctAdds++; snprintf(acctUrl, sizeof acctUrl, "%s", cJSON_GetObjectItem(e, "transportUrl")->valuestring); }
 static char lastToast[400]; void toast(const char *m, int ms, const char *k) { (void)ms; (void)k; snprintf(lastToast, sizeof lastToast, "%s", m); }
 const char *T(const char *s) { return s; }
 const char *T1(const char *s, const char *k, const char *v) { (void)k; static char b[400]; snprintf(b, sizeof b, "%s %s", s, v); return b; }
@@ -45,4 +49,8 @@ int main(void) {
   CHECK(localaddons_add("https://nowhere.example/manifest.json") == 502, "no answer: 502");
   localaddons_pump(); CHECK(cJSON_GetArraySize(localaddons_list()) == 2, "two kept, each once");
   CHECK(cJSON_GetArraySize(ACCT) == 1, "the account's list never touched");
+  CHECK(phoneAcct == 0, "no one signed in: the phone page says the TV");
+  signedIn = 1; CHECK(localaddons_add("https://good.example/acct/manifest.json") == 204, "signed in: an addon checked as before");
+  localaddons_pump(); CHECK(acctAdds == 1 && !strcmp(acctUrl, "https://good.example/acct/manifest.json") && cJSON_GetArraySize(localaddons_list()) == 2, "signed in: it goes to the account's own way, not kept on the TV");
+  CHECK(phoneAcct == 1, "signed in: the phone page says the account");
   printf(fails ? "%d FAILED\n" : "all passed\n", fails); return fails != 0; }

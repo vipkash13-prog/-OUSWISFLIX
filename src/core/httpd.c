@@ -46,7 +46,7 @@ static const char *PK[] = { "Search on TV", "Search on your TV", "What you type 
   "Ratings and reviews", "Ratings and reviews from Trakt", "Paste your Trakt Client ID. To get one:", "open", "sign in, then Settings \xe2\x80\xba Your API Apps \xe2\x80\xba New Application. Any name; as the redirect URI paste",
   "then Save and copy the Client ID.", "Client ID", "Trakt didn\xe2\x80\x99t accept this id.", "This code has changed. Scan the code on your TV again.",
   "Report a bug / Share logs", "Add a note (optional)",
-  "Add an addon", "Paste the addon\xe2\x80\x99s link (it ends in manifest.json). It is checked, then kept on your TV.", "Addon link", "Added. You can add another or close this page.", "That isn\xe2\x80\x99t an addon\xe2\x80\x99s link", "This addon is already on the TV", "That link isn\xe2\x80\x99t an addon", "The addon didn\xe2\x80\x99t answer. Check the link and try again",
+  "Add an addon", "Paste the addon\xe2\x80\x99s link (it ends in manifest.json). It is checked, then kept on your TV.", "Paste the addon\xe2\x80\x99s link (it ends in manifest.json). It is checked, then saved to your Stremio account.", "Addon link", "Added. You can add another or close this page.", "That isn\xe2\x80\x99t an addon\xe2\x80\x99s link", "This addon is already on the TV", "That link isn\xe2\x80\x99t an addon", "The addon didn\xe2\x80\x99t answer. Check the link and try again",
   "Your own subtitle font", "Choose a font file on your phone (.ttf or .otf). It is checked, then kept on your TV and chosen for the subtitles.", "Send the font",
   "Added. It is chosen for the subtitles now: you can close this page.", "That file isn\xe2\x80\x99t a font", "This font is too big (15 MB at most)", "Choose a file first",
   "The TV\xe2\x80\x99s log", "Copy the log", "Download the log", "Copied", "Send this log to whoever helps you. Its keys and passwords are already taken out.",
@@ -276,10 +276,11 @@ static void note_page(Buf *b) {
     "setTimeout(function(){document.body.classList.add(\"go\");},250);q.addEventListener(\"input\",function(){clearTimeout(t);t=setTimeout(send,300);});</script></body></html>"); }
 /* OUSWISFLIX: the TV's log for the phone on the home network (Share logs): nothing goes anywhere else */
 static char *logsText; static size_t logsLen;
-static int (*addonFn)(const char *link);
+static int (*addonFn)(const char *link); static volatile int addonAcct;
+void httpd_set_addon_account(int on) { addonAcct = on; } /* OUSWISFLIX: signed in: the addon goes to the account (core/acctaddons.c) */
 void httpd_set_addon_handler(int (*fn)(const char *link)) { pthread_mutex_lock(&mu); addonFn = fn; pthread_mutex_unlock(&mu); }
 static void addon_page(Buf *b) { /* OUSWISFLIX: a guest's addon by its link, pasted on the phone */
-  head(b, pt("Add an addon")); b_s(b, "<h1>"); hx(b, pt("Add an addon")); b_s(b, "</h1><p>"); hx(b, pt("Paste the addon\xe2\x80\x99s link (it ends in manifest.json). It is checked, then kept on your TV.")); b_s(b, "</p>");
+  head(b, pt("Add an addon")); b_s(b, "<h1>"); hx(b, pt("Add an addon")); b_s(b, "</h1><p>"); hx(b, pt(addonAcct ? "Paste the addon\xe2\x80\x99s link (it ends in manifest.json). It is checked, then saved to your Stremio account." : "Paste the addon\xe2\x80\x99s link (it ends in manifest.json). It is checked, then kept on your TV.")); b_s(b, "</p>");
   b_s(b, "<input id=\"k\" dir=\"ltr\" autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\" placeholder=\""); hx(b, pt("Addon link")); b_s(b, "\"><button id=\"b\">"); hx(b, pt("Save")); b_s(b, "</button><small id=\"s\"></small><script>"
     "var k=document.getElementById(\"k\"),s=document.getElementById(\"s\");document.getElementById(\"b\").onclick=function(){s.textContent="); js(b, pt("Checking\xe2\x80\xa6")); b_s(b, ";var x=new XMLHttpRequest();"
     "x.open(\"GET\",location.pathname+\"/set?url=\"+encodeURIComponent(k.value.trim()));x.onload=function(){var m={204:"); js(b, pt("Added. You can add another or close this page.")); b_s(b, ",400:"); js(b, pt("That isn\xe2\x80\x99t an addon\xe2\x80\x99s link"));
