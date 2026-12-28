@@ -8,6 +8,10 @@
 const char *const SUBF_LAT[SUBF_NLAT] = { "Default", "Roboto", "Open Sans", "Noto Sans", "Lato", "Montserrat", "Source Sans 3", "Fira Sans", "Atkinson Hyperlegible", "Merriweather", "Roboto Slab" };
 const char *const SUBF_AR[SUBF_NAR] = { "Default", "Noto Naskh", "Noto Kufi", "Cairo", "Tajawal", "Almarai", "Amiri", "IBM Plex Arabic", "Changa", "Readex Pro", "El Messiri",
   "Rubik", "Baloo Bhaijaan 2", "Markazi Text", "Reem Kufi", "Lalezar", "Harmattan", "Scheherazade New", "Mada", "Lemonada", "Marhey" };
+/* OUSWISFLIX: each Arabic font's name in Arabic letters, written in it on the fonts' card (player.c) */
+static const char *const SUBF_AR_NAME[SUBF_NAR] = { "", "نوتو نسخ", "نوتو كوفي", "القاهرة", "تجوّل", "المراعي", "أميري", "بلكس العربي", "تشانجا", "ريدكس", "المسيري",
+  "روبيك", "بالو بهيجان", "مركزي", "ريم كوفي", "لاله زار", "هرمتان", "شهرزاد", "مدى", "ليمونادة", "مرحي" };
+const char *subf_ar_name(int pos) { return pos > 0 && pos < SUBF_NAR ? SUBF_AR_NAME[pos] : ""; }
 const char *subf_own_name(void) { return store_get("subsOwnFont", ""); }
 static int base(int ar) { return ar ? SUBF_NAR : SUBF_NLAT; }
 int subf_count(int ar) { return base(ar) + (subf_own_name()[0] ? 1 : 0); }

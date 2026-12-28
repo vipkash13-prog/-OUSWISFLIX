@@ -14,6 +14,15 @@ class_name = "Limits"
 tag = "v1"
 new_sqlite_classes = ["Limits"]
 
+# OUSWISFLIX: the logs the viewers send (Send to the developer), 7 days each
+[[durable_objects.bindings]]
+name = "LOGS"
+class_name = "Logs"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Logs"]
+
 # a day's limits (UTC's day: a new one at 03:00 in Riyadh). Change a number here and the next build on main puts it.
 [vars]
 DEVICE_DAILY = "800"      # requests a day from one TV (all the services together)

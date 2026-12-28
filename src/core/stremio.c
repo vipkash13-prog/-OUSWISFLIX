@@ -1180,7 +1180,13 @@ typedef struct { unsigned tok; int pending, total, cancelled, count, keep; char 
 static struct { char vid[SB_VID]; int idx; Uint32 at; cJSON *arr; unsigned gen; } KEPT[KEPT_N];
 static void kept_put(const char *vid, int idx, const cJSON *arr) { int k = 0; for (int i = 1; i < KEPT_N; i++) if (KEPT[i].at < KEPT[k].at) k = i; cJSON_Delete(KEPT[k].arr); snprintf(KEPT[k].vid, sizeof KEPT[k].vid, "%s", vid); KEPT[k].idx = idx; KEPT[k].at = SDL_GetTicks() | 1; KEPT[k].arr = cJSON_Duplicate(arr, 1); KEPT[k].gen = addon_gen(); }
 static const cJSON *kept_get(const char *vid, int idx) { for (int i = 0; i < KEPT_N; i++) if (KEPT[i].arr && KEPT[i].idx == idx && KEPT[i].gen == addon_gen() && !strcmp(KEPT[i].vid, vid) && SDL_GetTicks() - KEPT[i].at < 600000) return KEPT[i].arr; return NULL; }
-typedef struct { StreamReq *req; int idx; char name[96]; Uint32 at; } StreamPart; /* (at: when it was asked, for the answer's line in the log) */
+typedef struct { StreamReq *req; int idx; char name[96]; Uint32 at; int si; char url[SB_ADDON_REQ]; } StreamPart; /* (si: its line in the addons' states; url: OUSWISFLIX, asked once the IMDb id is in) */
+/* OUSWISFLIX: what each addon did for the sources page open now (the last request): asking, its streams, none, failed
+   (its HTTP error, no answer, not JSON), not one that takes this title, or waiting for the title's IMDb id */
+static struct { unsigned tok; int n; SbAddonState a[SB_MAX_ADDON_STATES]; } AST;
+static int ast_add(unsigned tok, const char *name, int state) { if (AST.tok != tok) { AST.tok = tok; AST.n = 0; } if (AST.n >= SB_MAX_ADDON_STATES) return -1; SbAddonState *a = &AST.a[AST.n]; memset(a, 0, sizeof *a); copy_str(a->name, sizeof a->name, name); a->state = state; return AST.n++; }
+static void ast_set(unsigned tok, int si, int state, int n, int code) { if (AST.tok != tok || si < 0 || si >= AST.n) return; AST.a[si].state = state; AST.a[si].n = n; AST.a[si].code = code; }
+int sb_streams_states(unsigned tok, SbAddonState *out, int max) { if (AST.tok != tok) return 0; int n = AST.n < max ? AST.n : max; memcpy(out, AST.a, (size_t)n * sizeof *out); return n; } /* (at: when it was asked, for the answer's line in the log) */
 static unsigned streamTok;
 static void streams_answer(StreamPart *p, const cJSON *arr) {
   StreamReq *r = p->req; const cJSON *s;
@@ -1200,8 +1206,9 @@ static void on_streams(int st, const unsigned char *b, size_t n, void *ud) {
   if (!r->cancelled) { cJSON *j = st >= 200 && st < 300 ? net_json(b) : NULL;
     unsigned ms = p->at ? (unsigned)(SDL_GetTicks() - p->at) : 0;
     int ok2 = st >= 200 && st < 300;
-    if (!ok2 || !j) { if (st > 0 && !ok2) fprintf(stderr, "[addon] streams from %s: HTTP error %d (%u ms)\n", p->name, st, ms); else fprintf(stderr, "[addon] streams from %s: %s (%u ms)\n", p->name, ok2 ? "not JSON" : "no answer", ms); }
-    else { const cJSON *a = js_arr(j, "streams"); fprintf(stderr, "[addon] streams from %s: %d (%u ms)\n", p->name, a ? cJSON_GetArraySize(a) : 0, ms); if (r->keep && a) kept_put(r->vid, p->idx, a); } /* (every answer, an empty one too: which addon gave what, how fast) */ /* (the code says why: refused, not found, the server's own failure) */
+    if (!ok2 || !j) { if (st > 0 && !ok2) fprintf(stderr, "[addon] streams from %s: HTTP error %d (%u ms)\n", p->name, st, ms); else fprintf(stderr, "[addon] streams from %s: %s (%u ms)\n", p->name, ok2 ? "not JSON" : "no answer", ms);
+      ast_set(r->tok, p->si, SB_AS_FAILED, 0, st > 0 && !ok2 ? st : ok2 ? -2 : -1); }
+    else { const cJSON *a = js_arr(j, "streams"); { int na = a ? cJSON_GetArraySize(a) : 0; ast_set(r->tok, p->si, na ? SB_AS_GOT : SB_AS_NONE, na, 0); } fprintf(stderr, "[addon] streams from %s: %d (%u ms)\n", p->name, a ? cJSON_GetArraySize(a) : 0, ms); if (r->keep && a) kept_put(r->vid, p->idx, a); } /* (every answer, an empty one too: which addon gave what, how fast) */ /* (the code says why: refused, not found, the server's own failure) */
     streams_answer(p, js_arr(j, "streams")); net_json_free(j); }
   stream_part_done(p);
 }
@@ -1226,6 +1233,39 @@ int sb_stream_addons(const char *type, const char *vid, char (*names)[96], int m
   if (a) cJSON_ArrayForEach(ad, a) { if (n >= max) break; if (!addon_serves(ad, "stream", type, vid)) continue; copy_str(names[n++], 96, addon_name(ad)); }
   return n;
 }
+/* OUSWISFLIX: a title numbered by TMDB (tmdb:123, an episode tmdb:123:1:2) for the addons that take IMDb's ids only
+   (Torrentio and most debrid ones): its IMDb id from TMDB (external_ids), else from Wikidata (free, no key), kept for
+   this run; those addons asked with it as soon as it is in, the others at once as before */
+typedef struct { StreamReq *req; int n; StreamPart *w[SB_MAX_ADDON_STATES]; char tmdb[24], rest[48], kind[8]; int step; } TtAsk;
+static struct { char tmdb[32], tt[16]; } TTC[16]; static int ttcN;
+static const char *tt_known(const char *k) { for (int i = 0; i < 16; i++) if (TTC[i].tmdb[0] && !strcmp(TTC[i].tmdb, k)) return TTC[i].tt; return NULL; }
+static void tt_keep(const char *k, const char *tt) { int i = ttcN++ % 16; copy_str(TTC[i].tmdb, sizeof TTC[i].tmdb, k); copy_str(TTC[i].tt, sizeof TTC[i].tt, tt); }
+static int tt_ok(const char *t) { if (!t || strncmp(t, "tt", 2) || strlen(t) < 7 || strlen(t) > 12) return 0; for (const char *q = t + 2; *q; q++) if (*q < '0' || *q > '9') return 0; return 1; }
+static void tt_go(TtAsk *a, const char *tt) {
+  StreamReq *r = a->req; char k[40]; snprintf(k, sizeof k, "%s:%s", a->kind, a->tmdb);
+  if (tt) { tt_keep(k, tt); fprintf(stderr, "[streams] tmdb:%s is %s: %d addons that take IMDb ids asked with it\n", a->tmdb, tt, a->n); }
+  else fprintf(stderr, "[streams] tmdb:%s: its IMDb id not had: %d addons that take IMDb ids only not asked\n", a->tmdb, a->n);
+  for (int i = 0; i < a->n; i++) { StreamPart *p = a->w[i];
+    if (!tt || r->cancelled) { ast_set(r->tok, p->si, SB_AS_NOT_THIS, 0, 0); stream_part_done(p); continue; }
+    char vid[SB_VID]; snprintf(vid, sizeof vid, "%s%s", tt, a->rest); char *u = NULL; for (char *q = strstr(p->url, "/stream/"); q; q = strstr(q + 1, "/stream/")) u = q; char url[SB_ADDON_REQ]; /* (the last "/stream/": an addon's own address can have one) */
+    if (u) { const char *ty = u + 8, *sl = strchr(ty, '/'), *qs = strchr(sl ? sl : ty, '?'); if (sl) snprintf(url, sizeof url, "%.*s%s.json%s", (int)(sl + 1 - p->url), p->url, vid, qs ? qs : ""); else copy_str(url, sizeof url, p->url); } else copy_str(url, sizeof url, p->url);
+    ast_set(r->tok, p->si, SB_AS_ASKING, 0, 0); p->at = SDL_GetTicks(); net_get_timeout(url, 60000, on_streams, p); }
+  free(a); }
+static void on_tt_wd2(int st, const unsigned char *b, size_t n, void *ud) { (void)n; TtAsk *a = ud; cJSON *j = st == 200 ? net_json(b) : NULL; const char *tt = NULL;
+  const cJSON *e = js_obj(j, "entities"); const cJSON *it = e ? e->child : NULL; const cJSON *cl = cJSON_GetArrayItem(js_arr(js_obj(it, "claims"), "P345"), 0);
+  tt = js_str(js_obj(js_obj(cl, "mainsnak"), "datavalue"), "value", NULL); if (!tt_ok(tt)) tt = NULL; /* (claims.P345[0].mainsnak.datavalue.value) */
+  char keep[16] = ""; if (tt) copy_str(keep, sizeof keep, tt); net_json_free(j); tt_go(a, keep[0] ? keep : NULL); }
+static void on_tt_wd(int st, const unsigned char *b, size_t n, void *ud) { (void)n; TtAsk *a = ud; cJSON *j = st == 200 ? net_json(b) : NULL;
+  const char *q = js_str(cJSON_GetArrayItem(js_arr(js_obj(j, "query"), "search"), 0), "title", ""); char qid[24] = ""; if (q[0] == 'Q') copy_str(qid, sizeof qid, q); net_json_free(j);
+  if (!qid[0]) { tt_go(a, NULL); return; }
+  char url[256]; snprintf(url, sizeof url, "%s/w/api.php?action=wbgetentities&ids=%s&props=claims&format=json", getenv("SB_WIKIDATA") ? getenv("SB_WIKIDATA") : "https://www.wikidata.org", qid);
+  if (!net_get_timeout(url, 15000, on_tt_wd2, a)) tt_go(a, NULL); }
+static void tt_wikidata(TtAsk *a) { char url[320]; snprintf(url, sizeof url, "%s/w/api.php?action=query&list=search&format=json&srlimit=1&srsearch=haswbstatement:%s=%s", getenv("SB_WIKIDATA") ? getenv("SB_WIKIDATA") : "https://www.wikidata.org", strcmp(a->kind, "tv") ? "P4947" : "P4983", a->tmdb);
+  fprintf(stderr, "[streams] tmdb:%s: its IMDb id asked of Wikidata\n", a->tmdb); if (!net_get_timeout(url, 15000, on_tt_wd, a)) tt_go(a, NULL); }
+static void on_tt_tmdb(int st, const unsigned char *b, size_t n, void *ud) { (void)n; TtAsk *a = ud; cJSON *j = st == 200 ? net_json(b) : NULL; const char *tt = js_str(j, "imdb_id", NULL); char keep[16] = "";
+  if (tt_ok(tt)) copy_str(keep, sizeof keep, tt); net_json_free(j); if (keep[0]) tt_go(a, keep); else tt_wikidata(a); }
+static void tt_start(TtAsk *a) { char k[40]; snprintf(k, sizeof k, "%s:%s", a->kind, a->tmdb); const char *t = tt_known(k); if (t) { char keep[16]; copy_str(keep, sizeof keep, t); tt_go(a, keep); return; }
+  char path[96]; snprintf(path, sizeof path, "/%s/%s/external_ids", a->kind, a->tmdb); if (!tmdb_request(path, on_tt_tmdb, a)) tt_wikidata(a); }
 /* only >= 0: that one of the addons serving the video (in the user's order), alone */
 static unsigned streams_req(const char *type, const char *vid, int only, StreamPartCb part, StreamDoneCb done, StreamAnsCb ans, void *ud) {
   cJSON *a = sb_addons(); StreamReq *r = calloc(1, sizeof *r); r->tok = ++streamTok; r->part = part; r->done = done; r->ans = ans; r->ud = ud; r->keep = probeNext; copy_str(r->vid, sizeof r->vid, vid);
@@ -1234,12 +1274,18 @@ static unsigned streams_req(const char *type, const char *vid, int only, StreamP
   if (own) { r->own = cJSON_Duplicate(own, 1); StreamPart *p = calloc(1, sizeof *p); p->req = r; copy_str(p->name, sizeof p->name, T("This title")); r->pending = r->count = 1;
     net_file("", on_own_streams, p); return r->tok; } /* (a file that is not there: answered on the next frame, never inside this call) */
   int idx = 0; const cJSON *ad;
-  if (a) cJSON_ArrayForEach(ad, a) { if (!addon_serves(ad, "stream", type, vid)) continue; if (only >= 0 && idx != only) { idx++; continue; }
-    StreamPart *p = calloc(1, sizeof *p); p->req = r; p->idx = idx++; p->at = SDL_GetTicks(); copy_str(p->name, sizeof p->name, addon_name(ad));
+  /* OUSWISFLIX: a TMDB-numbered title: the addons that take IMDb ids only, asked with its IMDb id once it is in */
+  TtAsk *ta = NULL; char ttv[SB_VID] = "";
+  if (!strncmp(vid, "tmdb:", 5) && only < 0) { const char *d = vid + 5; size_t dn = strspn(d, "0123456789"); if (dn && dn < 20) { ta = calloc(1, sizeof *ta); ta->req = r; snprintf(ta->tmdb, sizeof ta->tmdb, "%.*s", (int)dn, d); copy_str(ta->rest, sizeof ta->rest, d + dn); copy_str(ta->kind, sizeof ta->kind, !strcmp(type, "series") ? "tv" : "movie"); snprintf(ttv, sizeof ttv, "tt0000001%s", d + dn); } }
+  if (a) cJSON_ArrayForEach(ad, a) { int serves = addon_serves(ad, "stream", type, vid), viaTt = !serves && ta && ttv[0] && addon_serves(ad, "stream", type, ttv);
+    if (!serves && !viaTt) { if (only < 0 && addon_serves(ad, "stream", type, "tt0000001")) { int si = ast_add(r->tok, addon_name(ad), SB_AS_NOT_THIS); (void)si; } continue; } if (only >= 0 && idx != only) { idx++; continue; }
+    StreamPart *p = calloc(1, sizeof *p); p->req = r; p->idx = idx++; p->at = SDL_GetTicks(); copy_str(p->name, sizeof p->name, addon_name(ad)); p->si = ast_add(r->tok, p->name, viaTt ? SB_AS_WAIT_ID : SB_AS_ASKING);
     char base[SB_ADDON_BASE], url[SB_ADDON_REQ], aq[SB_ADDON_Q]; addon_base(ad, base, sizeof base); addon_query(ad, aq, sizeof aq); addon_url(url, sizeof url, base, "stream", type, vid, NULL); addon_q_add(url, sizeof url, aq);
-    r->pending++; if (!r->keep && kept_get(vid, p->idx)) { net_file("", on_kept_streams, p); continue; } /* (just asked by the check: its answer, on the next frame) */
+    r->pending++; if (viaTt) { copy_str(p->url, sizeof p->url, url); if (ta->n < SB_MAX_ADDON_STATES) ta->w[ta->n++] = p; else { r->pending--; free(p); } continue; }
+    if (!r->keep && kept_get(vid, p->idx)) { net_file("", on_kept_streams, p); continue; } /* (just asked by the check: its answer, on the next frame) */
     net_get_timeout(url, 60000, on_streams, p); } /* slow debrid addons and on-demand scrapers can take 20-50 s: the official apps wait as long */
-  r->count = r->pending; if (!r->pending) { done(0, ud); free(r); return 0; }
+  r->count = r->pending; if (ta && ta->n) tt_start(ta); else free(ta);
+  if (!r->pending) { done(0, ud); free(r); return 0; }
   if (ans) ans(r->pending, r->count, ud); /* (how many were asked, at once: a wait can say how many are left from its start) */
   return r->tok;
 }

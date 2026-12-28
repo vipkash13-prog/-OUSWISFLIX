@@ -73,6 +73,8 @@ enum { F_ALL, F_READY, F_4K, F_1080, F_PLAT, F_DUB, F_SUB, NFILT }; /* (the numb
 static const int CHIPORD[NFILT] = { F_ALL, F_READY, F_4K, F_1080, F_PLAT, F_DUB, F_SUB };
 #define PV_ALLADD 1000   /* "Sort by"'s list: "All add-ons", then each addon (PV_ADD + its group): the list narrowed to one addon, the filters on it */
 #define PV_ADD 2000
+#define PV_STATE 3000 /* OUSWISFLIX: an addon that gave nothing to show, with what it did (not chosen) */
+static unsigned reqTok; /* (the request whose addons' states the list shows) */
 static int chip_pos(int f) { for (int i = 0; i < NFILT; i++) if (CHIPORD[i] == f) return i; return 0; }
 enum { SO_BEST, SO_QUALITY, SO_SIZE, SO_ADDON, NSORT };
 static const char *const SORTW[NSORT] = { "Best", "Quality", "Size", "Add-on" };
@@ -161,6 +163,19 @@ static void add(const Stream *arr, int n, int gIdx, const char *gName, int resum
   count_redo();
   if (S.open) { render_chips(); rebuild(); }
 }
+/* OUSWISFLIX: what an addon did, in a few words (the Sort by list; the log says it in English) */
+static void state_word(const SbAddonState *a, char *out, size_t cap) {
+  if (a->state == SB_AS_ASKING || a->state == SB_AS_WAIT_ID) snprintf(out, cap, "%s", T("Still loading\xe2\x80\xa6"));
+  else if (a->state == SB_AS_NONE) snprintf(out, cap, "%s", T("Has none"));
+  else if (a->state == SB_AS_NOT_THIS) snprintf(out, cap, "%s", T("Doesn\xe2\x80\x99t take this title"));
+  else if (a->state == SB_AS_FAILED) { if (a->code > 0) { char c[12]; snprintf(c, sizeof c, "%d", a->code); snprintf(out, cap, "%s", T1("Failed (error {n})", "n", c)); } else snprintf(out, cap, "%s", a->code == -2 ? T("Failed (a wrong answer)") : T("Failed (no answer)")); }
+  else snprintf(out, cap, "%d", a->n); }
+static void log_states(void) { SbAddonState st[SB_MAX_ADDON_STATES]; int ns = sb_streams_states(reqTok, st, SB_MAX_ADDON_STATES); if (!ns) return; char b[1200] = ""; size_t l = 0;
+  for (int k = 0; k < ns && l < sizeof b - 120; k++) { static const char *const W[] = { "asking", "streams", "none", "failed", "doesn't take this title", "waiting for the IMDb id" }; const SbAddonState *a = &st[k];
+    if (a->state == SB_AS_GOT) l += (size_t)snprintf(b + l, sizeof b - l, "%s%s: %d", k ? " \xc2\xb7 " : "", a->name, a->n);
+    else if (a->state == SB_AS_FAILED) l += (size_t)snprintf(b + l, sizeof b - l, "%s%s: failed (%s%d)", k ? " \xc2\xb7 " : "", a->name, a->code > 0 ? "HTTP " : "", a->code);
+    else l += (size_t)snprintf(b + l, sizeof b - l, "%s%s: %s", k ? " \xc2\xb7 " : "", a->name, W[a->state >= 0 && a->state < 6 ? a->state : 0]); }
+  fprintf(stderr, "[streams] the addons: %s\n", b); }
 /* the words of a card's badges, as the log says them (the tests read them) */
 static void card_words(const BestCard *c, char *out, size_t cap) {
   snprintf(out, cap, "%s%s%s%s%s%s%s%s%s%s%s%s%s", c->res[0] ? c->res : "?", c->codec[0] ? " " : "", c->codec, c->ready > 0 ? " ready" : c->ready < 0 ? " not-ready" : "", c->dub ? " ar-dub" : "", c->arsub ? " ar-subs" : "",
@@ -176,7 +191,7 @@ static void log_order(void) {
     fprintf(stderr, "[streams] the automatic best stream is the first card that plays here: %s\n", bp && first >= 0 && bp == S.items[first] ? "yes" : bp ? "no" : "none plays"); } }
 static void on_part(StreamGroup *g, int gi, void *ud) { if ((unsigned)(uintptr_t)ud == S.tok) add(g->items, g->n, gi + 1, g->name, 0); free(g->items); } /* the part is ours: add() keeps copies */
 static void on_any(int pending, int count, void *ud) { if ((unsigned)(uintptr_t)ud != S.tok) return; S.pend = pending; S.asked = count; } /* (with it, an addon's answer is read whole, not its first 40: add() keeps PER_ADDON) */
-static void on_done(int total, void *ud) { (void)total; if ((unsigned)(uintptr_t)ud != S.tok) return; S.loading = 0; if (S.open) { rebuild(); log_order(); } }
+static void on_done(int total, void *ud) { (void)total; if ((unsigned)(uintptr_t)ud != S.tok) return; S.loading = 0; log_states(); if (S.open) { rebuild(); log_order(); } }
 static int key(int k);
 static void tick(float dt);
 static void draw(void);
@@ -205,7 +220,7 @@ void streams_show(const char *type, const char *id, const char *vid, const char 
     add(&x, 1, 0, T("Last used"), 1); }
   else rebuild();
   S.pend = S.asked = 0; S.left[0] = S.leftOld[0] = 0; tween_set(&S.leftA, 0); /* (a new list: its own count) */
-  sb_streams_ex(type, vid, on_part, on_done, on_any, (void *)(uintptr_t)S.tok);
+  reqTok = sb_streams_ex(type, vid, on_part, on_done, on_any, (void *)(uintptr_t)S.tok);
 }
 void streams_show_over_player(const char *type, const char *id, const char *title) { overP = 1; streams_show(type, id, id, title, NULL); }
 int streams_over_player(void) { return overP && S.open; }
@@ -261,11 +276,12 @@ static void apply(void) { char b[8]; snprintf(b, sizeof b, "%d", S.sort); store_
   S.idx = 0; S.enterAt = app_now(); S.chipsLaid = 0; rebuild(); log_order(); }
 static void pop_open(int which) { S.pop = which; S.popN = 0;
   if (which == 1) { for (int i = 0; i < NSORT; i++) S.popV[S.popN++] = i; S.popIdx = S.sort; /* the sorts, then "All add-ons" and every addon by its name (OUSWISFLIX) */
-    S.popV[S.popN++] = PV_ALLADD; for (int g = 0; g < S.ng && S.popN < MAXG + 7; g++) if (!S.groups[g].resume && S.groups[g].n) S.popV[S.popN++] = PV_ADD + g; }
+    S.popV[S.popN++] = PV_ALLADD; for (int g = 0; g < S.ng && S.popN < MAXG + 7; g++) if (!S.groups[g].resume && S.groups[g].n) S.popV[S.popN++] = PV_ADD + g;
+    { SbAddonState st[SB_MAX_ADDON_STATES]; int ns = sb_streams_states(reqTok, st, SB_MAX_ADDON_STATES); for (int k = 0; k < ns && S.popN < MAXG + 7; k++) { int has = 0; for (int g = 0; g < S.ng && !has; g++) has = !S.groups[g].resume && S.groups[g].n && !strcmp(S.groups[g].name, st[k].name); if (!has) S.popV[S.popN++] = PV_STATE + k; } } } /* OUSWISFLIX: then every addon that gave nothing to show, with what it did */
   else { S.popV[S.popN++] = -1; S.popIdx = 0; int have[32] = { 0 }; for (int g = 0; g < S.ng; g++) for (int i = 0; i < S.groups[g].n; i++) if (S.groups[g].cards[i].plat >= 0) have[S.groups[g].cards[i].plat]++;
     for (int i = 0; i < best_plat_n() && S.popN < 16; i++) if (have[i]) { if (i == S.plat) S.popIdx = S.popN; S.popV[S.popN++] = i; } }
   sound_focus(); }
-static void pop_choose(int i) { if (i < 0 || i >= S.popN) return; if (S.pop == 1) { int v = S.popV[i]; if (v < NSORT) S.sort = v; else if (v == PV_ALLADD) S.addonName[0] = 0; else snprintf(S.addonName, sizeof S.addonName, "%s", S.groups[v - PV_ADD].name); } else { S.filt = F_PLAT; S.plat = S.popV[i]; S.chipIdx = chip_pos(F_PLAT); } S.pop = 0; sound_play(SND_TOGGLE); apply(); }
+static void pop_choose(int i) { if (i < 0 || i >= S.popN) return; if (S.pop == 1 && S.popV[i] >= PV_STATE) { nudge_start(&S.nudge, K_RIGHT); return; } /* (an addon with nothing to show: nothing to choose) */ if (S.pop == 1) { int v = S.popV[i]; if (v < NSORT) S.sort = v; else if (v == PV_ALLADD) S.addonName[0] = 0; else snprintf(S.addonName, sizeof S.addonName, "%s", S.groups[v - PV_ADD].name); } else { S.filt = F_PLAT; S.plat = S.popV[i]; S.chipIdx = chip_pos(F_PLAT); } S.pop = 0; sound_play(SND_TOGGLE); apply(); }
 static void filt_choose(int f) { if (f == F_PLAT) { pop_open(2); return; } S.filt = f; S.chipIdx = chip_pos(f); sound_play(SND_TOGGLE); apply(); }
 static int key(int k) {
   /* closed, yet still given the keys (a sheet left as the overlay after it closed: the tester's freeze on webOS 10, Back
@@ -403,14 +419,17 @@ static void draw_pop(int rtl) {
   if (px < sheet_x() + 16) px = sheet_x() + 16; if (px + w > sheet_x() + SW - 16) px = sheet_x() + SW - 16 - w;
   hit_shield(px, py, w, h); gfx_shadow(px, py + 12, w, h, 20, 40, BLACK_A(140)); gfx_rrect(px, py, w, h, 20, RGBA(30, 28, 38, 250)); gfx_ring(px, py, w, h, 20, 1, WHITE_A(36));
   int cnt[32] = { 0 }; if (S.pop == 2) for (int g = 0; g < S.ng; g++) for (int i = 0; i < S.groups[g].n; i++) if (S.groups[g].cards[i].plat >= 0) cnt[S.groups[g].cards[i].plat]++;
-  for (int i = first; i < first + vis; i++) { float iy = py + 10 + (i - first) * ih; int f = i == S.popIdx, on = S.pop == 1 ? (S.popV[i] < NSORT ? S.popV[i] == S.sort : S.popV[i] == PV_ALLADD ? !S.addonName[0] : !strcmp(S.groups[S.popV[i] - PV_ADD].name, S.addonName)) : (S.filt == F_PLAT && S.popV[i] == S.plat);
+  for (int i = first; i < first + vis; i++) { float iy = py + 10 + (i - first) * ih; int f = i == S.popIdx, on = S.pop == 1 ? (S.popV[i] < NSORT ? S.popV[i] == S.sort : S.popV[i] == PV_ALLADD ? !S.addonName[0] : S.popV[i] >= PV_STATE ? 0 : !strcmp(S.groups[S.popV[i] - PV_ADD].name, S.addonName)) : (S.filt == F_PLAT && S.popV[i] == S.plat);
     hit_add(px, iy, w, ih, pop_focus, pop_act, i, 0);
     if (S.pop == 1 && S.popV[i] == PV_ALLADD && i > first) gfx_rect(px + 24, iy - 1, w - 48, 1, WHITE_A(40)); /* (the addons under the sorts) */
     if (f) gfx_rrect(px + 8, iy, w - 16, ih, 14, ACC | 0xff000000u);
-    char lb[96], n[16] = ""; if (S.pop == 1) snprintf(lb, sizeof lb, "%s", S.popV[i] < NSORT ? TS(SORTW[S.popV[i]]) : S.popV[i] == PV_ALLADD ? T("All add-ons") : S.groups[S.popV[i] - PV_ADD].name); else if (S.popV[i] < 0) snprintf(lb, sizeof lb, "%s", T("All platforms")); else { snprintf(lb, sizeof lb, "%s", best_plat_word(S.popV[i])); snprintf(n, sizeof n, "%d", cnt[S.popV[i]]); }
-    uint32_t fg = f ? ACC_FG : WHITE_A(235); float ty = iy + (ih - text_line_height(26)) / 2;
-    text_draw(lb, rtl ? px + w - 32 : px + 32, ty, 26, on ? 700 : 500, fg, 0, w - 140, rtl ? ALIGN_RIGHT : ALIGN_LEFT);
-    if (n[0]) text_draw(n, rtl ? px + 32 : px + w - 32, ty, 24, 500, col_alpha(fg, 0.6f), 0, 0, rtl ? ALIGN_LEFT : ALIGN_RIGHT);
+    char lb[96], n[64] = ""; SbAddonState stv[SB_MAX_ADDON_STATES]; int dim = 0;
+    if (S.pop == 1 && S.popV[i] >= PV_STATE) { int ns = sb_streams_states(reqTok, stv, SB_MAX_ADDON_STATES), k = S.popV[i] - PV_STATE; const SbAddonState *a = k < ns ? &stv[k] : NULL; dim = 1;
+      snprintf(lb, sizeof lb, "%s", a ? a->name : ""); if (a) state_word(a, n, sizeof n); }
+    else if (S.pop == 1) snprintf(lb, sizeof lb, "%s", S.popV[i] < NSORT ? TS(SORTW[S.popV[i]]) : S.popV[i] == PV_ALLADD ? T("All add-ons") : S.groups[S.popV[i] - PV_ADD].name); else if (S.popV[i] < 0) snprintf(lb, sizeof lb, "%s", T("All platforms")); else { snprintf(lb, sizeof lb, "%s", best_plat_word(S.popV[i])); snprintf(n, sizeof n, "%d", cnt[S.popV[i]]); }
+    uint32_t fg = f ? ACC_FG : dim ? WHITE_A(150) : WHITE_A(235); float ty = iy + (ih - text_line_height(26)) / 2, nw = n[0] ? text_width(n, 22, 500, 0) + 16 : 0; if (nw > w * 0.55f) nw = w * 0.55f;
+    text_draw(lb, rtl ? px + w - 32 : px + 32, ty, 26, on ? 700 : 500, fg, 0, dim ? w - 64 - nw : w - 140, rtl ? ALIGN_RIGHT : ALIGN_LEFT);
+    if (n[0]) text_draw(n, rtl ? px + 32 : px + w - 32, ty + (dim ? 2 : 0), dim ? 22 : 24, 500, col_alpha(fg, dim ? 0.85f : 0.6f), 0, dim ? nw : 0, rtl ? ALIGN_LEFT : ALIGN_RIGHT);
     else if (on) icon_draw("check", rtl ? px + 26 : px + w - 26 - 28, iy + (ih - 28) / 2, 28, f ? ACC_FG : ACC3); }
 }
 /* OUSWISFLIX: a stream's card: its picture size big at its start (4K in gold), what it is on badges of their own colours

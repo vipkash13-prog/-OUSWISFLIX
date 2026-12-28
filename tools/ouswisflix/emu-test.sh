@@ -575,6 +575,17 @@ logwalk() { # tag
   grep -qi "content-disposition: attachment" "$OUT/../logs-hdr.txt" && grep -q "reason crash" <<<"$txt" && echo "$t: the log downloads as a file (the reason picked in it)" || { echo "error: $t: the log file didn't download"; echo "  (the file: $(printf '%s' "$txt" | wc -c) letters, its first line: $(printf '%s' "$txt" | head -1); its header: $(grep -i "^HTTP\|disposition" "$OUT/../logs-hdr.txt" 2>/dev/null | tr -d '\r' | tr '\n' ' '))"; fail=1; }
   grep -qE "stand-in-not-real|stand-in-key-not-real|AIza[0-9A-Za-z_-]{20}|gsk_[0-9A-Za-z]{20}" <<<"$txt" && { echo "error: $t: a key in the shared log"; fail=1; } || echo "$t: no key in the shared log"
   grep -qiE "telegra|api\.telegra|sealed to" "$L" && { echo "error: $t: the log went to an outside service"; fail=1; } || echo "$t: nothing sent outside (no outside service asked)"
+  # OUSWISFLIX: Send to the developer: nothing leaves until OK; OK sends it to the app's server alone (the test's copy here),
+  # a 6-letter code back on the card; read back on the server's own page with the code and the password: the log, no key
+  grep -q "\[logs\] sending to the developer" "$L" && { echo "error: $t: the log was sent before OK"; fail=1; } || echo "$t: nothing sent to the developer before OK"
+  key DPAD_CENTER 1; for i in $(seq 1 30); do adb logcat -d | has -E '\[logs\] (sent to the developer|sending to the developer failed)' && break; sleep 1; done; sleep 1; shot "$t-171-logs-sent-code"
+  local lc; lc=$(adb logcat -d | grep -o "\[logs\] sent to the developer: code [A-Z0-9]*" | tail -1 | grep -o "[A-Z0-9]*$")
+  if [ -n "$lc" ] && [ ${#lc} = 6 ]; then echo "$t: sent to the developer: the code $lc on the card"
+    local back; back=$(curl -s -m 15 -X POST --data-urlencode "code=$lc" --data-urlencode "password=emulator-test-logs-password-not-real" "http://127.0.0.1:$PXPORT/logs/read")
+    grep -q "reason crash" <<<"$back" && echo "$t: the server's page gives the log back by its code and the password ($(printf '%s' "$back" | wc -c) letters)" || { echo "error: $t: the log didn't come back from the server's page"; fail=1; }
+    grep -qE "stand-in-not-real|stand-in-key-not-real|AIza[0-9A-Za-z_-]{20}|gsk_[0-9A-Za-z]{20}|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}" <<<"$back" && { echo "error: $t: a key or an e-mail in the log on the server"; fail=1; } || echo "$t: no key, no e-mail in the log on the server"
+    back=$(curl -s -m 15 -o /dev/null -w '%{http_code}' -X POST --data-urlencode "code=$lc" --data-urlencode "password=wrong" "http://127.0.0.1:$PXPORT/logs/read"); [ "$back" = 403 ] && echo "$t: a wrong password: nothing" || { echo "error: $t: the log came back without the password ($back)"; fail=1; }
+  else echo "error: $t: Send to the developer gave no code ($(adb logcat -d | grep -o '\[logs\] send.*' | tail -1))"; fail=1; fi
   grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in Share logs"; fail=1; }
   if alive; then echo "$t: the app is running after Share logs"; else echo "error: $t: the app is not running after Share logs"; fail=1; fi
   adb shell am force-stop "$PKG"
@@ -587,7 +598,7 @@ logwalk() { # tag
 stylewalk() { # tag
   local t="$1" TOK=0123456789abcdef PP=18095 L env k c1 c2 st
   local V=https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4
-  for k in 6 2 7; do
+  for k in 8 2 7; do   # (8: the fonts' card, every font at once: the Arabic above, the English letters' below)
     adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_STYLECARD=$k;SB_PLAY=$V;SB_PLAY_TITLE=Sample"
     adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
     for i in $(seq 1 70); do adb logcat -d | has "\[dev\] the style card $k opened" && break; sleep 1; done
@@ -597,16 +608,27 @@ stylewalk() { # tag
     settle; sleep 2; shot "$t-230-style-$k-before"
     key DPAD_RIGHT 1.5; shot "$t-231-style-$k-right"; key DPAD_LEFT 1.5
     L="$OUT/$t-230-style-$k-logcat.txt"; snap "$L"; grep -E "\[subs\] style card|\[dev\] the style card" "$L" | head -4 | cut -c1-200
+    if [ "$k" = 8 ]; then   # (the grid: Down through the Arabic rows to the English letters' first, Up back to the Arabic row it came from)
+      key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_DOWN 1; key DPAD_DOWN 1.5; shot "$t-231-style-8-english"; key DPAD_UP 1.5; snap "$L"
+      grep -q "\[subs\] the fonts' card: Arabic 18 to English letters 0 of 11 (down, to the English letters)" "$L" && grep -q "\[subs\] the fonts' card: English letters 0 to Arabic 18 of 21 (up, to the Arabic)" "$L" \
+        && echo "$t: the fonts' card: Down through the Arabic rows to the English letters' fonts, Up back" || { echo "error: $t: the fonts' card's Down and Up didn't go as they should ($(grep -o "\[subs\] the fonts' card: .*" "$L" | tail -2 | tr '\n' ' '))"; fail=1; }
+      grep -q "\[subs\] the fonts' card: Arabic 0 to Arabic 1 of [0-9]* (to the right)" "$L" && grep -q "\[subs\] the fonts' card: Arabic 1 to Arabic 0 of [0-9]* (to the left)" "$L" && echo "$t: style card $k: Right went right, Left back left" || { echo "error: $t: style card $k: the arrows didn't go the way pressed ($(grep -o "\[subs\] the fonts' card.*" "$L" | head -2 | tr '\n' ' '))"; fail=1; }
+      continue; fi
     grep -q "\[subs\] style card $k: 0 to 1 of [0-9]* (to the right)" "$L" && grep -q "\[subs\] style card $k: 1 to 0 of [0-9]* (to the left)" "$L" && echo "$t: style card $k: Right went right, Left back left" || { echo "error: $t: style card $k: the arrows didn't go the way pressed ($(grep -o '\[subs\] style card.*' "$L" | head -2 | tr '\n' ' '))"; fail=1; }
   done
-  grep -q "\[subs\] style card 6: 0 to 1 of 21 " "$OUT/$t-230-style-6-logcat.txt" && grep -q "\[subs\] style card 2: 0 to 1 of 10 " "$OUT/$t-230-style-2-logcat.txt" && grep -q "\[subs\] style card 7: 0 to 1 of 8 " "$OUT/$t-230-style-7-logcat.txt" && echo "$t: twenty Arabic fonts, ten colours for the words, eight for the outline" || { echo "error: $t: the fonts' and colours' counts aren't as they should be"; fail=1; }
+  grep -q "\[subs\] the fonts' card: 21 Arabic fonts, 11 for English letters" "$OUT/$t-230-style-8-logcat.txt" && grep -q "\[subs\] the fonts' card: Arabic 0 to Arabic 1 of 21 " "$OUT/$t-230-style-8-logcat.txt" && grep -q "\[subs\] style card 2: 0 to 1 of 10 " "$OUT/$t-230-style-2-logcat.txt" && grep -q "\[subs\] style card 7: 0 to 1 of 8 " "$OUT/$t-230-style-7-logcat.txt" && echo "$t: twenty Arabic fonts, ten colours for the words, eight for the outline" || { echo "error: $t: the fonts' and colours' counts aren't as they should be"; fail=1; }
   # Settings › Audio and subtitles: the same rows; a choice there is the player's
   # (one setting a start: the test settings' ";" parts each their own, SB_OPEN takes the first: 300 kept only the first)
-  setkv() { adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=settings:Audio and subtitles:$1=$2'" >/dev/null; for w in $(seq 1 30); do adb logcat -d | has '\[dev\] opened settings:Audio' && break; sleep 1; done; sleep 4; adb shell am force-stop "$PKG"; }
+  setkv() { adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=settings:Audio and subtitles:$1=$2'" >/dev/null; for w in $(seq 1 30); do adb logcat -d | has '\[dev\] opened settings:Audio' && break; sleep 1; done; sleep 10; adb shell am force-stop "$PKG"; }   # (10 s: past the app's first 6, so its start counts as done; stopped sooner, the next open shows the start's report)
   adb logcat -c; setkv subsOutlineColor "#0a1f5c"
   adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_PHONE_TOKEN=$TOK;SB_XT_PHONE=1;SB_OPEN=settings:Audio and subtitles:subsColor=#ff9f1a"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 20; shot "$t-232-settings-subs-look"
   for i in 1 2 3; do key DPAD_DOWN 0.8; done; shot "$t-233-settings-subs-fonts"
+  # (its one Font row: OK opens the fonts' card over the page, Right to the next font, Back closes it)
+  key DPAD_CENTER 2; shot "$t-233-settings-fonts-card"; key DPAD_RIGHT 1.5; key BACK 1.5; snap "$OUT/$t-233-settings-fonts-logcat.txt"
+  local fn; fn=$(grep -o "\[subs\] the fonts' card (Settings): 21 Arabic fonts, 11 for English letters, on Arabic [0-9]*" "$OUT/$t-233-settings-fonts-logcat.txt" | grep -o "[0-9]*$" | head -1)   # (on the Arabic font chosen by the walk above)
+  [ -n "$fn" ] && grep -q "\[subs\] the fonts' card: Arabic $fn to Arabic $((fn + 1)) of 21 (to the right)" "$OUT/$t-233-settings-fonts-logcat.txt" \
+    && echo "$t: Settings: one Font row; OK opens the fonts' card, Right to the next font" || { echo "error: $t: Settings' Font row didn't open the fonts' card ($(grep -o "\[subs\] the fonts' card.*" "$OUT/$t-233-settings-fonts-logcat.txt" | head -2 | tr '\n' ' '))"; fail=1; }
   # the own font from the phone: a font (one of the app's own files), then a file that isn't one
   adb forward tcp:$PP tcp:8099 >/dev/null; local B="http://127.0.0.1:$PP/t/$TOK"
   c1=$(curl -s -m 15 "$B/font" | grep -c "خطك للترجمة"); c2=$(curl -s -m 60 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/octet-stream' --data-binary @"$(dirname "$0")/../../assets/fonts/subs/lalezar.ttf" "$B/font/set")
@@ -618,18 +640,63 @@ stylewalk() { # tag
   [ "$js" = "31 Lalezar #ff9f1a #0a1f5c" ] && echo "$t: kept for every film: the own font, the orange words, the navy outline ($js)" || { echo "error: $t: the subtitles' look wasn't kept ($js)"; fail=1; }
   adb shell "run-as $PKG ls files/data/subfont.ttf" >/dev/null 2>&1 || adb shell "run-as $PKG ls files/subfont.ttf" >/dev/null 2>&1 && echo "$t: the own font's file on the TV" || { echo "error: $t: the own font's file isn't on the TV"; fail=1; }
   # the player again: its Arabic font card opens on the own font, last in the list, drawn in it
-  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_STYLECARD=6;SB_PLAY=$V;SB_PLAY_TITLE=Sample"
+  adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_STYLECARD=8;SB_PLAY=$V;SB_PLAY_TITLE=Sample"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
-  for i in $(seq 1 70); do adb logcat -d | has "\[dev\] the style card 6 opened" && break; sleep 1; done
+  for i in $(seq 1 70); do adb logcat -d | has "\[dev\] the style card 8 opened" && break; sleep 1; done
   # (the film playing first, its previews made when they come first: as above)
   for i in $(seq 1 90); do adb logcat -d > "$OUT/../style-wait.txt" 2>/dev/null; has "\[player\] picture running" "$OUT/../style-wait.txt" && { ! has "\[player\] previews first: waiting" "$OUT/../style-wait.txt" || has "\[player\] previews first: .*the film starts" "$OUT/../style-wait.txt"; } && break; sleep 1; done
   settle; sleep 2; shot "$t-235-style-ownfont"; key DPAD_LEFT 1.5
   L="$OUT/$t-235-ownfont-player-logcat.txt"; snap "$L"
-  grep -q "\[text\] the viewer's own subtitle font: read" "$L" && grep -q "\[subs\] style card 6: 21 to 20 of 22 (to the left)" "$L" && echo "$t: the player's Arabic fonts end with the own one, chosen, read from its file" || { echo "error: $t: the own font isn't the player's choice ($(grep -o '\[subs\] style card.*' "$L" | head -1))"; fail=1; }
+  grep -q "\[text\] the viewer's own subtitle font: read" "$L" && grep -q "\[subs\] the fonts' card: 22 Arabic fonts, 12 for English letters, on Arabic 21" "$L" && grep -q "\[subs\] the fonts' card: Arabic 21 to Arabic 20 of 22 (to the left)" "$L" && echo "$t: the player's Arabic fonts end with the own one, chosen, read from its file" || { echo "error: $t: the own font isn't the player's choice ($(grep -o "\[subs\] the fonts' card.*" "$L" | head -1))"; fail=1; }
   grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-23[0-5]-*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in the subtitles' look"; fail=1; }
   if alive; then echo "$t: the app is running after the subtitles' look"; else echo "error: $t: the app is not running after the subtitles' look"; fail=1; fi
   adb shell am force-stop "$PKG"; adb shell "run-as $PKG sh -c 'rm -f files/data/subfont.ttf files/subfont.ttf'" 2>/dev/null
   setkv subsColor "#ffffff"; setkv subsOutlineColor "#000000"; setkv subsFontAr 0; setkv subsOwnFont ""   # (as before, for the walks after it)
+}
+
+# a series numbered by TMDB (OUSWISFLIX: core/stremio.c): the addons that take IMDb ids only asked with its IMDb id, found
+# by the app (TMDB, else Wikidata): Spider-Noir (2026) as tmdb:220102, its first episode, Torrentio itself (the real addon,
+# no account) gives its streams; an addon that doesn't answer shows as failed; the Sort by list says what each one did
+tmdbwalk() { # tag
+  local t="$1" lst="$OUT/../ox-tmdb.json" L="$OUT/$1-240-tmdb-sources-logcat.txt" env
+  python3 -I -c 'import json,sys
+tor={"id":"com.stremio.torrentio.addon","version":"0.0.14","name":"Torrentio","types":["movie","series"],"catalogs":[],"resources":["stream"],"idPrefixes":["tt","kitsu"]}
+bad={"id":"ox.test.silent","version":"1.0.0","name":"Silent addon","types":["movie","series"],"catalogs":[],"resources":["stream"],"idPrefixes":["tt"]}
+json.dump([{"transportUrl":"https://torrentio.strem.fun/manifest.json","transportName":"http","manifest":tor,"flags":{}},{"transportUrl":"http://10.0.2.2:9/manifest.json","transportName":"http","manifest":bad,"flags":{}}],open(sys.argv[1],"w"))' "$lst"
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "run-as $PKG sh -c 'echo $(base64 -w0 "$lst") | base64 -d > files/data/ox-tmdb.json'"
+  env="SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-tmdb.json;SB_OPEN=streams:series:tmdb:220102:1:1"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+  for i in $(seq 1 90); do adb logcat -d | has '\[streams\] the addons: ' && break; sleep 1; done; snap "$L"; shot "$t-240-tmdb-sources"
+  grep -E "\[streams\] (tmdb:|the addons:)|\[addon\] streams from" "$L" | head -6 | cut -c1-220
+  grep -q "\[streams\] tmdb:220102 is tt30460310: 2 addons that take IMDb ids asked with it" "$L" && echo "$t: a title numbered by TMDB: its IMDb id found (tt30460310) and the IMDb-only addons asked with it" || { echo "error: $t: the IMDb id of tmdb:220102 wasn't found, or the addons weren't asked with it ($(grep -o '\[streams\] tmdb:.*' "$L" | head -2 | tr '\n' ' '))"; fail=1; }
+  local nt; nt=$(grep -o "\[addon\] streams from Torrentio: [0-9]*" "$L" | tail -1 | grep -o "[0-9]*$"); [ "${nt:-0}" -ge 5 ] && echo "$t: Spider-Noir s1e1: Torrentio's streams on the page ($nt)" || { echo "error: $t: Torrentio gave no streams for Spider-Noir s1e1 (${nt:-none})"; fail=1; }
+  grep -o "\[streams\] the addons: .*" "$L" | tail -1 | has "Torrentio: [0-9]* · Silent addon: failed (-1)" && echo "$t: what each addon did: $(grep -o '\[streams\] the addons: .*' "$L" | tail -1 | cut -c21-160)" || { echo "error: $t: the addons' states aren't as they should be ($(grep -o '\[streams\] the addons: .*' "$L" | tail -1 | cut -c1-200))"; fail=1; }
+  # the Sort by list: up to it, open; the addon that failed with its words
+  key DPAD_UP; key DPAD_UP; key DPAD_CENTER 2; shot "$t-241-tmdb-sources-addons"; key BACK 1
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in the sources"; fail=1; }
+  if alive; then echo "$t: the app is running after the TMDB-numbered sources"; else echo "error: $t: the app is not running after the TMDB-numbered sources"; fail=1; fi
+  adb shell am force-stop "$PKG"
+}
+
+# a live channel after a film with Arabic subtitles (OUSWISFLIX: screens/player.c): the film's subtitles on screen;
+# then a channel (beIN Sports 2's kind: type tv), the same subtitles offered to it: none looked for, none chosen by
+# themselves, no machine Arabic, nothing on screen
+livesubswalk() { # tag
+  local t="$1" M="http://10.0.2.2:$GMPORT" L FILM="https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4"
+  adb shell am force-stop "$PKG"; adb shell "run-as $PKG rm -rf files/data/cache/st" 2>/dev/null; adb logcat -c
+  adb shell "run-as $PKG sh -c 'echo SB_SKIP_LOGIN=1 > files/test.env'" 2>/dev/null
+  adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_SUBS_LANG=ara;SB_PLAY=$FILM;SB_PLAY_TITLE=Sample;SB_PLAY_VID=tt27369017;SB_PLAY_SUBS=$M/subfile/good-ar.zip|ara'" >/dev/null
+  for i in $(seq 1 80); do adb logcat -d | has '\[subs\] first line on screen' && break; sleep 1; done; snap "$OUT/$t-245-film-subs-logcat.txt"; shot "$t-245-film-subs"
+  grep -q "\[dev\] test settings from the file\|\[player\] picture running" "$OUT/$t-245-film-subs-logcat.txt" || { echo "error: $t: the film didn't start ($(grep -o 'StartReport' "$OUT/$t-245-film-subs-logcat.txt" | head -1 | sed 's/StartReport/the start report opened in its place/'))"; fail=1; }
+  grep -q "\[subs\] first line on screen" "$OUT/$t-245-film-subs-logcat.txt" && echo "$t: the film's Arabic subtitles on screen" || { echo "error: $t: the film's subtitles didn't show (the channel's check needs them first)"; fail=1; }
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_SUBS_LANG=ara;SB_PLAY=$FILM;SB_PLAY_TITLE=beIN-Sports-2;SB_PLAY_TYPE=tv;SB_PLAY_ID=xtl:102;SB_PLAY_VID=xtl:102;SB_PLAY_SUBS=$M/subfile/good-ar.zip|ara'" >/dev/null
+  for i in $(seq 1 80); do adb logcat -d | has '\[subs\] a live channel' && break; sleep 1; done; sleep 25
+  L="$OUT/$t-246-channel-subs-logcat.txt"; snap "$L"; shot "$t-246-channel-no-subs"; grep -E "\[subs\]|\[subtr\]" "$L" | head -6 | cut -c1-200
+  grep -q "\[subs\] a live channel: no subtitles looked for, none chosen by themselves" "$L" && ! grep -qE "\[subs\] (first line on screen|chose external|chose embedded|machine Arabic on)|\[subtr\] first lines" "$L" && echo "$t: a channel after the film: no subtitles on it (none looked for, none chosen, no machine Arabic)" || { echo "error: $t: subtitles on the channel ($(grep -oE '\[subs\] (first line on screen|chose [a-z]+|machine Arabic on).*' "$L" | head -2 | tr '\n' ' ' | cut -c1-200))"; fail=1; }
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-24[56]-*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in the channel after the film"; fail=1; }
+  adb shell am force-stop "$PKG"
 }
 
 # a guest (no account: screens/login.c, core/localaddons.c): «ادخل كضيف» on the sign-in page, the welcome, Home; the
@@ -1129,20 +1196,20 @@ case "$PART" in
   all)
     firstrun; english; arabic
     start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
-    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; subfallwalk ar; dubwalk ar
+    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; tmdbwalk ar; subfallwalk ar; livesubswalk ar; dubwalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar; offwalk ar; guestwalk ar; stylewalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
     firstrun; english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar ;;
   live-guide)      # a series in the player, Home's rows and the old layout, Live TV, two channels at once, its full guide
     arabic; start; SHOTQ=1; pwalk ar; SHOTQ=0; swalk ar; hwalk ar; owalk ar; lwalk ar; lstart ar; dwalk ar; heavy guide && gdwalk ar ;;
   story-subs)      # the remote's arrows, the genres, machine Arabic and the subtitle sources
-    arabic; start; play_setup; rwalk ar; gwalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar; subfallwalk ar; offwalk ar; stylewalk ar ;;
+    arabic; start; play_setup; rwalk ar; gwalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar; subfallwalk ar; offwalk ar; stylewalk ar; livesubswalk ar ;;
   story-world)     # the Story World, the Arabic auto-dub
     arabic; start; play_setup; live_setup; ywalk ar; heavy storynew && storynew; dubwalk ar ;;
   addons-torrent)  # the rows kept, What's new, the torrent lock, the addons
     arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; guestwalk ar ;;
   ai-debrid)       # the AI after Gemini, debrid addons' streams, 200 catalogs
-    arabic; start; play_setup; live_setup; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; heavy rows && cwalk ar ;;
+    arabic; start; play_setup; live_setup; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; tmdbwalk ar; heavy rows && cwalk ar ;;
   *) echo "error: no such part of the test: $PART"; exit 1 ;;
 esac
 

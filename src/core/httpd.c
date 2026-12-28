@@ -296,6 +296,7 @@ static void font_page(Buf *b) {
   b_s(b, ";var x=new XMLHttpRequest();x.open(\"POST\",location.pathname+\"/set\");x.setRequestHeader(\"Content-Type\",\"application/octet-stream\");x.onload=function(){var m={204:"); js(b, pt("Added. It is chosen for the subtitles now: you can close this page."));
   b_s(b, ",413:"); js(b, pt("This font is too big (15 MB at most)")); b_s(b, ",415:"); js(b, pt("That file isn\xe2\x80\x99t a font")); b_s(b, "};s.textContent=m[x.status]||"); js(b, pt("That file isn\xe2\x80\x99t a font")); b_s(b, ";};"
     "x.onerror=function(){s.textContent="); js(b, pt("Can\xe2\x80\x99t reach the TV")); b_s(b, ";};x.send(f.files[0]);};</script></body></html>"); }
+char *httpd_logs_dup(void) { pthread_mutex_lock(&mu); char *t = logsText ? strdup(logsText) : NULL; pthread_mutex_unlock(&mu); return t; } /* OUSWISFLIX: the log as shared (scrubbed), for Send to the developer */
 void httpd_set_logs(const char *text) { pthread_mutex_lock(&mu); free(logsText); logsText = text ? strdup(text) : NULL; logsLen = logsText ? strlen(logsText) : 0; pthread_mutex_unlock(&mu); }
 static void reply(int fd, int code, const char *extra, const char *body, size_t blen);
 static void logs_reply(int fd, int file) {

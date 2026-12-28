@@ -151,5 +151,19 @@
  "That file isn’t a font": "هذا الملف مو خط",
  "This font is too big (15 MB at most)": "الخط كبير مرّة (الحد ١٥ ميجا)",
  "Choose a file first": "اختر الملف أول",
- "Audio and subtitle languages, the subtitles’ fonts and colours, DTS, interface sounds": "لغات الصوت والترجمة، خطوط الترجمة وألوانها، DTS، أصوات الواجهة"
+ "Audio and subtitle languages, the subtitles’ fonts and colours, DTS, interface sounds": "لغات الصوت والترجمة، خطوط الترجمة وألوانها، DTS، أصوات الواجهة",
+ "Still loading…": "لسا تحمّل…",
+ "Has none": "ما عندها",
+ "Doesn’t take this title": "ما تقبل هالعمل",
+ "Failed (error {n})": "فشلت (خطأ {n})",
+ "Failed (a wrong answer)": "فشلت (رد غلط)",
+ "Failed (no answer)": "فشلت (ما ردّت)",
+ "Send to the developer": "أرسل للمطوّر",
+ "Your code for the developer": "رمزك للمطوّر",
+ "Send it to the developer. Your log is on the app’s server only, and is deleted after 7 days.": "أرسله للمطوّر. سجلك على خادم التطبيق بس، وينمسح بعد ٧ أيام.",
+ "Sending to the developer…": "يرسل للمطوّر…",
+ "It didn’t send: check the internet, then press OK to try again": "ما انرسل: تأكد من النت، واضغط OK تحاول مرة ثانية",
+ "Or press OK to send it to the developer: you get a short code to send him. Its keys, passwords and e-mails are taken out.": "أو اضغط OK وينرسل للمطوّر: يطلع لك رمز قصير ترسله له. المفاتيح وكلمات السر والإيميلات تنشال منه.",
+ "For English letters": "للحروف الإنجليزية",
+ "Every font at once, each written in its own font: the Arabic ones and the English letters’": "كل الخطوط مرة وحدة، كل خط مكتوب بشكله: العربية وخطوط الحروف الإنجليزية"
 }

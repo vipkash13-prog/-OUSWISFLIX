@@ -9,6 +9,7 @@
    convenience (len excludes the NUL) and is freed after the callback returns. */
 typedef void (*NetCb)(int status, const unsigned char *body, size_t len, void *ud);
 
+void     net_hush(int on); int net_hushed(void); /* OUSWISFLIX: the sources' sheet open: core/tmdb.c waits */
 int      net_init(const char *caBundlePath);  /* caBundlePath may be NULL */
 unsigned net_get(const char *url, NetCb cb, void *ud);
 unsigned net_get_first(const char *url, NetCb cb, void *ud); /* ahead of the queue (what the user waits on as they type) */

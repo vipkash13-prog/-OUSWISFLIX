@@ -70,7 +70,9 @@ static void *load_bg(void *a) { (void)a; plat_thread_background(10); load(); loa
 int prev_available(void) { /* never loads on the caller's thread: the first ask starts it in the background, "no" until it is in */
   static int asked; if (!asked) { asked = 1; pthread_t t; if (!pthread_create(&t, NULL, load_bg, NULL)) pthread_detach(t); }
   return loadedKnown && loaded != NULL; }
-int prev_enabled(void) { return strcmp(store_get("seekPreviews", "true"), "false") != 0; } /* OUSWISFLIX: on again, as the original (only the playing file's own pictures now: seekprev.c) */
+int prev_enabled(void) { return strcmp(store_get("seekPreviews", "false"), "false") != 0; } /* OUSWISFLIX: off unless turned on (prev_default_once) */
+void prev_default_once(void) { if (store_get("seekPrevDef", NULL)) return; store_set("seekPrevDef", "1"); if (store_get("seekPreviews", NULL)) return; /* (a TV that used the app before, never touching it: on, as it had them) */
+  int before = store_get("oxWelcomeSeen", NULL) || store_get("whatsNewSeen", NULL) || store_get("guideSeen", NULL); store_set("seekPreviews", before ? "true" : "false"); fprintf(stderr, "[prev] the seek bar's previews: %s\n", before ? "on, as this TV had them" : "off (a new TV: on from Settings)"); } /* OUSWISFLIX: on again, as the original (only the playing file's own pictures now: seekprev.c) */
 static int stopping(void) { pthread_mutex_lock(&mu); int s = S.stop; pthread_mutex_unlock(&mu); return s; }
 static double ahead_now(void) { pthread_mutex_lock(&mu); double a = S.ahead; pthread_mutex_unlock(&mu); return a; }
 

@@ -185,7 +185,7 @@ char *storyfmt_rel_request(const char *title, const char *year, int series, cons
     "Reply with two lists. first: %s. links: the bonds between these characters that matter to the story, only ones you are certain of for this work, the most important first, at most 40, each pair once: "
     "a and b, the two indexes; kind: friend (friendship or alliance), enemy (enmity or rivalry), family (blood or marriage), or key (another bond that drives the story: love, a mentor, loyalty, a debt); "
     "label: %s; "
-    "%s Give at least one bond for every character in the list, each taken from this work's real story only: for a character whose bonds in this work you do not know for certain, give none. Never invent a bond; leave out any you are unsure of.%s%s%s\n\n%s",
+    "%s Never invent a bond; leave out any you are unsure of.%s%s%s\n\n%s", /* (OUSWISFLIX: as in 1.5.7: asking a bond for every character brought plain family ones without words) */
     series ? "TV series" : "film", title, year && *year ? " (" : "", year && *year ? year : "", year && *year ? ")" : "",
     series ? "for every character, the season and episode where they first appear (0 and 0 when you are not sure)" : "an empty list",
     en ? "two to four words in plain English naming the bond, in Latin letters only" : "two to four words in Modern Standard Arabic naming the bond, in Arabic letters only",
