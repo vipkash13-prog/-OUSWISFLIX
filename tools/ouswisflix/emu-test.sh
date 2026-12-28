@@ -708,7 +708,7 @@ acctwalk() { # tag
   local t="$1" TOK=0123456789abcdef PP=18097 AP=8090 SP=8094 lst="$OUT/../ox-addons-acct.json" st="$OUT/../acct-state.json" L env c1 c2 s0 s1 s2 s3 n0
   rm -f "$st"; python3 "$(dirname "$0")/addon-mock.py" "$AP" "$lst" > "$OUT/../addonmock-acct.log" 2>&1 & local mp=$!
   python3 "$(dirname "$0")/stremio-mock.py" "$SP" "$st" > "$OUT/../stremiomock.log" 2>&1 & local sp=$!; sleep 2
-  local S="http://127.0.0.1:$SP" A="SB_STREMIO_API=http://10.0.2.2:$SP;SB_TEST_SIGNIN=1"
+  local S="http://127.0.0.1:$SP" A="SB_SKIP_LOGIN=1;SB_STREMIO_API=http://10.0.2.2:$SP;SB_TEST_SIGNIN=1"   # (SB_SKIP_LOGIN: a test start, no welcome steps over the page)
   s0=$(curl -s -m 10 "$S/state")
   # the phone's page: an addon added, saved to the account
   adb shell am force-stop "$PKG"; adb logcat -c; env="$A;SB_PHONE_TOKEN=$TOK;SB_XT_PHONE=1;SB_OPEN=settings:Addons"
