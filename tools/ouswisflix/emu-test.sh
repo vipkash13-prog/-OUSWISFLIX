@@ -619,7 +619,7 @@ stylewalk() { # tag
   grep -q "\[subs\] the fonts' card: 21 Arabic fonts, 11 for English letters" "$OUT/$t-230-style-8-logcat.txt" && grep -q "\[subs\] the fonts' card: Arabic 0 to Arabic 1 of 21 " "$OUT/$t-230-style-8-logcat.txt" && grep -q "\[subs\] style card 2: 0 to 1 of 10 " "$OUT/$t-230-style-2-logcat.txt" && grep -q "\[subs\] style card 7: 0 to 1 of 8 " "$OUT/$t-230-style-7-logcat.txt" && echo "$t: twenty Arabic fonts, ten colours for the words, eight for the outline" || { echo "error: $t: the fonts' and colours' counts aren't as they should be"; fail=1; }
   # Settings › Audio and subtitles: the same rows; a choice there is the player's
   # (one setting a start: the test settings' ";" parts each their own, SB_OPEN takes the first: 300 kept only the first)
-  setkv() { adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=settings:Audio and subtitles:$1=$2'" >/dev/null; for w in $(seq 1 30); do adb logcat -d | has '\[dev\] opened settings:Audio' && break; sleep 1; done; sleep 4; adb shell am force-stop "$PKG"; }
+  setkv() { adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=settings:Audio and subtitles:$1=$2'" >/dev/null; for w in $(seq 1 30); do adb logcat -d | has '\[dev\] opened settings:Audio' && break; sleep 1; done; sleep 10; adb shell am force-stop "$PKG"; }   # (10 s: past the app's first 6, so its start counts as done; stopped sooner, the next open shows the start's report)
   adb logcat -c; setkv subsOutlineColor "#0a1f5c"
   adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_PHONE_TOKEN=$TOK;SB_XT_PHONE=1;SB_OPEN=settings:Audio and subtitles:subsColor=#ff9f1a"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 20; shot "$t-232-settings-subs-look"
@@ -687,6 +687,7 @@ livesubswalk() { # tag
   adb shell "run-as $PKG sh -c 'echo SB_SKIP_LOGIN=1 > files/test.env'" 2>/dev/null
   adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_SUBS_LANG=ara;SB_PLAY=$FILM;SB_PLAY_TITLE=Sample;SB_PLAY_VID=tt27369017;SB_PLAY_SUBS=$M/subfile/good-ar.zip|ara'" >/dev/null
   for i in $(seq 1 80); do adb logcat -d | has '\[subs\] first line on screen' && break; sleep 1; done; snap "$OUT/$t-245-film-subs-logcat.txt"; shot "$t-245-film-subs"
+  grep -q "\[dev\] test settings from the file\|\[player\] picture running" "$OUT/$t-245-film-subs-logcat.txt" || { echo "error: $t: the film didn't start ($(grep -o 'StartReport' "$OUT/$t-245-film-subs-logcat.txt" | head -1 | sed 's/StartReport/the start report opened in its place/'))"; fail=1; }
   grep -q "\[subs\] first line on screen" "$OUT/$t-245-film-subs-logcat.txt" && echo "$t: the film's Arabic subtitles on screen" || { echo "error: $t: the film's subtitles didn't show (the channel's check needs them first)"; fail=1; }
   adb shell am force-stop "$PKG"; adb logcat -c
   adb shell "am start -W -n $PKG/$ACT --es env 'SB_SKIP_LOGIN=1;SB_SUBS_LANG=ara;SB_PLAY=$FILM;SB_PLAY_TITLE=beIN-Sports-2;SB_PLAY_TYPE=tv;SB_PLAY_ID=xtl:102;SB_PLAY_VID=xtl:102;SB_PLAY_SUBS=$M/subfile/good-ar.zip|ara'" >/dev/null
