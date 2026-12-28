@@ -15,6 +15,9 @@
 #include <string.h>
 #include <stdint.h>
 #include <ctype.h>
+/* OUSWISFLIX: the app in English: the map asked, read and kept in English (its own saved copy beside the Arabic one); the
+   answers' reader told so here, before any is read */
+static int sw_en(void) { int e = !strcmp(i18n_lang(), "en"); storyfmt_set_english(e); return e; }
 
 #define CRED_AGE (3 * 86400)    /* the characters, as TMDB lists them */
 #define AI_AGE (60L * 86400)    /* Gemini's names, introductions and bonds: they don't change */
@@ -28,7 +31,7 @@ static const char *const MODELS[] = { "gemini-2.5-flash", "gemini-2.5-flash-lite
 #define NMOD ((int)(sizeof MODELS / sizeof *MODELS))
 
 #define MAXS 40
-static struct { char imdb[24], title[200], year[16]; int series, state, ai, tmdb, n, model, tries, busy; StoryChar c[STORY_MAXC]; unsigned gen, tok; double nextAt, aiSince, wikiAt; int wikiState, oldBonds; char *wiki, olang[8], wiki1[16], wiki2[16], wiki2t[300];
+static struct { char imdb[24], title[200], year[16]; int series, state, ai, tmdb, n, model, tries, busy, relAgain; StoryChar c[STORY_MAXC]; unsigned gen, tok; double nextAt, aiSince, wikiAt; int wikiState, oldBonds; char *wiki, olang[8], wiki1[16], wiki2[16], wiki2t[300];
   int rel, nl, ng, nw, gfs[STORY_MAXC], gfe[STORY_MAXC], tfs[STORY_MAXC]; StoryLink l[STORY_MAXL], g[STORY_MAXL], w[STORY_MAXL]; /* rel: Gemini's bonds (SWA_*); g its links, w Wikidata's, l both */
   int nseas, seasNo[MAXS], seasEps[MAXS], seasState, seasNext, seasBusy, wdState, ptS, ptE, ptDone; } S; /* seasState: 0 asked, 1 known; wdState: 0 not asked, 1 asked, 2 in */
 static void *tok_ud(void) { return (void *)(uintptr_t)S.tok; }
@@ -74,11 +77,11 @@ void storyw_set_point(int s, int e, int done) {
 static int names_whole(int got) { return S.n > 0 && got * 10 >= S.n * 8; }
 static int bonds_whole(int got) { return got >= (S.n >= 6 ? S.n / 2 : 2); }
 static void ai_from_store(void) {
-  char k[64]; snprintf(k, sizeof k, "sw1a:%s", S.imdb); size_t len = 0; unsigned char *d = cache_read(k, AI_AGE, &len);
+  char k[64]; snprintf(k, sizeof k, "sw1a%s:%s", sw_en() ? ".en" : "", S.imdb); size_t len = 0; unsigned char *d = cache_read(k, AI_AGE, &len);
   int nr = d ? storyfmt_restore((const char *)d, len, S.c, S.n) : -1;
   if (nr >= 1 && names_whole(nr)) { S.ai = SWA_DONE; fprintf(stderr, "[storyw] names and introductions from the device\n"); }
   else { S.ai = SWA_WAIT; S.aiSince = app_now(); if (nr >= 1) fprintf(stderr, "[storyw] the names kept on the device are not whole (%d of %d): asked again\n", nr, S.n); }
-  free(d); snprintf(k, sizeof k, "sw3r:%s", S.imdb); len = 0; d = cache_read(k, AI_AGE, &len);
+  free(d); snprintf(k, sizeof k, "sw3r%s:%s", sw_en() ? ".en" : "", S.imdb); len = 0; d = cache_read(k, AI_AGE, &len);
   int r = d ? storyfmt_rel_restore((const char *)d, len, S.n, S.g, STORY_MAXL, S.gfs, S.gfe) : -1; free(d);
   if (r >= 0 && bonds_whole(r)) { S.ng = r; S.rel = SWA_DONE; relink(); fprintf(stderr, "[storyw] %d bonds from the device\n", r); return; }
   if (r >= 0) { S.ng = r; S.rel = SWA_WAIT; if (r > 0) { S.oldBonds = 1; relink(); } fprintf(stderr, "[storyw] the bonds kept on the device are not whole (%d for %d faces): asked again\n", r, S.n); return; }
@@ -169,7 +172,7 @@ static void on_ai(int st, const unsigned char *b, size_t n, void *ud) {
   if (stale(ud)) return; S.busy = 0; const char *m = MODELS[S.model]; int names = S.ai == SWA_WAIT;
   if (st == 200 && names) { int got = storyfmt_answer((const char *)b, n, S.c, S.n);
     if (got >= 1) { S.ai = SWA_DONE; S.tries = 0; S.gen++; int all = 0; for (int i = 0; i < S.n; i++) all += S.c[i].arName[0] != 0; /* (with the ones kept from before) */
-      if (names_whole(all)) { char *kp = storyfmt_keep(S.c, S.n); if (kp) { char k[64]; snprintf(k, sizeof k, "sw1a:%s", S.imdb); cache_write(k, (const unsigned char *)kp, strlen(kp)); free(kp); } }
+      if (names_whole(all)) { char *kp = storyfmt_keep(S.c, S.n); if (kp) { char k[64]; snprintf(k, sizeof k, "sw1a%s:%s", sw_en() ? ".en" : "", S.imdb); cache_write(k, (const unsigned char *)kp, strlen(kp)); free(kp); } }
       int bios = 0; for (int i = 0; i < S.n; i++) bios += S.c[i].bio[0] != 0; fprintf(stderr, "[storyw] %s: %d of %d names in Arabic, %d introductions%s\n", m, all, S.n, bios, names_whole(all) ? "" : " (not whole: shown, not kept on the device)"); return; }
     fprintf(stderr, "[storyw] %s: an answer with no Arabic names\n", m); ai_next(1); return; }
   if (st == 200) { StoryLink tg[STORY_MAXL]; int tfs[STORY_MAXC], tfe[STORY_MAXC]; int got = storyfmt_rel_answer((const char *)b, n, S.n, tg, STORY_MAXL, tfs, tfe);
@@ -177,9 +180,12 @@ static void on_ai(int st, const unsigned char *b, size_t n, void *ud) {
     if (got >= 0 && S.oldBonds) { int add = 0; for (int i = 0; i < S.ng && got < STORY_MAXL; i++) { int dup = 0; /* (the bonds shown before that the new answer leaves out: kept, so nothing that showed is lost) */
         for (int k = 0; k < got && !dup; k++) dup = (tg[k].a == S.g[i].a && tg[k].b == S.g[i].b) || (tg[k].a == S.g[i].b && tg[k].b == S.g[i].a); if (!dup) { tg[got++] = S.g[i]; add++; } }
       for (int i = 0; i < S.n; i++) if (!tfs[i]) { tfs[i] = S.gfs[i]; tfe[i] = S.gfe[i]; } if (add) fprintf(stderr, "[storyw] %d earlier bonds kept beside the new ones\n", add); }
-    if (got >= 0) { memcpy(S.g, tg, sizeof tg); memcpy(S.gfs, tfs, sizeof tfs); memcpy(S.gfe, tfe, sizeof tfe); S.oldBonds = 0; S.ng = got; S.rel = SWA_DONE; S.tries = 0; relink(); if (bonds_whole(S.ng)) { char *kp = storyfmt_rel_keep(S.g, S.ng, S.gfs, S.gfe, S.n); if (kp) { char k[64]; snprintf(k, sizeof k, "sw3r:%s", S.imdb); cache_write(k, (const unsigned char *)kp, strlen(kp)); free(kp); } } else fprintf(stderr, "[storyw] the bonds are not whole (%d for %d faces): shown, not kept on the device\n", S.ng, S.n);
+    if (got >= 0) { memcpy(S.g, tg, sizeof tg); memcpy(S.gfs, tfs, sizeof tfs); memcpy(S.gfe, tfe, sizeof tfe); S.oldBonds = 0; S.ng = got; S.rel = SWA_DONE; S.tries = 0; relink(); if (bonds_whole(S.ng)) { char *kp = storyfmt_rel_keep(S.g, S.ng, S.gfs, S.gfe, S.n); if (kp) { char k[64]; snprintf(k, sizeof k, "sw3r%s:%s", sw_en() ? ".en" : "", S.imdb); cache_write(k, (const unsigned char *)kp, strlen(kp)); free(kp); } } else fprintf(stderr, "[storyw] the bonds are not whole (%d for %d faces): shown, not kept on the device\n", S.ng, S.n);
       int lab = 0; for (int i = 0; i < S.ng; i++) lab += S.g[i].label[0] != 0; fprintf(stderr, "[storyw] %s%s: %d bonds (%d with words)\n", m, S.wiki ? " (with the Wikipedia page)" : "", S.ng, lab);
-      for (int i = 0; i < S.ng && i < 24; i++) fprintf(stderr, "[storyw] bond: %.40s - %.40s %d s%de%d\n", S.c[S.g[i].a].ch, S.c[S.g[i].b].ch, S.g[i].kind, S.g[i].season, S.g[i].episode); return; }
+      for (int i = 0; i < S.ng && i < 24; i++) fprintf(stderr, "[storyw] bond: %.40s - %.40s %d s%de%d\n", S.c[S.g[i].a].ch, S.c[S.g[i].b].ch, S.g[i].kind, S.g[i].season, S.g[i].episode);
+      if (!bonds_whole(S.ng) && !S.relAgain) { S.relAgain = 1; S.oldBonds = 1; S.rel = SWA_WAIT; S.nextAt = app_now() + 1; /* OUSWISFLIX: a short answer: asked once more at once, the two joined (each pair once) */
+        fprintf(stderr, "[storyw] the bonds are not whole (%d for %d faces): asked once more, the two answers joined\n", S.ng, S.n); }
+      return; }
     fprintf(stderr, "[storyw] %s: bonds that can't be read\n", m); ai_next(1); return; }
   { char why[200] = ""; cJSON *e = b && n ? cJSON_ParseWithLength((const char *)b, n) : NULL; const char *msg = cJSON_GetStringValue(cJSON_GetObjectItem(cJSON_GetObjectItem(e, "error"), "message"));
     if (msg) snprintf(why, sizeof why, "%s", msg); for (char *q = why; *q; q++) if (*q == '\n') *q = ' '; cJSON_Delete(e); /* (Google's own reason, which names no key) */
@@ -230,11 +236,11 @@ void storyw_tick(void) {
   wiki_pump();
   if (S.busy || app_now() < S.nextAt || (S.ai != SWA_WAIT && S.rel != SWA_WAIT)) return;
   if (S.ai != SWA_WAIT && S.wikiState < 9 && app_now() - S.wikiAt < WIKI_WAIT) return; /* (the bonds: once the Wikipedia page is in, or not to be had) */
-  if (strcmp(i18n_lang(), "ar") && S.ai == SWA_WAIT) S.ai = SWA_FAILED; /* (the names are wanted in Arabic only; the bonds in any language) */
+  if (strcmp(i18n_lang(), "ar") && !sw_en() && S.ai == SWA_WAIT) S.ai = SWA_FAILED; /* (the names are wanted in Arabic or English (OUSWISFLIX); the bonds in any language) */
   if (S.ai != SWA_WAIT && S.rel != SWA_WAIT) return;
   char key[160]; int hasG = mtrans_key_get(key, sizeof key); /* OUSWISFLIX: Gemini resting or no key: the others (core/aichain.c) */
   if (!hasG && !ai_alt_any()) { if (S.ai == SWA_WAIT) S.ai = SWA_FAILED; S.rel = SWA_FAILED; S.gen++; fprintf(stderr, "[storyw] no Gemini key\n"); return; }
-  int names = S.ai == SWA_WAIT; char *body = names ? storyfmt_request(S.title, S.year, S.series, S.c, S.n) : storyfmt_rel_request(S.title, S.year, S.series, S.c, S.n, S.wiki);
+  storyfmt_set_english(sw_en()); int names = S.ai == SWA_WAIT; char *body = names ? storyfmt_request(S.title, S.year, S.series, S.c, S.n) : storyfmt_rel_request(S.title, S.year, S.series, S.c, S.n, S.wiki);
   if (!body) { *phase() = SWA_FAILED; return; }
   int now_m = -1; if (hasG) { double now = app_now(); for (int k = 0; k < NMOD; k++) { int mm = (S.model + k) % NMOD; if (modRest[mm] <= now) { now_m = mm; break; } } }
   int alt = now_m < 0 && ai_alt_ready();

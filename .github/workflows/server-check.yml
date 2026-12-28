@@ -61,8 +61,8 @@ jobs:
         run: |
           sleep 8; kill "$(cat "$RUNNER_TEMP/tail.pid")" 2>/dev/null || true; sleep 2
           echo "the server's own lines in these minutes (model, status, who answered):"
-          grep -oE '"proxy: [^"]*"' "$RUNNER_TEMP/tail.log" | sed 's/^"//; s/"$//' | sort | uniq -c | sort -rn | head -60
-          grep -qE '"proxy: ' "$RUNNER_TEMP/tail.log" || { echo "(no lines from the server: the log stream said)"; grep -vE 'token|Bearer' "$RUNNER_TEMP/tail.log" | head -15; }
+          grep -oE '"proxy: [^"]*"' "$RUNNER_TEMP/tail.log" | sed 's/^"//; s/"$//' | sort | uniq -c | sort -rn | awk 'NR <= 60'   # (awk reads it all: head stopping early broke the pipe, and the step failed)
+          grep -qE '"proxy: ' "$RUNNER_TEMP/tail.log" || { echo "(no lines from the server: the log stream said)"; grep -vE 'token|Bearer' "$RUNNER_TEMP/tail.log" | awk 'NR <= 15'; }
       - name: النتيجة
         if: always()
         run: |

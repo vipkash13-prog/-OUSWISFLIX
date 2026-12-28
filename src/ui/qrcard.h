@@ -32,6 +32,8 @@ void qrcard_show_subkey(int which, void (*onClose)(int hasOwnKey, void *ud), voi
 void qrcard_show_aikey(int which, void (*onClose)(int hasOwnKey, void *ud), void *ud); /* OUSWISFLIX: Groq's (0), OpenRouter's (1) or DeepSeek's (2) key, from the phone */
 void qrcard_show_fanart(void (*onClose)(int hasKey, void *ud), void *ud); /* OUSWISFLIX: the Fanart.tv key, from the phone */
 void qrcard_show_xtream(int pinPage, void (*onClose)(int ok, void *ud), void *ud); /* OUSWISFLIX: Live TV: the account (0) or the adult code (1), from the phone */
+void qrcard_show_addon(void); /* OUSWISFLIX: a guest's addon by its link, from the phone (core/localaddons.c) */
+void qrcard_show_font(void);  /* OUSWISFLIX: the viewer's own subtitle font, from the phone (core/ownfont.c) */
 /* Settings > Playback > Torrent server: its page (this device only) */
 void qrcard_show_tserver(void (*onClose)(void *ud), void *ud);
 #endif

@@ -92,6 +92,7 @@ static void on_crash(int sig, siginfo_t *si, void *uc) {
   _exit(4);
 }
 #endif
+#include "core/localaddons.h"
 #include "core/mtrans.h"
 #include "core/castlink.h"
 #include "core/applog.h"
@@ -406,6 +407,7 @@ int main(int argc, char **argv) {
   fprintf(stderr, "[start] stage: the fonts (%s/fonts)\n", plat_asset_dir());
 #endif
   crashrep_stage("fonts"); if (!text_init(plat_asset_dir(), gfx_scale())) START_FAIL("the fonts (text_init)");
+  { extern void ownfont_init(void); ownfont_init(); } /* OUSWISFLIX: the viewer's own subtitle font, and its phone page */
   if (getenv("SB_WHOS_FIT")) { extern int whos_fit_check(const char *assetDir); int bad = whos_fit_check(plat_asset_dir()); return bad ? 2 : 0; } /* (development / test: the words of the profiles pages in every language) */
   if (getenv("SB_CRASHCARD_FIT")) { extern int crashcard_fit_check(const char *assetDir); int bad = crashcard_fit_check(plat_asset_dir()); return bad ? 2 : 0; } /* (development / test: the crash card's words in every language) */
   if (getenv("SB_STUDIO_FIT")) { extern int studio_fit_check(const char *assetDir); int bad = studio_fit_check(plat_asset_dir()); return bad ? 2 : 0; } /* (development / test: the Appearance studio's words in every language against their boxes) */
@@ -416,7 +418,8 @@ int main(int argc, char **argv) {
   crashrep_stage("account"); app_init(); player_init(); crashrep_stage("frame");
   app_register(SCR_LOGIN, &loginScreen); app_register(SCR_HOME, &homeScreen); app_register(SCR_DISC, &discScreen); app_register(SCR_LIB, &libScreen);
   app_register(SCR_DETAIL, &detailScreen); app_register(SCR_SIM, &simScreen); app_register(SCR_SEARCH, &searchScreen); app_register(SCR_SET, &setScreen); { extern Screen xliveScreen; app_register(SCR_LIVE, &xliveScreen); } /* OUSWISFLIX: Live TV */ app_card_menu_hook = cwmenu_show;
-  if (sb_signed_in() || getenv("SB_SKIP_LOGIN")) { app_go(SCR_HOME, NULL, 1); splash_start(1, 0); } /* SB_SKIP_LOGIN: the default rows without an account (development) */
+  { if (!sb_signed_in() && ox_guest()) fprintf(stderr, "[start] a guest (no account): Home\n"); }
+  if (sb_signed_in() || getenv("SB_SKIP_LOGIN") || ox_guest()) { app_go(SCR_HOME, NULL, 1); splash_start(1, 0); } /* SB_SKIP_LOGIN: the default rows without an account (development) */
   else { app_splash_done = 1; app_go(SCR_LOGIN, NULL, 1); }
 
   const char *shot = getenv("SB_SHOT"); int shotAt = shot ? atoi(getenv("SB_SHOT_FRAME") ? getenv("SB_SHOT_FRAME") : "40") : -1;
@@ -509,6 +512,7 @@ int main(int argc, char **argv) {
       else if (!strcmp(o, "lib")) app_go(SCR_LIB, NULL, 0);
       else if (!strcmp(o, "live")) { topNav.idx = NAV_LIVE; app_go(SCR_LIVE, NULL, 1); } /* (OUSWISFLIX: Live TV, as its tab opens it) */
       else if (!strcmp(o, "logs")) { extern void logcard_show(void); logcard_show(); } /* (the Share logs card) */
+      else if (!strncmp(o, "addaddon", 8)) { extern void addaddon_open(void), addaddon_dev(const char *link); addaddon_open(); if (o[8] == ':') addaddon_dev(o + 9); } /* (OUSWISFLIX: a guest's addon typed on the TV; with a link: put in and Add, the emulator's test) */
       else if (!strncmp(o, "settings:", 9)) { extern void settings_dev_open(const char *spec); app_go(SCR_SET, NULL, 0); settings_dev_open(o + 9); }
       else if (!strncmp(o, "search:", 7)) { extern void search_dev_query(const char *q); app_go(SCR_SEARCH, NULL, 0); search_dev_query(o + 7); }
       fprintf(stderr, "[dev] opened %s\n", o); }

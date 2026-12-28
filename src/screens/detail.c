@@ -469,6 +469,8 @@ static void prefer_card(void) {
 static void adopt(void) {
   if (D.meta) cJSON_Delete(D.meta); D.meta = D.pend; D.pend = NULL; D.locDone = 0;
   const TmdbLoc *L = tmdb_loc(D.p.it.type, ID(), 0); if (L) { tmdb_apply_meta(D.meta, L); D.locDone = 1; }
+  if (D.meta) { const char *nm = js_str(D.meta, "locName", NULL); if (!nm || !*nm) nm = js_str(D.meta, "name", ""); /* OUSWISFLIX: the page's words as they came, in the app's language (the English test reads them) */
+    fprintf(stderr, "[detail] the page in %s: \"%.60s\", its description \"%.50s\", its logo %s\n", i18n_lang(), nm, js_str(D.meta, "description", ""), js_str(D.meta, "locLogo", "")[0] ? "the TMDB one in the app's language" : "the addon's"); }
   prefer_card();
   render();
 }

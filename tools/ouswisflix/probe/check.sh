@@ -19,6 +19,10 @@ one() { # name what model thinking wait(s) label
   local by; by=$(python3 tools/ouswisflix/probe/by.py "$T/$nm.ans")
   local got; got=$(/tmp/ox-probe check "$what" "$T/$nm.ans"); local ok=$?
   echo "$lb: HTTP $code in ${secs} s (the TV waits ${wait} s), answered by: $by; $got"
+  if [ "$what" = bonds ] && [ "$code" = 200 ] && [ $ok != 0 ]; then   # (as the TV does: a short answer asked once more at once, the two joined)
+    t0=$(date +%s.%N); code=$(curl -s -m $((wait + 10)) -o "$T/$nm.ans2" -w '%{http_code}' -H 'content-type: application/json' -H "X-OX-Device: $DEV" --data-binary @"$T/$nm.req" "$URL/gemini/v1beta/models/$model:generateContent")
+    t1=$(date +%s.%N); secs=$(python3 -c "print(round($t1-$t0,1))"); cp "$T/$nm.ans" "$T/$nm.ans1"; python3 tools/ouswisflix/probe/join.py "$T/$nm.ans1" "$T/$nm.ans2" "$T/$nm.ans" >/dev/null
+    got=$(/tmp/ox-probe check "$what" "$T/$nm.ans"); ok=$?; echo "$lb: short: asked once more, as the TV does: HTTP $code in ${secs} s; the two joined: $got"; fi
   if [ "$code" != 200 ] || [ $ok != 0 ] || python3 -c "import sys; sys.exit(0 if $secs > $wait else 1)"; then echo "error: $lb: not what the TV needs"; fail=1; fi
   grep -qE 'AIza|gsk_|sk-or-' "$T/$nm.ans" && { echo "error: $lb: something like a key in the answer"; fail=1; }
 }

@@ -39,6 +39,7 @@ int video_init(const char *appId) { (void)appId; return 1; }
 /* the playback speed: Media3's, kept over loads (VideoPlane.setRate); a speed the player did not take (sound passed
    through) is told once */
 void video_set_rate(float r) { JNIEnv *e = atv_env(); jmethodID m = atv_method(e, VP, "setRate", "(F)V"); if (m) { (*e)->CallStaticVoidMethod(e, atv_class(e, VP), m, (jfloat)r); atv_check(e); } fprintf(stderr, "[video] speed %.2fx\n", r); }
+int video_text_showing(void) { JNIEnv *e = atv_env(); static jmethodID m; static int none; if (none) return 0; if (!m && !(m = atv_method(e, VP, "cueShowing", "()Z"))) { none = 1; return 0; } jboolean r = (*e)->CallStaticBooleanMethod(e, atv_class(e, VP), m); if (!atv_check(e)) return 0; return r ? 1 : 0; } /* (OUSWISFLIX: the sample line of the style card stays off it) */
 int video_rate_refused(void) { JNIEnv *e = atv_env(); static jmethodID m; static int none; if (none) return 0; if (!m && !(m = atv_method(e, VP, "takeRateRefused", "()Z"))) { none = 1; return 0; } /* (asked every frame: the method looked up once) */ jboolean r = (*e)->CallStaticBooleanMethod(e, atv_class(e, VP), m); if (!atv_check(e)) return 0; return r ? 1 : 0; }
 void video_ss_tick(void) {} /* (no webOS screen saver here: Android keeps the screen on while a film plays, MainActivity.keepScreen) */
 void video_set_live(int on) { liveSrc = on; }

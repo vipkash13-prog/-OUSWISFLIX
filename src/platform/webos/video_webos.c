@@ -461,6 +461,7 @@ static void seek_now(double sec) {
 static volatile int rateRefused; /* the TV said no to a speed (an old webOS, a live or converted stream): back to 1x */
 static bool on_rate(LSHandle *h, LSMessage *m, void *u) { (void)h; (void)u; const char *p = lsPayload(m); if (p && strstr(p, "\"returnValue\":false") && rate != 1) {
     pthread_mutex_lock(&mu); S.pos = pos_now(); posAt = SDL_GetTicks() / 1000.0; rate = 1; rateOn = 1; pthread_mutex_unlock(&mu); rateRefused = 1; rateGraceTo = 0; fprintf(stderr, "[video] speed refused: %.120s\n", p); } return true; }
+int video_text_showing(void) { return 0; }
 int video_rate_refused(void) { int r = rateRefused; rateRefused = 0; return r; }
 static void send_rate(void) { char mid[64]; pthread_mutex_lock(&mu); snprintf(mid, sizeof mid, "%s", S.mediaId); float r = rate; int same = r == rateOn; pthread_mutex_unlock(&mu); rateWant = 0; rateDue = 0; if (!mid[0] || same) return;
   pthread_mutex_lock(&mu); rateOn = r; pthread_mutex_unlock(&mu); rateSentAt = SDL_GetTicks(); rateGraceTo = rateSentAt + 2500; if (!rateGraceTo) rateGraceTo = 1;

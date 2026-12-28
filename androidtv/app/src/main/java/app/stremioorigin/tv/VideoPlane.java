@@ -74,6 +74,7 @@ public final class VideoPlane {
        window count as drawn everywhere, and Android then blends the whole window over the app's picture every frame
        (one full screen of composition for nothing: on a box drawing it in software, a large part of each frame) */
     private static void cues(java.util.List<androidx.media3.common.text.Cue> c) {
+        cueOn = c != null && !c.isEmpty(); /* (OUSWISFLIX: a line on screen: the style card's sample keeps off it) */
         if (subs == null) return; subs.setCues(c);
         int v = c == null || c.isEmpty() ? android.view.View.INVISIBLE : android.view.View.VISIBLE; if (subs.getVisibility() != v) subs.setVisibility(v); }
 
@@ -249,6 +250,8 @@ public final class VideoPlane {
     private static volatile float rate = 1f; private static float applied = 1f; /* applied: what was last handed to the player (its thread) */
     private static final java.util.concurrent.atomic.AtomicBoolean rateRefused = new java.util.concurrent.atomic.AtomicBoolean();
     public static void setRate(float r) { final float v = r < 0.25f || r > 4f ? 1f : r; rate = v; run(() -> { applied = v; if (player != null) player.setPlaybackParameters(new androidx.media3.common.PlaybackParameters(v)); }); }
+    private static volatile boolean cueOn;
+    public static boolean cueShowing() { return cueOn; } /* (OUSWISFLIX: asked every frame from the drawing thread: the flag the player's thread sets) */
     public static boolean takeRateRefused() { return rateRefused.getAndSet(false); }
     /* what the next load is (video_atv.c, before each load): a film the player opened (1), or the home screen's trailer (0) */
     private static volatile boolean film;

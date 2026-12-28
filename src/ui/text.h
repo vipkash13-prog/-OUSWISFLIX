@@ -27,11 +27,14 @@ typedef struct {
   char flagCc[SB_LINE_FLAGS][3]; float flagX[SB_LINE_FLAGS], flagY[SB_LINE_FLAGS], flagS[SB_LINE_FLAGS]; /* x from the text's start, y from its baseline, the square's side (layout units) */
 } SbLine;
 
-#define TEXT_SUBFONTS 20
+#define TEXT_SUBFONTS 31 /* (OUSWISFLIX: 10 Latin, 20 Arabic, and the viewer's own font from the phone) */
 int  text_init(const char *assetDir, float surfaceScale);
-/* a weight that draws in the viewer's subtitle fonts: latin 1-10 (0 the app's), arabic 1-10 (0 the app's); a font lacking
-   a letter of a run leaves that run in the app's own */
+/* a weight that draws in the viewer's subtitle fonts: latin 1-10 (0 the app's), arabic 1-20 (0 the app's), TEXT_SUB_OWN in
+   either: the viewer's own font (text_sub_own); a font lacking a letter of a run leaves that run in the app's own */
 int  text_sub_weight(int weight, int latin, int arabic);
+#define TEXT_SUB_OWN 31
+void text_sub_own(const char *path); /* OUSWISFLIX: the viewer's own font file (from the phone): read on first use, read again when set again */
+int  text_font_name(const unsigned char *data, long len, char *out, size_t cap); /* a font file's family name, any thread: 0 when FreeType can't open it, else 1 | 2 (it has Latin letters) | 4 (Arabic ones) */
 void text_set_rtl(int rtl);      /* the UI direction: START/END alignment, base paragraph direction */
 int  text_rtl(void);
 void text_frame_begin(void);     /* resets the per-frame rasterising budget */

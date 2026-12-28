@@ -3,6 +3,7 @@
 #include "core/arwords.h"
 #include "core/notify.h"
 #include "core/stremio.h"
+#include "core/localaddons.h"
 #include "core/scrobble.h"
 #include "core/traktrows.h"
 #include "core/xtream.h"
@@ -109,9 +110,13 @@ static unsigned adGen; static int adGenOk; /* (see addon_gen) */
 void sb_forget_local(void) { profiles_account_leave(); /* (this account's profiles parked under its id, main in use: what follows is main's and the account's) */ if (scrobble_state() != TRAKT_OFF) scrobble_unlink(); tw_forget(); traktrows_forget(); store_remove("notifs"); /* (another account's new episodes and Trakt rows never show to the next one) */ /* (Trakt goes with the account: connected under it, never left for the next one) */ store_remove("authKey"); store_remove("user"); store_remove("addons"); store_remove("lib"); store_remove("streams"); store_flush(); lib_invalidate(); adGenOk = 0; }
 /* addons */
 cJSON *sb_addons(void) { cJSON *a = store_node("addons"); a = cJSON_IsArray(a) ? a : NULL;
-  /* OUSWISFLIX: the Live TV account's own addon after the account's (made again only when either list changes) */
-  const cJSON *x = xt_addon_entry(); if (!x) return a; static cJSON *m; static const cJSON *ma; static unsigned mg = ~0u; static int mn = -1;
-  int n = a ? cJSON_GetArraySize(a) : 0; if (!m || ma != a || mn != n || mg != xt_addon_gen()) { cJSON_Delete(m); m = a ? cJSON_Duplicate(a, 1) : cJSON_CreateArray(); cJSON_AddItemToArray(m, cJSON_Duplicate(x, 1)); ma = a; mn = n; mg = xt_addon_gen(); adGenOk = 0; }
+  /* OUSWISFLIX: the Live TV account's own addon after the account's (made again only when either list changes); with no
+     one signed in, a guest's addons kept on this TV too (core/localaddons.c: never written to an account) */
+  const cJSON *x = xt_addon_entry(), *lo = sb_signed_in() ? NULL : localaddons_list(); if (!x && !lo) return a; static cJSON *m; static const cJSON *ma, *mlo; static unsigned mg = ~0u, mlg = ~0u; static int mn = -1, mx = -1;
+  int n = a ? cJSON_GetArraySize(a) : 0; unsigned lg = lo ? localaddons_gen() : 0, xg = x ? xt_addon_gen() : 0;
+  if (!m || ma != a || mn != n || mg != xg || mx != (x != NULL) || mlo != lo || mlg != lg) { cJSON_Delete(m); m = a ? cJSON_Duplicate(a, 1) : cJSON_CreateArray();
+    if (lo) { const cJSON *e; cJSON_ArrayForEach(e, lo) { const char *u = js_str(e, "transportUrl", ""); int dup = 0; const cJSON *f; cJSON_ArrayForEach(f, m) if (!strcmp(js_str(f, "transportUrl", ""), u)) dup = 1; if (!dup) cJSON_AddItemToArray(m, cJSON_Duplicate(e, 1)); } }
+    if (x) cJSON_AddItemToArray(m, cJSON_Duplicate(x, 1)); ma = a; mn = n; mg = xg; mx = x != NULL; mlo = lo; mlg = lg; }
   return m; }
 /* a number for the addons as they are set up now (their addresses, which carry their configuration): the title
    pages kept in memory and on disk belong to one; set up again on any device, the old copies are not used (an addon

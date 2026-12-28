@@ -10,6 +10,7 @@
 #include "ui/gfx.h"
 #include "ui/text.h"
 #include "ui/qr.h"
+#include "core/localaddons.h"
 #include "ui/img.h"
 #include "ui/glass.h"
 #include "ui/widgets.h"
@@ -62,7 +63,7 @@ static void on_lib(int changed, void *ud) { (void)changed; (void)ud; step(); }
 /* signed in: the two halves step back, a slim line runs while the account comes down (library, addons), then
    the start screen fades in over it and Home is revealed from there like at any start: complete, never in pieces */
 void login_finish(const char *ak) {
-  if (L.done) return; L.done = 1; L.editing = 0; SDL_StopTextInput(); timer_start(&L.doneT, 0.6f); L.doneAt = app_now(); L.left = 3;
+  if (L.done) return; ox_guest_set(0); /* (OUSWISFLIX: signed in: no longer a guest) */ L.done = 1; L.editing = 0; SDL_StopTextInput(); timer_start(&L.doneT, 0.6f); L.doneAt = app_now(); L.left = 3;
   sb_finish_login(ak, on_user, NULL); sb_sync_addons(on_addons, NULL); sb_pull_library(on_lib, NULL);
 }
 static void on_login(int ok, const char *err, void *ud) { (void)ud;
@@ -78,6 +79,9 @@ static void enter(const void *p) { (void)p;
   start_qr();
 }
 static void leave(void) { if (L.pollReq) net_cancel(L.pollReq); L.pollReq = 0; SDL_StopTextInput(); L.editing = 0; }
+/* OUSWISFLIX: in as a guest: no account; the welcome, then Home (a guest's addons are added on the TV: core/localaddons.c) */
+static void do_guest(void) { if (L.done) return; ox_guest_set(1); fprintf(stderr, "[login] in as a guest (no account)\n"); SDL_StopTextInput(); osk_close(&L.osk);
+  app_splash_done = 0; splash_start(1, app_now()); topNav.idx = NAV_HOME; app_go(SCR_HOME, NULL, 1); }
 static int key(int k) {
   if (L.done) return 1;
   if (L.editing && L.osk.open) { char *f = L.zone ? L.pass : L.email; int r = osk_key(&L.osk, k, f, 128);
@@ -89,10 +93,10 @@ static int key(int k) {
     return 1;
   }
   if (k == K_BACK) { exit_ask(); return 1; } /* nowhere to go back to: the exit question (OUSWISFLIX: Yes / No) */
-  if ((k == K_DOWN && L.zone == 2) || (k == K_UP && L.zone == 0) || k == K_LEFT || k == K_RIGHT) { nudge_start(&L.nudge, k); return 1; }
-  if (k == K_DOWN) L.zone = L.zone < 2 ? L.zone + 1 : 2;
+  if ((k == K_DOWN && L.zone == 3) || (k == K_UP && L.zone == 0) || k == K_LEFT || k == K_RIGHT) { nudge_start(&L.nudge, k); return 1; }
+  if (k == K_DOWN) L.zone = L.zone < 3 ? L.zone + 1 : 3;
   else if (k == K_UP) L.zone = L.zone > 0 ? L.zone - 1 : 0;
-  else if (k == K_OK) { if (L.zone < 2) { L.editing = 1; if (plat_text_input()) SDL_StartTextInput(); else osk_open(&L.osk); } else do_email(); }
+  else if (k == K_OK) { if (L.zone < 2) { L.editing = 1; if (plat_text_input()) SDL_StartTextInput(); else osk_open(&L.osk); } else if (L.zone == 2) do_email(); else do_guest(); }
   return 1;
 }
 static void text(const char *s) { if (!L.editing || L.done) return; char *f = L.zone ? L.pass : L.email; if (!strcmp(s, "\b")) { size_t n = strlen(f); while (n && ((unsigned char)f[n - 1] & 0xc0) == 0x80) n--; if (n) n--; f[n] = 0; return; } /* (the TV keyboard's delete: #113) */ if ((unsigned char)s[0] < 0x20) return; if (strlen(f) + strlen(s) < 127) strcat(f, s); }
@@ -143,7 +147,7 @@ static void draw(void) {
     float asp = 0; GLuint wt = img_get(wu, 400, 54, &asp); float wh = 54, ww = asp > 0 ? wh * asp : 400; if (wt) gfx_image(wt, rtl ? SB_W - 64 - ww : 64, 44, ww, wh, 0, WHITE_A(255), 0, 0, 1, 1); }
   /* the box: QR half | divider | form half, centred */
   float h2 = text_line_height(40), qrH = h2 + 10 + text_line_height(24) + 26 + 300 + 20 + text_line_height(46) + (L.stat[0] ? 14 + text_line_height(24) : 0);
-  float lin = 18 * 2 + text_line_height(28), fH = h2 + 22 + lin + 16 + lin + 16 + 10 + (16 * 2 + text_line_height(29)) + 16 + 28;
+  float lin = 18 * 2 + text_line_height(28), fH = h2 + 22 + lin + 16 + lin + 16 + 10 + (16 * 2 + text_line_height(29)) + 16 + (14 * 2 + text_line_height(26)) + 16 + 28; /* (OUSWISFLIX: the guest's button under Sign in) */
   float qrW = 300, fW = 520; /* the code's half is as wide as its widest line (the web's flex box), then the box is centred */
   { const char *ls[3] = { T("Sign in with your phone"), T("Scan the code with your camera"), L.stat }; const int px[3] = { 40, 24, 24 }, wt[3] = { 700, 400, 400 };
     for (int i = 0; i < 3; i++) { float w = text_width(ls[i], px[i], wt[i], 0); if (w > qrW) qrW = w; } float cw = text_width(L.code, 46, 800, 9) + 9; if (cw > qrW) qrW = cw; }
@@ -184,6 +188,11 @@ static void draw(void) {
       hit_add(bxx, y, bw, bh, zone_focus, NULL, 2, 0);
       lpill(bxx + nx, y + ny, bw, bh, bh / 2, foc, 6);
       text_draw(lbl, bxx + bw / 2 + nx, y + 16 + ny, 29, 700, WHITE_A(255), 0.2f, 0, ALIGN_CENTER); y += bh + 16; }
+    { int foc = L.zone == 3; const char *lbl = T("Continue as a guest"); float bw = text_width(lbl, 26, 600, 0) + 80, bh = 14 * 2 + text_line_height(26), bxx = fx + fW / 2 - bw / 2; /* OUSWISFLIX: in without an account */
+      float nx = foc ? nudge_x(&L.nudge) : 0, ny = foc ? nudge_y(&L.nudge) : 0;
+      hit_add(bxx, y, bw, bh, zone_focus, NULL, 3, 0);
+      gfx_rrect(bxx + nx, y + ny, bw, bh, 4, foc ? RGB(69, 69, 69) : RGBA(255, 255, 255, 0)); gfx_ring(bxx + nx, y + ny, bw, bh, 4, foc ? 2 : 1, foc ? WHITE_A(255) : RGB(128, 128, 128));
+      text_draw(lbl, bxx + bw / 2 + nx, y + 14 + ny, 26, 600, WHITE_A(foc ? 255 : 220), 0, 0, ALIGN_CENTER); y += bh + 16; }
     if (L.err[0]) text_draw(L.err, rtl ? fx + fW : fx, y, 24, 400,
  RGB(0xff, 0x9a, 0x9a), 0, fW, rtl ? ALIGN_RIGHT : ALIGN_LEFT);
     if (L.osk.a.v > 0.001f) { float kw = 10 * 76 + 9 * 8; osk_draw(&L.osk, fx + fW / 2 - kw / 2 + (L.osk.a.v < 1 ? 0 : 0), by + boxH + 30, kw); } /* the TV's keyboard under the fields */
