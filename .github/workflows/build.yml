@@ -240,6 +240,30 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      # OUSWISFLIX: the emulator kept ready (its system image and its state just after it has started, before the app is
+      # on it): made once, then every part and every build after it starts from it in seconds, never from zero. Nothing
+      # of the app is in it (the app is installed by the test, as before); the test changes nothing in it (-no-snapshot-save)
+      - name: المحاكي الجاهز من الذاكرة
+        id: avd
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+            /usr/local/lib/android/sdk/system-images/android-31/google_apis/x86_64
+          key: avd-v1-31-google_apis-x86_64-tv_1080p
+      - name: تجهيز المحاكي وحفظه (أول مرة بس)
+        if: steps.avd.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          target: google_apis
+          arch: x86_64
+          profile: tv_1080p
+          force-avd-creation: false
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: echo "المحاكي جاهز وانحفظ للأجزاء والبناءات الجاية"
       - name: التشغيل والريموت على المحاكي (${{ matrix.part }})
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -249,8 +273,9 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: tv_1080p
+          force-avd-creation: false
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash tools/ouswisflix/emu-test.sh "$(ls dist/*debug.apk | head -1)" shots ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         if: always()
@@ -335,8 +360,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls parts/*/*.png >/dev/null 2>&1 || exit 0
-          command -v convert >/dev/null || { sudo apt-get update -qq || true; sudo apt-get install -y -qq imagemagick >/dev/null || true; } # (a package source down: ffmpeg below instead)
-          mkdir -p pub && for f in parts/*/*.png; do [ -f "$f" ] || continue; o="pub/$(basename "${f%.png}").jpg"; if command -v convert >/dev/null; then convert "$f" -resize 1280x720 -quality 82 "$o"; else ffmpeg -y -loglevel error -i "$f" -vf scale=1280:-2 -q:v 4 "$o"; fi; done
+          # (OUSWISFLIX: the pictures made smaller by Pillow, a few seconds to get, in place of ImageMagick from the system's
+          # packages, which took about 6 minutes after every test; the same size and quality as before)
+          python3 -m venv "$RUNNER_TEMP/pil" && "$RUNNER_TEMP/pil/bin/pip" install -q pillow || true
+          mkdir -p pub && for f in parts/*/*.png; do [ -f "$f" ] || continue; o="pub/$(basename "${f%.png}").jpg"; if [ -x "$RUNNER_TEMP/pil/bin/python" ]; then "$RUNNER_TEMP/pil/bin/python" -I -c 'import sys; from PIL import Image; i=Image.open(sys.argv[1]).convert("RGB"); i.thumbnail((1280,720), Image.LANCZOS); i.save(sys.argv[2], quality=82)' "$f" "$o"; elif command -v convert >/dev/null; then convert "$f" -resize 1280x720 -quality 82 "$o"; else ffmpeg -y -loglevel error -i "$f" -vf scale=1280:-2 -q:v 4 "$o"; fi; done
           for d in home-player live-guide story-subs story-world addons-torrent ai-debrid; do for f in parts/ouswisflix-shots-$d/*-logcat.txt; do [ -f "$f" ] || continue; o="pub/$(basename "$f")"; [ -e "$o" ] && o="pub/$d-$(basename "$f")"; cp "$f" "$o"; done; done   # (a log two parts both keep: the second one named by its part)
           cd pub && git init -q -b ci-shots && git config user.name ci && git config user.email ci@users.noreply.github.com
           echo "run ${{ github.run_id }} · ${{ github.sha }}" > RUN.txt && git add -A && git commit -qm "صور تشغيل ${{ github.run_id }}"
