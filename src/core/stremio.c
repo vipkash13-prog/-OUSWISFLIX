@@ -149,7 +149,7 @@ static void on_addons(int st, const unsigned char *b, size_t n, void *ud) {
     if (!curs || strcmp(curs, next)) {
       const cJSON *a; cJSON_ArrayForEach(a, got) if (!cur || !has_addon(cur, js_str(a, "transportUrl", ""))) addAdded++;
       if (cur) cJSON_ArrayForEach(a, cur) if (!has_addon(got, js_str(a, "transportUrl", ""))) addRemoved++;
-      store_set_node("addons", cJSON_Duplicate(got, 1)); store_flush(); changed = 1; adGenOk = 0; }
+      store_set_node("addons", cJSON_Duplicate(got, 1)); store_flush(); changed = 1; adGenOk = 0; { extern void localaddons_urls_sync(void); localaddons_urls_sync(); } } /* (OUSWISFLIX: "already there" as the account has it now) */
     fprintf(stderr, "[addons] sync: %d on the account, %d added, %d removed%s\n", cJSON_GetArraySize(got), addAdded, addRemoved, changed ? "" : ", nothing changed");
     free(next); free(curs); cJSON_Delete(gc);
     adfill_start(0); /* (OUSWISFLIX: one the account holds incomplete, read from its own address) */
