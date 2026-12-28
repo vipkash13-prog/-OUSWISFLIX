@@ -620,8 +620,11 @@ stylewalk() { # tag
   # the player again: its Arabic font card opens on the own font, last in the list, drawn in it
   adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_STYLECARD=6;SB_PLAY=$V;SB_PLAY_TITLE=Sample"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
-  for i in $(seq 1 70); do adb logcat -d | has "\[dev\] the style card 6 opened" && break; sleep 1; done; sleep 3; shot "$t-235-style-ownfont"; key DPAD_LEFT 1.5
-  L="$OUT/$t-235-ownfont-player-logcat.txt"; adb logcat -d > "$L" 2>/dev/null
+  for i in $(seq 1 70); do adb logcat -d | has "\[dev\] the style card 6 opened" && break; sleep 1; done
+  # (the film playing first, its previews made when they come first: as above)
+  for i in $(seq 1 90); do adb logcat -d > "$OUT/../style-wait.txt" 2>/dev/null; has "\[player\] picture running" "$OUT/../style-wait.txt" && { ! has "\[player\] previews first: waiting" "$OUT/../style-wait.txt" || has "\[player\] previews first: .*the film starts" "$OUT/../style-wait.txt"; } && break; sleep 1; done
+  settle; sleep 2; shot "$t-235-style-ownfont"; key DPAD_LEFT 1.5
+  L="$OUT/$t-235-ownfont-player-logcat.txt"; snap "$L"
   grep -q "\[text\] the viewer's own subtitle font: read" "$L" && grep -q "\[subs\] style card 6: 21 to 20 of 22 (to the left)" "$L" && echo "$t: the player's Arabic fonts end with the own one, chosen, read from its file" || { echo "error: $t: the own font isn't the player's choice ($(grep -o '\[subs\] style card.*' "$L" | head -1))"; fail=1; }
   grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-23[0-5]-*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in the subtitles' look"; fail=1; }
   if alive; then echo "$t: the app is running after the subtitles' look"; else echo "error: $t: the app is not running after the subtitles' look"; fail=1; fi
