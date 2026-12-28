@@ -4501,8 +4501,9 @@ static void font_card_draw(float a) {
 #define FG_C 6
 static int fg_n(int sec) { return subf_count(sec == 0); }
 static void fg_set(void) { char v[4]; snprintf(v, sizeof v, "%d", subf_value(P.fsec == 0, P.fpos)); store_set(P.fsec == 0 ? "subsFontAr" : "subsFont", v); P.posAt = now_(); }
+static int fgStand; /* (the same card over Settings › Audio and subtitles: fontgrid_show) */
 static void font_grid_key(int k) {
-  if (k == K_OK) { pos_close(); return; }
+  if (k == K_OK) { if (fgStand) fgStand = 0; else pos_close(); return; }
   int n = fg_n(P.fsec), p = P.fpos, s = P.fsec; const char *how = NULL;
   if (k == K_RIGHT) { if (p + 1 < n && (p + 1) % FG_C) { p++; how = "to the right"; } }
   else if (k == K_LEFT) { if (p % FG_C) { p--; how = "to the left"; } }
@@ -4533,6 +4534,13 @@ static void font_grid_draw_(float a) {
       if (on) gfx_ring_out(tx, ty, TW, TH, 16, 3, ACC2); else if (used) gfx_ring(tx, ty, TW, TH, 16, 2, WHITE_A(170)); else gfx_ring(tx, ty, TW, TH, 16, 1, WHITE_A(36)); }
     cy += (sec ? rL : rA) * (TH + G); }
   gfx_offset_pop(); gfx_opacity_pop(); }
+/* OUSWISFLIX: the fonts' card over Settings (screens/settings.c, its one Font row): the same card, the same keys; OK,
+   Done or Back closes it */
+void fontgrid_show(void) { fgStand = 1; P.fsec = !strcmp(i18n_lang(), "ar") ? 0 : 1; P.fpos = subf_pos(P.fsec == 0); P.posAt = now_();
+  fprintf(stderr, "[subs] the fonts' card (Settings): %d Arabic fonts, %d for English letters, on %s %d\n", subf_count(1), subf_count(0), P.fsec ? "English letters" : "Arabic", P.fpos); }
+int fontgrid_on(void) { return fgStand; }
+void fontgrid_key(int k) { if (k == K_BACK) { fgStand = 0; return; } font_grid_key(k); }
+void fontgrid_draw(void) { if (!fgStand) return; gfx_rect(0, 0, SB_W, SB_H, BLACK_A(150)); font_grid_draw_(1); }
 static void style_draw(float a);
 void player_dev_fontcard(int k) { P.styK = k; P.posAt = 0; if (k == 8) { P.fsec = 0; P.fpos = subf_pos(1); } style_draw(1); } /* (8: the fonts' card) */ /* (development: SB_FONTCARD=5|6 draws the fonts' card over any screen, 1 the size row) */
 static void style_draw(float a) { /* [ value · what it is ]  [ the choices, the one in use lit ]  |  [ Done ] */

@@ -352,7 +352,7 @@ static void play_layout(void) {
     for (int i = 0; i < ncat; i++) if (cats[i].opts == lookS) cats[i].prev = "look"; set_count(lookS, n); }
   set_count(traktS, trakt_opts());
   set_count(supS, about_opts());
-  set_count(audS, strcmp(store_get("uiSound", "true"), "false") ? 12 : 11); /* (OUSWISFLIX: the Arabic auto-dub's voice before them) */ /* the sound level: its last row, only while the sounds are on */
+  set_count(audS, strcmp(store_get("uiSound", "true"), "false") ? 11 : 10); /* (OUSWISFLIX: one Font row, not two) */ /* (OUSWISFLIX: the Arabic auto-dub's voice before them) */ /* the sound level: its last row, only while the sounds are on */
 }
 static void usb_row(void) {
   Setting *s = &playBase[5]; UsbDrive d; usbSeen = usb_serial();
@@ -389,12 +389,12 @@ static void build(void) {
   { static Opt FL[SUBF_MAXN], FA[SUBF_MAXN]; static char fv[2][SUBF_MAXN][4]; int nl = subf_count(0), na = subf_count(1);
     for (int i = 0; i < nl; i++) { snprintf(fv[0][i], 4, "%d", subf_value(0, i)); FL[i].v = fv[0][i]; FL[i].lb = subf_label(0, i); }
     for (int i = 0; i < na; i++) { snprintf(fv[1][i], 4, "%d", subf_value(1, i)); FA[i].v = fv[1][i]; FA[i].lb = subf_label(1, i); }
-    set_s(&audS[3], "subsFontAr", "Arabic subtitle font", "Each name written in its own font", FA, na, "0");
-    set_s(&audS[4], "subsFont", "Subtitle font", "For the lines in other languages", FL, nl, "0");
-    set_s(&audS[5], "subsColor", "Subtitle colour", "The words", COLORS, SUBC_NTEXT, "#ffffff");
-    set_s(&audS[6], "subsOutlineColor", "Outline colour", "The edge round the words", OUTL, SUBC_NOL, "#000000");
-    if (subf_own_name()[0]) { set_act(&audS[7], "__ownFont", T("Add your own font"), T1("Yours now: {n}. OK to send another from your phone", "n", subf_own_name())); audS[7].raw = 1; }
-    else set_act(&audS[7], "__ownFont", "Add your own font", "From your phone: scan the code and choose a font file (.ttf or .otf)"); }
+    (void)FL; (void)FA; /* OUSWISFLIX: one Font row: the fonts' card (screens/player.c fontgrid_*), the Arabic and the English letters' fonts on it, each written in it */
+    set_act(&audS[3], "__fonts", "Subtitle font", "Every font at once, each written in its own font: the Arabic ones and the English letters\xe2\x80\x99");
+    set_s(&audS[4], "subsColor", "Subtitle colour", "The words", COLORS, SUBC_NTEXT, "#ffffff");
+    set_s(&audS[5], "subsOutlineColor", "Outline colour", "The edge round the words", OUTL, SUBC_NOL, "#000000");
+    if (subf_own_name()[0]) { set_act(&audS[6], "__ownFont", T("Add your own font"), T1("Yours now: {n}. OK to send another from your phone", "n", subf_own_name())); audS[6].raw = 1; }
+    else set_act(&audS[6], "__ownFont", "Add your own font", "From your phone: scan the code and choose a font file (.ttf or .otf)"); }
   /* a subtitle height kept as one of the old six steps carries over to the % the player and its studio use */
   if (!store_get("subsPosPct", "")[0]) { static const int OLD[6] = { 3, 8, 13, 18, 23, 28 }; int i = atoi(store_get("subsPosition", "1")); char b[8]; snprintf(b, sizeof b, "%d", OLD[i < 0 || i > 5 ? 1 : i]); store_set("subsPosPct", b); }
   /* the audio language: Original (the film's own track, as it starts) first and by default, then a language, picked by
@@ -402,12 +402,12 @@ static void build(void) {
   { static Opt AUDO[NLANGOPTS]; AUDO[0].v = "orig"; AUDO[0].lb = "Original"; for (int i = 1; i < NLANGOPTS; i++) AUDO[i] = LANG_OPTS[i];
     if (!store_get("audOrigDone", NULL)) { if (strcmp(store_get("enableDefaultAudioTrack", "false"), "true")) store_set("defaultAudioTrack", "orig"); store_set("audOrigDone", "1"); } /* (once: the switch off was the original track) */
     set_s(&audS[0], "defaultAudioTrack", "Default audio language", "", AUDO, NLANGOPTS, "orig"); }
-  set_s(&audS[8], "dtsMode", "DTS sound", "Auto finds out what this TV plays. Convert if you are not sure. Off leaves it to the TV", DTSM, 3, "auto");
+  set_s(&audS[7], "dtsMode", "DTS sound", "Auto finds out what this TV plays. Convert if you are not sure. Off leaves it to the TV", DTSM, 3, "auto");
   { static const Opt DV[] = { { "auto", "Automatic" } }; /* OUSWISFLIX: the Arabic auto-dub's voice: every Arabic voice the TV has (dubv_tick), each with Listen */
-    set_s(&audS[9], "dubVoice", "Arabic auto-dub voice", "The TV's Arabic voices: listen to each one and choose", DV, 1, "auto"); dubvBuilt = 0; }
-  set_s(&audS[10], "uiSound", "Interface sounds", "A soft click as you move between titles", OO, 2, "true");
+    set_s(&audS[8], "dubVoice", "Arabic auto-dub voice", "The TV's Arabic voices: listen to each one and choose", DV, 1, "auto"); dubvBuilt = 0; }
+  set_s(&audS[9], "uiSound", "Interface sounds", "A soft click as you move between titles", OO, 2, "true");
   { int v = atoi(store_get("uiSoundVol", "10")); if (v > 40) store_set("uiSoundVol", "40"); else if (v % 5 || v < 5) { char b[8]; snprintf(b, sizeof b, "%d", v < 5 ? 5 : (v + 2) / 5 * 5); store_set("uiSoundVol", b); } } /* (a level from before, or a phone's: the nearest one here, 40 at most) */
-  set_s(&audS[11], "uiSoundVol", "Interface sound level", "Of the TV\xe2\x80\x99s volume", UIVOL, 8, "10"); audS[11].sub = 1; /* (under the sounds, while they are on: play_layout) */
+  set_s(&audS[10], "uiSoundVol", "Interface sound level", "Of the TV\xe2\x80\x99s volume", UIVOL, 8, "10"); audS[10].sub = 1; /* (under the sounds, while they are on: play_layout) */
   set_s(&lookAcc, "accent", "Accent colour", "Dynamic: the colours of the title you open", ACCENT_OPTS, 20, look_def("accent")); /* first, right under its picture */
   set_s(&lookB[1], "clockFormat", "Clock", "24-hour or 12-hour time, everywhere the app shows it", CLOCKO, 2, look_def("clockFormat"));
   set_s(&lookB[2], "spoilers", "Spoilers", "", SPOILO, 3, look_def("spoilers")); /* the episodes not watched yet: their stills blurred, and their descriptions too if asked */
@@ -428,7 +428,7 @@ static void build(void) {
     { "General", "Playback", "set_play", "Best stream, next episode, torrents", NULL, playS, 6, 0 }, /* (the counts: play_layout) */
     { "General", home_rows_only() ? "Arrange rows" : "Home Studio", "pf_edit", "", "hdemo", NULL, 0, 0, 2 }, /* (the tab itself opens it, on Home; its page, the studio playing) */
     { "General", "Player Studio", "ps_picture", "", "pdemo", NULL, 0, 0, 1 }, /* (the tab itself opens it; its page, the studio playing) */
-    { "General", "Audio and subtitles", "set_aud", "Audio and subtitle languages, the subtitles\xe2\x80\x99 fonts and colours, DTS, interface sounds", NULL, audS, 12, 0 }, /* (how subtitles look: Player Studio) */
+    { "General", "Audio and subtitles", "set_aud", "Audio and subtitle languages, the subtitles\xe2\x80\x99 fonts and colours, DTS, interface sounds", NULL, audS, 11, 0 }, /* (how subtitles look: Player Studio) */
     { "General", "Appearance", "set_look", "Accent colour, screensaver, clock, trailers", "look", lookS, 6, 0 }, /* (only where Home cannot be customised whole: Home Studio holds all of it) */
     { "Account and system", "Language", "set_lang", "The language of the app", NULL, langS, nl, 0 },
     { "Account and system", "Profiles", "wn_people", "", NULL, profS, prof_opts(), 0 },
@@ -524,7 +524,7 @@ static int dubv_listen(const Setting *o, int j) {
 static void dubv_tick(void) {
   if (dubvBuilt || ncat <= 0 || cats[S.shown].opts != audS) return;
   if (!dubvStarted) { dubvStarted = 1; dubtts_start(); return; }
-  int st = dubtts_state(); if (st == DUBTTS_STARTING) return; dubvBuilt = 1; Setting *s = &audS[9];
+  int st = dubtts_state(); if (st == DUBTTS_STARTING) return; dubvBuilt = 1; Setting *s = &audS[8];
   char nm[12][96], g[12]; int n = st == DUBTTS_READY ? dubtts_voices(nm, g, 10) : 0, k = 0;
   char all[700] = ""; for (int i = 0; i < n; i++) { size_t L = strlen(all); snprintf(all + L, sizeof all - L, "%s%s", i ? ", " : "", nm[i]); }
   fprintf(stderr, "[dub] Arabic voices in the TV's speech engine: %d%s%s%s\n", n, n ? " (" : "", all, n ? ")" : "");
@@ -680,6 +680,7 @@ static void go_preview(const Cat *c, float x, float y, float w, float h) {
   if (!ok) { gfx_rrect(x, y, w, h, 18, RGBA(28, 26, 36, 255)); icon_draw(c->ic, x + w / 2 - 36, y + h / 2 - 36, 72, WHITE_A(120)); } /* (open, or no offscreen pictures: its sign) */
   gfx_ring(x, y, w, h, 18, 1.5f, WHITE_A(36)); if (S.zone != 2) hit_add(x, y, w, h, go_hit, NULL, 0, 0); }
 static int key(int k) {
+  { extern int fontgrid_on(void); extern void fontgrid_key(int); if (fontgrid_on()) { fontgrid_key(k); return 1; } } /* OUSWISFLIX: the fonts' card over the page: its keys */
   if (k == K_OK) hl_press(S.zone == 0 ? &S.hc : S.zone == 2 ? &S.hp : &S.ho);
   if (S.zone == 2) { Setting *o = &cats[S.cat].opts[S.idx];
     if (k == K_UP) { if (S.pick > 0) S.pick--; else nudge_start(&S.nudge, k); }
@@ -768,7 +769,7 @@ static int key(int k) {
       if (!strcmp(op->k, "__homeEdit")) { resumeAt.on = 1; resumeAt.cat = S.cat; resumeAt.idx = S.idx; homeedit_open_home(); return 1; }
       if (!strcmp(op->k, "__traktUnlink")) { scrobble_unlink(); board_invalidate(); trakt_relayout(); toast(T("Trakt is disconnected"), 2000, NULL); return 1; }
       if (!strcmp(op->k, "__sync")) sync_now(); else if (!strcmp(op->k, "__logs")) logcard_show(); else if (!strcmp(op->k, "__guide")) welcome_show_guide(); else if (!strcmp(op->k, "__oxGuide")) { extern void oxwelcome_open(void); oxwelcome_open(); }
-      else if (!strcmp(op->k, "__support")) { if (welcome_github_url()[0]) { supWant = !supWant; tween_to(&supK, (float)supWant, 0.5f, EASE_IN_OUT); orbs_pulse(supWant ? ORB_RIGHT : ORB_LEFT, 0.6f); } } /* the other code, turned over */ else if (!strcmp(op->k, "__upd")) update_install(); else if (!strcmp(op->k, "__check")) { if (update_state() != UPD_CHECKING) toast(T("Checking for updates…"), 1500, NULL); update_check(1); } else if (!strcmp(op->k, "__discord")) discord_card(); else if (!strcmp(op->k, "__logout")) logout(); else if (!strcmp(op->k, "__signin")) { extern void ox_guest_set(int on); ox_guest_set(0); fprintf(stderr, "[login] a guest goes to sign in\n"); app_go(SCR_LOGIN, NULL, 1); } else if (!strcmp(op->k, "__addAddon")) qrcard_show_addon(); else if (!strcmp(op->k, "__ownFont")) qrcard_show_font(); else if (!strcmp(op->k, "__addAddonTv")) { extern void addaddon_open(void); addaddon_open(); } return 1; } /* (only Log out signs out: a row with no action of its own does nothing) */
+      else if (!strcmp(op->k, "__support")) { if (welcome_github_url()[0]) { supWant = !supWant; tween_to(&supK, (float)supWant, 0.5f, EASE_IN_OUT); orbs_pulse(supWant ? ORB_RIGHT : ORB_LEFT, 0.6f); } } /* the other code, turned over */ else if (!strcmp(op->k, "__upd")) update_install(); else if (!strcmp(op->k, "__check")) { if (update_state() != UPD_CHECKING) toast(T("Checking for updates…"), 1500, NULL); update_check(1); } else if (!strcmp(op->k, "__discord")) discord_card(); else if (!strcmp(op->k, "__logout")) logout(); else if (!strcmp(op->k, "__signin")) { extern void ox_guest_set(int on); ox_guest_set(0); fprintf(stderr, "[login] a guest goes to sign in\n"); app_go(SCR_LOGIN, NULL, 1); } else if (!strcmp(op->k, "__addAddon")) qrcard_show_addon(); else if (!strcmp(op->k, "__fonts")) { extern void fontgrid_show(void); fontgrid_show(); } else if (!strcmp(op->k, "__ownFont")) qrcard_show_font(); else if (!strcmp(op->k, "__addAddonTv")) { extern void addaddon_open(void); addaddon_open(); } return 1; } /* (only Log out signs out: a row with no action of its own does nothing) */
     if (is_switch(op)) { set_val(op, !strcmp(cur_val(op), "true") ? "false" : "true", 0); return 1; } /* a switch: OK flips it */
     open_pick(); return 1; }
   return 1;
@@ -1367,6 +1368,7 @@ static void draw(void) {
     for (int i = 0; i < n; i++) { if (ks[i].k2) x += (rtl ? -1 : 1) * (key_hint(x, cy, ks[i].k, NULL, WHITE_A(220), rtl) + 8);
       x += (rtl ? -1 : 1) * (key_hint(x, cy, ks[i].k2 ? ks[i].k2 : ks[i].k, ks[i].l, WHITE_A(220), rtl) + 40); }
     gfx_offset_pop(); gfx_opacity_pop(); }
+  { extern void fontgrid_draw(void); fontgrid_draw(); } /* OUSWISFLIX: the fonts' card, over the page */
 }
-static void leave(void) { pstudio_demo_free(); homeedit_demo_free(); }
+static void leave(void) { { extern int fontgrid_on(void); extern void fontgrid_key(int); if (fontgrid_on()) fontgrid_key(K_BACK); } /* (closed with the page) */ pstudio_demo_free(); homeedit_demo_free(); }
 Screen setScreen = { enter, leave, key, tick, draw, NULL, NULL, NULL };

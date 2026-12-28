@@ -624,6 +624,10 @@ stylewalk() { # tag
   adb shell am force-stop "$PKG"; adb logcat -c; env="SB_SKIP_LOGIN=1;SB_PHONE_TOKEN=$TOK;SB_XT_PHONE=1;SB_OPEN=settings:Audio and subtitles:subsColor=#ff9f1a"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 20; shot "$t-232-settings-subs-look"
   for i in 1 2 3; do key DPAD_DOWN 0.8; done; shot "$t-233-settings-subs-fonts"
+  # (its one Font row: OK opens the fonts' card over the page, Right to the next font, Back closes it)
+  key DPAD_CENTER 2; shot "$t-233-settings-fonts-card"; key DPAD_RIGHT 1.5; key BACK 1.5; snap "$OUT/$t-233-settings-fonts-logcat.txt"
+  grep -q "\[subs\] the fonts' card (Settings): 21 Arabic fonts, 11 for English letters, on Arabic 0" "$OUT/$t-233-settings-fonts-logcat.txt" && grep -q "\[subs\] the fonts' card: Arabic 0 to Arabic 1 of 21 (to the right)" "$OUT/$t-233-settings-fonts-logcat.txt" \
+    && echo "$t: Settings: one Font row; OK opens the fonts' card, Right to the next font" || { echo "error: $t: Settings' Font row didn't open the fonts' card ($(grep -o "\[subs\] the fonts' card.*" "$OUT/$t-233-settings-fonts-logcat.txt" | head -2 | tr '\n' ' '))"; fail=1; }
   # the own font from the phone: a font (one of the app's own files), then a file that isn't one
   adb forward tcp:$PP tcp:8099 >/dev/null; local B="http://127.0.0.1:$PP/t/$TOK"
   c1=$(curl -s -m 15 "$B/font" | grep -c "خطك للترجمة"); c2=$(curl -s -m 60 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/octet-stream' --data-binary @"$(dirname "$0")/../../assets/fonts/subs/lalezar.ttf" "$B/font/set")

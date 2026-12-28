@@ -164,5 +164,6 @@
  "Sending to the developer…": "يرسل للمطوّر…",
  "It didn’t send: check the internet, then press OK to try again": "ما انرسل: تأكد من النت، واضغط OK تحاول مرة ثانية",
  "Or press OK to send it to the developer: you get a short code to send him. Its keys, passwords and e-mails are taken out.": "أو اضغط OK وينرسل للمطوّر: يطلع لك رمز قصير ترسله له. المفاتيح وكلمات السر والإيميلات تنشال منه.",
- "For English letters": "للحروف الإنجليزية"
+ "For English letters": "للحروف الإنجليزية",
+ "Every font at once, each written in its own font: the Arabic ones and the English letters’": "كل الخطوط مرة وحدة، كل خط مكتوب بشكله: العربية وخطوط الحروف الإنجليزية"
 }
