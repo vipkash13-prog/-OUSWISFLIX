@@ -730,7 +730,8 @@ sys.exit(0 if len(b)==4 and b[:3]==a and b[3]["transportUrl"].endswith("/nocat/m
   # Settings › Addons › Remove an addon: Keep B, after "Are you sure?" (Yes: the left one, Right in Arabic)
   adb shell am force-stop "$PKG"; adb logcat -c; env="$A;SB_OPEN=settings:Addons"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
-  for i in $(seq 1 40); do adb logcat -d | has '\[addons\] sync: 4 on the account' && break; sleep 1; done; sleep 3
+  for i in $(seq 1 40); do adb logcat -d | has '\[addons\] sync: 4 on the account' && break; sleep 1; done
+  for i in $(seq 1 30); do adb logcat -d | has '\[dev\] opened settings:Addons' && break; sleep 1; done; settle; sleep 4   # (the page up and still before the keys: pressed while it opens, the first ones were lost)
   key DPAD_DOWN 0.8; key DPAD_DOWN 0.8; key DPAD_DOWN 0.8; key DPAD_CENTER 1.5; key DPAD_DOWN 0.8; key DPAD_CENTER 1.5; shot "$t-261-acct-remove-ask"; key DPAD_RIGHT 1; key DPAD_CENTER 1
   for i in $(seq 1 30); do adb logcat -d | has '\[addons\] account: removed' && break; sleep 1; done; sleep 4; L="$OUT/$t-261-acct-remove-logcat.txt"; snap "$L"; s3=$(curl -s -m 10 "$S/state")
   grep -E "\[ask\]|\[addons\] account" "$L" | head -6 | cut -c1-200
@@ -740,7 +741,8 @@ sys.exit(0 if b==[e for e in a if e["manifest"]["name"]!="Keep B"] and len(b)==3
     && echo "$t: one addon removed from the account after Are you sure?, only that one" || { echo "error: $t: removing an addon from the account didn't go as it should"; fail=1; }
   # Bring back the list: as it was before the last change (with Keep B)
   adb shell am force-stop "$PKG"; adb logcat -c; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
-  for i in $(seq 1 40); do adb logcat -d | has '\[addons\] sync: 3 on the account' && break; sleep 1; done; sleep 3
+  for i in $(seq 1 40); do adb logcat -d | has '\[addons\] sync: 3 on the account' && break; sleep 1; done
+  for i in $(seq 1 30); do adb logcat -d | has '\[dev\] opened settings:Addons' && break; sleep 1; done; settle; sleep 4   # (the page up and still before the keys: pressed while it opens, the first ones were lost)
   key DPAD_DOWN 0.8; key DPAD_DOWN 0.8; key DPAD_DOWN 0.8; key DPAD_DOWN 0.8; shot "$t-262-acct-restore-row"; key DPAD_CENTER 1.5; key DPAD_RIGHT 1; key DPAD_CENTER 1
   for i in $(seq 1 30); do adb logcat -d | has '\[addons\] account: the list brought back' && break; sleep 1; done; sleep 4; L="$OUT/$t-262-acct-restore-logcat.txt"; snap "$L"
   [ "$(curl -s -m 10 "$S/state" | python3 -I -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["addons"]))')" = "$(echo "$s2" | python3 -I -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["addons"]))')" ] && grep -q "\[addons\] account: the list brought back" "$L" \
