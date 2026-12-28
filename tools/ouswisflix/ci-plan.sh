@@ -56,7 +56,7 @@ fi
 if [ -n "$CH" ] && ! echo "$CH" | grep -qvE '^(tools/ouswisflix/proxy/|tests/proxy/)'; then out mode proxy; out heavy ""; echo "only the app's own server changed: its test and its check from outside, no emulator walk"; exit 0; fi
 
 # the long tests whose code changed; a change to what they all stand on runs them all
-COMMON='^(src/core/(app|net|json|store|i18n|applog|logseal|logcreds|aichain|oxproxy)\.[ch]|tools/ouswisflix/proxy/|src/ui/(gfx|text|widgets|img|gl)\.[ch]|src/platform/|tools/build\.sh|tools/androidtv/|tools/ouswisflix/(ci-build\.sh|emu-heavy\.sh)|assets/i18n/)'
+COMMON='^(src/core/(app|net|json|store|i18n|applog|logseal|logcreds|aichain|oxproxy)\.[ch]|tools/ouswisflix/proxy/|src/ui/(gfx|text|widgets|img|gl)\.[ch]|src/platform/|tools/build\.sh|tools/androidtv/|tools/ouswisflix/(ci-build\.sh|emu-heavy\.sh|emu-test\.sh)|\.github/workflows/build\.yml|assets/i18n/)'
 declare -A P=(
   [guide]='^(src/core/(xtguide|xtream|httpd|mtrans|live)\.[ch]|src/screens/(catpick|xlive|livehub|settings)\.[ch]|src/ui/qrcard\.[ch]|tools/ouswisflix/(xtream-mock|gemini-mock)\.py)'
   [rows]='^(src/screens/(board|pstudio|settings)\.[ch]|src/screens/homeedit\.h|src/core/(addons|adfill|homeslots|stremio)\.[ch]|tools/ouswisflix/addon-mock\.py)'
