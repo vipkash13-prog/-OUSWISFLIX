@@ -183,10 +183,10 @@ static int addon_opts(void) {
       set_act(&addonS[n], "__selDel", "", ""); snprintf(addonS[n].lb, sizeof addonS[n].lb, "%s", T1("Remove the chosen ({n})", "n", cd)); addonS[n].raw = 1; addonS[n].off = nSel == 0; n++;
       set_act(&addonS[n++], "__selStop", "Stop choosing", ""); }
     else { set_act(&addonS[n++], "__sync", "Sync addons now", "Fetch your addon list from your account");
-      set_act(&addonS[n++], "__addAddon", "Add an addon", "Scan with your phone or type its link with the remote. It is saved to your account");
+      set_act(&addonS[n++], "__addAddon", "New addon", "Scan with your phone or type its link with the remote. It is saved to your account");
       if (nRm) set_act(&addonS[n++], "__selMany", "Choose several", "Choose some addons and remove them together");
       if (acct_backup_has()) { set_act(&addonS[n], "__restoreAddons", "", ""); snprintf(addonS[n].lb, sizeof addonS[n].lb, "%s", T("Bring back the list")); snprintf(addonS[n].ds, sizeof addonS[n].ds, "%s", T1("Your addons as they were before the last change ({when})", "when", acct_backup_when())); addonS[n].raw = 1; n++; } /* (its words in the app's language: raw, since its line under it is made here) */ } }
-  else set_act(&addonS[n++], "__addAddon", "Add an addon", "Scan with your phone or type its link with the remote. It is kept on this TV"); /* OUSWISFLIX: a guest's addons (core/localaddons.c) */
+  else set_act(&addonS[n++], "__addAddon", "New addon", "Scan with your phone or type its link with the remote. It is kept on this TV"); /* OUSWISFLIX: a guest's addons (core/localaddons.c) */
   int head = n; /* (the action rows before the addons) */
   if (l) cJSON_ArrayForEach(a, l) { const cJSON *m = js_obj(a, "manifest"); char nmb[96]; const char *nm = adfill_name(a, nmb, sizeof nmb);
     { const char *u = js_str(a, "transportUrl", ""); int dup = 0; const cJSON *b; if (*u) cJSON_ArrayForEach(b, l) { if (b == a) break; if (!strcmp(js_str(b, "transportUrl", ""), u)) { dup = 1; break; } } if (dup) continue; } /* (the same addon twice: one row) */

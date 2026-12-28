@@ -52,7 +52,7 @@ static void draw(void) {
   gfx_rect(0, 0, SB_W, SB_H, BLACK_A((int)(170 + 70 * oa))); /* (darker under the TV's keyboard: the page doesn't show through its keys) */
   gfx_shadow(x, y + 24, W, H, 32, 60, BLACK_A(140)); gfx_rrect(x, y, W, H, 32, RGBA(30, 26, 44, 245)); gfx_ring(x, y, W, H, 32, 1.2f, WHITE_A(40));
   float tx = rtl ? x + W - P : x + P; int al = rtl ? ALIGN_RIGHT : ALIGN_LEFT;
-  text_draw(T("Add an addon"), tx, y + P - 8, 44, 800, WHITE_A(255), -0.4f, W - 2 * P, al);
+  text_draw(T("New addon"), tx, y + P - 8, 44, 800, WHITE_A(255), -0.4f, W - 2 * P, al);
   float top = y + P - 8 + text_line_height(44) + 30, nw = W - 2 * P - (QW + 64) * qa; /* the near side: as wide as the code leaves it */
   if (qa > 0.003f) { /* the far side: the code, what it is for, the page's address under it */
     float cx0 = rtl ? x + P : x + W - P - QW, cx = cx0 + QW / 2, dx = rtl ? x + P + QW + 32 : x + W - P - QW - 32; gfx_opacity_push(qa);

@@ -203,5 +203,6 @@
  "{n} addons removed from your account": "انحذفت {n} إضافات من حسابك",
  "{n} addons were removed from your account": "انحذفت {n} إضافة من حسابك",
  "Stremio keeps one of them: nothing was removed": "وحدة منها يحتفظ فيها Stremio، وما انحذف شي",
- "One of them isn’t on your account any more: nothing was removed": "وحدة منها ما عادت في حسابك، وما انحذف شي"
+ "One of them isn’t on your account any more: nothing was removed": "وحدة منها ما عادت في حسابك، وما انحذف شي",
+ "New addon": "إضافة جديدة"
 }
