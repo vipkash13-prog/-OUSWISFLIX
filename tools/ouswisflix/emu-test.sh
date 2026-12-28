@@ -735,6 +735,7 @@ sys.exit(0 if len(b)==4 and b[:3]==a and b[3]["transportUrl"].endswith("/nocat/m
   key DPAD_DOWN 0.8; key DPAD_DOWN 0.8; key DPAD_DOWN 0.8; key DPAD_CENTER 1.5; key DPAD_DOWN 0.8; key DPAD_CENTER 1.5; shot "$t-261-acct-remove-ask"; key DPAD_RIGHT 1; key DPAD_CENTER 1
   for i in $(seq 1 30); do adb logcat -d | has '\[addons\] account: removed' && break; sleep 1; done; sleep 4; L="$OUT/$t-261-acct-remove-logcat.txt"; snap "$L"; s3=$(curl -s -m 10 "$S/state")
   grep -E "\[ask\]|\[addons\] account" "$L" | head -6 | cut -c1-200
+  grep -q "\[whos\] a test start on the stand-in's test account: not asked at the start" "$L" || echo "$t: (note) Who's watching may have opened over Settings"
   grep -q "\[ask\] yes:" "$L" && grep -q "\[addons\] account: removed «Keep B» saved: 3 addons, 4 before, the others as they were" "$L" && printf '%s\n%s' "$s2" "$s3" | python3 -I -c '
 import json,sys; a,b=[json.loads(x)["addons"] for x in sys.stdin.read().split("\n",1)]
 sys.exit(0 if b==[e for e in a if e["manifest"]["name"]!="Keep B"] and len(b)==3 else 1)' \
