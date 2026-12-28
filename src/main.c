@@ -415,6 +415,10 @@ int main(int argc, char **argv) {
   if (getenv("SB_TASTE_FIT")) { extern int taste_fit_check(const char *assetDir); return taste_fit_check(plat_asset_dir()) ? 2 : 0; } /* (development / test: Taste's words in every language against their places) */
   if (getenv("SB_SUPCARD_FIT")) { extern int supportcard_fit_check(const char *assetDir); int bad = supportcard_fit_check(plat_asset_dir()); return bad ? 2 : 0; } /* (development / test: the support card's words in every language against the card) */
   text_set_rtl(i18n_rtl()); icon_init(plat_asset_dir()); sb_init(); { extern void taste_init(void); taste_init(); } /* (Taste: after the store and the profiles) */
+  if (getenv("SB_TEST_SIGNOUT") && sb_signed_in() && !strcmp(sb_auth_key(), "test-auth-key-not-real")) { store_remove("authKey"); store_remove("user"); store_remove("addons"); store_remove("oxAddonsBackup"); store_flush(); fprintf(stderr, "[start] signed out of the stand-in's test account\n"); } /* OUSWISFLIX (tests only): the walks after it as before (before the app starts: its sync sees who is in) */
+  if (getenv("SB_STREMIO_API") && getenv("SB_TEST_SIGNIN") && !sb_signed_in()) { /* OUSWISFLIX (tests only): the stand-in's test account (tools/ouswisflix/stremio-mock.py), never a real one */
+    store_set("authKey", "test-auth-key-not-real"); cJSON *u = cJSON_CreateObject(); cJSON_AddStringToObject(u, "_id", "testuser0000"); cJSON_AddStringToObject(u, "email", "tester@example.invalid"); store_set_node("user", u); store_flush();
+    fprintf(stderr, "[start] signed in to the stand-in's test account\n"); }
   crashrep_stage("account"); app_init(); player_init(); crashrep_stage("frame");
   app_register(SCR_LOGIN, &loginScreen); app_register(SCR_HOME, &homeScreen); app_register(SCR_DISC, &discScreen); app_register(SCR_LIB, &libScreen);
   app_register(SCR_DETAIL, &detailScreen); app_register(SCR_SIM, &simScreen); app_register(SCR_SEARCH, &searchScreen); app_register(SCR_SET, &setScreen); { extern Screen xliveScreen; app_register(SCR_LIVE, &xliveScreen); } /* OUSWISFLIX: Live TV */ app_card_menu_hook = cwmenu_show;

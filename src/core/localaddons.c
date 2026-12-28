@@ -7,6 +7,8 @@
 #include "core/httpd.h"
 #include "core/app.h"
 #include "core/i18n.h"
+#include "core/stremio.h"
+#include "core/acctaddons.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -60,13 +62,16 @@ void localaddons_add_async(const char *link) { char *c = strdup(link ? link : ""
 
 void localaddons_pump(void) {
   static int synced; if (!synced) { synced = 1; urls_sync(); localaddons_init(); }
+  { static int was = -1; int si = sb_signed_in(); if (si != was) { was = si; httpd_set_addon_account(si); } } /* (the phone page's words: the account or this TV) */
   pthread_mutex_lock(&mu); int n = npend, st = lastSt; lastSt = 0; char *ent[8]; char nm[8][128]; for (int i = 0; i < n; i++) { ent[i] = pend[i].entry; snprintf(nm[i], sizeof nm[i], "%s", pend[i].name); } npend = 0; pthread_mutex_unlock(&mu);
   for (int i = 0; i < n; i++) { cJSON *e = cJSON_Parse(ent[i]); free(ent[i]); if (!e) continue;
+    if (sb_signed_in()) { acct_addon_add(e, nm[i]); cJSON_Delete(e); continue; } /* OUSWISFLIX: signed in: saved to the account, safely (core/acctaddons.c) */
     cJSON *l = store_root_node("oxLocalAddons"); cJSON *nl = cJSON_IsArray(l) ? cJSON_Duplicate(l, 1) : cJSON_CreateArray(); cJSON_AddItemToArray(nl, e); store_root_set_node("oxLocalAddons", nl); gen++;
     fprintf(stderr, "[addons] added on this TV: «%s» (%d on this TV)\n", nm[i], cJSON_GetArraySize(nl));
     snprintf(lastMsg, sizeof lastMsg, "%s", T1("Addon added: {name}", "name", nm[i])); toast(lastMsg, 3000, NULL);
     extern void board_addons_changed(void), board_refresh_quiet(void), settings_addons_changed(void); board_addons_changed(); board_refresh_quiet(); settings_addons_changed(); } /* (Home and Discover made again with its catalogs: made in place now when one is on screen, the rows keeping what they have, as an addon filled from its own manifest is; else when next shown. The addons' page with it) */
   if (st && st != 204) toast(T(st == 400 ? "That isn\xe2\x80\x99t an addon\xe2\x80\x99s link" : st == 409 ? "This addon is already on the TV" : st == 422 ? "That link isn\xe2\x80\x99t an addon" : "The addon didn\xe2\x80\x99t answer. Check the link and try again"), 3500, NULL); }
 
+void localaddons_urls_sync(void) { urls_sync(); } /* (after the account's list changed: "already there" as it is now) */
 static int from_phone(const char *link) { return localaddons_add(link); } /* (the phone page's Save: the server thread) */
 void localaddons_init(void) { httpd_set_addon_handler(from_phone); }

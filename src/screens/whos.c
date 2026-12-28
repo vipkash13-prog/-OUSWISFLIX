@@ -97,6 +97,7 @@ void whos_tick(void) {
   if (SCR == SCR_LOGIN) { W.startShown = 0; return; } /* (signing in: the page comes once Home is there, as at a start) */
   if (W.startShown || !app_splash_done) return;
   if (!profiles_on() || !profiles_ask_at_start()) { if (app_splash_done) W.startShown = 1; return; }
+  if (getenv("SB_SKIP_LOGIN") && getenv("SB_TEST_SIGNIN") && getenv("SB_STREMIO_API")) { W.startShown = 1; fprintf(stderr, "[whos] a test start on the stand-in's test account: not asked at the start\n"); return; } /* OUSWISFLIX (tests only: emu-test.sh acctwalk; never a real account or start) */
   if (app_launch_cast || player_open() || SCR == SCR_LOGIN || app_overlay || welcome_is_open()) { if (app_launch_cast || player_open()) W.startShown = 1; return; }
   W.startShown = 1; W.from = 0; W.sel = index_of(profiles_active()); W.onManage = 0; W.manage = 0; open_page(M_PICK); tween_set(&W.in, 1); W.openAt = app_now() + 0.45; } /* (the faces a moment later: the app's first busy second passes behind the still page) */
 

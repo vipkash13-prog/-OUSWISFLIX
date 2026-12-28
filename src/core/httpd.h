@@ -52,6 +52,7 @@ char *httpd_logs_dup(void); /* OUSWISFLIX: a copy of the log the page shows (NUL
 /* OUSWISFLIX: a guest's addon by its link ("/addon"): the handler's answer an HTTP code (core/localaddons.c: 204 added,
    400 not a link, 409 already there, 422 not an addon, 502 no answer) */
 void httpd_set_addon_handler(int (*fn)(const char *link));
+void httpd_set_addon_account(int on); /* OUSWISFLIX: signed in: the phone page says the addon goes to the account */
 void httpd_set_font_handler(int (*fn)(const unsigned char *data, long n)); /* OUSWISFLIX: /font: the viewer's own subtitle font from the phone (any thread: 204 kept, 413 too big, 415 not a font) */
 /* the torrent server page's Save (core/p2p.c): 1 = an address it takes ("" clears it) */
 void httpd_set_ts_handler(int (*fn)(const char *key));

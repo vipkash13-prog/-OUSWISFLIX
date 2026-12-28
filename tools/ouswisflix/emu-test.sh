@@ -699,6 +699,60 @@ livesubswalk() { # tag
   adb shell am force-stop "$PKG"
 }
 
+# the account's addons from the TV, signed in (OUSWISFLIX: core/acctaddons.c, screens/settings.c › Addons): a test
+# account on a stand-in for Stremio's server (tools/ouswisflix/stremio-mock.py, never a real account): one added from
+# the phone's page, saved to the account with the others exactly as they were; one removed from Settings after "Are you
+# sure?", only that one; the list not readable: nothing written; "Bring back the list": the list as it was before
+# the last change. Signed out of it at the end (the walks after it as before)
+acctwalk() { # tag
+  local t="$1" TOK=0123456789abcdef PP=18097 AP=8090 SP=8094 lst="$OUT/../ox-addons-acct.json" st="$OUT/../acct-state.json" L env c1 c2 s0 s1 s2 s3 n0
+  rm -f "$st"; python3 "$(dirname "$0")/addon-mock.py" "$AP" "$lst" > "$OUT/../addonmock-acct.log" 2>&1 & local mp=$!
+  python3 "$(dirname "$0")/stremio-mock.py" "$SP" "$st" > "$OUT/../stremiomock.log" 2>&1 & local sp=$!; sleep 2
+  local S="http://127.0.0.1:$SP" A="SB_SKIP_LOGIN=1;SB_STREMIO_API=http://10.0.2.2:$SP;SB_TEST_SIGNIN=1"   # (SB_SKIP_LOGIN: a test start, no welcome steps over the page)
+  s0=$(curl -s -m 10 "$S/state")
+  # the phone's page: an addon added, saved to the account
+  adb shell am force-stop "$PKG"; adb logcat -c; env="$A;SB_PHONE_TOKEN=$TOK;SB_XT_PHONE=1;SB_OPEN=settings:Addons"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+  for i in $(seq 1 40); do adb logcat -d | has '\[addons\] sync: 3 on the account' && break; sleep 1; done; sleep 3; shot "$t-260-acct-addons"
+  adb forward tcp:$PP tcp:8099 >/dev/null; c1=$(curl -s -m 15 "http://127.0.0.1:$PP/t/$TOK/addon" | grep -c "حساب"); c2=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PP/t/$TOK/addon/set?url=http%3A%2F%2F10.0.2.2%3A$AP%2Fnocat%2Fmanifest.json")
+  for i in $(seq 1 30); do adb logcat -d | has '\[addons\] account: added' && break; sleep 1; done; sleep 4; L="$OUT/$t-260-acct-add-logcat.txt"; snap "$L"; s1=$(curl -s -m 10 "$S/state")
+  grep -E "\[addons\] (account|sync)" "$L" | head -6 | cut -c1-200
+  [ "$c1" -ge 1 ] && [ "$c2" = 204 ] && grep -q "\[addons\] account: added «Test No Catalogs» saved: 4 addons, 3 before, the others as they were" "$L" && printf '%s\n%s' "$s0" "$s1" | python3 -I -c '
+import json,sys; a,b=[json.loads(x)["addons"] for x in sys.stdin.read().split("\n",1)]
+sys.exit(0 if len(b)==4 and b[:3]==a and b[3]["transportUrl"].endswith("/nocat/manifest.json") else 1)' \
+    && echo "$t: an addon from the phone saved to the account: one more, the three before it exactly as they were" || { echo "error: $t: the addon from the phone wasn't saved to the account as it should be ($c1 $c2)"; fail=1; }
+  # the list can't be read: nothing written
+  n0=$(echo "$s1" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["sets"])'); curl -s -m 5 -X POST "$S/fail-get?on=1" >/dev/null
+  curl -s -m 30 -o /dev/null "http://127.0.0.1:$PP/t/$TOK/addon/set?url=http%3A%2F%2F10.0.2.2%3A$AP%2Fnoname%2Fmanifest.json"; adb forward --remove tcp:$PP >/dev/null 2>&1
+  for i in $(seq 1 30); do adb logcat -d | has "\[addons\] account: the list couldn't be read" && break; sleep 1; done; sleep 2; snap "$L"; curl -s -m 5 -X POST "$S/fail-get?on=0" >/dev/null; s2=$(curl -s -m 10 "$S/state")
+  grep -q "\[addons\] account: the list couldn't be read ([0-9]*): nothing written" "$L" && [ "$(echo "$s2" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["sets"])')" = "$n0" ] && [ "$(echo "$s2" | python3 -I -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["addons"]))')" = "$(echo "$s1" | python3 -I -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["addons"]))')" ] \
+    && echo "$t: the account's list couldn't be read: nothing written" || { echo "error: $t: with the list unreadable, something was written"; fail=1; }
+  # Settings › Addons › Remove an addon: Keep B, after "Are you sure?" (Yes: the left one, Right in Arabic)
+  adb shell am force-stop "$PKG"; adb logcat -c; env="$A;SB_OPEN=settings:Addons"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+  for i in $(seq 1 40); do adb logcat -d | has '\[addons\] sync: 4 on the account' && break; sleep 1; done
+  for i in $(seq 1 30); do adb logcat -d | has '\[dev\] opened settings:Addons' && break; sleep 1; done; settle; sleep 4   # (the page up and still before the keys: pressed while it opens, the first ones were lost)
+  key DPAD_DOWN 0.8; key DPAD_DOWN 0.8; key DPAD_DOWN 0.8; key DPAD_CENTER 1.5; key DPAD_DOWN 0.8; key DPAD_CENTER 1.5; shot "$t-261-acct-remove-ask"; key DPAD_RIGHT 1; key DPAD_CENTER 1
+  for i in $(seq 1 30); do adb logcat -d | has '\[addons\] account: removed' && break; sleep 1; done; sleep 4; L="$OUT/$t-261-acct-remove-logcat.txt"; snap "$L"; s3=$(curl -s -m 10 "$S/state")
+  grep -E "\[ask\]|\[addons\] account" "$L" | head -6 | cut -c1-200
+  grep -q "\[whos\] a test start on the stand-in's test account: not asked at the start" "$L" || echo "$t: (note) Who's watching may have opened over Settings"
+  grep -q "\[ask\] yes:" "$L" && grep -q "\[addons\] account: removed «Keep B» saved: 3 addons, 4 before, the others as they were" "$L" && printf '%s\n%s' "$s2" "$s3" | python3 -I -c '
+import json,sys; a,b=[json.loads(x)["addons"] for x in sys.stdin.read().split("\n",1)]
+sys.exit(0 if b==[e for e in a if e["manifest"]["name"]!="Keep B"] and len(b)==3 else 1)' \
+    && echo "$t: one addon removed from the account after Are you sure?, only that one" || { echo "error: $t: removing an addon from the account didn't go as it should"; fail=1; }
+  # Bring back the list: as it was before the last change (with Keep B)
+  adb shell am force-stop "$PKG"; adb logcat -c; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+  for i in $(seq 1 40); do adb logcat -d | has '\[addons\] sync: 3 on the account' && break; sleep 1; done
+  for i in $(seq 1 30); do adb logcat -d | has '\[dev\] opened settings:Addons' && break; sleep 1; done; settle; sleep 4   # (the page up and still before the keys: pressed while it opens, the first ones were lost)
+  key DPAD_DOWN 0.8; key DPAD_DOWN 0.8; key DPAD_DOWN 0.8; key DPAD_DOWN 0.8; shot "$t-262-acct-restore-row"; key DPAD_CENTER 1.5; key DPAD_RIGHT 1; key DPAD_CENTER 1
+  for i in $(seq 1 30); do adb logcat -d | has '\[addons\] account: the list brought back' && break; sleep 1; done; sleep 4; L="$OUT/$t-262-acct-restore-logcat.txt"; snap "$L"
+  [ "$(curl -s -m 10 "$S/state" | python3 -I -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["addons"]))')" = "$(echo "$s2" | python3 -I -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["addons"]))')" ] && grep -q "\[addons\] account: the list brought back" "$L" \
+    && echo "$t: Bring back the list: the account's addons as they were before the last change" || { echo "error: $t: Bring back the list didn't bring the list back"; fail=1; }
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-26[0-2]-*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in the account's addons"; fail=1; }
+  kill "$mp" "$sp" 2>/dev/null; adb shell am force-stop "$PKG"
+  adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_TEST_SIGNOUT=1'" >/dev/null; sleep 10; adb shell am force-stop "$PKG"   # (signed out of the test account: the walks after it as before)
+}
+
 # a guest (no account: screens/login.c, core/localaddons.c): «ادخل كضيف» on the sign-in page, the welcome, Home; the
 # next start straight to Home; addons added on the TV by their link (from the phone's page and typed on the TV), checked,
 # kept on the TV only, their catalogs on Home; a wrong link, a page that isn't an addon, the same one twice: turned down
@@ -1196,7 +1250,7 @@ case "$PART" in
   all)
     firstrun; english; arabic
     start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
-    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; tmdbwalk ar; subfallwalk ar; livesubswalk ar; dubwalk ar
+    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; acctwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; tmdbwalk ar; subfallwalk ar; livesubswalk ar; dubwalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar; offwalk ar; guestwalk ar; stylewalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
     firstrun; english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar ;;
@@ -1207,7 +1261,7 @@ case "$PART" in
   story-world)     # the Story World, the Arabic auto-dub
     arabic; start; play_setup; live_setup; ywalk ar; heavy storynew && storynew; dubwalk ar ;;
   addons-torrent)  # the rows kept, What's new, the torrent lock, the addons
-    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; guestwalk ar ;;
+    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; acctwalk ar; guestwalk ar ;;
   ai-debrid)       # the AI after Gemini, debrid addons' streams, 200 catalogs
     arabic; start; play_setup; live_setup; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; tmdbwalk ar; heavy rows && cwalk ar ;;
   *) echo "error: no such part of the test: $PART"; exit 1 ;;
