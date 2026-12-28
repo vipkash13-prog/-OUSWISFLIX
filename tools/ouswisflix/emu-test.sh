@@ -1212,7 +1212,12 @@ adb shell getprop ro.product.cpu.abilist
 adb install -r -g "$APK" || { echo "error: install failed"; exit 1; }
 adb shell dumpsys package "$PKG" | grep -E "versionName|versionCode|primaryCpuAbi" | head -3
 
-for i in $(seq 1 30); do adb shell ping -c1 -W2 v3-cinemeta.strem.io >/dev/null 2>&1 && break; sleep 2; done; echo "network: $(adb shell ping -c1 -W2 v3-cinemeta.strem.io >/dev/null 2>&1 && echo up || echo down)"
+# (OUSWISFLIX: the network asked the way the app reaches it, over TCP: a request to the catalogs' site, its answer read.
+# ping never gets through on GitHub's machines (no ICMP from the emulator), so the old check waited its whole 2 minutes
+# in every part and then said "down"; the same 30 tries at most, the same line after them)
+netup() { local nc; nc=$(adb shell 'command -v nc || command -v toybox' 2>/dev/null | tr -d '\r' | head -1); [ -n "$nc" ] || return 1
+  adb shell "(printf 'HEAD / HTTP/1.0\r\nHost: v3-cinemeta.strem.io\r\n\r\n'; sleep 3) | ${nc##*/} $( [ "${nc##*/}" = toybox ] && echo nc ) -w 5 v3-cinemeta.strem.io 80" 2>/dev/null | has "HTTP/"; }
+for i in $(seq 1 30); do netup && break; sleep 2; done; echo "network: $(netup && echo up || echo down)"
 
 # English first, then the splash screen as the app opens again (its files already in place): pictures every 0.7 s
 # OUSWISFLIX: the very first start, the TV in English: the app in Arabic before anything (its sign-in page too)
