@@ -240,30 +240,6 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      # OUSWISFLIX: the emulator kept ready (its system image and its state just after it has started, before the app is
-      # on it): made once, then every part and every build after it starts from it in seconds, never from zero. Nothing
-      # of the app is in it (the app is installed by the test, as before); the test changes nothing in it (-no-snapshot-save)
-      - name: المحاكي الجاهز من الذاكرة
-        id: avd
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-            /usr/local/lib/android/sdk/system-images/android-31/google_apis/x86_64
-          key: avd-v1-31-google_apis-x86_64-tv_1080p
-      - name: تجهيز المحاكي وحفظه (أول مرة بس)
-        if: steps.avd.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 31
-          target: google_apis
-          arch: x86_64
-          profile: tv_1080p
-          force-avd-creation: false
-          disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: echo "المحاكي جاهز وانحفظ للأجزاء والبناءات الجاية"
       - name: التشغيل والريموت على المحاكي (${{ matrix.part }})
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -273,9 +249,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: tv_1080p
-          force-avd-creation: false
           disable-animations: true
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash tools/ouswisflix/emu-test.sh "$(ls dist/*debug.apk | head -1)" shots ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         if: always()
