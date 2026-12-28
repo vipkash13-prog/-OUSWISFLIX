@@ -187,5 +187,22 @@
  "Remove": "احذف",
  "Bring back your addons as they were before the last change ({when})?": "متأكد؟ ترجع إضافاتك مثل ما كانت قبل آخر تغيير ({when})",
  "Bring back": "رجّعها",
- "Paste the addon’s link (it ends in manifest.json). It is checked, then saved to your Stremio account.": "الصق رابط الإضافة (آخره manifest.json). يتأكد منه، وبعدين ينحفظ في حسابك في Stremio."
+ "Paste the addon’s link (it ends in manifest.json). It is checked, then saved to your Stremio account.": "الصق رابط الإضافة (آخره manifest.json). يتأكد منه، وبعدين ينحفظ في حسابك في Stremio.",
+ "Scan with your phone or type its link with the remote. It is saved to your account": "امسح الكود بجوالك أو اكتب رابطها بالريموت، وتنحفظ في حسابك",
+ "Scan with your phone or type its link with the remote. It is kept on this TV": "امسح الكود بجوالك أو اكتب رابطها بالريموت، وتنحفظ في هذا التلفزيون",
+ "Choose several": "تحديد متعدد",
+ "Choose some addons and remove them together": "اختر كم إضافة واحذفهم مرة وحدة",
+ "Remove the chosen ({n})": "احذف المحدد ({n})",
+ "Stop choosing": "إلغاء التحديد",
+ "Are you sure? One addon will be removed": "متأكد؟ تنحذف إضافة وحدة",
+ "Are you sure? Two addons will be removed": "متأكد؟ تنحذف إضافتين",
+ "Are you sure? {n} addons will be removed": "متأكد؟ تنحذف {n} إضافات",
+ "Are you sure? {n} addons are going to be removed": "متأكد؟ تنحذف {n} إضافة",
+ "One addon removed from your account": "انحذفت إضافة وحدة من حسابك",
+ "Two addons removed from your account": "انحذفت إضافتين من حسابك",
+ "{n} addons removed from your account": "انحذفت {n} إضافات من حسابك",
+ "{n} addons were removed from your account": "انحذفت {n} إضافة من حسابك",
+ "Stremio keeps one of them: nothing was removed": "وحدة منها يحتفظ فيها Stremio، وما انحذف شي",
+ "One of them isn’t on your account any more: nothing was removed": "وحدة منها ما عادت في حسابك، وما انحذف شي",
+ "New addon": "إضافة جديدة"
 }

@@ -71,7 +71,7 @@ static Tween supK; static int supWant; /* the support row: which code shows (0 t
 #include "core/usb.h"
 
 typedef struct { const char *v, *lb; } Opt;
-typedef struct { char k[160]; char lb[96], ds[200]; const Opt *opts; int nopts; const char *d; int action, info, raw, off, sub, danger; Opt dyn[40]; char dynS[40][64]; } Setting; /* off: greyed, not selectable; danger: an ending (Disconnect), as Log out: under a line, in its red, with its mark */
+typedef struct { char k[160]; char lb[96], ds[200]; const Opt *opts; int nopts; const char *d; int action, info, raw, off, sub, danger, del; Opt dyn[40]; char dynS[40][64]; } Setting; /* off: greyed, not selectable; danger: an ending (Disconnect), as Log out: under a line, in its red, with its mark */
 typedef struct { const char *g, *lb, *ic, *ds; const char *prev; Setting *opts; int n; int out, go; } Cat; /* go: the tab is the button (1 the player's customising, 2 Home's), its page a big picture of it playing */
 static const Opt OO[] = { { "true", "On" }, { "false", "Off" } };
 static const Opt PWO[] = { { "false", "Off" }, { "50", "50%" }, { "60", "60%" }, { "70", "70%" }, { "80", "80%" }, { "90", "90%" }, { "100", "100%" } }; /* (previews before playing: how much of the film first) */
@@ -151,35 +151,49 @@ static void set_s(Setting *s, const char *k, const char *lb, const char *ds, con
 static void set_act(Setting *s, const char *k, const char *lb, const char *ds) { set_s(s, k, lb, ds, NULL, 0, ""); s->action = 1; }
 /* a switch per addon: on or off for the profile in use (core/stremio.c sb_addon_on) */
 /* OUSWISFLIX: room for row i (the rows move when they grow: the page that shows them follows) */
-static char rmUrl[160][1100]; static int nRm; /* OUSWISFLIX: the Remove list's addresses, by its values */
+static char rmUrl[160][1100], rmName[160][96]; static int nRm; /* OUSWISFLIX: the addons that can be removed (the account's, not Stremio's own or Live TV's): their addresses and names */
+/* OUSWISFLIX: Settings › Addons, signed in: a remove button beside each addon's switch (adSub 1: it has the focus, 0 the
+   switch), and Choose several: a box on each, then the chosen removed together after "Are you sure?" */
+static int adSub, selMode; static unsigned selH[160]; static int nSel; static char rmPend[1100], rmPendNm[96];
+static unsigned url_h(const char *u) { unsigned h = 2166136261u; while (*u) { h ^= (unsigned char)*u++; h *= 16777619u; } return h ? h : 1; }
+static int sel_has(unsigned h) { for (int i = 0; i < nSel; i++) if (selH[i] == h) return 1; return 0; }
 static Setting *addon_row(int i) {
   if (i >= addonCap) { int nc = addonCap ? addonCap : 64; while (nc <= i) nc *= 2; int ci = addonS ? cat_of(addonS) : -1;
     Setting *p = realloc(addonS, (size_t)nc * sizeof *p); if (!p) return NULL; memset(p + addonCap, 0, (size_t)(nc - addonCap) * sizeof *p); addonS = p; addonCap = nc; if (ci >= 0) cats[ci].opts = p; }
   return &addonS[i]; }
 /* OUSWISFLIX: every addon on the account has its row, however many, each once (by its address); one with no name in
    the account's copy is named from its own manifest (core/adfill.c), else by its site */
+static void dig(const char *s, char *out, size_t cap);
 static int addon_opts(void) {
   int n = 0; cJSON *l = sb_addons(); const cJSON *a;
   if (!addon_row(0) || !addon_row(1)) return 0;
-  if (sb_signed_in()) { set_act(&addonS[n++], "__sync", "Sync addons now", "Fetch your addon list from your account");
-    /* OUSWISFLIX: the account's addons from the TV (core/acctaddons.c): add one (phone or remote), remove one (asked
-       first), the list before the last change brought back; each reads the account's list first and changes only that one */
-    if (!addon_row(n + 4)) return n;
-    set_act(&addonS[n++], "__addAddon", "Add an addon", "Scan with your phone and paste the addon\xe2\x80\x99s link. It is saved to your account");
-    set_act(&addonS[n++], "__addAddonTv", "Type an addon\xe2\x80\x99s link with the remote", "On the TV\xe2\x80\x99s keyboard. It is saved to your account");
-    { static Opt RM[160]; static char rv[160][6], rn[160][96]; int k = 0; const cJSON *x = xt_addon_entry(), *e; cJSON *al = store_node("addons");
+  if (sb_signed_in()) {
+    /* OUSWISFLIX: the account's addons from the TV (core/acctaddons.c): add one (phone or remote, one window), remove one
+       (its button, asked first) or several (Choose several, asked first), the list before the last change brought back;
+       each reads the account's list first and changes only those */
+    { int k = 0; const cJSON *x = xt_addon_entry(), *e; cJSON *al = store_node("addons");
       if (cJSON_IsArray(al)) cJSON_ArrayForEach(e, al) { if (k >= 160) break; const char *u = js_str(e, "transportUrl", ""); if (!*u || (x && !strcmp(u, js_str(x, "transportUrl", ""))) || js_bool(js_obj(e, "flags"), "protected", 0)) continue;
         int dup = 0; for (int q = 0; q < k; q++) if (!strcmp(rmUrl[q], u)) dup = 1; if (dup) continue;
-        char nmb[96]; snprintf(rn[k], sizeof rn[k], "%s", adfill_name(e, nmb, sizeof nmb)); snprintf(rv[k], sizeof rv[k], "%d", k); snprintf(rmUrl[k], sizeof rmUrl[k], "%s", u); RM[k].v = rv[k]; RM[k].lb = rn[k]; k++; }
-      nRm = k; if (k) { set_s(&addonS[n], "__removeAddon", "Remove an addon", "Choose one: you are asked before it goes from your account", RM, k, ""); n++; } }
-    if (acct_backup_has()) { set_act(&addonS[n], "__restoreAddons", "Bring back the list", ""); snprintf(addonS[n].ds, sizeof addonS[n].ds, "%s", T1("Your addons as they were before the last change ({when})", "when", acct_backup_when())); addonS[n].raw = 1; n++; } }
-  else { set_act(&addonS[n++], "__addAddon", "Add an addon", "Scan with your phone and paste the addon\xe2\x80\x99s link. It is kept on this TV"); /* OUSWISFLIX: a guest's addons (core/localaddons.c) */
-    set_act(&addonS[n++], "__addAddonTv", "Type an addon\xe2\x80\x99s link with the remote", "On the TV\xe2\x80\x99s keyboard"); }
+        char nmb[96]; snprintf(rmName[k], sizeof rmName[k], "%s", adfill_name(e, nmb, sizeof nmb)); snprintf(rmUrl[k], sizeof rmUrl[k], "%s", u); k++; }
+      nRm = k; }
+    { int m = 0; for (int i = 0; i < nSel; i++) { int there = 0; for (int q = 0; q < nRm; q++) if (url_h(rmUrl[q]) == selH[i]) there = 1; if (there) selH[m++] = selH[i]; } nSel = m; } /* (one gone from the account meanwhile: no longer chosen) */
+    if (selMode && !nRm) selMode = 0;
+    if (!addon_row(n + 4)) return n;
+    if (selMode) { char cn[16], cd[48]; snprintf(cn, sizeof cn, "%d", nSel); dig(cn, cd, sizeof cd);
+      set_act(&addonS[n], "__selDel", "", ""); snprintf(addonS[n].lb, sizeof addonS[n].lb, "%s", T1("Remove the chosen ({n})", "n", cd)); addonS[n].raw = 1; addonS[n].off = nSel == 0; n++;
+      set_act(&addonS[n++], "__selStop", "Stop choosing", ""); }
+    else { set_act(&addonS[n++], "__sync", "Sync addons now", "Fetch your addon list from your account");
+      set_act(&addonS[n++], "__addAddon", "New addon", "Scan with your phone or type its link with the remote. It is saved to your account");
+      if (nRm) set_act(&addonS[n++], "__selMany", "Choose several", "Choose some addons and remove them together");
+      if (acct_backup_has()) { set_act(&addonS[n], "__restoreAddons", "", ""); snprintf(addonS[n].lb, sizeof addonS[n].lb, "%s", T("Bring back the list")); snprintf(addonS[n].ds, sizeof addonS[n].ds, "%s", T1("Your addons as they were before the last change ({when})", "when", acct_backup_when())); addonS[n].raw = 1; n++; } /* (its words in the app's language: raw, since its line under it is made here) */ } }
+  else set_act(&addonS[n++], "__addAddon", "New addon", "Scan with your phone or type its link with the remote. It is kept on this TV"); /* OUSWISFLIX: a guest's addons (core/localaddons.c) */
   int head = n; /* (the action rows before the addons) */
   if (l) cJSON_ArrayForEach(a, l) { const cJSON *m = js_obj(a, "manifest"); char nmb[96]; const char *nm = adfill_name(a, nmb, sizeof nmb);
     { const char *u = js_str(a, "transportUrl", ""); int dup = 0; const cJSON *b; if (*u) cJSON_ArrayForEach(b, l) { if (b == a) break; if (!strcmp(js_str(b, "transportUrl", ""), u)) { dup = 1; break; } } if (dup) continue; } /* (the same addon twice: one row) */
     char key[160], ak[150]; sb_addon_key(a, ak, sizeof ak); snprintf(key, sizeof key, "adOn_%s", ak);
     Setting *s = addon_row(n); if (!s) break; n++; set_s(s, key, nm, "", OO, 2, "true"); s->raw = 1;
+    if (sb_signed_in()) { const char *u = js_str(a, "transportUrl", ""); for (int q = 0; q < nRm; q++) if (!strcmp(rmUrl[q], u)) { s->del = q + 1; break; } } /* (one that can be removed: its button) */
+    if (selMode) { snprintf(s->k, sizeof s->k, "adSel_%s", ak); s->opts = NULL; s->nopts = 0; s->d = ""; s->action = 1; s->off = !s->del; continue; } /* (choosing: a box to tick, nothing else; Stremio's own: greyed) */
     char ds[200] = ""; const char *ver = js_str(m, "version", ""); if (*ver) snprintf(ds, sizeof ds, "v%s", ver);
     const cJSON *ts = js_arr(m, "types"); const cJSON *t; int first = 1; cJSON_ArrayForEach(t, ts) { if (!cJSON_IsString(t)) continue; const char *x = t->valuestring; char cap[32]; snprintf(cap, sizeof cap, "%s", x); if (cap[0] >= 'a' && cap[0] <= 'z') cap[0] -= 32;
       char aw[96]; const char *lb = !strcmp(x, "movie") ? T("Movies") : !strcmp(x, "series") ? T("Series") : T(cap); if (lb == cap) { const char *a = ar_cat_words(x, aw, sizeof aw); if (a) lb = a; } /* (OUSWISFLIX: an addon's other types in Arabic) */
@@ -547,11 +561,15 @@ static void dubv_tick(void) {
     snprintf(s->ds, sizeof s->ds, "%s", "For more voices: the TV's settings, Speech, Speech Services by Google, Arabic, download more voices"); }
   s->opts = s->dyn; s->nopts = k; s->d = s->dynS[0]; /* (none chosen yet: the first voice) */
   const char *cur = store_get("dubVoice", ""); int known = 0; for (int i = 0; i < n; i++) if (!strcmp(cur, nm[i])) known = 1; if (!known) s->d = s->dynS[0]; }
-static void rm_yes(void *ud) { int i = (int)(intptr_t)ud; if (i >= 0 && i < nRm) { char nm[96] = ""; const cJSON *e; cJSON *al = store_node("addons"); if (cJSON_IsArray(al)) cJSON_ArrayForEach(e, al) if (!strcmp(js_str(e, "transportUrl", ""), rmUrl[i])) { char b[96]; snprintf(nm, sizeof nm, "%s", adfill_name(e, b, sizeof b)); break; } acct_addon_remove(rmUrl[i], nm); } }
+static void rm_yes(void *ud) { (void)ud; if (rmPend[0]) acct_addon_remove(rmPend, rmPendNm); } /* (the one asked about, by its address: the list may have moved meanwhile) */
+static void addons_relist(void) { int ac = addonS ? cat_of(addonS) : -1; if (ac < 0) return; cats[ac].n = addon_opts(); if (S.cat == ac && S.idx >= cats[ac].n) S.idx = cats[ac].n > 0 ? cats[ac].n - 1 : 0; S.dirty = 1; }
+static void sel_set(int on) { if (on == selMode) return; selMode = on; nSel = 0; adSub = 0; fprintf(stderr, "[addons] choose several: %s\n", on ? "on" : "off");
+  int ac = addonS ? cat_of(addonS) : -1; addons_relist(); if (ac >= 0 && S.cat == ac) { if (on) { S.idx = 2; for (int i = 2; i < cats[ac].n; i++) if (!addonS[i].off) { S.idx = i; break; } } /* (the first one that can be chosen) */
+    else { S.idx = 0; for (int i = 0; i < cats[ac].n; i++) if (!strcmp(addonS[i].k, "__selMany")) { S.idx = i; break; } } } sound_play(SND_TAB); }
+static void selrm_yes(void *ud) { (void)ud; const char *u[160], *nm[160]; int n = 0; for (int q = 0; q < nRm && n < 160; q++) if (sel_has(url_h(rmUrl[q]))) { u[n] = rmUrl[q]; nm[n] = rmName[q]; n++; }
+  if (!n) return; acct_addons_remove_many(u, nm, n); sel_set(0); }
 static void restore_yes(void *ud) { (void)ud; acct_addons_restore(); }
 static void set_val(Setting *o, const char *v, int dir) {
-  if (!strcmp(o->k, "__removeAddon")) { extern void askcard_open(const char *, const char *, void (*)(void *), void *); int i = atoi(v); if (i < 0 || i >= nRm) return; /* OUSWISFLIX: asked first, then core/acctaddons.c */
-    const char *nm = ""; for (int q = 0; q < o->nopts; q++) if (!strcmp(o->opts[q].v, v)) nm = o->opts[q].lb; askcard_open(T1("Remove {name} from your account?", "name", nm), T("Remove"), rm_yes, (void *)(intptr_t)i); return; }
   if (!strcmp(o->k, "dubVoice") && !strcmp(v, "__ttsset")) { dubtts_settings(); fprintf(stderr, "[dub] the TV's speech settings asked for from Settings\n"); return; } /* OUSWISFLIX: one Arabic voice only: the button that opens the TV's speech settings */
   if (!strcmp(o->k, "__profAsk")) { int on = !strcmp(v, "true"); if (on != profiles_ask_at_start()) { profiles_set_ask_at_start(on); sound_play(SND_TOGGLE); orbs_pulse(ORB_DONE, 0.45f); } return; } /* (kept in the account's list of profiles, not a setting) */
   if (strcmp(store_get(o->k, o->d ? o->d : ""), v)) { sound_play(SND_TOGGLE); orbs_pulse(ORB_DONE, is_switch(o) ? 0.45f : 0.3f); } /* a switch or a choice: its own tone, and the glows feel it */
@@ -585,9 +603,12 @@ static void yh_draw(float R, float cy, uint32_t col, int rtl) { char a[96], b[96
   if (a[0]) { float tw = text_width(a, 24, 500, 0); text_draw(a, rtl ? x - tw : x, cy - text_line_height(24) / 2.0f, 24, 500, col, 0, 0, ALIGN_LEFT); x += d * (tw + 10); }
   key_hint(rtl ? x - 42 : x, cy, K_YELLOW, "", col, 0); x += d * 42;
   if (b[0]) { x += d * 10; float tw = text_width(b, 24, 500, 0); text_draw(b, rtl ? x - tw : x, cy - text_line_height(24) / 2.0f, 24, 500, col, 0, 0, ALIGN_LEFT); } }
+#define DELB_W 56.0f /* OUSWISFLIX: an addon's remove button */
+#define DELB_H 40.0f
 static float right_w(const Setting *o, int focused) { /* what sits right of the words: a switch, a value with its arrows */
   if (ab_busy(o)) return 24 + 300; /* the live speed and its ring */
-  if (is_switch(o) && !o->action && !o->info) return 24 + 64;
+  if (is_switch(o) && !o->action && !o->info) return 24 + 64 + (o->del ? DELB_W + 16 : 0); /* (OUSWISFLIX: an addon's remove button before its switch) */
+  if (!strncmp(o->k, "adSel_", 6)) return 24 + 40; /* (choosing several: its box) */
   if (!strcmp(o->k, "__homeEdit") && !home_rows_only() && plat_has_color_keys()) return 24 + yh_w(); /* Press [yellow] on Home, at its far end (not on a rows-only face: its remotes often have no colour keys) */
   if (o->action || o->info) return 0;
   char vb[128]; const char *vt = val_text(o, vb, sizeof vb);
@@ -726,6 +747,17 @@ static int key(int k) {
   if (wnBtn) { if (cat->opts != supS) wnBtn = 0;
     else { if (k == K_OK) welcome_show_whatsnew(); else if (k == K_DOWN) wnBtn = 0; else if (k == K_LEFT || k == K_BACK) { wnBtn = 0; S.zone = 0; } else nudge_start(&S.nudge, k); return 1; } }
   if (k == K_UP && S.idx == 0 && cat->opts == supS) { wnBtn = 1; return 1; } /* up from About's first row: What's new */
+  if (cat->opts == addonS) { /* OUSWISFLIX: Settings › Addons: each addon's remove button beside its switch, Choose several */
+    if (selMode && k == K_BACK) { sel_set(0); return 1; } /* (Back: choosing ends, nothing removed) */
+    if (op && !strncmp(op->k, "adSel_", 6)) { if (k == K_OK && !op->off && op->del) { unsigned h = url_h(rmUrl[op->del - 1]); int had = sel_has(h);
+        if (had) { int m = 0; for (int i = 0; i < nSel; i++) if (selH[i] != h) selH[m++] = selH[i]; nSel = m; } else if (nSel < 160) selH[nSel++] = h;
+        sound_play(SND_TOGGLE); fprintf(stderr, "[addons] choose several: «%s» %s (%d chosen)\n", rmName[op->del - 1], had ? "unticked" : "ticked", nSel); addons_relist(); return 1; }
+      if (k == K_OK || k == K_LEFT || k == K_RIGHT) { nudge_start(&S.nudge, k); return 1; } }
+    if (op && op->del && !strncmp(op->k, "adOn_", 5) && (k == K_LEFT || k == K_RIGHT || k == K_OK)) { /* the switch (far end) and its remove button (just before it) */
+      if (k == K_LEFT) { if (!adSub) { adSub = 1; sound_focus(); } else nudge_start(&S.nudge, k); return 1; }
+      if (k == K_RIGHT) { if (adSub) { adSub = 0; sound_focus(); } else nudge_start(&S.nudge, k); return 1; }
+      if (adSub) { extern void askcard_open(const char *, const char *, void (*)(void *), void *); int q = op->del - 1; snprintf(rmPend, sizeof rmPend, "%s", rmUrl[q]); snprintf(rmPendNm, sizeof rmPendNm, "%s", rmName[q]);
+        fprintf(stderr, "[addons] remove button: «%s»\n", rmPendNm); askcard_open(T1("Remove {name} from your account?", "name", rmPendNm), T("Remove"), rm_yes, NULL); return 1; } } }
   if (op && op->off && (k == K_OK || k == K_RIGHT)) { nudge_start(&S.nudge, k); return 1; } /* a greyed row: read, not changed */
   if (cat->opts == profS && (k == K_LEFT || k == K_RIGHT || k == K_UP || k == K_DOWN)) { /* the cards: a grid */
     int nc = 0; while (nc < cat->n && is_pcard(&cat->opts[nc])) nc++; int i = S.idx;
@@ -744,7 +776,7 @@ static int key(int k) {
   else if ((k == K_LEFT || k == K_RIGHT) && op && op->info) { if (k == K_LEFT) S.zone = 0; else nudge_start(&S.nudge, k); }
   else if (k == K_RIGHT && op && op->action) nudge_start(&S.nudge, k);
   else if ((k == K_LEFT || k == K_RIGHT) && op && !op->action && op->nopts > 0) { /* flick through the values: applied at once */
-    if (!strcmp(op->k, "uiLang") || !strcmp(op->k, "__removeAddon")) { open_pick(); return 1; } /* a new language restarts the app: choose it in the list (OUSWISFLIX: so is an addon to remove: never by flicking) */
+    if (!strcmp(op->k, "uiLang")) { open_pick(); return 1; } /* a new language restarts the app: choose it in the list */
     if (is_switch(op)) { set_val(op, k == K_RIGHT ? "true" : "false", 0); return 1; }
     const char *cur = cur_val(op); int ci = 0; for (int i = 0; i < op->nopts; i++) if (!strcmp(op->opts[i].v, cur)) ci = i;
     ci = (ci + (k == K_RIGHT ? 1 : -1) + op->nopts) % op->nopts; set_val(op, op->opts[ci].v, app_mirror_key(k) == K_RIGHT ? 1 : -1); return 1; }
@@ -786,8 +818,10 @@ static int key(int k) {
       if (!strcmp(op->k, "__homeEdit")) { resumeAt.on = 1; resumeAt.cat = S.cat; resumeAt.idx = S.idx; homeedit_open_home(); return 1; }
       if (!strcmp(op->k, "__traktUnlink")) { scrobble_unlink(); board_invalidate(); trakt_relayout(); toast(T("Trakt is disconnected"), 2000, NULL); return 1; }
       if (!strcmp(op->k, "__sync")) sync_now(); else if (!strcmp(op->k, "__logs")) logcard_show(); else if (!strcmp(op->k, "__guide")) welcome_show_guide(); else if (!strcmp(op->k, "__oxGuide")) { extern void oxwelcome_open(void); oxwelcome_open(); }
+      else if (!strcmp(op->k, "__selMany")) sel_set(1); else if (!strcmp(op->k, "__selStop")) sel_set(0); /* OUSWISFLIX: Choose several */
+      else if (!strcmp(op->k, "__selDel")) { extern void askcard_open(const char *, const char *, void (*)(void *), void *); if (nSel) askcard_open(acct_count_words(nSel, 0), T("Remove"), selrm_yes, NULL); }
       else if (!strcmp(op->k, "__restoreAddons")) { extern void askcard_open(const char *, const char *, void (*)(void *), void *); askcard_open(T1("Bring back your addons as they were before the last change ({when})?", "when", acct_backup_when()), T("Bring back"), restore_yes, NULL); } /* OUSWISFLIX */
-      else if (!strcmp(op->k, "__support")) { if (welcome_github_url()[0]) { supWant = !supWant; tween_to(&supK, (float)supWant, 0.5f, EASE_IN_OUT); orbs_pulse(supWant ? ORB_RIGHT : ORB_LEFT, 0.6f); } } /* the other code, turned over */ else if (!strcmp(op->k, "__upd")) update_install(); else if (!strcmp(op->k, "__check")) { if (update_state() != UPD_CHECKING) toast(T("Checking for updates…"), 1500, NULL); update_check(1); } else if (!strcmp(op->k, "__discord")) discord_card(); else if (!strcmp(op->k, "__logout")) logout(); else if (!strcmp(op->k, "__signin")) { extern void ox_guest_set(int on); ox_guest_set(0); fprintf(stderr, "[login] a guest goes to sign in\n"); app_go(SCR_LOGIN, NULL, 1); } else if (!strcmp(op->k, "__addAddon")) qrcard_show_addon(); else if (!strcmp(op->k, "__fonts")) { extern void fontgrid_show(void); fontgrid_show(); } else if (!strcmp(op->k, "__ownFont")) qrcard_show_font(); else if (!strcmp(op->k, "__addAddonTv")) { extern void addaddon_open(void); addaddon_open(); } return 1; } /* (only Log out signs out: a row with no action of its own does nothing) */
+      else if (!strcmp(op->k, "__support")) { if (welcome_github_url()[0]) { supWant = !supWant; tween_to(&supK, (float)supWant, 0.5f, EASE_IN_OUT); orbs_pulse(supWant ? ORB_RIGHT : ORB_LEFT, 0.6f); } } /* the other code, turned over */ else if (!strcmp(op->k, "__upd")) update_install(); else if (!strcmp(op->k, "__check")) { if (update_state() != UPD_CHECKING) toast(T("Checking for updates…"), 1500, NULL); update_check(1); } else if (!strcmp(op->k, "__discord")) discord_card(); else if (!strcmp(op->k, "__logout")) logout(); else if (!strcmp(op->k, "__signin")) { extern void ox_guest_set(int on); ox_guest_set(0); fprintf(stderr, "[login] a guest goes to sign in\n"); app_go(SCR_LOGIN, NULL, 1); } else if (!strcmp(op->k, "__addAddon")) { extern void addaddon_open(void); addaddon_open(); } /* OUSWISFLIX: one window: the phone's code and the link typed with the remote */ else if (!strcmp(op->k, "__fonts")) { extern void fontgrid_show(void); fontgrid_show(); } else if (!strcmp(op->k, "__ownFont")) qrcard_show_font(); return 1; } /* (only Log out signs out: a row with no action of its own does nothing) */
     if (is_switch(op)) { set_val(op, !strcmp(cur_val(op), "true") ? "false" : "true", 0); return 1; } /* a switch: OK flips it */
     open_pick(); return 1; }
   return 1;
@@ -797,6 +831,8 @@ static Tween pnH; /* the panel's height */
 #define GO_PNH ((CLY - WY) + HEADH + 18 + CLW * 9 / 16 + 30) /* (the picture, and as much under it as beside it) */
 static void tick(float dt) {
   dubv_tick(); /* OUSWISFLIX: the Arabic auto-dub's voices, once the audio page is open */
+  if (S.zone != 1) adSub = 0; /* OUSWISFLIX: an addon's row comes back with its switch focused */
+  if (selMode && (S.zone == 0 || !addonS || S.cat != cat_of(addonS))) { selMode = 0; nSel = 0; fprintf(stderr, "[addons] choose several: off (left the page)\n"); addons_relist(); } /* (Choose several ends with the page) */
   for (int i = 0; i < ncat; i++) rows_room(cats[i].n); rows_room(1); /* (OUSWISFLIX: room for every page's rows before any is used) */
   { float want = ncat && cats[S.shown].go ? GO_PNH : fminf(COLH, (CLY - WY) + S.optTot); if (want < 200) want = 200;
     if (S.zone == 2 && S.cat < ncat && S.idx < cats[S.cat].n && cats[S.cat].opts) want = fminf(COLH, (PKY - WY) + cats[S.cat].opts[S.idx].nopts * 72.0f - 4 + 30); /* (choices open over it: the panel as tall as they are) */ /* (every page: the panel as tall as what it holds, the column's height at most: a longer page scrolls in it) */ tween_set(&pnH, want); (void)dt; } /* (at once: the panel is the page's size the moment it shows, never growing or shrinking in view) */
@@ -1242,7 +1278,7 @@ static void draw_row(const Setting *o, int i, float x, float y, float h, int f, 
   const RowC *rc = i < S.rowCap ? row_c(o, i) : NULL; if (!rc) return;
   int busy = rc->busy, sw = is_switch(o) && !busy; float rw = rc->rw[f ? 1 : 0], tw = CLW - 48 - rw;
   uint32_t lc = col_mix(o->action ? ACC3 : WHITE_A(255), SACC_FG, fk), dc = col_mix(WHITE_A(199), col_alpha(SACC_FG, 0.85f), fk);
-  int trk = !strcmp(o->k, "__traktUnlink") || !strcmp(o->k, "__discord") || !strncmp(o->k, "__lang:", 7);
+  int trk = !strcmp(o->k, "__traktUnlink") || !strcmp(o->k, "__discord") || !strncmp(o->k, "__lang:", 7) || !strncmp(o->k, "adSel_", 6); /* (OUSWISFLIX: an addon to choose reads as the addon, not an action) */
   if (!strncmp(o->k, "__lang:", 7) && !strcmp(o->k + 7, store_get("uiLang", "ar"))) icon_draw("check", rtl ? R : R - 28, y + h / 2 - 14, 28, col_mix(ACC3, SACC_FG, fk)); /* (the language in use) */ if (trk) lc = col_mix(WHITE_A(255), SACC_FG, fk); /* Trakt's rows read like any setting (not the action colour); its mark says whose they are */
   if (!strcmp(o->k, "__homeEdit") && !home_rows_only() && plat_has_color_keys()) yh_draw(R, y + h / 2, dc, rtl);
   if (o->off) { lc = col_mix(WHITE_A(110), WHITE_A(235), fk); dc = col_mix(WHITE_A(96), WHITE_A(200), fk); }
@@ -1272,10 +1308,19 @@ static void draw_row(const Setting *o, int i, float x, float y, float h, int f, 
     float nx2 = rtl ? ux + uw + 8 : ux - uw - 8; text_draw(nb, nx2, cy - text_line_height(44) / 2 - 2, 44, 800, f ? SACC_FG : WHITE_A(255), -0.5f, 0, rtl ? ALIGN_LEFT : ALIGN_RIGHT); }
   else if (sw) { /* a glass switch: on a focused (accent) row the track turns white glass and the knob takes the accent */
     float sx = rtl ? R : R - 64, sy = y + h / 2 - 18, kk = r->swK.v, kc = r->swC.v; /* the knob goes right when on, in either direction (as the page) */
-    lglass_switch(sx, sy, 64, 36, kk, kc, f); /* glass, as the bar and the player */
+    int swf = f && !(o->del && adSub); lglass_switch(sx, sy, 64, 36, kk, kc, swf); /* glass, as the bar and the player (OUSWISFLIX: unlit while its remove button has the focus) */
+    if (o->del) { /* OUSWISFLIX: the remove button, just before the switch: the focus moves to it with the arrow toward the words */
+      int bf = f && adSub; float bx = rtl ? R + 64 + 16 : R - 64 - 16 - DELB_W, by = y + h / 2 - DELB_H / 2;
+      uint32_t bg = bf ? RGB(0xe5, 0x09, 0x14) : f ? BLACK_A(22) : WHITE_A(18), ic = bf ? WHITE_A(255) : f ? col_alpha(SACC_FG, 0.75f) : WHITE_A(200);
+      gfx_rrect(bx, by, DELB_W, DELB_H, DELB_H / 2, bg); if (bf) gfx_ring(bx - 3, by - 3, DELB_W + 6, DELB_H + 6, DELB_H / 2 + 3, 2, RGB(0xe5, 0x09, 0x14));
+      icon_draw("pf_delete", bx + DELB_W / 2 - 13, by + DELB_H / 2 - 13, 26, ic); }
     if (!strcmp(o->k, "seekPreviews")) { /* the previews' hint, in front of the switch: where they come from (debrid links, never a torrent on a TV) */
       const char *hn = T("Debrid only"); float used = text_width(o->raw ? o->lb : T(o->lb), 28, 600, -0.2f), room = CLW - 48 - rw - used - 32, hx = rtl ? R + 64 + 22 : R - 64 - 22;
       if (room > 120) line(hn, hx, y + h / 2 - 17, 34, 22, 500, col_mix(WHITE_A(150), col_alpha(SACC_FG, 0.8f), fk), 0, room, rtl ? ALIGN_LEFT : ALIGN_RIGHT); } }
+  else if (!strncmp(o->k, "adSel_", 6) && !o->off && o->del) { /* OUSWISFLIX: choosing several: a box on each, ticked when chosen */
+    float bs = 36, bx = rtl ? R : R - bs, by = y + h / 2 - bs / 2; int on = sel_has(url_h(rmUrl[o->del - 1]));
+    if (on) { gfx_rrect(bx, by, bs, bs, 9, RGB(0xe5, 0x09, 0x14)); icon_draw("check", bx + 5, by + 5, 26, WHITE_A(255)); }
+    else gfx_ring(bx, by, bs, bs, 9, 2.5f, f ? col_alpha(SACC_FG, 0.7f) : WHITE_A(170)); }
   else if (!o->action && !o->info) { /* the value, and under it where it stands among its choices: a dot each, the chosen one long (a short track for a long list); one changed with Left / Right slides in from that side and the long dot glides to it */
     const char *vt = rc->vt; int n = o->nopts, ci = -1; for (int j = 0; j < n && ci < 0; j++) if (o->opts && o->opts[j].v && !strcmp(o->opts[j].v, cur_val(o))) ci = j;
     int dots = !o->off && n >= 2 && ci >= 0; float vy = y + h / 2 - 17 - (dots ? 8 : 0), ve = since(r->vAt), vw = rc->vw;
@@ -1388,5 +1433,5 @@ static void draw(void) {
     gfx_offset_pop(); gfx_opacity_pop(); }
   { extern void fontgrid_draw(void); fontgrid_draw(); } /* OUSWISFLIX: the fonts' card, over the page */
 }
-static void leave(void) { { extern int fontgrid_on(void); extern void fontgrid_key(int); if (fontgrid_on()) fontgrid_key(K_BACK); } /* (closed with the page) */ pstudio_demo_free(); homeedit_demo_free(); }
+static void leave(void) { if (selMode) { selMode = 0; nSel = 0; addons_relist(); } adSub = 0; { extern int fontgrid_on(void); extern void fontgrid_key(int); if (fontgrid_on()) fontgrid_key(K_BACK); } /* (closed with the page) */ pstudio_demo_free(); homeedit_demo_free(); }
 Screen setScreen = { enter, leave, key, tick, draw, NULL, NULL, NULL };

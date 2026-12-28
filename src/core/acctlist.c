@@ -18,3 +18,14 @@ done:
   if (why) *why = w; return w == ACCT_OK ? out : (cJSON_Delete(out), NULL); }
 int acct_list_same(const cJSON *a, const cJSON *b) { int n = 0; const cJSON *x, *y;
   cJSON_ArrayForEach(x, a) { cJSON_ArrayForEach(y, b) if (cJSON_Compare(x, y, 1)) { n++; break; } } return n; }
+cJSON *acct_list_remove_many(const cJSON *fresh, const cJSON *urls, int *why) {
+  int w = ACCT_BAD; cJSON *out = NULL; const cJSON *u, *e;
+  if (!cJSON_IsArray(fresh) || !cJSON_GetArraySize(fresh) || !cJSON_IsArray(urls) || !cJSON_GetArraySize(urls)) goto done;
+  cJSON_ArrayForEach(u, urls) { if (!cJSON_IsString(u) || !u->valuestring[0]) goto done; int found = 0;
+    cJSON_ArrayForEach(e, fresh) if (!strcmp(url_of(e), u->valuestring)) { found = 1; if (kept_by_stremio(e)) { w = ACCT_KEPT_BY_STREMIO; goto done; } }
+    if (!found) { w = ACCT_NOT_THERE; goto done; } }
+  out = cJSON_CreateArray(); if (!out) goto done;
+  cJSON_ArrayForEach(e, fresh) { int gone = 0; cJSON_ArrayForEach(u, urls) if (!strcmp(url_of(e), u->valuestring)) { gone = 1; break; } if (!gone) cJSON_AddItemToArray(out, cJSON_Duplicate(e, 1)); }
+  w = ACCT_OK;
+done:
+  if (why) *why = w; return w == ACCT_OK ? out : (cJSON_Delete(out), NULL); }
