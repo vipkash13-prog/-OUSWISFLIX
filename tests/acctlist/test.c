@@ -23,5 +23,14 @@ int main(void) {
   n = acct_list_change(fresh, ACCT_REMOVE, NULL, "https://zz.example/manifest.json", &why); CHECK(!n && why == ACCT_NOT_THERE, "not on the list: nothing written");
   cJSON *empty = cJSON_CreateArray(); n = acct_list_change(empty, ACCT_ADD, e, NULL, &why); CHECK(!n && why == ACCT_BAD, "an empty list read: never written over");
   n = acct_list_change(NULL, ACCT_REMOVE, NULL, "https://a.example/manifest.json", &why); CHECK(!n && why == ACCT_BAD, "no list read: nothing written");
+  /* several at once (Choose several) */
+  cJSON *us = cJSON_Parse("[\"https://a.example/manifest.json\",\"https://b.example/cfg%7Bq%7D/manifest.json\"]");
+  n = acct_list_remove_many(fresh, us, &why);
+  CHECK(n && why == ACCT_OK && cJSON_GetArraySize(n) == 1 && acct_list_same(n, fresh) == 1 && !strcmp(cJSON_GetObjectItem(cJSON_GetArrayItem(n, 0), "transportUrl")->valuestring, "https://v3-cinemeta.strem.io/manifest.json"), "several removed: those two only, the other exactly as it was");
+  cJSON_Delete(n); cJSON_Delete(us);
+  us = cJSON_Parse("[\"https://a.example/manifest.json\",\"https://v3-cinemeta.strem.io/manifest.json\"]"); n = acct_list_remove_many(fresh, us, &why); CHECK(!n && why == ACCT_KEPT_BY_STREMIO, "several, one of them kept by Stremio: nothing removed at all"); cJSON_Delete(us);
+  us = cJSON_Parse("[\"https://a.example/manifest.json\",\"https://zz.example/manifest.json\"]"); n = acct_list_remove_many(fresh, us, &why); CHECK(!n && why == ACCT_NOT_THERE, "several, one no longer on the list: nothing written"); cJSON_Delete(us);
+  us = cJSON_CreateArray(); n = acct_list_remove_many(fresh, us, &why); CHECK(!n && why == ACCT_BAD, "several, none chosen: nothing written"); cJSON_Delete(us);
+  us = cJSON_Parse("[\"https://a.example/manifest.json\"]"); n = acct_list_remove_many(NULL, us, &why); CHECK(!n && why == ACCT_BAD, "several, no list read: nothing written"); cJSON_Delete(us);
   cJSON_Delete(empty); cJSON_Delete(e); cJSON_Delete(fresh);
   printf("%s: %d cases\n", fails ? "acctlist: FAILED" : "acctlist: all passed", cases); return fails != 0; }

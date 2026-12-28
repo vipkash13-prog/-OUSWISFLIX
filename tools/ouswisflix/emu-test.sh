@@ -702,10 +702,12 @@ livesubswalk() { # tag
 # the account's addons from the TV, signed in (OUSWISFLIX: core/acctaddons.c, screens/settings.c › Addons): a test
 # account on a stand-in for Stremio's server (tools/ouswisflix/stremio-mock.py, never a real account): one added from
 # the phone's page, saved to the account with the others exactly as they were; one removed from Settings after "Are you
-# sure?", only that one; the list not readable: nothing written; "Bring back the list": the list as it was before
-# the last change. Signed out of it at the end (the walks after it as before)
+# sure?" (its remove button, beside its switch), only that one; two removed together (Choose several, then "Are you
+# sure?"), only those two; the list not readable: nothing written; "Bring back the list": the list as it was before
+# the last change; Add an addon: one window with the phone's code and the link typed. Signed out of it at the end (the
+# walks after it as before)
 acctwalk() { # tag
-  local t="$1" TOK=0123456789abcdef PP=18097 AP=8090 SP=8094 lst="$OUT/../ox-addons-acct.json" st="$OUT/../acct-state.json" L env c1 c2 s0 s1 s2 s3 n0
+  local t="$1" TOK=0123456789abcdef PP=18097 AP=8090 SP=8094 lst="$OUT/../ox-addons-acct.json" st="$OUT/../acct-state.json" L env c1 c2 s0 s1 s2 s3 s4 n0
   rm -f "$st"; python3 "$(dirname "$0")/addon-mock.py" "$AP" "$lst" > "$OUT/../addonmock-acct.log" 2>&1 & local mp=$!
   python3 "$(dirname "$0")/stremio-mock.py" "$SP" "$st" > "$OUT/../stremiomock.log" 2>&1 & local sp=$!; sleep 2
   local S="http://127.0.0.1:$SP" A="SB_SKIP_LOGIN=1;SB_STREMIO_API=http://10.0.2.2:$SP;SB_TEST_SIGNIN=1"   # (SB_SKIP_LOGIN: a test start, no welcome steps over the page)
@@ -727,28 +729,46 @@ sys.exit(0 if len(b)==4 and b[:3]==a and b[3]["transportUrl"].endswith("/nocat/m
   for i in $(seq 1 30); do adb logcat -d | has "\[addons\] account: the list couldn't be read" && break; sleep 1; done; sleep 2; snap "$L"; curl -s -m 5 -X POST "$S/fail-get?on=0" >/dev/null; s2=$(curl -s -m 10 "$S/state")
   grep -q "\[addons\] account: the list couldn't be read ([0-9]*): nothing written" "$L" && [ "$(echo "$s2" | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["sets"])')" = "$n0" ] && [ "$(echo "$s2" | python3 -I -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["addons"]))')" = "$(echo "$s1" | python3 -I -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["addons"]))')" ] \
     && echo "$t: the account's list couldn't be read: nothing written" || { echo "error: $t: with the list unreadable, something was written"; fail=1; }
-  # Settings › Addons › Remove an addon: Keep B, after "Are you sure?" (Yes: the left one, Right in Arabic)
+  # Settings › Addons: Keep B's remove button (beside its switch: Right in Arabic), after "Are you sure?" (Yes: the left
+  # one, Right in Arabic). The rows: Sync, Add an addon, Choose several, Bring back the list, then the addons (Keep B 7th)
   adb shell am force-stop "$PKG"; adb logcat -c; env="$A;SB_OPEN=settings:Addons"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
   for i in $(seq 1 40); do adb logcat -d | has '\[addons\] sync: 4 on the account' && break; sleep 1; done
   for i in $(seq 1 30); do adb logcat -d | has '\[dev\] opened settings:Addons' && break; sleep 1; done; settle; sleep 4   # (the page up and still before the keys: pressed while it opens, the first ones were lost)
-  key DPAD_DOWN 0.8; key DPAD_DOWN 0.8; key DPAD_DOWN 0.8; key DPAD_CENTER 1.5; key DPAD_DOWN 0.8; key DPAD_CENTER 1.5; shot "$t-261-acct-remove-ask"; key DPAD_RIGHT 1; key DPAD_CENTER 1
+  for i in 1 2 3 4 5 6; do key DPAD_DOWN 0.8; done; key DPAD_RIGHT 1; shot "$t-261-acct-remove-button"; key DPAD_CENTER 1.5; shot "$t-261-acct-remove-ask"; key DPAD_RIGHT 1; key DPAD_CENTER 1
   for i in $(seq 1 30); do adb logcat -d | has '\[addons\] account: removed' && break; sleep 1; done; sleep 4; L="$OUT/$t-261-acct-remove-logcat.txt"; snap "$L"; s3=$(curl -s -m 10 "$S/state")
   grep -E "\[ask\]|\[addons\] account" "$L" | head -6 | cut -c1-200
   grep -q "\[whos\] a test start on the stand-in's test account: not asked at the start" "$L" || echo "$t: (note) Who's watching may have opened over Settings"
-  grep -q "\[ask\] yes:" "$L" && grep -q "\[addons\] account: removed «Keep B» saved: 3 addons, 4 before, the others as they were" "$L" && printf '%s\n%s' "$s2" "$s3" | python3 -I -c '
+  grep -q "\[addons\] remove button: «Keep B»" "$L" && grep -q "\[ask\] yes:" "$L" && grep -q "\[addons\] account: removed «Keep B» saved: 3 addons, 4 before, the others as they were" "$L" && printf '%s\n%s' "$s2" "$s3" | python3 -I -c '
 import json,sys; a,b=[json.loads(x)["addons"] for x in sys.stdin.read().split("\n",1)]
 sys.exit(0 if b==[e for e in a if e["manifest"]["name"]!="Keep B"] and len(b)==3 else 1)' \
     && echo "$t: one addon removed from the account after Are you sure?, only that one" || { echo "error: $t: removing an addon from the account didn't go as it should"; fail=1; }
-  # Bring back the list: as it was before the last change (with Keep B)
+  # Add an addon: one window (the phone's code and the link typed with the remote), closed with Back; then Choose several:
+  # Keep A and Test No Catalogs ticked, "Remove the chosen" and "Are you sure? Two addons will be removed": those two only
   adb shell am force-stop "$PKG"; adb logcat -c; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
   for i in $(seq 1 40); do adb logcat -d | has '\[addons\] sync: 3 on the account' && break; sleep 1; done
   for i in $(seq 1 30); do adb logcat -d | has '\[dev\] opened settings:Addons' && break; sleep 1; done; settle; sleep 4   # (the page up and still before the keys: pressed while it opens, the first ones were lost)
-  key DPAD_DOWN 0.8; key DPAD_DOWN 0.8; key DPAD_DOWN 0.8; key DPAD_DOWN 0.8; shot "$t-262-acct-restore-row"; key DPAD_CENTER 1.5; key DPAD_RIGHT 1; key DPAD_CENTER 1
+  key DPAD_DOWN 0.8; key DPAD_CENTER 2; shot "$t-263-acct-add-window"; key BACK 1.2
+  key DPAD_DOWN 0.8; key DPAD_CENTER 1.5; key DPAD_CENTER 0.8; key DPAD_DOWN 0.8; key DPAD_CENTER 1; shot "$t-264-acct-choose"   # (choosing: the first that can be chosen focused, Keep A; then Test No Catalogs)
+  key DPAD_UP 0.8; key DPAD_UP 0.8; key DPAD_UP 0.8; key DPAD_UP 0.8; key DPAD_CENTER 1.5; shot "$t-265-acct-choose-ask"; key DPAD_RIGHT 1; key DPAD_CENTER 1
+  for i in $(seq 1 30); do adb logcat -d | has '\[addons\] account: removed together' && break; sleep 1; done; sleep 4; L="$OUT/$t-264-acct-choose-logcat.txt"; snap "$L"; s4=$(curl -s -m 10 "$S/state")
+  grep -E "\[ask\]|\[addons\] (account|choose|add an)" "$L" | head -10 | cut -c1-220
+  grep -q "\[addons\] add an addon: one window, the code for the phone and the link typed with the remote" "$L" && echo "$t: Add an addon: one window, the phone's code and the link typed" || { echo "error: $t: Add an addon didn't open its window"; fail=1; }
+  grep -q "\[addons\] choose several: «Keep A» ticked (1 chosen)" "$L" && grep -q "\[addons\] choose several: «Test No Catalogs» ticked (2 chosen)" "$L" && grep -q "\[ask\] yes: متأكد؟ تنحذف إضافتين" "$L" \
+    && grep -q "\[addons\] account: removed together (2) «Keep A» «Test No Catalogs» saved: 1 addons, 3 before, the others as they were" "$L" && printf '%s\n%s' "$s3" "$s4" | python3 -I -c '
+import json,sys; a,b=[json.loads(x)["addons"] for x in sys.stdin.read().split("\n",1)]
+sys.exit(0 if b==[e for e in a if e["manifest"]["name"] not in ("Keep A","Test No Catalogs")] and len(b)==1 else 1)' \
+    && echo "$t: two addons chosen and removed together after Are you sure?, only those two" || { echo "error: $t: removing several addons together didn't go as it should"; fail=1; }
+  # Bring back the list: as it was before the last change (with Keep A and Test No Catalogs). The rows: Sync, Add an
+  # addon, Bring back the list (no Choose several: only Stremio's own is left, which can't be removed)
+  adb shell am force-stop "$PKG"; adb logcat -c; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+  for i in $(seq 1 40); do adb logcat -d | has '\[addons\] sync: 1 on the account' && break; sleep 1; done
+  for i in $(seq 1 30); do adb logcat -d | has '\[dev\] opened settings:Addons' && break; sleep 1; done; settle; sleep 4   # (the page up and still before the keys: pressed while it opens, the first ones were lost)
+  key DPAD_DOWN 0.8; key DPAD_DOWN 0.8; shot "$t-262-acct-restore-row"; key DPAD_CENTER 1.5; key DPAD_RIGHT 1; key DPAD_CENTER 1
   for i in $(seq 1 30); do adb logcat -d | has '\[addons\] account: the list brought back' && break; sleep 1; done; sleep 4; L="$OUT/$t-262-acct-restore-logcat.txt"; snap "$L"
-  [ "$(curl -s -m 10 "$S/state" | python3 -I -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["addons"]))')" = "$(echo "$s2" | python3 -I -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["addons"]))')" ] && grep -q "\[addons\] account: the list brought back" "$L" \
+  [ "$(curl -s -m 10 "$S/state" | python3 -I -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["addons"]))')" = "$(echo "$s3" | python3 -I -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["addons"]))')" ] && grep -q "\[addons\] account: the list brought back" "$L" \
     && echo "$t: Bring back the list: the account's addons as they were before the last change" || { echo "error: $t: Bring back the list didn't bring the list back"; fail=1; }
-  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-26[0-2]-*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in the account's addons"; fail=1; }
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$OUT"/$t-26[0-4]-*logcat.txt | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in the account's addons"; fail=1; }
   kill "$mp" "$sp" 2>/dev/null; adb shell am force-stop "$PKG"
   adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_TEST_SIGNOUT=1'" >/dev/null; sleep 10; adb shell am force-stop "$PKG"   # (signed out of the test account: the walks after it as before)
 }
