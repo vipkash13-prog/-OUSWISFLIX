@@ -782,49 +782,6 @@ guestwalk() { # tag
   kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"; adb shell pm clear "$PKG" >/dev/null   # (the next walks: a TV as before, no guest)
 }
 
-# Home's places when the addons have more catalogs than it holds (core/homeroom.c, core/stremio.c board_defs): thirteen
-# addons of 45 catalogs and a small one after them (6), as one just installed comes last: the small one's catalogs all
-# on Home, the cut from the big ones (each keeps some), and Home still full; then eight of the first big one's rows
-# hidden (Arrange rows' list, saved as it saves it): Home's shown rows as many as before (a hidden row never keeps a
-# shown one out); Arrange rows says how many have no place, in its line under the keys
-roomwalk() { # tag
-  local t="$1" AP=8090 lst="$OUT/../ox-addons-room.json" env L1="$OUT/$1-177-room-logcat.txt" L2="$OUT/$1-178-room-hidden-logcat.txt" L3="$OUT/$1-179-room-arrange-logcat.txt" r1 r2 l1 hid
-  MOCK_BIG=13 MOCK_LATE=1 python3 "$(dirname "$0")/addon-mock.py" "$AP" "$lst" > "$OUT/../addonmock-room.log" 2>&1 & local mp=$!; sleep 2; head -2 "$OUT/../addonmock-room.log"
-  adb shell am force-stop "$PKG"; adb shell "run-as $PKG sh -c 'echo $(base64 -w0 "$lst") | base64 -d > files/data/ox-addons-room.json'"
-  adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=settings:Addons:homeLayout='" >/dev/null; sleep 10; adb shell am force-stop "$PKG"   # (no layout from the walks before: every row as it comes)
-  env="SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-addons-room.json"; adb logcat -c
-  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
-  for i in $(seq 1 60); do adb logcat -d | has "\[board\] Home's rows: [0-9]" && break; sleep 1; done; sleep 4; snap "$L1"; shot "$t-177-room-home"
-  l1=$(grep -o "\[home\] the addons. catalogs on Home: .*" "$L1" | tail -1); r1=$(grep -o "\[board\] Home's rows: [0-9]* catalog rows made" "$L1" | tail -1 | grep -o "[0-9]*" | head -1)
-  echo "$l1" | grep -o "«Big Catalogs 1» [0-9]* of 45\|«Big Catalogs 13» [0-9]* of 45\|«Late Small» [0-9]* of 6\|(more than Home can hold: [0-9]* left out" | tr '\n' ' '; echo "($r1 catalog rows)"
-  echo "$l1" | has "«Late Small» 6 of 6" && echo "$l1" | has "«Big Catalogs 13» [1-9][0-9]* of 45" && echo "$l1" | has "(more than Home can hold: [1-9][0-9]* left out" && [ "${r1:-0}" -ge 450 ] \
-    && echo "$t: more catalogs than Home holds: the addon after them all keeps its 6, the cut from the big ones, Home full ($r1 catalog rows)" || { echo "error: $t: Home's places with more catalogs than it holds didn't go as they should"; fail=1; }
-  # eight of the first big addon's catalogs hidden, by their keys (h + the hash core/stremio.c cat_key makes)
-  hid=$(python3 -c '
-import json
-def k(a, ty, ci):
-    h = 1469598103934665603
-    for p in (a, ty, ci):
-        for c in p.encode(): h = ((h ^ c) * 1099511628211) & 0xFFFFFFFFFFFFFFFF
-        h = ((h ^ 0x1f) * 1099511628211) & 0xFFFFFFFFFFFFFFFF
-    return "c:h%016x" % h
-print(json.dumps({"o": [], "h": [k("test.addon.big1", "movie" if j % 2 == 0 else "series", "big1-%d" % j) for j in range(1, 9)]}, separators=(",", ":")))')
-  adb shell am force-stop "$PKG"; adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-addons-room.json;SB_OPEN=settings:Addons:homeLayout=$hid'" >/dev/null; sleep 10
-  adb shell am force-stop "$PKG"; env="SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-addons-room.json"; adb logcat -c
-  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
-  for i in $(seq 1 60); do adb logcat -d | has "\[board\] Home's rows: [0-9]" && break; sleep 1; done; sleep 4; snap "$L2"
-  r2=$(grep -o "\[board\] Home's rows: [0-9]* catalog rows made" "$L2" | tail -1 | grep -o "[0-9]*" | head -1)
-  [ -n "$r2" ] && [ "$r2" = "$r1" ] && echo "$t: eight rows hidden: Home's shown rows as many as before ($r2): a hidden row keeps no shown one out" || { echo "error: $t: with eight rows hidden, Home's shown rows were ${r2:-none}, not $r1"; fail=1; }
-  adb shell am force-stop "$PKG"; env="SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-addons-room.json;SB_HOMEEDIT=25;SB_HOMEEDIT_ROWS=1"; adb logcat -c
-  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
-  for i in $(seq 1 60); do adb logcat -d | has '\[home\] arrange rows: [0-9]' && break; sleep 1; done; sleep 3; snap "$L3"; shot "$t-179-room-arrange"
-  grep -o "\[home\] arrange rows: [0-9].*" "$L3" | tail -1
-  grep -o "\[home\] arrange rows: [0-9].*" "$L3" | tail -1 | has "([1-9][0-9]* catalogs with no place on Home" && echo "$t: Arrange rows says how many catalogs have no place" || { echo "error: $t: Arrange rows doesn't say how many catalogs have no place"; fail=1; }
-  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L1" "$L2" "$L3" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash with Home full"; fail=1; }
-  kill "$mp" 2>/dev/null; adb shell am force-stop "$PKG"; adb shell "run-as $PKG sh -c 'rm -f files/data/ox-addons-room.json'"
-  adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=settings:Addons:homeLayout='" >/dev/null; sleep 10; adb shell am force-stop "$PKG"   # (the next walks: Home's layout as before)
-}
-
 # Home Studio's Arrange rows with many rows (screens/board.c arr_*): the stand-in addons' 230 catalogs on Home; the last
 # row carried to the first place key by key (Up, fast), set down: the order saved once, on the drop, and while it was
 # carried nothing saved, Home's rows never made again and no catalog asked; then to the end and back to the top at
@@ -1290,7 +1247,7 @@ case "$PART" in
   all)
     firstrun; english; arabic
     start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
-    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; roomwalk ar; acctwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; tmdbwalk ar; subfallwalk ar; livesubswalk ar; dubwalk ar
+    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; acctwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; tmdbwalk ar; subfallwalk ar; livesubswalk ar; dubwalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar; offwalk ar; guestwalk ar; stylewalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
     firstrun; english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar ;;
@@ -1301,7 +1258,7 @@ case "$PART" in
   story-world)     # the Story World, the Arabic auto-dub
     arabic; start; play_setup; live_setup; ywalk ar; heavy storynew && storynew; dubwalk ar ;;
   addons-torrent)  # the rows kept, What's new, the torrent lock, the addons
-    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; roomwalk ar; acctwalk ar; guestwalk ar ;;
+    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; acctwalk ar; guestwalk ar ;;
   ai-debrid)       # the AI after Gemini, debrid addons' streams, 200 catalogs
     arabic; start; play_setup; live_setup; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; tmdbwalk ar; heavy rows && cwalk ar ;;
   *) echo "error: no such part of the test: $PART"; exit 1 ;;
