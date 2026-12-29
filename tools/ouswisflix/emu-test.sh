@@ -224,7 +224,7 @@ cinwalk() { # tag
   local t="$1" fw=DPAD_RIGHT ty lg; [ "$t" = ar ] && fw=DPAD_LEFT
   for ty in movie series; do
     adb shell am force-stop "$PKG"; adb logcat -c
-    adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=genres:$ty'" >/dev/null
+    adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=genres:$ty;SB_NAVLOG=1'" >/dev/null   # (SB_NAVLOG: each screen change logged, "[nav] from -> to": 1 Home, 2 Discover, 9 Private Cinema)
     for w in $(seq 1 60); do adb logcat -d | has "\[dev\] opened genres:$ty" && break; sleep 1; done; sleep 5; shot "$t-160-cinema-genres-$ty"
     key DPAD_UP 2; shot "$t-161-cinema-card-$ty"
     key DPAD_CENTER 5; shot "$t-162-cinema-lobby-$ty"
@@ -238,12 +238,21 @@ cinwalk() { # tag
   key DPAD_CENTER 3; shot "$t-167-cinema-another-one"
   lg=$(adb logcat -d); echo "$lg" | grep -E "\[cinema\] (mood|another)" | head -6
   echo "$lg" | has "\[cinema\] mood [A-Za-z -]*: [1-9]" || echo "warning: $t: no picks for the moods here (the test's account has no history; the buttons need a pick)"
-  key BACK 1.5; key BACK 3; shot "$t-168-cinema-back-lobby"   # (Back: from the buttons to the moods, then to the lobby)
+  # Back to the lobby: from a pick's buttons a Back goes to the moods first, then one more to the lobby; with no pick
+  # the focus never leaves the moods (the buttons need a pick), so one Back. Private Cinema itself never left (no "[nav] 9 ->")
+  local nb=1 lv; echo "$lg" | has "\[cinema\] mood [A-Za-z -]*: [1-9]" && nb=2
+  lv=$(adb logcat -d | grep -c "\[nav\] 9 -> " || true); for i in $(seq 1 $nb); do key BACK 2; done; sleep 1; shot "$t-168-cinema-back-lobby"
+  [ "$(adb logcat -d | grep -c "\[nav\] 9 -> " || true)" = "$lv" ] || { echo "error: $t: Back from Watch mood left Private Cinema (it should come back to the lobby)"; fail=1; }
   key DPAD_DOWN 1.5; shot "$t-169-cinema-discover-door"   # (from the Watch mood card: Down goes to the door below it)
   key DPAD_CENTER 8; shot "$t-170-cinema-discover"
-  lg=$(adb logcat -d); echo "$lg" > "$OUT/$t-cinema-logcat.txt"
-  echo "$lg" | has "\[cinema\] Discover opened" || { echo "error: $t: the lobby's Discover door did not open Discover"; fail=1; }
+  lg=$(adb logcat -d)
+  echo "$lg" | has "\[cinema\] Discover opened" && echo "$lg" | has "\[nav\] 9 -> 2 " || { echo "error: $t: the lobby's Discover door did not open Discover"; fail=1; }
   key BACK 3; shot "$t-171-cinema-back-from-discover"
+  adb logcat -d | has "\[nav\] 2 -> 9 " && echo "$t: Back from Discover came back to the lobby" || { echo "error: $t: Back from Discover did not come back to Private Cinema's lobby"; fail=1; }
+  # (back from Discover the focus is on the door, in the lower row: a Back takes it up to the cards first, as on Home, the next one leaves)
+  for i in 1 2; do key BACK 3; adb logcat -d | has "\[nav\] 9 -> " && break; done; shot "$t-172-cinema-back-out"
+  lg=$(adb logcat -d); echo "$lg" > "$OUT/$t-cinema-logcat.txt"; echo "$lg" | grep -o "\[nav\] [0-9]* -> [0-9]*" | tr '\n' ' '; echo
+  echo "$lg" | has "\[nav\] 9 -> 1 " && echo "$t: Back from the lobby went back to the page it was opened from" || { echo "error: $t: Back from the lobby did not go back to the Movies or Series page"; fail=1; }
   if echo "$lg" | grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash in Private Cinema"; fail=1; fi
   if alive; then echo "$t: the app is running after Private Cinema"; else echo "error: $t: the app is not running after Private Cinema"; fail=1; fi
 }
