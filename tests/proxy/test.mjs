@@ -205,4 +205,33 @@ r = await ask(env, "/health", { dev: null }); check(r.st === 200 && r.j.keys.gem
   FAIL = { gemini: { st: 503, msg: "This model is currently experiencing high demand." }, groq: { st: 413 }, openrouter: { st: 429 } }; const fenv = fresh(); calls = [];
   const rf = await ask(fenv, "/gemini/v1beta/models/gemini-2.5-flash:generateContent", { body: JSON.stringify({ contents: [{ parts: [{ text: long }] }] }) });
   check(rf.st === 503 && rf.text.includes("high demand"), "every one failing: Gemini's own busy answer back (the TV shows what it has)"); FAIL = {}; }
+// OUSWISFLIX: the subtitles' translation (the TV waits 45 s): the whole answer within 40 s, each Gemini model 12 s at most,
+// a refusal for the day's or the minute's allowance passed at once, a model that didn't answer not asked again at once,
+// the request to the services after Gemini sent whole; the other requests' times as before
+{ const subText = "You translate film, TV and anime subtitles into Arabic for Arabic viewers: natural, clear Modern Standard Arabic, as Arabic streaming services subtitle. Below is a JSON array of 2 subtitle lines. Reply with a JSON array of exactly 2 strings.\n\n[\"Say my name.\",\"You're Heisenberg.\"]";
+  const subBody = JSON.stringify({ contents: [{ parts: [{ text: subText }] }], generationConfig: { temperature: 0.2, responseMimeType: "application/json", responseSchema: { type: "ARRAY", items: { type: "STRING" } } } });
+  const subsAsk = async (e) => { const t0 = Date.now(); const r = await ask(e, "/gemini/v1beta/models/gemini-2.5-flash-lite:generateContent", { body: subBody }); return [r, (Date.now() - t0) / 1000]; };
+  // 1. the model asked not answering: left after 12 s, the next Gemini model answers, sent the instructions whole
+  FAIL = {}; HANG = "gemini-2.5-flash-lite:"; let e = fresh(); calls = []; let [r, s] = await subsAsk(e);
+  const g2 = calls.find((c) => c.url.includes("generativelanguage") && !c.url.includes("gemini-2.5-flash-lite:"));
+  check(r.st === 200 && r.j.oxBy && /^gemini /.test(r.j.oxBy) && s >= 11 && s < 25 && g2 && JSON.parse(g2.body).contents[0].parts[0].text === subText, "subtitles: a model that never answers left after 12 s, the next Gemini model answers, the instructions whole (" + s.toFixed(1) + " s, by " + (r.j && r.j.oxBy) + ")");
+  // 5. asked again at once: the model that didn't answer not asked again, the answer at once
+  calls = []; [r, s] = await subsAsk(e);
+  check(r.st === 200 && s < 3 && !calls.some((c) => c.url.includes("gemini-2.5-flash-lite:")), "subtitles asked again at once: the model that didn't answer not asked again (" + s.toFixed(1) + " s, " + calls.length + " asked)");
+  // 2. every Gemini model not answering: Groq answers within 40 s, sent the request whole
+  HANG = "generativelanguage"; e = fresh(); calls = []; [r, s] = await subsAsk(e);
+  const gq = calls.find((c) => c.url.includes("groq"));
+  check(r.st === 200 && /^groq /.test(r.j.oxBy) && s >= 24 && s < 40 && gq && JSON.parse(gq.body).messages.slice(-1)[0].content.startsWith(subText + "\n\nReply with valid JSON only"), "subtitles, every Gemini model not answering: Groq answers within 40 s, the request whole (and the server's own JSON line after it, as before) (" + s.toFixed(1) + " s)");
+  // 3. Gemini's allowance spent (429): its next model and then Groq asked at once, no waiting
+  HANG = ""; FAIL = { gemini: { st: 429, msg: "Quota exceeded" } }; e = fresh(); calls = []; [r, s] = await subsAsk(e);
+  check(r.st === 200 && /^groq /.test(r.j.oxBy) && s < 3 && calls.filter((c) => c.url.includes("generativelanguage")).length === 3, "subtitles, Gemini's allowance spent: the next one asked at once (" + s.toFixed(1) + " s)");
+  // 4. every one not answering: the answer back to the TV within 40 s
+  FAIL = {}; HANG = "api"; e = fresh(); calls = []; [r, s] = await subsAsk(e);
+  check(r.st !== 200 && s <= 40.5, "subtitles, every one not answering: an answer back within 40 s (" + r.st + " in " + s.toFixed(1) + " s)");
+  // 6. the descriptions' and the TV guide's translation: each Gemini model still 40 s (the names 10 s and the bonds 20 s above)
+  for (const [lb, tx] of [["the descriptions", "Translate this text from a film and TV catalogue (a description or an episode title) into natural Modern Standard Arabic.\n\nx"], ["the TV guide", "You translate TV guide (EPG) programme titles and descriptions into natural Modern Standard Arabic.\n\n[\"x\"]"]]) {
+    FAIL = {}; HANG = "gemini-2.5-flash-lite:"; e = fresh(); calls = []; const t0 = Date.now();
+    const rr = await ask(e, "/gemini/v1beta/models/gemini-2.5-flash-lite:generateContent", { body: JSON.stringify({ contents: [{ parts: [{ text: tx }] }] }) }); const ss = (Date.now() - t0) / 1000;
+    check(rr.st === 200 && /^gemini /.test(rr.j.oxBy) && ss >= 39 && ss < 45, lb + "' translation: each Gemini model still 40 s (" + ss.toFixed(1) + " s)"); }
+  HANG = ""; FAIL = {}; }
 console.log(fails ? `${fails} FAILED` : "all passed"); process.exit(fails ? 1 : 0);

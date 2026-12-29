@@ -166,10 +166,14 @@ const NAMES_TRY_MS = 10e3;
 // left for the services after it (so a busy Google no longer uses up the TV's whole wait), and those services sent the
 // request cut down (shortFor). Every other request (the subtitles' and the descriptions' translation) as before
 const BONDS_TRY_MS = 20e3, OTHERS_MS = 30e3;
+// OUSWISFLIX: the subtitles' translation (the TV waits 45 s): the whole answer within 40 s, each Gemini model 12 s at most,
+// Gemini's turn ending at 25 s so 15 s are left for the services after it (sent the request whole). Others as before
+const SUBS_CHAIN_MS = 40e3, SUBS_TRY_MS = 12e3, SUBS_OTHERS_MS = 15e3;
+const isSubs = (rq) => (rq.contents || []).some((c) => ((c && c.parts) || []).some((p) => p && typeof p.text === "string" && p.text.startsWith("You translate film, TV and anime subtitles into Arabic")));
 const isBonds = (rq) => (rq.contents || []).some((c) => ((c && c.parts) || []).some((p) => p && typeof p.text === "string" && p.text.includes("Reply with two lists. first:")));
 const isNames = (rq) => (rq.contents || []).some((c) => ((c && c.parts) || []).some((p) => p && typeof p.text === "string" && p.text.includes("For every one, reply with: i; name:")));
 async function geminiChain(env, model, bodyText, rq) {
-  const t0 = now(), until = t0 + CHAIN_MS, bonds = isBonds(rq), tryMs = isNames(rq) ? NAMES_TRY_MS : bonds ? BONDS_TRY_MS : 40000, gUntil = until - (bonds && ALT.some((p) => env[p.key]) ? OTHERS_MS : 0); let gst = 0, gbody = "", gfrom = "", asked = 0;
+  const t0 = now(), subs = isSubs(rq), until = t0 + (subs ? SUBS_CHAIN_MS : CHAIN_MS), bonds = isBonds(rq), tryMs = isNames(rq) ? NAMES_TRY_MS : bonds ? BONDS_TRY_MS : subs ? SUBS_TRY_MS : 40000, gUntil = until - (ALT.some((p) => env[p.key]) ? (bonds ? OTHERS_MS : subs ? SUBS_OTHERS_MS : 0) : 0); let gst = 0, gbody = "", gfrom = "", asked = 0;
   if (env.GEMINI_API_KEY) {
     for (const m of [model, ...GEMINI_TRY.filter((x) => x !== model)]) {
       const k = "gemini|" + m; if (gone.has(k) || now() < (rest.get(k) || 0)) continue;
