@@ -32,5 +32,9 @@ void storyw_set_point(int season, int episode, int done);
 /* the actor's other works (the character's card): their count, -1 while asked */
 int  storyw_works(int tid, const StoryWork **out);
 /* an actor's work opened from the card: its IMDb id asked of TMDB (cb on the main thread, "" when it has none) */
+/* the episodes' summaries in Arabic that the device already keeps (the episodes page's translations), read for Gemini's
+   bonds when the Arabic store has none; the detail page gives its videos when it opens the Story World */
+#include "core/json.h"
+void storyw_saved_ar(const char *imdbId, const cJSON *videos);
 void storyw_work_imdb(int id, int tv, void (*cb)(const char *imdbId, void *ud), void *ud);
 #endif
