@@ -17,10 +17,11 @@ function fresh(extra) {
   return env;
 }
 // the services, made up: each call kept; FAIL says who fails and how
-let calls = [], FAIL = {};
+let calls = [], FAIL = {}, HANG = "";
 globalThis.fetch = async (url, init) => {
   url = String(url); const h = new Headers(init && init.headers); calls.push({ url, h, body: init && init.body });
   const who = url.includes("generativelanguage") ? "gemini" : url.includes("groq") ? "groq" : url.includes("openrouter") ? "openrouter" : url.includes("subdl") ? "subdl" : url.includes("subsource") ? "subsource" : "?";
+  if (HANG && url.includes(HANG)) return new Promise((ok, no) => { const s = init && init.signal; if (s) s.addEventListener("abort", () => no(new Error("aborted"))); }); // (a model Google keeps busy: no answer until the server gives up on it)
   if (FAIL[who]) return new Response(JSON.stringify({ error: { message: FAIL[who].msg || "Rate limit" } }), { status: FAIL[who].st });
   if (who === "gemini") return Response.json({ candidates: [{ content: { parts: [{ text: "جواب جيميناي" }] } }] });
   if (who === "groq" || who === "openrouter") return Response.json({ choices: [{ message: { content: "<think>x</think>```json\n[\"" + who + "\"]\n```" } }] });
@@ -162,4 +163,13 @@ r = await ask(env, "/health", { dev: null }); check(r.st === 200 && r.j.keys.gem
   for (const k of [...lstore.keys()]) if (k.startsWith("w|")) { const v = lstore.get(k); lstore.delete(k); const [, h, w] = k.split("|"); lstore.set("w|" + (+h - 1) + "|" + w, v); }
   r = await ask(lenv, "/logs/read", from("203.0.113.7", "owner-test-password")); check(r.st === 200, "the next hour: open again");
   await ask(lenv, "/logs/read", from("203.0.113.7", "wrong")); check(![...lstore.keys()].some((k) => k.startsWith("w|") && !k.startsWith("w|" + Math.floor(Date.now() / 36e5) + "|")), "the hour gone: its counts swept away"); }
+// OUSWISFLIX: the Story World's names (the TV waits 25 s): a Gemini model that never answers is left after 10 s, the
+// next one answers in time; the bonds (the TV waits 90 s) still give a model 40 s
+{ FAIL = {}; HANG = "gemini-2.5-flash:"; const nenv = fresh(); calls = [];
+  const nb = JSON.stringify({ contents: [{ parts: [{ text: "Characters. For every one, reply with: i; name: the character's name\n\n[]" }] }], generationConfig: { responseMimeType: "application/json" } });
+  const t0 = Date.now(); const r = await ask(nenv, "/gemini/v1beta/models/gemini-2.5-flash:generateContent", { body: nb }); const s = (Date.now() - t0) / 1000;
+  check(r.st === 200 && r.j.oxBy === "gemini gemini-2.5-flash-lite" && s >= 9 && s < 15, "the names: a model that never answers left after 10 s, the next answers (" + s.toFixed(1) + " s, by " + (r.j && r.j.oxBy) + ")");
+  const bb = JSON.stringify({ contents: [{ parts: [{ text: "Reply with two lists. first: x\n\n[]" }] }] }); forgetRests(); const t1 = Date.now();
+  const r2 = await ask(nenv, "/gemini/v1beta/models/gemini-2.5-flash:generateContent", { body: bb }); const s2 = (Date.now() - t1) / 1000;
+  check(r2.st === 200 && s2 >= 39, "the bonds: a model still given 40 s (" + s2.toFixed(1) + " s)"); HANG = ""; }
 console.log(fails ? `${fails} FAILED` : "all passed"); process.exit(fails ? 1 : 0);
