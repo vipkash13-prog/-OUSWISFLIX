@@ -1,6 +1,6 @@
 // the app's own server (tools/ouswisflix/proxy/src/worker.js), driven with made-up services (no network, no real key):
 // node tests/proxy/test.mjs
-import worker, { Limits, Logs, forgetRests } from "../../tools/ouswisflix/proxy/src/worker.js";
+import worker, { Limits, Logs, forgetRests, shortFor, ALT_MAX, geminiBodyFor } from "../../tools/ouswisflix/proxy/src/worker.js";
 
 let fails = 0;
 const check = (c, what) => { if (c) console.log("ok: " + what); else { console.log("FAIL: " + what); fails++; } };
@@ -53,7 +53,7 @@ calls = []; let r = await ask(env, "/gemini/v1beta/models/gemini-2.5-flash-lite:
 check(r.st === 200 && r.j.candidates[0].content.parts[0].text === "جواب جيميناي" && calls.length === 1 && calls[0].h.get("x-goog-api-key") === KEYS.GEMINI_API_KEY, "Gemini answers, with the server's key");
 FAIL = { gemini: { st: 429 } }; calls = []; r = await ask(env, "/gemini/v1beta/models/gemini-2.5-flash-lite:generateContent", { body: gbody });
 { const gc = calls.filter((c) => c.url.includes("generativelanguage")), gq = calls.find((c) => c.url.includes("groq"));
-  check(gc.length === 4 && new Set(gc.map((c) => c.url)).size === 4 && gc[0].url.includes("gemini-2.5-flash-lite") && calls.indexOf(gq) === 4, "Gemini 429: every Gemini model asked first (each its own allowance), the one asked for at the head, then Groq");
+  check(gc.length === 3 && new Set(gc.map((c) => c.url)).size === 3 && gc[0].url.includes("gemini-2.5-flash-lite") && calls.indexOf(gq) === 3, "Gemini 429: every Gemini model asked first (each its own allowance), the one asked for at the head, then Groq");
   check(r.st === 200 && r.j.oxBy === "groq openai/gpt-oss-120b" && /^Gemini .* 429$/.test(r.j.oxAfter) && r.j.candidates[0].content.parts[0].text === "[\"groq\"]", "every Gemini model 429: Groq answers, in Gemini's shape, no thinking, no fences");
   check(gq && gq.h.get("authorization") === "Bearer " + KEYS.GROQ_API_KEY && JSON.parse(gq.body).messages[0].content.includes("Reply with valid JSON only"), "Groq asked with its key and the same question"); }
 FAIL = { gemini: { st: 429 }, groq: { st: 429 } }; r = await ask(env, "/gemini/v1beta/models/gemini-2.5-flash-lite:generateContent", { body: gbody });
@@ -71,9 +71,10 @@ FAIL = {};
       if (url.includes("gemini-2.5-flash-lite:")) return Response.json({ candidates: [{ content: { parts: [{ text: "x", thought: true }] }, finishReason: "MAX_TOKENS" }] });
       return Response.json({ candidates: [{ content: { parts: [{ text: "{\"links\":[]}" }] } }] }); } return real(url, init); };
   calls = []; r = await ask(env, "/gemini/v1beta/models/gemini-2.5-flash:generateContent", { body: sb }); globalThis.fetch = real;
-  const g20 = calls.find((c) => c.url.includes("gemini-2.0-flash:"));
-  check(r.st === 200 && r.j.oxBy === "gemini gemini-2.0-flash" && calls.length === 3 && !calls.some((c) => c.url.includes("groq")), "the model asked for busy, the next one with no words: another Gemini model answers, no other service asked");
-  check(g20 && !JSON.parse(g20.body).generationConfig.thinkingConfig && JSON.parse(calls[0].body).generationConfig.thinkingConfig.thinkingBudget === 1024, "the thinking setting left out for 2.0 only"); }
+  const gl = calls.find((c) => c.url.includes("gemini-flash-latest:"));
+  check(r.st === 200 && r.j.oxBy === "gemini gemini-flash-latest" && calls.length === 3 && !calls.some((c) => c.url.includes("groq")), "the model asked for busy, the next one with no words: another Gemini model answers, no other service asked");
+  check(gl && JSON.parse(gl.body).generationConfig.thinkingConfig.thinkingBudget === 1024 && JSON.parse(calls[0].body).generationConfig.thinkingConfig.thinkingBudget === 1024, "the thinking setting kept for the 2.5 and latest models");
+  check(!JSON.parse(geminiBodyFor(JSON.parse(sb), "gemini-2.0-flash")).generationConfig.thinkingConfig, "a 2.0 model asked by an older TV: the thinking setting still left out"); }
 // the subtitles
 env = fresh(); calls = []; r = await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie&languages=AR,EN&subs_per_page=30");
 check(r.st === 200 && r.j.subtitles[0].url === "/subtitle/1.zip?api_key=" && calls[0].url.includes("api_key=" + KEYS.SUBDL_API_KEY), "SubDL: the key added here, taken out of the answer");
@@ -164,12 +165,44 @@ r = await ask(env, "/health", { dev: null }); check(r.st === 200 && r.j.keys.gem
   r = await ask(lenv, "/logs/read", from("203.0.113.7", "owner-test-password")); check(r.st === 200, "the next hour: open again");
   await ask(lenv, "/logs/read", from("203.0.113.7", "wrong")); check(![...lstore.keys()].some((k) => k.startsWith("w|") && !k.startsWith("w|" + Math.floor(Date.now() / 36e5) + "|")), "the hour gone: its counts swept away"); }
 // OUSWISFLIX: the Story World's names (the TV waits 25 s): a Gemini model that never answers is left after 10 s, the
-// next one answers in time; the bonds (the TV waits 90 s) still give a model 40 s
+// next one answers in time; the bonds (the TV waits 90 s) give a model 20 s
 { FAIL = {}; HANG = "gemini-2.5-flash:"; const nenv = fresh(); calls = [];
   const nb = JSON.stringify({ contents: [{ parts: [{ text: "Characters. For every one, reply with: i; name: the character's name\n\n[]" }] }], generationConfig: { responseMimeType: "application/json" } });
   const t0 = Date.now(); const r = await ask(nenv, "/gemini/v1beta/models/gemini-2.5-flash:generateContent", { body: nb }); const s = (Date.now() - t0) / 1000;
   check(r.st === 200 && r.j.oxBy === "gemini gemini-2.5-flash-lite" && s >= 9 && s < 15, "the names: a model that never answers left after 10 s, the next answers (" + s.toFixed(1) + " s, by " + (r.j && r.j.oxBy) + ")");
   const bb = JSON.stringify({ contents: [{ parts: [{ text: "Reply with two lists. first: x\n\n[]" }] }] }); forgetRests(); const t1 = Date.now();
   const r2 = await ask(nenv, "/gemini/v1beta/models/gemini-2.5-flash:generateContent", { body: bb }); const s2 = (Date.now() - t1) / 1000;
-  check(r2.st === 200 && s2 >= 39, "the bonds: a model still given 40 s (" + s2.toFixed(1) + " s)"); HANG = ""; }
+  check(r2.st === 200 && r2.j.oxBy === "gemini gemini-2.5-flash-lite" && s2 >= 19 && s2 < 25, "the bonds: a model that never answers left after 20 s, the next answers (" + s2.toFixed(1) + " s)"); HANG = ""; }
+// OUSWISFLIX: the models their services answer 404 for (gone) not asked any more
+{ FAIL = { gemini: { st: 503, msg: "This model is currently experiencing high demand." }, groq: { st: 413 }, openrouter: { st: 429 } }; const genv = fresh(); calls = [];
+  await ask(genv, "/gemini/v1beta/models/gemini-2.5-flash:generateContent", { body: JSON.stringify({ contents: [{ parts: [{ text: "Reply with two lists. first: x\n\n[]" }] }] }) });
+  check(!calls.some((c) => /gemini-2\.0-flash|llama-3\.3-70b-versatile|nemotron-3-ultra/.test(c.url + (c.body || ""))), "the gone models (gemini-2.0-flash, llama-3.3-70b-versatile, nemotron) not tried by the server itself"); FAIL = {};
+  calls = []; const ga = await ask(genv, "/groq/openai/v1/chat/completions", { body: JSON.stringify({ model: "llama-3.3-70b-versatile", messages: [{ role: "user", content: "x" }] }) });
+  check(ga.st === 200 && calls.length === 1 && JSON.parse(calls[0].body).model === "llama-3.3-70b-versatile", "a TV asking for one of them by name: passed on as before"); }
+// OUSWISFLIX: a long request (the bonds with a Wikipedia article): cut down for the services after Gemini, the
+// article's start, the question and the list of characters kept; a short one as it is
+{ const art = "Plot. " + "The two families feud over the sea. ".repeat(800), list = "[{\"i\":0,\"character\":\"Adil Koçari\"},{\"i\":1,\"character\":\"Şerif Furtuna\"}]";
+  const long = "You know films and TV series well. Reply with two lists. first: x.\n\nWikipedia:\n<<<\n" + art + "\n>>>\n\n" + list, s = shortFor(long);
+  check(s.length <= ALT_MAX + 10 && s.startsWith("You know films and TV series well. Reply with two lists. first: x.") && s.includes("Wikipedia:\n<<<\nPlot. The two families feud") && s.endsWith(list) && s.includes("[…]\n>>>"), "a long request: the article cut to fit (" + s.length + " letters), the question and the list kept whole");
+  check(shortFor("short\n<<<\nx\n>>>\n[]") === "short\n<<<\nx\n>>>\n[]", "a short request: as it is");
+  // a long request that isn't the bonds (a translation): Gemini given its 40 s as before, the others sent it whole
+  FAIL = {}; HANG = "gemini-2.5-flash-lite:"; const tenv = fresh(); FAIL = { gemini: { st: 503 } }; calls = []; const tlong = "You translate film, TV and anime subtitles\n\n<<<\n" + art + "\n>>>\n[\"a\"]"; const t4 = Date.now();
+  const rt = await ask(tenv, "/gemini/v1beta/models/gemini-2.5-flash-lite:generateContent", { body: JSON.stringify({ contents: [{ parts: [{ text: tlong }] }] }) }); const s4 = (Date.now() - t4) / 1000;
+  const tq = calls.find((c) => c.url.includes("groq")); HANG = ""; FAIL = {};
+  check(rt.st === 200 && s4 >= 39 && tq && JSON.parse(tq.body).messages.slice(-1)[0].content === tlong, "a translation: each Gemini model still 40 s, the others sent it whole (" + s4.toFixed(1) + " s)");
+  // the main model busy, the other Gemini models busy or not answering, Groq answers (with the short request)
+  FAIL = {}; HANG = "generativelanguage"; const benv = fresh(); calls = []; const t2 = Date.now();
+  const rb = await ask(benv, "/gemini/v1beta/models/gemini-2.5-flash:generateContent", { body: JSON.stringify({ contents: [{ parts: [{ text: long }] }], generationConfig: { responseMimeType: "application/json" } }) }); const s3 = (Date.now() - t2) / 1000;
+  const gq = calls.find((c) => c.url.includes("groq")); const gqText = gq ? JSON.parse(gq.body).messages.slice(-1)[0].content : "";
+  check(rb.st === 200 && /^groq /.test(rb.j.oxBy) && s3 < 75, "every Gemini model not answering: Groq answers within the server's 75 s (" + s3.toFixed(1) + " s, by " + (rb.j && rb.j.oxBy) + ")");
+  check(gq && gqText.length < long.length && gqText.length <= ALT_MAX + 200 && gqText.includes(list), "Groq got the short request (" + gqText.length + " of " + long.length + " letters), the list of characters in it");
+  HANG = "";
+  // the main model busy (503), Groq refusing the size (413), OpenRouter answers
+  FAIL = { gemini: { st: 503, msg: "This model is currently experiencing high demand." }, groq: { st: 413 } }; const oenv = fresh(); calls = [];
+  const ro = await ask(oenv, "/gemini/v1beta/models/gemini-2.5-flash:generateContent", { body: JSON.stringify({ contents: [{ parts: [{ text: long }] }], generationConfig: { responseMimeType: "application/json" } }) });
+  check(ro.st === 200 && /^openrouter /.test(ro.j.oxBy), "Gemini busy, Groq refusing: OpenRouter answers (" + (ro.j && ro.j.oxBy) + ")");
+  // every one failing: Gemini's own busy answer back to the TV, within the server's 75 s
+  FAIL = { gemini: { st: 503, msg: "This model is currently experiencing high demand." }, groq: { st: 413 }, openrouter: { st: 429 } }; const fenv = fresh(); calls = [];
+  const rf = await ask(fenv, "/gemini/v1beta/models/gemini-2.5-flash:generateContent", { body: JSON.stringify({ contents: [{ parts: [{ text: long }] }] }) });
+  check(rf.st === 503 && rf.text.includes("high demand"), "every one failing: Gemini's own busy answer back (the TV shows what it has)"); FAIL = {}; }
 console.log(fails ? `${fails} FAILED` : "all passed"); process.exit(fails ? 1 : 0);
