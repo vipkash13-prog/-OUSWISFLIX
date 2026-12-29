@@ -20,7 +20,12 @@ OUSWISFLIX is a modified version of Stremio Origin for Android TV (GPL-3.0). It 
 ## الخصوصية
 
 - لا يرسل OUSWISFLIX تقارير يومية ولا تقارير أعطال إلى أي خادم: هذه الخاصية في الأصل معطّلة نهائياً في هذا البناء (لا يُعطى البناء أي عنوان لها).
-- تسجيل الدخول يذهب مباشرة إلى Stremio، والحساب يبقى على جهاز التلفاز.
+- تسجيل الدخول يذهب مباشرة إلى Stremio، والحساب يبقى على جهاز التلفاز. ومن يدخل كضيف بدون حساب، تبقى إضافاته على التلفاز وحده.
+- الترجمة الآلية و«عالم القصة» وترجمات SubDL وSubsource تمر من خادم التطبيق نفسه على Cloudflare: يصله نص الطلب (أسطر الترجمة أو اسم العمل ووصفه) ورقم عشوائي للجهاز يُصنع مرة واحدة على التلفاز، فيسأل الخدمة بمفتاحها ويعيد الجواب. لا يحفظ الخادم الطلبات، وسجلّه لا يكتب أي مفتاح ولا رقم الجهاز كاملاً. ومن يضيف مفتاحه الخاص من صفحة الجوال تذهب طلباته إلى تلك الخدمة مباشرة.
+- زر «أرسل للمطوّر» لا يرسل شيئاً إلا إذا ضغطه المستخدم. يُنظَّف السجل من المفاتيح وكلمات السر والبريد الإلكتروني وعناوين الشبكة قبل الإرسال وبعد وصوله، ولا يقرؤه إلا صاحب التطبيق بالرمز القصير الذي يظهر للمستخدم، ويُحذف تلقائياً بعد ٧ أيام.
+- يتصل التطبيق مباشرة بالخدمات التي تعرض المحتوى: إضافات المستخدم نفسه، وTMDB وFanart.tv، وTrakt لمن يربطه، وخدمات Stremio للبيانات والترجمات، وويكي بيانات، وGitHub للتحديثات ولمخزن الأوصاف العربية، وخوادم Piped للمقاطع الدعائية، وخدمات تخطّي المقدمة.
+
+OUSWISFLIX sends no daily or crash reports. Machine translation, Story World and the SubDL / Subsource subtitles go through the app's own Cloudflare server (the request's text and a random id made once on the TV; nothing kept, no key or whole id in its log); a viewer's own key goes to that service directly. "Send to the developer" sends a cleaned log only when pressed, read only by the owner with its short code, and deleted after 7 days.
 
 ## التوافق
 

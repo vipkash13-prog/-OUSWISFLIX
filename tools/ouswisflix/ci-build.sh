@@ -95,6 +95,7 @@ if [ "${SB_FFMPEG:-1}" = 1 ]; then
 fi
 
 # ---- the APK -------------------------------------------------------------------------------------
+python3 "$ROOT/tools/ouswisflix/whatsnew.py" "$ROOT"   # (OUSWISFLIX: «ما الجديد» from this version's own notes)
 say "APK ($MODE)"
 bash "$ROOT/tools/androidtv/apk.sh" "$MODE"
 # the emulator's own APK: the app built again with the torrent lock test code's hash (core/tpin.c alone recompiled),
