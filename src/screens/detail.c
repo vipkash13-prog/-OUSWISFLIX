@@ -28,6 +28,7 @@
 #include "core/store.h"
 #include "screens/revpanel.h"
 #include "screens/storyw.h"
+#include "core/storyw.h"
 #include "core/parental.h"
 #include "core/rating.h"
 #include <stdio.h>
