@@ -13,7 +13,7 @@ function fresh(extra) {
   const storage = { async get(k) { return store.get(k); }, async put(k, v) { if (typeof k === "object") for (const [a, b] of Object.entries(k)) store.set(a, b); else store.set(k, v); },
     async delete(k) { for (const x of Array.isArray(k) ? k : [k]) store.delete(x); }, async list() { return new Map([...store]); } };
   const env = { ...KEYS, ...(extra || {}) }; const lim = new Limits({ storage }, env);
-  env.LIMITS = { idFromName: () => "all", get: () => ({ fetch: (u, i) => lim.fetch(new Request(u, i)) }) };
+  env.LIMITS = { idFromName: () => "all", get: () => ({ fetch: (u, i) => lim.fetch(new Request(u, i)), __lim: lim }) }; env.__oxStore = store;
   return env;
 }
 // the services, made up: each call kept; FAIL says who fails and how
@@ -98,6 +98,23 @@ env = fresh(); let ok = 0; for (let i = 0; i < 700; i++) { const d = i.toString(
 check(ok === 700, "700 requests from many TVs on one address: none turned down (" + ok + ")");
 env = fresh(); ok = 0; for (let i = 0; i < 801; i++) if ((await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie")).st === 200) ok++;
 check(ok === 800, "one TV's day: 800 requests, the next turned down (" + ok + ")");
+// OUSWISFLIX: made-up TV ids: the TVs first seen today take together at most NEW_TVS_PCT (30) of a service's day; a TV
+// seen on an earlier day still gets it; tomorrow today's new TVs are known; a TV unseen 60 days is forgotten
+{ env = fresh({ SUBDL_DAILY: "10" }); const L = env.LIMITS.get(); const raw = async (path, data) => (await L.fetch("https://limits" + path, { method: "POST", body: JSON.stringify(data) })).json();
+  const day = new Date().toISOString().slice(0, 10), before = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);
+  const KNOWN = "a".repeat(32); await raw("/take", { dev: KNOWN }); // (a TV, then made one of earlier days by its record)
+  let got = []; for (let i = 0; i < 5; i++) got.push((await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie", { dev: (i + 1).toString(16).padStart(32, "b") })).st);
+  check(got.join(",") === "200,200,200,429,429", "5 TVs first seen today: 3 of SubDL's 10 for them together, the rest turned down (" + got.join(",") + ")");
+  check((await raw("/use", { svc: "subdl", dev: KNOWN })).ok === false, "a TV first seen today too: the new TVs' part spent for it");
+  env.__oxStore.set("f|" + KNOWN, { f: before, l: before });
+  got = []; for (let i = 0; i < 8; i++) got.push((await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie", { dev: KNOWN })).st);
+  check(got.join(",") === "200,200,200,200,200,200,200,429", "a TV seen on an earlier day: the rest of the day (7 of 10), not the new TVs' part (" + got.join(",") + ")");
+  check(env.__oxStore.get("f|" + KNOWN).l === day && env.__oxStore.get("f|" + KNOWN).f === before, "its first day kept, its last day today");
+  const NEWT = "1".padStart(32, "b"); env.__oxStore.set("f|" + NEWT, { f: before, l: before });
+  const gone = new Date(Date.now() - 61 * 864e5).toISOString().slice(0, 10), OLD = "c".repeat(32); env.__oxStore.set("f|" + OLD, { f: gone, l: gone });
+  env.__oxStore.set("day", before); L.__lim.day = null; await raw("/stats", {});
+  check(!env.__oxStore.has("f|" + OLD) && env.__oxStore.has("f|" + KNOWN) && env.__oxStore.has("f|" + NEWT), "a new day: a TV unseen 60 days forgotten, the others kept");
+  check((await raw("/use", { svc: "subsource", dev: NEWT })).ok === true && !env.__oxStore.has(day + "|sn|subsource"), "yesterday's new TV, today: known, the day open to it"); }
 // the owner's page
 env = fresh(); await ask(env, "/subdl/api/v1/subtitles?imdb_id=tt0133093&type=movie");
 check((await ask(env, "/admin/stats", { dev: null })).st === 404 && (await ask(env, "/admin/stats", { h: { authorization: "Bearer wrong-token-of-the-same-length-x" } })).st === 404, "the owner's page: no way in without its token");
@@ -128,5 +145,21 @@ r = await ask(env, "/health", { dev: null }); check(r.st === 200 && r.j.keys.gem
   const m = lstore.get("m|" + code); m.at -= 8 * 864e5; lstore.set("m|" + code, m);
   r = await ask(lenv, "/logs/read", form(code, "owner-test-password")); check(r.st === 403, "after 7 days: gone");
   await ask(lenv, "/logs", { body: "z", dev: "00112233445566778899aabbccddeeff" }); check(![...lstore.keys()].some((k) => k.startsWith("l|" + code + "|") || k === "m|" + code), "after 7 days: its parts swept away");
-  const noPw = fresh(); noPw.LOGS = lenv.LOGS; r = await ask(noPw, "/logs/read", form(code, "")); check(r.st === 403, "no password set on the server: nothing read"); }
+  const noPw = fresh(); noPw.LOGS = lenv.LOGS; r = await ask(noPw, "/logs/read", form(code, "")); check(r.st === 403, "no password set on the server: nothing read");
+  // OUSWISFLIX: wrong passwords: 5 an hour from one address close the page to it (the right one too), others still read;
+  // 20 an hour from all close it to everyone; the next hour it opens again. No address kept as it is
+  for (const k of [...lstore.keys()]) if (k.startsWith("w|")) lstore.delete(k);
+  const r2 = await ask(lenv, "/logs", { body: "kept for the tries", dev: "abcdefabcdefabcdefabcdefabcdef12" }); const c2 = r2.j && r2.j.code;
+  const from = (ip, pw) => { const f = form(c2, pw); f.h = { ...f.h, "cf-connecting-ip": ip }; return f; };
+  for (let i = 0; i < 4; i++) await ask(lenv, "/logs/read", from("203.0.113.7", "wrong" + i));
+  r = await ask(lenv, "/logs/read", from("203.0.113.7", "owner-test-password")); check(r.st === 200 && r.text === "kept for the tries", "4 wrong passwords from one address: the right one still reads");
+  await ask(lenv, "/logs/read", from("203.0.113.7", "wrong4")); r = await ask(lenv, "/logs/read", from("203.0.113.7", "owner-test-password"));
+  check(r.st === 429 && r.text.includes("مقفلة") && !r.text.includes("kept for the tries"), "5 wrong passwords from one address: closed to it, the right one too");
+  r = await ask(lenv, "/logs/read", from("198.51.100.9", "owner-test-password")); check(r.st === 200, "another address: still reads");
+  check(![...lstore.keys()].some((k) => k.includes("203.0.113.7")) && ![...lstore.values()].some((v) => typeof v === "string" && v.includes("203.0.113.7")), "no address kept as it is");
+  for (let i = 0; i < 15; i++) await ask(lenv, "/logs/read", from("192.0.2." + (i % 4), "wrong"));
+  r = await ask(lenv, "/logs/read", from("198.51.100.9", "owner-test-password")); check(r.st === 429, "20 wrong passwords an hour from all addresses: closed to everyone");
+  for (const k of [...lstore.keys()]) if (k.startsWith("w|")) { const v = lstore.get(k); lstore.delete(k); const [, h, w] = k.split("|"); lstore.set("w|" + (+h - 1) + "|" + w, v); }
+  r = await ask(lenv, "/logs/read", from("203.0.113.7", "owner-test-password")); check(r.st === 200, "the next hour: open again");
+  await ask(lenv, "/logs/read", from("203.0.113.7", "wrong")); check(![...lstore.keys()].some((k) => k.startsWith("w|") && !k.startsWith("w|" + Math.floor(Date.now() / 36e5) + "|")), "the hour gone: its counts swept away"); }
 console.log(fails ? `${fails} FAILED` : "all passed"); process.exit(fails ? 1 : 0);

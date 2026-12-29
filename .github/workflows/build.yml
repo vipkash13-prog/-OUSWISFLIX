@@ -384,6 +384,8 @@ jobs:
           if [ -n "$L" ] && [ "$(printf '%s\n%s\n' "$L" "$V" | sort -V | tail -1)" != "$V" ]; then echo "error: الرقم $V ليس أعلى من آخر إصدار $L"; exit 1; fi
           N="release-notes/$V.md"; [ -f "$N" ] || { echo "error: لا يوجد وصف الإصدار $N"; exit 1; }
           n=$(grep -c '^- ' "$N" || true); [ "$n" -ge 1 ] && [ "$n" -le 5 ] || { echo "error: الوصف يحتاج من سطر إلى ٥ أسطر تبدأ بشرطة (فيه $n)"; exit 1; }
+          E="release-notes/$V.en.md"; [ -f "$E" ] || { echo "error: لا يوجد الوصف الإنجليزي $E (يطلع في «ما الجديد» لمن اختار غير العربي)"; exit 1; }
+          n=$(grep -c '^- ' "$E" || true); [ "$n" -ge 1 ] && [ "$n" -le 5 ] || { echo "error: الوصف الإنجليزي يحتاج من سطر إلى ٥ أسطر تبدأ بشرطة (فيه $n)"; exit 1; }
           echo "go=1" >> "$GITHUB_OUTPUT"; echo "سيُنشر v$V بعد فحص الملف الموقّع"
 
   release-check:

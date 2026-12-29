@@ -339,6 +339,8 @@ wwalk() { # tag
   key DPAD_CENTER 1.5; key DPAD_UP 1; key DPAD_CENTER 6            # About's rows, Up to What's new, OK
   shot "$t-120-whatsnew"
   adb logcat -d | grep -E "\[guide\]" | tail -3
+  local wl; wl=$([ "$t" = ar ] && echo Arabic || echo English)   # (OUSWISFLIX: the version's notes in the app's language: English for a TV not in Arabic)
+  adb logcat -d | grep -o "\[guide\] what's new: [0-9]* notes, in [A-Za-z]*" | tail -1 | has "notes, in $wl" && echo "$t: What's new: the version's notes in $wl" || { echo "error: $t: What's new isn't in $wl ($(adb logcat -d | grep -o "\[guide\] what's new: .*" | tail -1))"; fail=1; }
   key BACK 2; key BACK 2
   if alive; then echo "$t: the app is running after What's new"; else echo "error: $t: the app is not running after What's new"; fail=1; fi
 }
@@ -662,7 +664,8 @@ tmdbwalk() { # tag
   python3 -I -c 'import json,sys
 tor={"id":"com.stremio.torrentio.addon","version":"0.0.14","name":"Torrentio","types":["movie","series"],"catalogs":[],"resources":["stream"],"idPrefixes":["tt","kitsu"]}
 bad={"id":"ox.test.silent","version":"1.0.0","name":"Silent addon","types":["movie","series"],"catalogs":[],"resources":["stream"],"idPrefixes":["tt"]}
-json.dump([{"transportUrl":"https://torrentio.strem.fun/manifest.json","transportName":"http","manifest":tor,"flags":{}},{"transportUrl":"http://10.0.2.2:9/manifest.json","transportName":"http","manifest":bad,"flags":{}}],open(sys.argv[1],"w"))' "$lst"
+both={"id":"ox.test.both","version":"1.0.0","name":"Both ids","types":["movie","series"],"catalogs":[],"resources":["stream"],"idPrefixes":["tt","tmdb"]}
+json.dump([{"transportUrl":"https://torrentio.strem.fun/manifest.json","transportName":"http","manifest":tor,"flags":{}},{"transportUrl":"http://10.0.2.2:9/manifest.json","transportName":"http","manifest":bad,"flags":{}},{"transportUrl":sys.argv[2]+"/both/manifest.json","transportName":"http","manifest":both,"flags":{}}],open(sys.argv[1],"w"))' "$lst" "http://10.0.2.2:$GMPORT"
   adb shell am force-stop "$PKG"; adb logcat -c
   adb shell "run-as $PKG sh -c 'echo $(base64 -w0 "$lst") | base64 -d > files/data/ox-tmdb.json'"
   env="SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-tmdb.json;SB_OPEN=streams:series:tmdb:220102:1:1"
@@ -671,6 +674,9 @@ json.dump([{"transportUrl":"https://torrentio.strem.fun/manifest.json","transpor
   grep -E "\[streams\] (tmdb:|the addons:)|\[addon\] streams from" "$L" | head -6 | cut -c1-220
   grep -q "\[streams\] tmdb:220102 is tt30460310: 2 addons that take IMDb ids asked with it" "$L" && echo "$t: a title numbered by TMDB: its IMDb id found (tt30460310) and the IMDb-only addons asked with it" || { echo "error: $t: the IMDb id of tmdb:220102 wasn't found, or the addons weren't asked with it ($(grep -o '\[streams\] tmdb:.*' "$L" | head -2 | tr '\n' ' '))"; fail=1; }
   local nt; nt=$(grep -o "\[addon\] streams from Torrentio: [0-9]*" "$L" | tail -1 | grep -o "[0-9]*$"); [ "${nt:-0}" -ge 5 ] && echo "$t: Spider-Noir s1e1: Torrentio's streams on the page ($nt)" || { echo "error: $t: Torrentio gave no streams for Spider-Noir s1e1 (${nt:-none})"; fail=1; }
+  # an addon that takes TMDB ids too (as Aradeb) gave nothing for the TMDB id: asked once more with the IMDb id, its stream there
+  grep -q "\[streams\] Both ids: nothing for tmdb:220102:1:1, asked again with tt30460310:1:1" "$L" && grep -q "\[addon\] streams from Both ids: 1 " "$L" && echo "$t: an addon that takes both ids, nothing for the TMDB id: asked again with the IMDb id, its stream on the page" || { echo "error: $t: the addon that takes both ids wasn't asked again with the IMDb id ($(grep -E 'Both ids' "$L" | head -3 | tr '\n' ' ' | cut -c1-240))"; fail=1; }
+  [ "$(grep -c "asked again with tt30460310" "$L")" = 1 ] && echo "$t: asked again once only" || { echo "error: $t: the addon that takes both ids was asked again more than once, or not at all"; fail=1; }
   grep -o "\[streams\] the addons: .*" "$L" | tail -1 | has "Torrentio: [0-9]* · Silent addon: failed (-1)" && echo "$t: what each addon did: $(grep -o '\[streams\] the addons: .*' "$L" | tail -1 | cut -c21-160)" || { echo "error: $t: the addons' states aren't as they should be ($(grep -o '\[streams\] the addons: .*' "$L" | tail -1 | cut -c1-200))"; fail=1; }
   # the Sort by list: up to it, open; the addon that failed with its words
   key DPAD_UP; key DPAD_UP; key DPAD_CENTER 2; shot "$t-241-tmdb-sources-addons"; key BACK 1
@@ -1275,7 +1281,7 @@ case "$PART" in
   all)
     firstrun; english; arabic
     start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
-    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; acctwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; tmdbwalk ar; subfallwalk ar; livesubswalk ar; dubwalk ar
+    heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; set_lang en; wwalk en; set_lang ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; acctwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; tmdbwalk ar; subfallwalk ar; livesubswalk ar; dubwalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar; offwalk ar; guestwalk ar; stylewalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
     firstrun; english; arabic; start; walk ar; pwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar ;;
@@ -1286,7 +1292,7 @@ case "$PART" in
   story-world)     # the Story World, the Arabic auto-dub
     arabic; start; play_setup; live_setup; ywalk ar; heavy storynew && storynew; dubwalk ar ;;
   addons-torrent)  # the rows kept, What's new, the torrent lock, the addons
-    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; acctwalk ar; guestwalk ar ;;
+    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; set_lang en; wwalk en; set_lang ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; acctwalk ar; guestwalk ar ;;
   ai-debrid)       # the AI after Gemini, debrid addons' streams, 200 catalogs
     arabic; start; play_setup; live_setup; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; tmdbwalk ar; heavy rows && cwalk ar ;;
   *) echo "error: no such part of the test: $PART"; exit 1 ;;
