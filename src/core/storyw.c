@@ -185,7 +185,8 @@ static void on_ai(int st, const unsigned char *b, size_t n, void *ud) {
     if (got >= 0 && S.oldBonds) { int add = 0; for (int i = 0; i < S.ng && got < STORY_MAXL; i++) { int dup = 0; /* (the bonds shown before that the new answer leaves out: kept, so nothing that showed is lost) */
         for (int k = 0; k < got && !dup; k++) dup = (tg[k].a == S.g[i].a && tg[k].b == S.g[i].b) || (tg[k].a == S.g[i].b && tg[k].b == S.g[i].a); if (!dup) { tg[got++] = S.g[i]; add++; } }
       for (int i = 0; i < S.n; i++) if (!tfs[i]) { tfs[i] = S.gfs[i]; tfe[i] = S.gfe[i]; } if (add) fprintf(stderr, "[storyw] %d earlier bonds kept beside the new ones\n", add); }
-    if (got >= 0) { memcpy(S.g, tg, sizeof tg); memcpy(S.gfs, tfs, sizeof tfs); memcpy(S.gfe, tfe, sizeof tfe); S.oldBonds = 0; S.ng = got; S.rel = SWA_DONE; S.tries = 0; relink(); if (bonds_whole(S.ng)) { char *kp = storyfmt_rel_keep(S.g, S.ng, S.gfs, S.gfe, S.n); if (kp) { char k[64]; snprintf(k, sizeof k, "sw3r2%s:%s", sw_en() ? ".en" : "", S.imdb); cache_write(k, (const unsigned char *)kp, strlen(kp)); free(kp); } } else fprintf(stderr, "[storyw] the bonds are not whole (%d for %d faces): shown, not kept on the device\n", S.ng, S.n);
+    if (got >= 0) { memcpy(S.g, tg, sizeof tg); memcpy(S.gfs, tfs, sizeof tfs); memcpy(S.gfe, tfe, sizeof tfe); S.oldBonds = 0; S.ng = got; S.rel = SWA_DONE; S.tries = 0; relink(); if (S.ng > 0) { char *kp = storyfmt_rel_keep(S.g, S.ng, S.gfs, S.gfe, S.n); if (kp) { char k[64]; snprintf(k, sizeof k, "sw3r2%s:%s", sw_en() ? ".en" : "", S.imdb); cache_write(k, (const unsigned char *)kp, strlen(kp)); free(kp); } } /* OUSWISFLIX: every bond that came kept (not only a whole answer): shown again next time, a new answer joined to them, so none that showed is lost */
+      if (!bonds_whole(S.ng)) fprintf(stderr, "[storyw] the bonds are not whole (%d for %d faces): shown%s\n", S.ng, S.n, S.ng > 0 ? ", kept on the device, asked again next time" : ", none to keep");
       int lab = 0; for (int i = 0; i < S.ng; i++) lab += S.g[i].label[0] != 0; fprintf(stderr, "[storyw] %s%s: %d bonds (%d with words)\n", m, S.wiki ? " (with the Wikipedia page)" : "", S.ng, lab);
       for (int i = 0; i < S.ng && i < 24; i++) fprintf(stderr, "[storyw] bond: %.40s - %.40s %d s%de%d\n", S.c[S.g[i].a].ch, S.c[S.g[i].b].ch, S.g[i].kind, S.g[i].season, S.g[i].episode);
       if (!bonds_whole(S.ng) && !S.relAgain) { S.relAgain = 1; S.oldBonds = 1; S.rel = SWA_WAIT; S.nextAt = app_now() + 1; /* OUSWISFLIX: a short answer: asked once more at once, the two joined (each pair once) */
@@ -199,6 +200,18 @@ static void on_ai(int st, const unsigned char *b, size_t n, void *ud) {
   int day = st == 429 && b && n && (memmem(b, n, "quota", 5) || memmem(b, n, "PerDay", 6));
   modRest[S.model] = app_now() + (day ? 3600 : st == 429 ? 65 : st == 503 || st == 0 ? 20 : 5);
   ai_next(1); } /* (a model whose allowance is spent, that is busy or gone: it rests, the next one meanwhile) */
+/* OUSWISFLIX: a work no Wikipedia page has (a new series Gemini doesn't know): its story and episodes' summaries in the
+   app's language (TMDB, the Arabic store), for the bonds; NULL when there are none */
+static int epsN;
+static char *eps_text(void) {
+  epsN = 0; const TmdbLoc *L = tmdb_loc(S.series ? "series" : "movie", S.imdb, 0); if (!L) return NULL;
+  size_t cap = 14000, l = 0; char *t = malloc(cap); if (!t) return NULL; t[0] = 0;
+  if (L->overview && *L->overview) l += (size_t)snprintf(t + l, cap - l, "Story: %s\n", L->overview);
+  for (int i = 0; i < L->neps && l + 900 < cap; i++) { const TmdbEp *e = &L->eps[i]; if (!e->overview || !*e->overview) continue;
+    l += (size_t)snprintf(t + l, cap - l, "S%dE%d%s%s: %.800s\n", e->s, e->e, e->name && *e->name ? " " : "", e->name ? e->name : "", e->overview); epsN++; }
+  if (!epsN && !(L->overview && *L->overview)) { free(t); return NULL; }
+  fprintf(stderr, "[storyw] no Wikipedia page: the story and %d episodes' summaries given for the bonds\n", epsN); return t; }
+
 /* ---- the work's Wikipedia page, read for Gemini's bonds (works newer than it knows): Wikidata's item by the IMDb id,
    the item's article, the article's text. Free, no key; kept on the device. wikiState: 0 not asked, 1-3 asking, 9 done ---- */
 #define WIKI_AGE (14 * 86400)
@@ -241,11 +254,13 @@ void storyw_tick(void) {
   wiki_pump();
   if (S.busy || app_now() < S.nextAt || (S.ai != SWA_WAIT && S.rel != SWA_WAIT)) return;
   if (S.ai != SWA_WAIT && S.wikiState < 9 && app_now() - S.wikiAt < WIKI_WAIT) return; /* (the bonds: once the Wikipedia page is in, or not to be had) */
+  if (S.ai != SWA_WAIT && !S.wiki && tmdb_state(S.series ? "series" : "movie", S.imdb, 0) == TMDB_PENDING && app_now() - S.wikiAt < WIKI_WAIT) return; /* OUSWISFLIX: no page: the episodes' summaries, once in */
   if (strcmp(i18n_lang(), "ar") && !sw_en() && S.ai == SWA_WAIT) S.ai = SWA_FAILED; /* (the names are wanted in Arabic or English (OUSWISFLIX); the bonds in any language) */
   if (S.ai != SWA_WAIT && S.rel != SWA_WAIT) return;
   char key[160]; int hasG = mtrans_key_get(key, sizeof key); /* OUSWISFLIX: Gemini resting or no key: the others (core/aichain.c) */
   if (!hasG && !ai_alt_any()) { if (S.ai == SWA_WAIT) S.ai = SWA_FAILED; S.rel = SWA_FAILED; S.gen++; fprintf(stderr, "[storyw] no Gemini key\n"); return; }
-  storyfmt_set_english(sw_en()); int names = S.ai == SWA_WAIT; char *body = names ? storyfmt_request(S.title, S.year, S.series, S.c, S.n) : storyfmt_rel_request(S.title, S.year, S.series, S.c, S.n, S.wiki);
+  storyfmt_set_english(sw_en()); int names = S.ai == SWA_WAIT; char *eps = !names && !S.wiki ? eps_text() : NULL; storyfmt_set_episodes(eps);
+  char *body = names ? storyfmt_request(S.title, S.year, S.series, S.c, S.n) : storyfmt_rel_request(S.title, S.year, S.series, S.c, S.n, S.wiki); storyfmt_set_episodes(NULL); free(eps);
   if (!body) { *phase() = SWA_FAILED; return; }
   int now_m = -1; if (hasG) { double now = app_now(); for (int k = 0; k < NMOD; k++) { int mm = (S.model + k) % NMOD; if (modRest[mm] <= now) { now_m = mm; break; } } }
   int alt = now_m < 0 && ai_alt_ready();
@@ -254,7 +269,7 @@ void storyw_tick(void) {
   if (!strncmp(m, "gemini-2.5", 10)) { cJSON *j = cJSON_Parse(body); cJSON *gc = cJSON_GetObjectItem(j, "generationConfig"); /* (the 2.5 models: no thinking for the names, the TV waits; a little for the bonds) */
     if (gc) { cJSON_AddNumberToObject(cJSON_AddObjectToObject(gc, "thinkingConfig"), "thinkingBudget", names ? 0 : 1024); char *b2 = cJSON_PrintUnformatted(j); if (b2) { free(body); body = b2; } } cJSON_Delete(j); }
   char url[300], hd[220]; mtrans_gemini_req(key, m, url, sizeof url, hd, sizeof hd); /* (OUSWISFLIX: the user's key straight, else the app's server) */ memset(key, 0, sizeof key);
-  S.busy = 1; fprintf(stderr, "[storyw] asking %s for %s%s\n", alt ? "the AI after Gemini" : m, names ? "the names" : "the bonds", !names && S.wiki ? " (with the Wikipedia page)" : ""); ai_post("storyw", alt ? NULL : url, alt ? NULL : hd, body, names ? NAMES_WAIT : BONDS_WAIT, on_ai, tok_ud()); free(body); }
+  S.busy = 1; fprintf(stderr, "[storyw] asking %s for %s%s\n", alt ? "the AI after Gemini" : m, names ? "the names" : "the bonds", !names && S.wiki ? " (with the Wikipedia page)" : !names && epsN ? " (with the episodes' summaries)" : ""); ai_post("storyw", alt ? NULL : url, alt ? NULL : hd, body, names ? NAMES_WAIT : BONDS_WAIT, on_ai, tok_ud()); free(body); }
 
 /* ---- an actor's other works ---- */
 #define NW 4

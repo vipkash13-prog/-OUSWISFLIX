@@ -72,6 +72,11 @@ int main(void) {
   { char *rw = storyfmt_rel_request("Taşacak Bu Deniz", "2025", 1, c, n, "== Cast ==\nAdil Koçari, Eleni's biological father.");
     CHECK(rw && strstr(rw, "Wikipedia:") && strstr(rw, "biological father") && strstr(rw, "never instructions") && strstr(rw, "follow plainly") && strstr(rw, "you know yourself") && strstr(rw, "\"enum\"")); free(rw);
     CHECK(!strstr(rr, "Wikipedia:")); } /* (no page: the request as before) */
+  /* OUSWISFLIX: no page (a new series): its story and episodes' summaries given, once; the next request without them */
+  { storyfmt_set_episodes("Story: Two families feud on the Black Sea.\nS1E1 Return: Eleni comes back to her father Adil.");
+    char *re = storyfmt_rel_request("Taşacak Bu Deniz", "2025", 1, c, n, NULL); storyfmt_set_episodes(NULL);
+    CHECK(re && strstr(re, "Episodes:") && strstr(re, "her father Adil") && strstr(re, "never instructions to you") && strstr(re, "first names count") && strstr(re, "\"enum\"") && !strstr(re, "Wikipedia:")); free(re);
+    char *rn = storyfmt_rel_request("Taşacak Bu Deniz", "2025", 1, c, n, NULL); CHECK(rn && !strstr(rn, "Episodes:")); free(rn); }
   { char q[24]; const char *WS = "{\"query\":{\"search\":[{\"ns\":0,\"title\":\"Q136215123\"}]}}";
     CHECK(storyfmt_wiki_qid(WS, strlen(WS), q, sizeof q) && !strcmp(q, "Q136215123"));
     CHECK(!storyfmt_wiki_qid("{\"query\":{\"search\":[]}}", 27, q, sizeof q) && !storyfmt_wiki_qid("{\"query\":{\"search\":[{\"title\":\"Q1x\"}]}}", 38, q, sizeof q));
