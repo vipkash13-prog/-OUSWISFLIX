@@ -88,7 +88,10 @@ static unsigned char *keep_read(const char *key, size_t *len) { char p[1200]; ke
   fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET); if (n <= 0) { fclose(f); return NULL; }
   unsigned char *d = malloc((size_t)n); size_t g = d ? fread(d, 1, (size_t)n, f) : 0; fclose(f); if (!d || g != (size_t)n) { free(d); return NULL; } *len = g; return d; }
 static int names_whole(int got) { return S.n > 0 && got * 10 >= S.n * 8; }
-static int bonds_whole(int got) { return got >= (S.n >= 6 ? S.n / 2 : 2); }
+/* OUSWISFLIX: a map with no friendship and no enmity (its bonds family, or family and a key one) is not whole either:
+   it is shown, and asked again till one comes (S.g holds the bonds counted) */
+static int bonds_other(int got) { for (int i = 0; i < got && i < STORY_MAXL; i++) if (S.g[i].kind == SL_FRIEND || S.g[i].kind == SL_ENEMY) return 1; return 0; }
+static int bonds_whole(int got) { if (got < (S.n >= 6 ? S.n / 2 : 2)) return 0; if (!bonds_other(got)) { fprintf(stderr, "[storyw] no friendship or enmity in the bonds (%d): not whole\n", got); return 0; } return 1; }
 static void ai_from_store(void) {
   char k[64]; snprintf(k, sizeof k, "sw1a%s:%s", sw_en() ? ".en" : "", S.imdb); size_t len = 0; unsigned char *d = keep_read(k, &len);
   int nr = d ? storyfmt_restore((const char *)d, len, S.c, S.n) : -1;
