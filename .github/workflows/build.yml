@@ -263,7 +263,7 @@ jobs:
   # the signed file alone on the emulator, no walk again (on main the release-check job does the same before publishing)
   signed-check:
     needs: [apk, plan]
-    if: needs.plan.outputs.mode == 'release' && github.ref != 'refs/heads/main'
+    if: (needs.plan.outputs.mode == 'release' || needs.plan.outputs.mode == 'full') && github.ref != 'refs/heads/main'   # (OUSWISFLIX: full too, for a new version: the update over the last release tested before the merge)
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -279,7 +279,20 @@ jobs:
       - name: رقم الإصدار
         id: v
         run: echo "ver=$(python3 -c 'import json; print(json.load(open("pkg/appinfo.json"))["version"])')" >> "$GITHUB_OUTPUT"
+      - name: آخر إصدار منشور (للتحديث فوقه)
+        id: old
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          V=$(python3 -c 'import json; print(json.load(open("pkg/appinfo.json"))["version"])')
+          L=$(gh api "repos/$R/releases/latest" --jq .tag_name 2>/dev/null || true)
+          if [ -z "$L" ] || [ "$L" = "v$V" ]; then echo "لا إصدار أقدم من $V منشور: لا اختبار تحديث"; exit 0; fi
+          U=$(gh api "repos/$R/releases/latest" --jq '.assets[] | select(.name=="ouswisflix-androidtv.apk") | .url')
+          mkdir -p old; curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$U" -o old/ouswisflix-androidtv.apk   # (the same way the release job reads it)
+          echo "apk=old/ouswisflix-androidtv.apk" >> "$GITHUB_OUTPUT"; echo "new=1" >> "$GITHUB_OUTPUT"; echo "التحديث يُختبر فوق $L (بدون حذف، والبيانات لازم تبقى)"
       - name: الملف الموقّع نفسه على المحاكي
+        if: needs.plan.outputs.mode == 'release' || steps.old.outputs.new == '1'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 31
@@ -288,7 +301,7 @@ jobs:
           profile: tv_1080p
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash tools/ouswisflix/release-check.sh "$(ls dist/*-release.apk | head -1)" "${{ steps.v.outputs.ver }}" relshots
+          script: bash tools/ouswisflix/release-check.sh "$(ls dist/*-release.apk | head -1)" "${{ steps.v.outputs.ver }}" relshots "${{ steps.old.outputs.apk }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -319,6 +332,7 @@ jobs:
           echo "ما اختُبر: ${MODE:-?} (الاختبارات الطويلة: ${{ needs.plan.outputs.heavy || 'لا شيء' }})"
           case "$MODE" in
             full) [ "$EMU" = success ] || { echo "error: قسم أو أكثر من اختبار المحاكي فشل ($EMU)"; exit 1; }
+              [ "$SIGNED" != failure ] || { echo "error: فحص الملف الموقّع والتحديث فوق آخر إصدار فشل"; exit 1; }   # (OUSWISFLIX: a new version's update test)
               fail=0
               if grep -lE "username=demo|password=demo|/demo/demo/" parts/*/*logcat*.txt; then echo "error: رابط فيه اسم المستخدم وكلمة المرور في السجلات (فوق)"; fail=1; else echo "لا رابط فيه اسم المستخدم وكلمة المرور في أي سجل ($(ls parts/*/*logcat*.txt | wc -l) سجلاً من الأقسام الستة)"; fi
               n=$(cat parts/*/gemini-mock-*.log 2>/dev/null | grep -c "gemini-mock: .* answered" || true); echo "البديل الوهمي لجيميناي جاوب $n سؤالاً في الأقسام الستة"
@@ -403,6 +417,18 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: آخر إصدار منشور (للتحديث فوقه)
+        id: old
+        env:
+          GH_TOKEN: ${{ github.token }}
+          R: ${{ github.repository }}
+        run: |
+          V=$(python3 -c 'import json; print(json.load(open("pkg/appinfo.json"))["version"])')
+          L=$(gh api "repos/$R/releases/latest" --jq .tag_name 2>/dev/null || true)
+          if [ -z "$L" ] || [ "$L" = "v$V" ]; then echo "لا إصدار أقدم من $V منشور: لا اختبار تحديث"; exit 0; fi
+          U=$(gh api "repos/$R/releases/latest" --jq '.assets[] | select(.name=="ouswisflix-androidtv.apk") | .url')
+          mkdir -p old; curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "$U" -o old/ouswisflix-androidtv.apk   # (the same way the release job reads it)
+          echo "apk=old/ouswisflix-androidtv.apk" >> "$GITHUB_OUTPUT"; echo "new=1" >> "$GITHUB_OUTPUT"; echo "التحديث يُختبر فوق $L (بدون حذف، والبيانات لازم تبقى)"
       - name: الملف الموقّع نفسه على المحاكي
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -412,7 +438,7 @@ jobs:
           profile: tv_1080p
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash tools/ouswisflix/release-check.sh "$(ls dist/*-release.apk | head -1)" "${{ needs.release-plan.outputs.ver }}" relshots
+          script: bash tools/ouswisflix/release-check.sh "$(ls dist/*-release.apk | head -1)" "${{ needs.release-plan.outputs.ver }}" relshots "${{ steps.old.outputs.apk }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
