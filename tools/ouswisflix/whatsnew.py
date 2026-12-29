@@ -23,18 +23,25 @@ def cut(t, n):  # at most n bytes in UTF-8 (the app's own room for it), at a spa
     if len(t.encode()) <= n: return t, ""
     b = t.encode()[:n].decode("utf-8", "ignore"); i = b.rfind(" "); i = i if i > 0 else len(b)
     return t[:i].rstrip(), t[i:].strip()
-def item(line):  # "a name: what it does" -> its name in bold, the rest under it (the page's own way); else split at
+def item(line, room=90):  # "a name: what it does" -> its name in bold, the rest under it (the page's own way); else split at
     # its first Arabic comma, else at a space; a short line stays whole in bold (the bold name: two lines at most)
-    if len(line.encode()) <= 90: return {"icon": "g_spark", "title": line}
+    if len(line.encode()) <= room: return {"icon": "g_spark", "title": line}
     for s in (":", "\u060c"):
         h, sep, r = line.partition(s)
-        if sep and r.strip() and len(h.encode()) <= 90: break
-    else: h, r = cut(line, 90)
+        if sep and r.strip() and len(h.encode()) <= room: break
+    else: h, r = cut(line, room)
     o = {"icon": "g_spark", "title": h.strip()}
     if r.strip(): o["text"] = cut(r.strip(), 290)[0]
+    if room < 90 and o.get("text"): o["text"] = o["text"][:1].upper() + o["text"][1:]   # (English: the words under the name start a sentence)
     return o
 out = {"version": ver, "items": [item(t) for t in items[:6]]}
+# OUSWISFLIX: the same version's English notes (release-notes/<version>.en.md, the same form) for a TV in any language
+# but Arabic; none: that TV shows the Arabic ones, as before
+en = os.path.join(notes, src + ".en.md")
+if os.path.isfile(en):
+    ei = [ln[2:].strip() for ln in open(en, encoding="utf-8") if ln.startswith("- ") and ln[2:].strip()]
+    if ei: out["items_en"] = [item(t, 45) for t in ei[:6]]   # (45: English letters are one byte each, Arabic's two: about as wide a bold name)
 if "support" in old: out["support"] = old["support"]
 text = json.dumps(out, ensure_ascii=False, indent=2) + "\n"
 if not os.path.isfile(path) or open(path, encoding="utf-8").read() != text: open(path, "w", encoding="utf-8").write(text)
-print("whatsnew: version %s, %d lines from release-notes/%s.md" % (ver, len(out["items"]), src))
+print("whatsnew: version %s, %d lines from release-notes/%s.md, %d English" % (ver, len(out["items"]), src, len(out.get("items_en", []))))

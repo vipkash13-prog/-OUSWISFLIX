@@ -1180,7 +1180,8 @@ typedef struct { unsigned tok; int pending, total, cancelled, count, keep; char 
 static struct { char vid[SB_VID]; int idx; Uint32 at; cJSON *arr; unsigned gen; } KEPT[KEPT_N];
 static void kept_put(const char *vid, int idx, const cJSON *arr) { int k = 0; for (int i = 1; i < KEPT_N; i++) if (KEPT[i].at < KEPT[k].at) k = i; cJSON_Delete(KEPT[k].arr); snprintf(KEPT[k].vid, sizeof KEPT[k].vid, "%s", vid); KEPT[k].idx = idx; KEPT[k].at = SDL_GetTicks() | 1; KEPT[k].arr = cJSON_Duplicate(arr, 1); KEPT[k].gen = addon_gen(); }
 static const cJSON *kept_get(const char *vid, int idx) { for (int i = 0; i < KEPT_N; i++) if (KEPT[i].arr && KEPT[i].idx == idx && KEPT[i].gen == addon_gen() && !strcmp(KEPT[i].vid, vid) && SDL_GetTicks() - KEPT[i].at < 600000) return KEPT[i].arr; return NULL; }
-typedef struct { StreamReq *req; int idx; char name[96]; Uint32 at; int si; char url[SB_ADDON_REQ]; } StreamPart; /* (si: its line in the addons' states; url: OUSWISFLIX, asked once the IMDb id is in) */
+typedef struct { StreamReq *req; int idx; char name[96]; Uint32 at; int si; char url[SB_ADDON_REQ]; void *alt; } StreamPart; /* (si: its line in the addons' states; url: OUSWISFLIX, asked once the IMDb id is in; alt: OUSWISFLIX, an addon that takes TMDB and IMDb ids, asked with the TMDB one: its lookup, to ask again with the IMDb id if it gives nothing) */
+static int alt_empty(StreamPart *p); static void alt_drop(StreamPart *p);
 /* OUSWISFLIX: what each addon did for the sources page open now (the last request): asking, its streams, none, failed
    (its HTTP error, no answer, not JSON), not one that takes this title, or waiting for the title's IMDb id */
 static struct { unsigned tok; int n; SbAddonState a[SB_MAX_ADDON_STATES]; } AST;
@@ -1208,9 +1209,11 @@ static void on_streams(int st, const unsigned char *b, size_t n, void *ud) {
     int ok2 = st >= 200 && st < 300;
     if (!ok2 || !j) { if (st > 0 && !ok2) fprintf(stderr, "[addon] streams from %s: HTTP error %d (%u ms)\n", p->name, st, ms); else fprintf(stderr, "[addon] streams from %s: %s (%u ms)\n", p->name, ok2 ? "not JSON" : "no answer", ms);
       ast_set(r->tok, p->si, SB_AS_FAILED, 0, st > 0 && !ok2 ? st : ok2 ? -2 : -1); }
-    else { const cJSON *a = js_arr(j, "streams"); { int na = a ? cJSON_GetArraySize(a) : 0; ast_set(r->tok, p->si, na ? SB_AS_GOT : SB_AS_NONE, na, 0); } fprintf(stderr, "[addon] streams from %s: %d (%u ms)\n", p->name, a ? cJSON_GetArraySize(a) : 0, ms); if (r->keep && a) kept_put(r->vid, p->idx, a); } /* (every answer, an empty one too: which addon gave what, how fast) */ /* (the code says why: refused, not found, the server's own failure) */
+    else { const cJSON *a = js_arr(j, "streams"); { int na = a ? cJSON_GetArraySize(a) : 0; ast_set(r->tok, p->si, na ? SB_AS_GOT : SB_AS_NONE, na, 0); } fprintf(stderr, "[addon] streams from %s: %d (%u ms)\n", p->name, a ? cJSON_GetArraySize(a) : 0, ms);
+      if (p->alt && !(a ? cJSON_GetArraySize(a) : 0)) { net_json_free(j); if (alt_empty(p)) return; j = NULL; } /* OUSWISFLIX: nothing for the TMDB id: asked again with the IMDb id (the part goes on) */
+      if (r->keep && a && j) kept_put(r->vid, p->idx, a); } /* (every answer, an empty one too: which addon gave what, how fast) */ /* (the code says why: refused, not found, the server's own failure) */
     streams_answer(p, js_arr(j, "streams")); net_json_free(j); }
-  stream_part_done(p);
+  alt_drop(p); stream_part_done(p);
 }
 /* a title's own video streams (meta.videos[].streams): they replace the addons' for that video, as the official apps do */
 static const cJSON *video_streams(const char *type, const char *vid) {
@@ -1236,21 +1239,50 @@ int sb_stream_addons(const char *type, const char *vid, char (*names)[96], int m
 /* OUSWISFLIX: a title numbered by TMDB (tmdb:123, an episode tmdb:123:1:2) for the addons that take IMDb's ids only
    (Torrentio and most debrid ones): its IMDb id from TMDB (external_ids), else from Wikidata (free, no key), kept for
    this run; those addons asked with it as soon as it is in, the others at once as before */
-typedef struct { StreamReq *req; int n; StreamPart *w[SB_MAX_ADDON_STATES]; char tmdb[24], rest[48], kind[8]; int step; } TtAsk;
+typedef struct { StreamReq *req; int n; StreamPart *w[SB_MAX_ADDON_STATES]; char tmdb[24], rest[48], kind[8]; int step;
+  int refs, started, done, nl; char tt[16]; StreamPart *late[SB_MAX_ADDON_STATES]; } TtAsk;
+/* OUSWISFLIX: (refs: the addons that take both ids still to answer the TMDB one, and the lookup while it runs; late:
+   those that gave nothing for it, waiting for the IMDb id; done/tt: the lookup's answer) */
 static struct { char tmdb[32], tt[16]; } TTC[16]; static int ttcN;
 static const char *tt_known(const char *k) { for (int i = 0; i < 16; i++) if (TTC[i].tmdb[0] && !strcmp(TTC[i].tmdb, k)) return TTC[i].tt; return NULL; }
 static void tt_keep(const char *k, const char *tt) { int i = ttcN++ % 16; copy_str(TTC[i].tmdb, sizeof TTC[i].tmdb, k); copy_str(TTC[i].tt, sizeof TTC[i].tt, tt); }
 static int tt_ok(const char *t) { if (!t || strncmp(t, "tt", 2) || strlen(t) < 7 || strlen(t) > 12) return 0; for (const char *q = t + 2; *q; q++) if (*q < '0' || *q > '9') return 0; return 1; }
+/* the same addon's address with the IMDb id in place of the TMDB one (the last "/stream/": an addon's own address can have one) */
+static void tt_url(const StreamPart *p, const char *vid, char *url, size_t cap) {
+  char *u = NULL; for (char *q = strstr(p->url, "/stream/"); q; q = strstr(q + 1, "/stream/")) u = q;
+  if (u) { const char *ty = u + 8, *sl = strchr(ty, '/'), *qs = strchr(sl ? sl : ty, '?'); if (sl) snprintf(url, cap, "%.*s%s.json%s", (int)(sl + 1 - p->url), p->url, vid, qs ? qs : ""); else copy_str(url, cap, p->url); } else copy_str(url, cap, p->url); }
+static void tt_start(TtAsk *a);
+static void ta_release(TtAsk *a) { if (--a->refs <= 0) free(a); }
+/* OUSWISFLIX: an addon that takes TMDB ids gave nothing for one: asked once more with the title's IMDb id (as the apps
+   that open the title by IMDb's number ask it), its line in the Sort by list "asking" again meanwhile */
+static void alt_reask(StreamPart *p, TtAsk *a) {
+  StreamReq *r = p->req; char vid[SB_VID], url[SB_ADDON_REQ]; snprintf(vid, sizeof vid, "%s%s", a->tt, a->rest); tt_url(p, vid, url, sizeof url);
+  fprintf(stderr, "[streams] %s: nothing for tmdb:%s%s, asked again with %s\n", p->name, a->tmdb, a->rest, vid);
+  ast_set(r->tok, p->si, SB_AS_ASKING, 0, 0); p->at = SDL_GetTicks(); net_get_timeout(url, 60000, on_streams, p); }
+static void alt_none(StreamPart *p, TtAsk *a) { (void)a; ast_set(p->req->tok, p->si, SB_AS_NONE, 0, 0); stream_part_done(p); }
 static void tt_go(TtAsk *a, const char *tt) {
-  StreamReq *r = a->req; char k[40]; snprintf(k, sizeof k, "%s:%s", a->kind, a->tmdb);
-  if (tt) { tt_keep(k, tt); fprintf(stderr, "[streams] tmdb:%s is %s: %d addons that take IMDb ids asked with it\n", a->tmdb, tt, a->n); }
+  char k[40]; snprintf(k, sizeof k, "%s:%s", a->kind, a->tmdb);
+  if (tt) { tt_keep(k, tt); if (a->n || !a->nl) fprintf(stderr, "[streams] tmdb:%s is %s: %d addons that take IMDb ids asked with it\n", a->tmdb, tt, a->n); else fprintf(stderr, "[streams] tmdb:%s is %s\n", a->tmdb, tt); }
   else fprintf(stderr, "[streams] tmdb:%s: its IMDb id not had: %d addons that take IMDb ids only not asked\n", a->tmdb, a->n);
-  for (int i = 0; i < a->n; i++) { StreamPart *p = a->w[i];
+  a->done = 1; copy_str(a->tt, sizeof a->tt, tt ? tt : "");
+  for (int i = 0; i < a->n; i++) { StreamPart *p = a->w[i]; StreamReq *r = p->req;
     if (!tt || r->cancelled) { ast_set(r->tok, p->si, SB_AS_NOT_THIS, 0, 0); stream_part_done(p); continue; }
-    char vid[SB_VID]; snprintf(vid, sizeof vid, "%s%s", tt, a->rest); char *u = NULL; for (char *q = strstr(p->url, "/stream/"); q; q = strstr(q + 1, "/stream/")) u = q; char url[SB_ADDON_REQ]; /* (the last "/stream/": an addon's own address can have one) */
-    if (u) { const char *ty = u + 8, *sl = strchr(ty, '/'), *qs = strchr(sl ? sl : ty, '?'); if (sl) snprintf(url, sizeof url, "%.*s%s.json%s", (int)(sl + 1 - p->url), p->url, vid, qs ? qs : ""); else copy_str(url, sizeof url, p->url); } else copy_str(url, sizeof url, p->url);
+    char vid[SB_VID]; snprintf(vid, sizeof vid, "%s%s", tt, a->rest); char url[SB_ADDON_REQ]; tt_url(p, vid, url, sizeof url);
     ast_set(r->tok, p->si, SB_AS_ASKING, 0, 0); p->at = SDL_GetTicks(); net_get_timeout(url, 60000, on_streams, p); }
-  free(a); }
+  a->n = 0; /* (the IMDb-only ones are on their way, or done: nothing of theirs is held here any more) */
+  int nl = a->nl; a->nl = 0; for (int i = 0; i < nl; i++) { StreamPart *p = a->late[i]; if (tt && !p->req->cancelled) alt_reask(p, a); else alt_none(p, a); a->refs--; } /* (each one's hold on the lookup let go) */
+  ta_release(a); } /* (the lookup's own hold) */
+/* the first answer of an addon asked with the TMDB id that also takes IMDb ids: 1 when the part goes on (asked again,
+   or waiting for the id), 0 when it ends here (no IMDb id for the title) */
+static int alt_empty(StreamPart *p) {
+  TtAsk *a = p->alt; p->alt = NULL; if (!a) return 0;
+  if (a->done) { int go = a->tt[0] && !p->req->cancelled; if (go) alt_reask(p, a); ta_release(a); return go; }
+  if (a->nl >= SB_MAX_ADDON_STATES) { ta_release(a); return 0; }
+  a->late[a->nl++] = p; /* (its hold goes with it: let go when the lookup answers) */
+  ast_set(p->req->tok, p->si, SB_AS_WAIT_ID, 0, 0);
+  if (!a->started) { a->started = 1; a->refs++; tt_start(a); } /* (the lookup not asked yet: no addon took IMDb ids only) */
+  return 1; }
+static void alt_drop(StreamPart *p) { TtAsk *a = p->alt; p->alt = NULL; if (a) ta_release(a); }
 static void on_tt_wd2(int st, const unsigned char *b, size_t n, void *ud) { (void)n; TtAsk *a = ud; cJSON *j = st == 200 ? net_json(b) : NULL; const char *tt = NULL;
   const cJSON *e = js_obj(j, "entities"); const cJSON *it = e ? e->child : NULL; const cJSON *cl = cJSON_GetArrayItem(js_arr(js_obj(it, "claims"), "P345"), 0);
   tt = js_str(js_obj(js_obj(cl, "mainsnak"), "datavalue"), "value", NULL); if (!tt_ok(tt)) tt = NULL; /* (claims.P345[0].mainsnak.datavalue.value) */
@@ -1277,14 +1309,15 @@ static unsigned streams_req(const char *type, const char *vid, int only, StreamP
   /* OUSWISFLIX: a TMDB-numbered title: the addons that take IMDb ids only, asked with its IMDb id once it is in */
   TtAsk *ta = NULL; char ttv[SB_VID] = "";
   if (!strncmp(vid, "tmdb:", 5) && only < 0) { const char *d = vid + 5; size_t dn = strspn(d, "0123456789"); if (dn && dn < 20) { ta = calloc(1, sizeof *ta); ta->req = r; snprintf(ta->tmdb, sizeof ta->tmdb, "%.*s", (int)dn, d); copy_str(ta->rest, sizeof ta->rest, d + dn); copy_str(ta->kind, sizeof ta->kind, !strcmp(type, "series") ? "tv" : "movie"); snprintf(ttv, sizeof ttv, "tt0000001%s", d + dn); } }
-  if (a) cJSON_ArrayForEach(ad, a) { int serves = addon_serves(ad, "stream", type, vid), viaTt = !serves && ta && ttv[0] && addon_serves(ad, "stream", type, ttv);
+  if (a) cJSON_ArrayForEach(ad, a) { int serves = addon_serves(ad, "stream", type, vid), viaTt = !serves && ta && ttv[0] && addon_serves(ad, "stream", type, ttv), both = serves && ta && ttv[0] && addon_serves(ad, "stream", type, ttv);
     if (!serves && !viaTt) { if (only < 0 && addon_serves(ad, "stream", type, "tt0000001")) { int si = ast_add(r->tok, addon_name(ad), SB_AS_NOT_THIS); (void)si; } continue; } if (only >= 0 && idx != only) { idx++; continue; }
     StreamPart *p = calloc(1, sizeof *p); p->req = r; p->idx = idx++; p->at = SDL_GetTicks(); copy_str(p->name, sizeof p->name, addon_name(ad)); p->si = ast_add(r->tok, p->name, viaTt ? SB_AS_WAIT_ID : SB_AS_ASKING);
     char base[SB_ADDON_BASE], url[SB_ADDON_REQ], aq[SB_ADDON_Q]; addon_base(ad, base, sizeof base); addon_query(ad, aq, sizeof aq); addon_url(url, sizeof url, base, "stream", type, vid, NULL); addon_q_add(url, sizeof url, aq);
     r->pending++; if (viaTt) { copy_str(p->url, sizeof p->url, url); if (ta->n < SB_MAX_ADDON_STATES) ta->w[ta->n++] = p; else { r->pending--; free(p); } continue; }
     if (!r->keep && kept_get(vid, p->idx)) { net_file("", on_kept_streams, p); continue; } /* (just asked by the check: its answer, on the next frame) */
+    if (both) { copy_str(p->url, sizeof p->url, url); p->alt = ta; ta->refs++; } /* OUSWISFLIX: takes IMDb ids too: nothing for the TMDB id, it is asked again with the IMDb one */
     net_get_timeout(url, 60000, on_streams, p); } /* slow debrid addons and on-demand scrapers can take 20-50 s: the official apps wait as long */
-  r->count = r->pending; if (ta && ta->n) tt_start(ta); else free(ta);
+  r->count = r->pending; if (ta) { if (ta->n) { ta->started = 1; ta->refs++; tt_start(ta); } else if (!ta->refs) free(ta); } /* (asked by the addons that take both ids only when one gives nothing) */
   if (!r->pending) { done(0, ud); free(r); return 0; }
   if (ans) ans(r->pending, r->count, ud); /* (how many were asked, at once: a wait can say how many are left from its start) */
   return r->tok;

@@ -110,6 +110,11 @@ class H(BaseHTTPRequestHandler):
         if self.subs(): return
         if self.path.startswith("/tmdb-not-to-be-called"):   # (OUSWISFLIX: the Arabic store's test: a TV with no TMDB key asks TMDB nothing)
             print("gemini-mock: error: TMDB was called in a run with no TMDB key (%s)" % self.path.split("?")[0], flush=True); return self.send(404, {})
+        if self.path.startswith("/both/"):   # (OUSWISFLIX: an addon that takes TMDB and IMDb ids, as Aradeb: nothing for the TMDB id, one stream for the IMDb one)
+            if self.path == "/both/manifest.json": return self.send(200, {"id": "ox.test.both", "version": "1.0.0", "name": "Both ids", "types": ["movie", "series"], "catalogs": [], "resources": ["stream"], "idPrefixes": ["tt", "tmdb"]})
+            ask = self.path.split("/stream/", 1)[-1]; print("gemini-mock: both: asked %s" % ask, flush=True)
+            if "/tt30460310" in self.path: return self.send(200, {"streams": [{"name": "Both ids", "title": "Spider-Noir S01E01 1080p", "url": "https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4"}]})
+            return self.send(200, {"streams": []})
         if self.path.startswith("/mock/fail"):
             from urllib.parse import urlparse, parse_qs
             q = parse_qs(urlparse(self.path).query); FAIL["who"] = set(w for w in ",".join(q.get("who", [""])).split(",") if w); FAIL["code"] = int(q.get("code", ["429"])[0])

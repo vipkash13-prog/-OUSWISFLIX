@@ -1119,11 +1119,13 @@ static int load(void) {
   char *b = malloc((size_t)n + 1); size_t got = fread(b, 1, (size_t)n, f); b[got] = 0; fclose(f);
   cJSON *j = cJSON_Parse(b); free(b); if (!j) return 0;
   snprintf(W.ver, sizeof W.ver, "%s", js_str(j, "version", update_current()));
-  const cJSON *it; cJSON_ArrayForEach(it, js_arr(j, "items")) { if (W.nnews >= MAXN) break; News *nw = &W.news[W.nnews]; memset(nw, 0, sizeof *nw);
+  const cJSON *list = js_arr(j, "items"), *en = js_arr(j, "items_en"); if (en && cJSON_GetArraySize(en) && strcmp(i18n_lang(), "ar")) list = en; /* OUSWISFLIX: a TV not in Arabic: the version's English notes, when the build has them */
+  const cJSON *it; cJSON_ArrayForEach(it, list) { if (W.nnews >= MAXN) break; News *nw = &W.news[W.nnews]; memset(nw, 0, sizeof *nw);
     if (cJSON_IsString(it)) snprintf(nw->t, sizeof nw->t, "%s", it->valuestring); /* the older form: a line alone */
     else if (cJSON_IsObject(it)) { snprintf(nw->t, sizeof nw->t, "%s", js_str(it, "title", "")); snprintf(nw->x, sizeof nw->x, "%s", js_str(it, "text", "")); snprintf(nw->icn, sizeof nw->icn, "%s", js_str(it, "icon", "g_spark")); }
     nw->ic = icon_exists(nw->icn) ? nw->icn : "g_spark";
     if (nw->t[0]) W.nnews++; }
+  fprintf(stderr, "[guide] what's new: %d notes, in %s\n", W.nnews, list == en ? "English" : "Arabic"); /* (OUSWISFLIX: which notes a TV showed) */
   snprintf(W.note, sizeof W.note, "%s", js_str(j, "note", ""));
   const cJSON *s = js_obj(j, "support"); snprintf(W.url, sizeof W.url, "%s", js_str(s, "url", "")); snprintf(W.gh, sizeof W.gh, "%s", js_str(s, "github", ""));
 #ifdef SB_ANDROIDTV

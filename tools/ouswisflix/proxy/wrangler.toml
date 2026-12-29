@@ -31,3 +31,4 @@ GROQ_DAILY = "4000"
 OPENROUTER_DAILY = "900"
 SUBDL_DAILY = "3000"
 SUBSOURCE_DAILY = "3000"
+NEW_TVS_PCT = "30"        # the TVs first seen today, together, the most of each service's day, in a hundred
