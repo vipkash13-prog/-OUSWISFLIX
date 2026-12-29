@@ -100,7 +100,7 @@ static void ai_from_store(void) {
     fprintf(stderr, "[storyw] the bonds kept on the device: %d (friend %d, enemy %d, family %d, key %d; %d with words, %d documented)\n", r, kn[1], kn[2], kn[3], kn[4], lab, dc); /* OUSWISFLIX: what the kept copy holds */
     for (int i = 0; i < r && i < 24; i++) fprintf(stderr, "[storyw] kept bond: %.40s - %.40s %d%s%s\n", S.c[S.g[i].a].ch, S.c[S.g[i].b].ch, S.g[i].kind, S.g[i].label[0] ? " (words)" : " (no words)", S.g[i].doc ? " (documented)" : "");
     if (!lab) { fprintf(stderr, "[storyw] the kept bonds have no words: asked again, not shown\n"); r = -1; S.ng = 0; } } /* OUSWISFLIX: a kept copy with no bond's words is not used */
-  if (r > 0) { S.ng = r; S.rel = SWA_DONE; relink(); fprintf(stderr, "[storyw] %d bonds from the device\n", r); return; } /* OUSWISFLIX: any kept bonds: shown as they are, not asked again */
+  if (r >= 0 && bonds_whole(r)) { S.ng = r; S.rel = SWA_DONE; relink(); fprintf(stderr, "[storyw] %d bonds from the device\n", r); return; } /* OUSWISFLIX: a whole map: shown as it is, not asked again; one not whole: shown from the device and asked again, the answers joined, till it is whole */
   if (r >= 0) { S.ng = r; S.rel = SWA_WAIT; if (r > 0) { S.oldBonds = 1; relink(); } fprintf(stderr, "[storyw] the bonds kept on the device are not whole (%d for %d faces): asked again\n", r, S.n); return; }
   S.rel = SWA_WAIT; S.ng = 0; /* (the bonds earlier versions kept, both kinds: shown while new ones are asked, and kept beside them) */
   static const char *const OLD[] = { "sw2r", "sw1r" };
@@ -215,14 +215,32 @@ static void on_ai(int st, const unsigned char *b, size_t n, void *ud) {
 /* OUSWISFLIX: a work no Wikipedia page has (a new series Gemini doesn't know): its story and episodes' summaries in the
    app's language (TMDB, the Arabic store), for the bonds; NULL when there are none */
 static int epsN;
+/* OUSWISFLIX: the episodes' summaries in Arabic as the device already keeps them: the app's own translations of the
+   episodes page (core/mtrans.c's files, read only here: nothing asked, nothing changed), for a work the Arabic store has
+   no summaries for; given to Gemini with the bonds' request */
+static struct { char imdb[24]; char *txt; int n; } A;
+static int ar_letters(const char *s) { for (const unsigned char *p = (const unsigned char *)s; *p; p++) if (*p >= 0xd8 && *p <= 0xdb) return 1; return 0; }
+static char *mt_saved(const char *src) { /* (the same file name core/mtrans.c keeps each translation under) */
+  unsigned long long h = 1469598103934665603ULL; for (const char *q = src; *q; q++) { h ^= (unsigned char)*q; h *= 1099511628211ULL; }
+  char p[700]; snprintf(p, sizeof p, "%s/cache/mt/%016llx_%zu.txt", store_data_dir(), h, strlen(src)); FILE *f = fopen(p, "rb"); if (!f) return NULL;
+  char *b = malloc(20001); if (!b) { fclose(f); return NULL; } size_t r = fread(b, 1, 20000, f); fclose(f); b[r] = 0; if (!r || !ar_letters(b)) { free(b); return NULL; } return b; }
+void storyw_saved_ar(const char *imdbId, const cJSON *videos) {
+  free(A.txt); memset(&A, 0, sizeof A); if (!imdbId || !videos || strcmp(i18n_lang(), "ar")) return;
+  snprintf(A.imdb, sizeof A.imdb, "%s", imdbId); size_t cap = 12000, l = 0; A.txt = malloc(cap); if (!A.txt) return; A.txt[0] = 0;
+  const cJSON *v; cJSON_ArrayForEach(v, videos) { int s = (int)js_num(v, "season", 0), e = (int)js_num(v, "episode", js_num(v, "number", 0)); if (s < 1 || l + 900 > cap) continue;
+    const char *ov = js_str(v, "overview", js_str(v, "description", "")); if (!*ov) continue;
+    char *tr = ar_letters(ov) ? NULL : mt_saved(ov); const char *use = tr ? tr : ar_letters(ov) ? ov : NULL;
+    if (use) { l += (size_t)snprintf(A.txt + l, cap - l, "S%dE%d: %.800s\n", s, e, use); if (l >= cap) l = cap - 1; A.n++; } free(tr); }
+  fprintf(stderr, "[storyw] the device's Arabic summaries of the episodes: %d\n", A.n); }
 static char *eps_text(void) {
   epsN = 0; const TmdbLoc *L = tmdb_loc(S.series ? "series" : "movie", S.imdb, 0); if (!L) return NULL;
   size_t cap = 14000, l = 0; char *t = malloc(cap); if (!t) return NULL; t[0] = 0;
   if (L->overview && *L->overview) l += (size_t)snprintf(t + l, cap - l, "Story: %s\n", L->overview);
   for (int i = 0; i < L->neps && l + 900 < cap; i++) { const TmdbEp *e = &L->eps[i]; if (!e->overview || !*e->overview) continue;
     l += (size_t)snprintf(t + l, cap - l, "S%dE%d%s%s: %.800s\n", e->s, e->e, e->name && *e->name ? " " : "", e->name ? e->name : "", e->overview); epsN++; }
+  int dev = 0; if (!epsN && A.n && !strcmp(A.imdb, S.imdb) && A.txt) { l += (size_t)snprintf(t + l, cap - l, "%s", A.txt); if (l >= cap) l = cap - 1; epsN = A.n; dev = 1; } /* (none in the store: the device's Arabic) */
   if (!epsN && !(L->overview && *L->overview)) { free(t); return NULL; }
-  fprintf(stderr, "[storyw] no Wikipedia page: the story and %d episodes' summaries given for the bonds\n", epsN); return t; }
+  fprintf(stderr, "[storyw] no Wikipedia page: the story and %d episodes' summaries given for the bonds%s\n", epsN, dev ? " (the device's Arabic)" : ""); return t; }
 
 /* ---- the work's Wikipedia page, read for Gemini's bonds (works newer than it knows): Wikidata's item by the IMDb id,
    the item's article, the article's text. Free, no key; kept on the device. wikiState: 0 not asked, 1-3 asking, 9 done ---- */

@@ -266,7 +266,7 @@ static void btn_act(int kind) {
   else if (kind == B_EPISODES) { if (D.nseasons) { D.zone = 1; sound_focus(); } else toast(T("No episodes yet"), 2000, NULL); }
   else if (kind == B_AUDIO) { extern void settings_open_audio(void); topNav.idx = NAV_SET; app_go(SCR_SET, NULL, 0); settings_open_audio(); }
   else if (kind == B_INFO) { extern void detail_info_open(void); detail_info_open(); }
-  else if (kind == B_STORY) { char im[32]; if (imdb_of(im, sizeof im)[0]) storyw_open(is_series() ? "series" : "movie", im, mname(), js_str(D.meta, "name", ""), js_str(D.meta, "releaseInfo", js_str(D.meta, "year", ""))); }
+  else if (kind == B_STORY) { char im[32]; if (imdb_of(im, sizeof im)[0]) { storyw_open(is_series() ? "series" : "movie", im, mname(), js_str(D.meta, "name", ""), js_str(D.meta, "releaseInfo", js_str(D.meta, "year", ""))); if (is_series()) storyw_saved_ar(im, js_arr(D.meta, "videos")); } }
 }
 void detail_paint_lib(void) {}
 void detail_refresh_watched(void) { if (!D.meta) return; load_watched(); }
