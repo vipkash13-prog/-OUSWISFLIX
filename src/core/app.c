@@ -428,7 +428,7 @@ static int home_tab(void) { const char *t = board_home_type(); return !strcmp(t,
 static int chipCur(int i) {
   Scr t = i == NAV_SEARCH ? SCR_SEARCH : i == NAV_SET ? SCR_SET : (i == NAV_DISC || i == NAV_MOV || i == NAV_HOME) ? SCR_HOME : i == NAV_LIVE ? SCR_LIVE : SCR_LIB;
   if (i == NAV_LIVE) return SCR == SCR_LIVE || ((SCR == SCR_HOME || SCR == SCR_DETAIL || SCR == SCR_SIM) && home_tab() == NAV_LIVE); /* (OUSWISFLIX: Live TV, its films and series pages too) */
-  if (t == SCR_HOME) return ((SCR == SCR_HOME || SCR == SCR_DETAIL || SCR == SCR_SIM) && home_tab() == i) || (SCR == SCR_DISC && disc_tab() == i);
+  if (t == SCR_HOME) return ((SCR == SCR_HOME || SCR == SCR_DETAIL || SCR == SCR_SIM || SCR == SCR_CINEMA) && home_tab() == i) || (SCR == SCR_DISC && disc_tab() == i); /* (Private Cinema: the Movies or Series tab it was opened from) */
   return t == SCR;
 }
 static int chipFocused(int i) { return topNav.active && topNav.idx == i && !update_pill_focused(); } /* the update notice holds the highlight */
@@ -465,7 +465,7 @@ static void topnav_paint(void) {
   tween_to(&topNav.setRot, chipFocused(NAV_SET) ? 90 : 0, 0.5f, EASE_OUT);
 }
 static Scr chipScr(int i) { return i == NAV_SEARCH ? SCR_SEARCH : i == NAV_SET ? SCR_SET : (i == NAV_DISC || i == NAV_MOV || i == NAV_HOME) ? SCR_HOME : i == NAV_LIVE ? SCR_LIVE : SCR_LIB; }
-static int tab_of(Scr s) { if (s == SCR_DETAIL || s == SCR_SIM || s == SCR_HOME) return home_tab(); if (s == SCR_DISC) return disc_tab(); for (int j = 0; j < NAV_FACE; j++) if (chipScr(j) == s) return j; return -1; } /* the tab a page belongs to (Discover: by its type) */
+static int tab_of(Scr s) { if (s == SCR_DETAIL || s == SCR_SIM || s == SCR_HOME || s == SCR_CINEMA) return home_tab(); if (s == SCR_DISC) return disc_tab(); for (int j = 0; j < NAV_FACE; j++) if (chipScr(j) == s) return j; return -1; } /* the tab a page belongs to (Discover: by its type) */
 void topnav_focus(void) { topNav.active = 1; topnav_paint(); }
 void topnav_switch(int i) {
   i = i < 0 ? 0 : i > NAV_LIVE ? NAV_LIVE : i;

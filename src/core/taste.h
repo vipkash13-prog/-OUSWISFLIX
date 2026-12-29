@@ -66,6 +66,7 @@ int  taste_row(ItemList *out, int max);                           /* the row for
 int  taste_ready(void);                                           /* 0 nothing yet (the first build on its way), 1 picks, 2 cold start */
 void taste_row_shown(const Item *it, int place);                  /* resting (shown on 5 days over 14 and never opened: sleeps 90 days) and the fallback's count */
 void taste_row_opened(const char *id);                            /* a pick opened from the row */
+int  taste_pick_facts(const char *id, int *src, float *vote, int *cold); /* OUSWISFLIX (Private Cinema): one pick's source, TMDB vote, cold start; 1 when it is a pick */
 
 /* More like this: the graph walked from one title (its collection first, then what several paths reach), adjusted by
    the marks; the answer on a later frame */

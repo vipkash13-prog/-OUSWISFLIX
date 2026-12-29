@@ -439,6 +439,11 @@ int taste_row(ItemList *out, int max) {
       const cJSON *mk; cJSON_ArrayForEach(mk, marks()) { if (js_num(mk, "m", 0) != TASTE_LOVE || strcmp(js_str(mk, "ty", ""), "movie")) continue; cJSON *l = lib_get(mk->string); double t; if (!l || !js_str(l, "poster", "")[0] || lib_signal(l, &t) == 0 || !t || now - t < 730 * 86400.0) continue;
         Item it; memset(&it, 0, sizeof it); snprintf(it.id, sizeof it.id, "%s", mk->string); snprintf(it.type, sizeof it.type, "movie"); snprintf(it.name, sizeof it.name, "%s", js_str(l, "name", "")); snprintf(it.poster, sizeof it.poster, "%s", js_str(l, "poster", "")); out->items[out->n++] = it; break; } } }
   free(ti); out->total = out->n; return out->n; }
+/* OUSWISFLIX (Private Cinema, screens/cinema.c): what the engine knows of one of its picks, read only: 1 when it is in
+   the pool (src as kept: 0 For you, 1-2 Because, 3 gems, 4 new; vote TMDB's; cold the pool's cold start) */
+int taste_pick_facts(const char *id, int *src, float *vote, int *cold) {
+  const Pick *p = id && *id ? pool_find(id) : NULL; if (!p) return 0;
+  if (src) *src = p->src; if (vote) *vote = p->vote; if (cold) *cold = poolCold; return 1; }
 /* resting and the fallback's count: a pick shown counts once a day */
 void taste_row_shown(const Item *it, int place) {
   if (!it || place > 8 || !imdb_id(it->id)) return; static char seenToday[64][16]; static int nSeen, seenDay; int d = today(); if (d != seenDay) { seenDay = d; nSeen = 0; }

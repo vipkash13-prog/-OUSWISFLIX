@@ -218,6 +218,35 @@ gwalk() { # tag
 
 # a title's ratings and reviews: their own button in the page's list, OK raises them into the page (the score, its
 # spread and the comments, as Settings > Keys shows them), Down through them, Back lets them down, Back again home
+# OUSWISFLIX Private Cinema: its card first in the Genres menu (Movies, Series), its lobby, Watch mood (a mood, the next
+# mood, its pick's buttons: «Another one»), Back to the lobby, the Discover door, the Genres menu itself unchanged below it
+cinwalk() { # tag
+  local t="$1" fw=DPAD_RIGHT ty lg; [ "$t" = ar ] && fw=DPAD_LEFT
+  for ty in movie series; do
+    adb shell am force-stop "$PKG"; adb logcat -c
+    adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=genres:$ty'" >/dev/null
+    for w in $(seq 1 60); do adb logcat -d | has "\[dev\] opened genres:$ty" && break; sleep 1; done; sleep 5; shot "$t-160-cinema-genres-$ty"
+    key DPAD_UP 2; shot "$t-161-cinema-card-$ty"
+    key DPAD_CENTER 5; shot "$t-162-cinema-lobby-$ty"
+    adb logcat -d | has "\[cinema\] opened ($ty, lobby)" || { echo "error: $t: OK on the Private Cinema card (the $ty Genres menu) did not open its lobby"; fail=1; }
+  done
+  key "$fw" 1.5; shot "$t-163-cinema-mood-card"
+  key DPAD_CENTER 6; shot "$t-164-cinema-watch-mood"
+  adb logcat -d | has "\[cinema\] watch mood opened" || { echo "error: $t: OK on the Watch mood card did not open it"; fail=1; }
+  key "$fw" 6; shot "$t-165-cinema-mood-second"
+  key "$fw" 1.5; key "$fw" 1.5; shot "$t-166-cinema-another-focused"
+  key DPAD_CENTER 3; shot "$t-167-cinema-another-one"
+  lg=$(adb logcat -d); echo "$lg" | grep -E "\[cinema\] (mood|another)" | head -6
+  echo "$lg" | has "\[cinema\] mood [A-Za-z -]*: [1-9]" || echo "warning: $t: no picks for the moods here (the test's account has no history; the buttons need a pick)"
+  key BACK 1.5; key BACK 3; shot "$t-168-cinema-back-lobby"   # (Back: from the buttons to the moods, then to the lobby)
+  key DPAD_DOWN 1.5; shot "$t-169-cinema-discover-door"   # (from the Watch mood card: Down goes to the door below it)
+  key DPAD_CENTER 8; shot "$t-170-cinema-discover"
+  lg=$(adb logcat -d); echo "$lg" > "$OUT/$t-cinema-logcat.txt"
+  echo "$lg" | has "\[cinema\] Discover opened" || { echo "error: $t: the lobby's Discover door did not open Discover"; fail=1; }
+  key BACK 3; shot "$t-171-cinema-back-from-discover"
+  if echo "$lg" | grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash in Private Cinema"; fail=1; fi
+  if alive; then echo "$t: the app is running after Private Cinema"; else echo "error: $t: the app is not running after Private Cinema"; fail=1; fi
+}
 vwalk() { # tag
   local t="$1"
   start
@@ -1280,7 +1309,7 @@ PART="${3:-all}"; echo "== the test's part: $PART (the long tests: ${HEAVY:-none
 case "$PART" in
   all)
     firstrun; english; arabic
-    start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
+    start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; cinwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
     heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; set_lang en; wwalk en; set_lang ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; acctwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; tmdbwalk ar; subfallwalk ar; livesubswalk ar; dubwalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar; offwalk ar; guestwalk ar; stylewalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
@@ -1288,7 +1317,7 @@ case "$PART" in
   live-guide)      # a series in the player, Home's rows and the old layout, Live TV, two channels at once, its full guide
     arabic; start; SHOTQ=1; pwalk ar; SHOTQ=0; swalk ar; hwalk ar; owalk ar; lwalk ar; lstart ar; dwalk ar; heavy guide && gdwalk ar ;;
   story-subs)      # the remote's arrows, the genres, machine Arabic and the subtitle sources
-    arabic; start; play_setup; rwalk ar; gwalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar; subfallwalk ar; offwalk ar; stylewalk ar; livesubswalk ar ;;
+    arabic; start; play_setup; rwalk ar; gwalk ar; cinwalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar; subfallwalk ar; offwalk ar; stylewalk ar; livesubswalk ar ;;
   story-world)     # the Story World, the Arabic auto-dub
     arabic; start; play_setup; live_setup; ywalk ar; heavy storynew && storynew; dubwalk ar ;;
   addons-torrent)  # the rows kept, What's new, the torrent lock, the addons

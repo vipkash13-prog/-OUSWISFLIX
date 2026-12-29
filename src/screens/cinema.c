@@ -1,0 +1,311 @@
+/* OUSWISFLIX: Private Cinema (OUSWIS PRIVATE CINEMA), a section of its own opened from the Genres menu of the Movies
+   and Series pages (screens/genremenu.c). Phase 1: its lobby and its watch mood.
+   - The lobby: two glass doors (Star journey, Watch mood), the stars of this profile's taste (the cast of what it
+     watched, core/cinepick.c), and Discover's door (the same page as ever, every mood and catalog in it).
+   - Watch mood: Taste's own moods (core/taste.c, no second engine) in the cinema's words; the one in focus shows the
+     best pick Taste has for it, why it was picked, and Another one (the next pick of that mood), the title page, and
+     All picks for this mood (Discover on that mood).
+   Home, its backdrop and its rows are never touched from here; the mood lit in Discover is the profile's again when
+   the cinema is left (unless All picks took it there). The page is laid out for the reading start: the design's
+   right in Arabic, mirrored in a left-to-right language. */
+#include "screens/cinema.h"
+#include "core/app.h"
+#include "core/i18n.h"
+#include "core/keys.h"
+#include "core/json.h"
+#include "core/store.h"
+#include "core/taste.h"
+#include "core/stremio.h"
+#include "core/credits.h"
+#include "core/cinepick.h"
+#include "core/tmdb.h"
+#include "core/rating.h"
+#include "core/profiles.h"
+#include "ui/gfx.h"
+#include "ui/text.h"
+#include "ui/img.h"
+#include "ui/icon.h"
+#include "ui/sound.h"
+#include "ui/widgets.h"
+#include "screens/player.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+
+#define GOLD RGB(214, 178, 110)
+#define GOLDL RGB(240, 212, 156)
+#define GOLDL_A(a) RGBA(240, 212, 156, (a))
+extern void board_disc_set_type(const char *t);
+
+enum { M_LOBBY = 0, M_MOOD };
+static struct {
+  char type[16]; int mode, zone, idx, savedMood, keepMood, entered;
+  /* the mood page: the mood in focus (its place), the one whose picks are held, the picks, the one shown */
+  int tile, held, btn, pIdx; ItemList picks; double moodAt; int waiting;
+  Tween ringA; float fx, fy, fw, fh, fr; int focusRound; Timer1 pop;
+  char bgFor[512];
+} C;
+
+/* ---- the stars of this profile's taste: the cast of its newest watched titles, counted (core/cinepick.c) ---- */
+#define CIN_WATCHED 16
+static struct { char id[CIN_WATCHED][32], ty[CIN_WATCHED][8]; int n, next, done; double askedAt, builtAt; char who[64]; CpStars st; } S;
+static const char *profile_key(void) { return profiles_active(); }
+static void stars_start(void) {
+  double now = app_now(); if (S.builtAt > 0 && now - S.builtAt < 600 && !strcmp(S.who, profile_key())) return; /* (kept 10 minutes for the same person) */
+  memset(&S, 0, sizeof S); snprintf(S.who, sizeof S.who, "%s", profile_key()); cp_stars_clear(&S.st);
+  const cJSON *lib = store_node("lib"), *e; struct { const cJSON *o; const char *lw; } L[200]; int nl = 0;
+  cJSON_ArrayForEach(e, lib) { if (nl >= 200) break; if (!e->string || strncmp(e->string, "tt", 2)) continue; const cJSON *st = js_obj(e, "state");
+    if (js_num(st, "overallTimeWatched", 0) < 10 * 60000.0 && js_num(st, "timesWatched", 0) < 1) continue;
+    L[nl].o = e; L[nl].lw = js_str(st, "lastWatched", ""); nl++; }
+  for (int i = 1; i < nl; i++) { __typeof__(L[0]) v = L[i]; int k = i - 1; while (k >= 0 && strcmp(L[k].lw, v.lw) < 0) { L[k + 1] = L[k]; k--; } L[k + 1] = v; } /* newest first (ISO times) */
+  for (int i = 0; i < nl && S.n < CIN_WATCHED; i++) { snprintf(S.id[S.n], sizeof S.id[0], "%s", L[i].o->string); snprintf(S.ty[S.n], sizeof S.ty[0], "%s", !strcmp(js_str(L[i].o, "type", "movie"), "series") ? "series" : "movie"); S.n++; }
+  S.askedAt = now; if (!S.n) { S.done = 1; S.builtAt = now; }
+  fprintf(stderr, "[cinema] stars: %d watched titles to read\n", S.n);
+}
+static void stars_tick(void) { /* one title at a time: the title page's own people stay in the small memory of core/credits.c */
+  if (S.done) return; double now = app_now();
+  while (S.next < S.n) { const Credit *c = NULL; int k = credits_get(S.ty[S.next], S.id[S.next], &c);
+    if (k < 0 && now - S.askedAt < 8) return; /* (on its way; a title that never answers is skipped after 8 s) */
+    if (k > 0 && c) cp_stars_add(&S.st, c, k, 6, S.next);
+    S.next++; S.askedAt = now; }
+  cp_stars_rank(&S.st); S.done = 1; S.builtAt = now;
+  fprintf(stderr, "[cinema] stars: %d from %d titles\n", S.st.n, S.st.titles);
+}
+static int nstars(void) { return S.done ? (S.st.n > 12 ? 12 : S.st.n) : 0; }
+
+/* a star's works: its IMDb id from TMDB, then the person's page of works (screens/similar.c), as a face on a title page */
+static unsigned askGen;
+static void on_star_imdb(const char *imdb, void *ud) {
+  if ((unsigned)(uintptr_t)ud != askGen || SCR != SCR_CINEMA) return; int i = C.idx; if (C.zone != 1 || i >= nstars()) return;
+  if (!imdb || !*imdb) { toast(T("No films found for this person"), 2600, NULL); return; }
+  DetailParams p; memset(&p, 0, sizeof p); snprintf(p.it.type, sizeof p.it.type, "person"); snprintf(p.it.id, sizeof p.it.id, "%s", imdb);
+  snprintf(p.it.name, sizeof p.it.name, "%s", S.st.s[i].name); if (S.st.s[i].img[0]) snprintf(p.it.poster, sizeof p.it.poster, "%s", S.st.s[i].img);
+  fprintf(stderr, "[cinema] star opened: %s\n", imdb); app_go(SCR_SIM, &p, 0); }
+
+/* ---- the picks of a mood: Taste's row for it (the same as Discover's For you on that pill) ---- */
+static int cur_mood(void) { TasteMoment M; taste_moment(&M); return M.chosen > TMD_FORYOU && M.chosen < TMD_MORE ? M.chosen : TMD_FORYOU; }
+static void picks_load(int place) {
+  itemlist_clear(&C.picks); C.pIdx = 0; C.held = place; int m = cp_mood_engine(place); if (m < 0) return;
+  taste_pick_moment(m); taste_row(&C.picks, 24); C.waiting = !taste_ready() && sb_signed_in(); /* (signed out: Taste builds nothing, so no wait shown that never ends) */
+  fprintf(stderr, "[cinema] mood %s: %d picks\n", cp_mood_words(place), C.picks.n);
+}
+static const Item *pick(void) { return C.picks.n && C.pIdx < C.picks.n ? &C.picks.items[C.pIdx] : NULL; }
+static void mood_restore(void) { if (!C.keepMood) taste_pick_moment(C.savedMood); }
+
+/* the art behind the lobby and on the Genres menu's card: For you's first pick, its backdrop */
+void cinema_art(char *out, size_t cap) {
+  out[0] = 0; int was = cur_mood(); taste_pick_moment(TMD_FORYOU); ItemList l; if (taste_row(&l, 4) > 0) for (int i = 0; i < l.n && !out[0]; i++) if (l.items[i].background[0]) snprintf(out, cap, "%s", l.items[i].background);
+  itemlist_clear(&l); taste_pick_moment(was); }
+
+/* ---- drawing helpers: the design's coordinates are the reading start's (Arabic: from the right) ---- */
+static int R;
+static float X(float x, float w) { return R ? x : SB_W - x - w; }       /* a box's left edge */
+static float XT(float xr) { return R ? xr : SB_W - xr; }                 /* a text's start edge */
+static int AL(void) { return R ? ALIGN_RIGHT : ALIGN_LEFT; }
+static void glass_box(float x, float y, float w, float h, float r, int warm, float a) {
+  gfx_shadow(x, y + 16, w, h, r, 40, BLACK_A((int)(120 * a)));
+  gfx_rrect(x, y, w, h, r, warm ? RGBA(46, 38, 28, (int)(140 * a)) : RGBA(22, 22, 24, (int)(150 * a)));
+  gfx_rrect_v(x, y, w, h * 0.55f, r, WHITE_A((int)(26 * a)), WHITE_A(0)); /* (a soft sheen from the top) */
+  gfx_ring(x, y, w, h, r, 1.5f, WHITE_A((int)(58 * a))); }
+static void focus_at(float x, float y, float w, float h, float r) { /* the white ring of the focus, a faint gold glow under it */
+  if (C.fx != x || C.fy != y || C.fw != w) timer_start(&C.pop, 0.2f); C.fx = x; C.fy = y; C.fw = w; C.fh = h; C.fr = r; }
+static void focus_draw(void) {
+  if (topNav.active || C.fw <= 0) return; float k = C.pop.on ? 1 + 0.02f * sinf(timer_x(&C.pop) * 3.14159f) : 1, cx = C.fx + C.fw / 2, cy = C.fy + C.fh / 2;
+  float w = C.fw * k, h = C.fh * k, x = cx - w / 2, y = cy - h / 2;
+  gfx_shadow(x - 2, y - 2, w + 4, h + 4, C.fr + 2, 26, RGBA(214, 178, 110, 70)); gfx_ring_out(x, y, w, h, C.fr, 4, WHITE_A(255)); }
+static void face(const char *img, float cx, float cy, float d) {
+  GLuint t = img && img[0] ? img_get_shaped(img, (int)d, (int)d, d / 2, 2) : 0;
+  if (t) gfx_image(t, cx - d / 2, cy - d / 2, d, d, 0, WHITE_A(255), 0, 0, 1, 1); else ph_circle(cx, cy, d / 2);
+  gfx_ring(cx - d / 2, cy - d / 2, d, d, d / 2, 1.5f, WHITE_A(70)); }
+static void gold_line(float xr, float y, float w) { /* a thin gold line fading away from the title's start */
+  float x0 = R ? xr - w : xr; gfx_rrect_h(x0, y, w, 2, 1, R ? GOLDL_A(0) : GOLDL_A(200), R ? GOLDL_A(200) : GOLDL_A(0)); }
+static void header(const char *title, const char *sub) {
+  text_draw(title, XT(1848), 120, 56, 900, GOLDL, 0, 1200, AL());
+  text_draw(sub, XT(1848), 196, 26, 500, WHITE_A(190), 0, 1200, AL()); gold_line(XT(1848), 246, 520); }
+static void footer(const char *hint) { text_draw(hint, XT(1848), SB_H - 58, 22, 500, WHITE_A(150), 0, 1500, AL()); }
+static float pill_icon(float xr, float y, float h, const char *t, int px, int wt, int primary, int lit, const char *icon) { /* a pill from the reading-start edge xr (an icon before its words); returns its width */
+  float iz = icon ? 26 : 0, tw = text_width(t, px, wt, 0), w = tw + h + (icon ? iz + 12 : 0), x = R ? xr - w : SB_W - xr;
+  if (primary) gfx_rrect(x, y, w, h, h / 2, WHITE_A(255)); else { gfx_rrect(x, y, w, h, h / 2, lit ? WHITE_A(46) : RGBA(255, 255, 255, 22)); gfx_ring(x, y, w, h, h / 2, 1.5f, WHITE_A(lit ? 120 : 60)); }
+  uint32_t col = primary ? RGB(14, 14, 16) : WHITE_A(240); float tx = x + w / 2;
+  if (icon) { float ix = R ? x + w - h / 2 - iz : x + h / 2; icon_draw(icon, ix, y + (h - iz) / 2, iz, col); tx = R ? x + (w - iz - 12) / 2 : x + iz + 12 + (w - iz - 12) / 2; }
+  text_draw(t, tx, y + (h - text_line_height(px)) / 2, px, wt, col, 0, 0, ALIGN_CENTER); return w; }
+static float pill(float xr, float y, float h, const char *t, int px, int wt, int primary, int lit) { return pill_icon(xr, y, h, t, px, wt, primary, lit, NULL); }
+
+/* ---- the lobby ---- */
+#define CARD_Y 290.0f
+#define CARD_H2 430.0f
+#define DOOR_W 760.0f
+static void lobby_draw(void) {
+  header(T("Private Cinema"), T("Your private screening room, chosen to your taste"));
+  /* Star journey */
+  float ax = X(1088, DOOR_W), bx = X(272, DOOR_W);
+  glass_box(ax, CARD_Y, DOOR_W, CARD_H2, 34, 1, 1);
+  { static const float off[4] = { 120, 250, 375, 495 }, dia[4] = { 170, 130, 112, 96 }; int n = nstars();
+    for (int i = 3; i >= 0; i--) { float cx = R ? 1848 - off[i] : SB_W - 1848 + off[i]; face(i < n ? S.st.s[i].img : NULL, cx, CARD_Y + 140, dia[i]); }
+    if (n) gfx_ring_out((R ? 1848 - off[0] : SB_W - 1848 + off[0]) - dia[0] / 2, CARD_Y + 140 - dia[0] / 2, dia[0], dia[0], dia[0] / 2, 3, GOLDL_A(230)); }
+  text_draw(T("Star journey"), XT(1798), CARD_Y + 236, 56, 900, WHITE_A(255), 0, 700, AL());
+  text_draw(T("Pick a star and step into their works, directors and co-stars"), XT(1798), CARD_Y + 318, 27, 500, WHITE_A(205), 0, 700, AL());
+  text_draw(T("From their best known works to their newest"), XT(1798), CARD_Y + 368, 23, 400, GOLDL_A(235), 0, 700, AL());
+  /* Watch mood */
+  glass_box(bx, CARD_Y, DOOR_W, CARD_H2, 34, 0, 1);
+  { float xr = 982, y = CARD_Y + 56; for (int i = 0; i < 6; i++) { const char *w = T(cp_mood_words(i)); float pw = text_width(w, 27, 700, 0) + 62;
+      if (xr - pw < 272 + 40) { xr = 982; y += 84; } pill(xr, y, 62, w, 27, 700, 0, 0); xr -= pw + 16; } }
+  text_draw(T("Watch mood"), XT(982), CARD_Y + 236, 56, 900, WHITE_A(255), 0, 700, AL());
+  text_draw(T("Tell us your mood and we pick one title for it"), XT(982), CARD_Y + 318, 27, 500, WHITE_A(205), 0, 700, AL());
+  text_draw(T("No scrolling through lists"), XT(982), CARD_Y + 368, 23, 400, GOLDL_A(235), 0, 700, AL());
+  /* the stars of this taste */
+  float lw = text_width(T("Stars from your taste"), 32, 700, 0);
+  text_draw(T("Stars from your taste"), XT(1848), 770, 32, 700, WHITE_A(255), 0, 900, AL());
+  text_draw(T("The ones you watch most"), XT(1848 - lw - 22), 778, 22, 400, WHITE_A(140), 0, 600, AL());
+  int n = nstars(), shown = n > 5 ? 5 : n;
+  if (!S.done) for (int i = 0; i < 5; i++) ph_circle(R ? 1788 - i * 170 : SB_W - 1788 + i * 170, 890, 56);
+  else if (!n) text_draw(T("Your stars show here as you watch more"), XT(1848), 870, 24, 500, WHITE_A(150), 0, 900, AL());
+  for (int i = 0; i < shown; i++) { float cx = R ? 1788 - i * 170 : SB_W - 1788 + i * 170; face(S.st.s[i].img, cx, 890, 112);
+    if (C.zone == 1 && C.idx == i && !topNav.active) text_draw(S.st.s[i].name, cx, 954, 20, 600, WHITE_A(230), 0, 168, ALIGN_CENTER); }
+  /* Discover's door */
+  float dx = X(72, 788); glass_box(dx, 820, 788, 140, 28, 0, 1);
+  text_draw(T("Discover"), XT(820), 844, 40, 900, WHITE_A(255), 0, 700, AL());
+  icon_draw(R ? "p_chev_l" : "p_chev_r", R ? dx + 40 : dx + 788 - 40 - 40, 870, 40, GOLDL);
+  text_draw(T("The For you shelf, every mood and every catalog, as they are"), XT(820), 906, 22, 500, WHITE_A(185), 0, 700, AL());
+  footer(T("Left and Right between the cards · Down for the stars · OK opens · Back leaves"));
+  /* the focus */
+  if (C.zone == 0) { if (C.idx == 0) focus_at(ax, CARD_Y, DOOR_W, CARD_H2, 34); else focus_at(bx, CARD_Y, DOOR_W, CARD_H2, 34); }
+  else if (C.idx < shown) { float cx = R ? 1788 - C.idx * 170 : SB_W - 1788 + C.idx * 170; focus_at(cx - 56, 890 - 56, 112, 112, 56); }
+  else focus_at(dx, 820, 788, 140, 28);
+}
+/* the Discover door sits after the stars in the bottom line (at the line's far end) */
+static int line_n(void) { int n = nstars(); return (n > 5 ? 5 : n) + 1; }
+static void open_disc(int onMood) {
+  if (!onMood) { C.keepMood = 0; mood_restore(); } else C.keepMood = 1;
+  board_disc_set_type(C.type); fprintf(stderr, "[cinema] Discover opened (%s)\n", onMood ? "on the mood" : "as it is"); app_go(SCR_DISC, NULL, 0); }
+static int lobby_key(int k) {
+  if (C.zone == 0) {
+    if (k == K_RIGHT && C.idx == 0) { C.idx = 1; sound_focus(); return 1; }
+    if (k == K_LEFT && C.idx == 1) { C.idx = 0; sound_focus(); return 1; }
+    if (k == K_UP) { topnav_focus(); return 1; }
+    if (k == K_DOWN) { C.zone = 1; C.idx = C.idx == 0 ? 0 : line_n() - 1; sound_focus(); return 1; }
+    if (k == K_OK) { sound_play(SND_TAB);
+      if (C.idx == 1) { C.mode = M_MOOD; C.zone = 0; C.tile = C.held >= 0 ? C.held : 0; C.btn = 0; picks_load(C.tile); fprintf(stderr, "[cinema] watch mood opened\n"); return 1; }
+      if (nstars()) { C.zone = 1; C.idx = 0; } else toast(T("Your stars show here as you watch more"), 2600, NULL); return 1; }
+    return k != K_BACK; }
+  if (k == K_RIGHT && C.idx + 1 < line_n()) { C.idx++; sound_focus(); return 1; }
+  if (k == K_LEFT && C.idx > 0) { C.idx--; sound_focus(); return 1; }
+  if (k == K_UP) { C.zone = 0; C.idx = C.idx == line_n() - 1 ? 1 : 0; sound_focus(); return 1; }
+  if (k == K_OK) { sound_play(SND_TAB); if (C.idx == line_n() - 1) open_disc(0); else credits_person_imdb(S.st.s[C.idx].tid, on_star_imdb, (void *)(uintptr_t)++askGen); return 1; }
+  if (k == K_BACK) { C.zone = 0; C.idx = 0; return 1; }
+  return 1;
+}
+
+/* ---- watch mood ---- */
+#define TILE_W 300.0f
+#define TILE_H 100.0f
+#define TILE_G 20.0f
+#define TILES_Y 284.0f
+static float tile_x(int i) { return 1848 - TILE_W - (i % 2) * (TILE_W + TILE_G); }
+static float tile_y(int i) { return TILES_Y + (i / 2) * (TILE_H + TILE_G); }
+static const char *BTN[4] = { "Play this", "Another one", "Title page", "All picks for this mood" };
+static float btn_xr[4], btn_w[4];
+static const char *pick_name(const Item *it); static void pick_facts(const Item *it, char *out, size_t cap);
+static void mood_draw(void) {
+  header(T("Watch mood"), T("What's your mood tonight? Pick one, we choose one title"));
+  for (int i = 0; i < CP_NMOODS; i++) { float x = X(tile_x(i), TILE_W), y = tile_y(i); int foc = C.zone == 0 && C.tile == i, held = C.held == i;
+    glass_box(x, y, TILE_W, TILE_H, 26, foc || held, 1);
+    text_draw(T(cp_mood_words(i)), x + TILE_W / 2, y + (TILE_H - text_line_height(33)) / 2, 33, 700, WHITE_A(255), 0, TILE_W - 30, ALIGN_CENTER);
+    if (foc) focus_at(x, y, TILE_W, TILE_H, 26); }
+  /* the pick */
+  float rx = X(72, 1100), ry = TILES_Y, rw = 1100, rh = 5 * TILE_H + 4 * TILE_G; glass_box(rx, ry, rw, rh, 34, 1, 1);
+  const Item *it = pick(); float ix = rx + 24, iy = ry + 24, iw = rw - 48, ih = 330;
+  if (!it) { ph_box(ix, iy, iw, ih, 24); text_draw(T(C.waiting ? "Getting your picks ready…" : sb_signed_in() ? "Nothing for this mood yet" : "Sign in and watch a little, and your picks show here"), XT(1124), iy + ih + 40, 28, 600, WHITE_A(200), 0, 1000, AL()); return; }
+  GLuint tex = it->background[0] ? img_get_shaped(it->background, (int)iw, (int)ih, 24, 1) : 0;
+  if (tex) gfx_image(tex, ix, iy, iw, ih, 0, WHITE_A(255), 0, 0, 1, 1); else ph_box(ix, iy, iw, ih, 24);
+  gfx_rrect_v(ix, iy + ih * 0.35f, iw, ih * 0.65f, 24, RGBA(8, 8, 10, 0), RGBA(8, 8, 10, 236)); gfx_ring(ix, iy, iw, ih, 24, 1, WHITE_A(40));
+  { const char *g = T("Picked for you"); float gw = text_width(g, 23, 700, 0) + 40, gx = R ? ix + iw - 24 - gw : ix + 24; gfx_rrect(gx, iy + 24, gw, 48, 24, RGBA(214, 178, 110, 238)); text_draw(g, gx + gw / 2, iy + 24 + (48 - text_line_height(23)) / 2, 23, 700, RGB(20, 14, 6), 0, 0, ALIGN_CENTER); }
+  text_draw(pick_name(it), XT(1112), iy + ih - 160, 70, 900, WHITE_A(255), -0.5f, iw - 70, AL());
+  { char fl[256]; pick_facts(it, fl, sizeof fl); text_draw(fl, XT(1112), iy + ih - 56, 25, 600, WHITE_A(215), 0, iw - 70, AL()); }
+  int src = 0, cold = 0; float vote = 0; taste_pick_facts(it->id, &src, &vote, &cold);
+  text_draw(T(cp_reason_key(src, cold)), XT(1124), iy + ih + 26, 27, 500, GOLDL, 0, iw - 20, AL());
+  { char line[200], r[24] = ""; if (vote > 0) snprintf(r, sizeof r, "%.1f", vote);
+    snprintf(line, sizeof line, "%s%s%s · %s", r[0] ? T1("Rated {r}", "r", r) : "", r[0] ? " · " : "", T(lib_item_watched(it) ? "Watched" : "Not watched yet"), T(lib_has(it->id) ? "In your list" : "Not in your list"));
+    text_draw(line, XT(1124), iy + ih + 72, 23, 400, WHITE_A(170), 0, iw - 20, AL()); }
+  float xr = 1124, by = ry + rh - 94; for (int b = 0; b < 4; b++) { float w = pill_icon(xr, by, 70, T(BTN[b]), 26, 700, b == 0, C.zone == 1 && C.btn == b, b == 0 ? "play" : NULL);
+    btn_xr[b] = xr; btn_w[b] = w; xr -= w + 16; }
+  if (C.zone == 1) { float x = R ? btn_xr[C.btn] - btn_w[C.btn] : SB_W - btn_xr[C.btn]; focus_at(x, by, btn_w[C.btn], 70, 35); }
+}
+/* the pick's words as the banner shows a title's: its name and genres in the app's language (core/tmdb.c, as they are),
+   kind, genre, year, length, age */
+static const char *pick_name(const Item *it) { const TmdbLoc *L = tmdb_loc(it->type, it->id, 1); return L && L->name && L->name[0] ? L->name : it->name; }
+static void pick_facts(const Item *it, char *out, size_t cap) {
+  static MetaParts mp; static char mk[SB_ID + 100]; static unsigned mg; char kk[SB_ID + 100]; snprintf(kk, sizeof kk, "%s|%s", it->id, it->metaLine);
+  if (strcmp(kk, mk) || mg != i18n_gen()) { snprintf(mk, sizeof mk, "%s", kk); mg = i18n_gen(); meta_prep(&mp, it->metaLine, NULL, NULL, 25); }
+  const TmdbLoc *L = tmdb_loc(it->type, it->id, 1); const char *pt[6]; int n = 0;
+  pt[n++] = T(strcmp(it->type, "series") ? "Movie" : "Series");
+  if (L && L->ngenres > 0 && L->genres[0] && L->genres[0][0]) pt[n++] = L->genres[0]; else if (it->genre[0]) pt[n++] = T(it->genre);
+  if (mp.year[0]) pt[n++] = mp.year; if (mp.rt[0]) pt[n++] = mp.rt;
+  const char *ag = rating_label(it->type, it->id); if (ag && *ag) pt[n++] = ag;
+  out[0] = 0; for (int i = 0; i < n; i++) { size_t l = strlen(out); snprintf(out + l, cap - l, "%s%s", i ? "  \u2022  " : "", pt[i]); } }
+static void act_play(const Item *it) { /* as Play from Home: a film its best stream, a series the episode it is at, else its page plays it */
+  fprintf(stderr, "[cinema] play %s\n", it->id);
+  if (strcmp(it->type, "series")) { player_choose_best(it->type, it->id, it->id); return; }
+  const cJSON *st = js_obj(lib_get(it->id), "state"); const char *v = st && js_num(st, "timeOffset", 0) > 0 ? js_str(st, "video_id", "") : "";
+  if (v[0] && strcmp(v, it->id)) { player_choose_best(it->type, it->id, v); return; }
+  DetailParams p; memset(&p, 0, sizeof p); p.it = *it; p.playNow = 1; app_go(SCR_DETAIL, &p, 0); }
+static int mood_key(int k) {
+  if (C.zone == 0) {
+    int c = C.tile % 2, r = C.tile / 2;
+    if (k == K_UP) { if (r > 0) C.tile -= 2; else { topnav_focus(); return 1; } }
+    else if (k == K_DOWN) { if (r < CP_NMOODS / 2 - 1) C.tile += 2; else return 1; }
+    else if (k == K_RIGHT) { if (c == 0) C.tile++; else if (pick()) { C.zone = 1; C.btn = 0; sound_focus(); return 1; } else return 1; }
+    else if (k == K_LEFT) { if (c == 1) C.tile--; else return 1; }
+    else if (k == K_OK) { if (C.held != C.tile) picks_load(C.tile); if (pick()) { C.zone = 1; C.btn = 0; } sound_play(SND_TAB); return 1; }
+    else if (k == K_BACK) { C.mode = M_LOBBY; C.zone = 0; C.idx = 1; return 1; }
+    else return 1;
+    sound_focus(); C.moodAt = app_now(); return 1; } /* (the mood in focus shows its pick a moment after the focus rests there) */
+  const Item *it = pick();
+  if (k == K_RIGHT && C.btn < 3) { C.btn++; sound_focus(); return 1; }
+  if (k == K_LEFT) { if (C.btn > 0) C.btn--; else C.zone = 0; sound_focus(); return 1; }
+  if (k == K_UP || k == K_BACK) { C.zone = 0; sound_focus(); return 1; }
+  if (k == K_OK && it) { sound_play(SND_TAB);
+    if (C.btn == 0) act_play(it);
+    else if (C.btn == 1) { if (C.picks.n > 1) C.pIdx = (C.pIdx + 1) % C.picks.n; fprintf(stderr, "[cinema] another one: %d of %d\n", C.pIdx + 1, C.picks.n); }
+    else if (C.btn == 2) { DetailParams p; memset(&p, 0, sizeof p); p.it = *it; taste_row_opened(it->id); app_go(SCR_DETAIL, &p, 0); }
+    else open_disc(1);
+    return 1; }
+  return 1;
+}
+
+/* ---- the screen ---- */
+static void set_bg(void) {
+  char u[512] = ""; const Item *it = C.mode == M_MOOD ? pick() : NULL;
+  if (it && it->background[0]) snprintf(u, sizeof u, "%s", it->background); else cinema_art(u, sizeof u);
+  if (u[0] && strcmp(u, C.bgFor)) { snprintf(C.bgFor, sizeof C.bgFor, "%s", u); bg_set(u, 250, NULL); } }
+static void enter(const void *pp) {
+  if (pp) { const CinemaParams *cp = pp; memset(&C.type, 0, sizeof C.type); snprintf(C.type, sizeof C.type, "%s", cp->type[0] ? cp->type : "movie");
+    itemlist_clear(&C.picks); C.mode = cp->mood ? M_MOOD : M_LOBBY; C.zone = 0; C.idx = 0; C.tile = 0; C.btn = 0; C.held = -1; C.pIdx = 0;
+    C.savedMood = cur_mood(); C.keepMood = 0; C.bgFor[0] = 0; C.fw = 0; if (C.mode == M_MOOD) picks_load(0);
+    fprintf(stderr, "[cinema] opened (%s, %s)\n", C.type, C.mode == M_MOOD ? "watch mood" : "lobby"); }
+  else if (C.mode == M_MOOD && C.held >= 0) { int keep = C.pIdx; taste_pick_moment(cp_mood_engine(C.held)); taste_row(&C.picks, 24); C.pIdx = keep < C.picks.n ? keep : 0; } /* (back from a title page: the same pick) */
+  C.keepMood = 0; C.entered = 1; stars_start(); tween_set(&C.ringA, 1);
+}
+static void leave(void) { mood_restore(); C.entered = 0; }
+static int key(int k) { if (C.mode == M_MOOD) return mood_key(k); return lobby_key(k); }
+static void tick(float dt) {
+  timer_tick(&C.pop, dt); stars_tick();
+  if (C.mode == M_MOOD) { if (C.zone == 0 && C.tile != C.held && app_now() - C.moodAt > 0.25) picks_load(C.tile);
+    if (C.waiting && taste_ready()) picks_load(C.held >= 0 ? C.held : 0); }
+  set_bg();
+}
+static void draw(void) {
+  R = app_rtl();
+  gfx_rect(0, 0, SB_W, SB_H, RGBA(6, 5, 4, 120)); /* (the backdrop dimmed, warm) */
+  gfx_rrect_h(0, 0, SB_W, SB_H, 0, BLACK_A(R ? 150 : 40), BLACK_A(R ? 40 : 150));
+  gfx_rrect_v(0, 0, SB_W, 330, 0, BLACK_A(200), BLACK_A(0)); gfx_rrect_v(0, SB_H - 380, SB_W, 380, 0, BLACK_A(0), BLACK_A(230)); /* (the design's shading: dark at the top and the bottom) */
+  if (C.mode == M_MOOD) { mood_draw(); footer(T("Arrows between the moods · OK chooses · «Another one» brings the next pick of the same mood")); } else lobby_draw();
+  focus_draw();
+}
+static const Item *focused(void) { return NULL; } /* (the buttons are buttons: OK is theirs, never the default open of a card) */
+static int origin(float *x, float *y) { if (C.fw <= 0) return 0; *x = C.fx + C.fw / 2; *y = C.fy + C.fh / 2; return 1; }
+Screen cinemaScreen = { enter, leave, key, tick, draw, focused, NULL, NULL, origin };
+
+void cinema_open(const char *type) { CinemaParams p; memset(&p, 0, sizeof p); snprintf(p.type, sizeof p.type, "%s", type ? type : "movie"); app_go(SCR_CINEMA, &p, 0); }
+void cinema_dev_open(const char *spec) { CinemaParams p; memset(&p, 0, sizeof p); snprintf(p.type, sizeof p.type, "movie"); p.mood = spec && !strcmp(spec, "mood"); app_go(SCR_CINEMA, &p, 0); }
