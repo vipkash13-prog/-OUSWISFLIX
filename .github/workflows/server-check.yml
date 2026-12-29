@@ -33,7 +33,11 @@ jobs:
           r=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain")
           sub=$(printf '%s' "$r" | python3 -c 'import json,sys; d=json.load(sys.stdin); print((d.get("result") or {}).get("subdomain") or "")')
           [ -n "$sub" ] || { echo "error: no workers.dev address"; exit 1; }
-          echo "url=https://ouswisflix-proxy.$sub.workers.dev" >> "$GITHUB_OUTPUT"
+          # OUSWISFLIX: a branch whose server code differs from main's checks its own test server (ouswisflix-proxy-test, put
+          # there by that branch's build), never the real one; main, the nightly run and every other branch: the real one
+          name=ouswisflix-proxy
+          if [ "${{ github.ref }}" != refs/heads/main ]; then git fetch -q --depth=1 origin main && ! git diff --quiet FETCH_HEAD HEAD -- tools/ouswisflix/proxy && name=ouswisflix-proxy-test || true; fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"; echo "url=https://$name.$sub.workers.dev" >> "$GITHUB_OUTPUT"; echo "the server checked: $name"
       - name: سجل الخادم أثناء الفحص
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -41,7 +45,7 @@ jobs:
           WRANGLER_SEND_METRICS: 'false'
         run: |
           cd tools/ouswisflix/proxy
-          nohup npx --yes wrangler@4.20.0 tail --format json > "$RUNNER_TEMP/tail.log" 2>&1 &
+          nohup npx --yes wrangler@4.20.0 tail "${{ steps.u.outputs.name }}" --format json > "$RUNNER_TEMP/tail.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/tail.pid"; sleep 25   # (the log stream open before the first request)
       - name: ميزات الخادم
         id: basic

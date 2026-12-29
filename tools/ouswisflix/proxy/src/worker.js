@@ -21,12 +21,19 @@
 // NEW_TVS_PCT of each service's day, so made-up ids can't spend the day of the TVs already known (each TV's first and
 // last day kept, "f|<id>", till 60 days after it was last seen). No limit by address.
 
+// the models the app may ask for (the TV's own lists: a request for another is turned down)
 const GEMINI_M = ["gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-flash-latest", "gemini-2.5-flash"];
 const GROQ_M = ["openai/gpt-oss-120b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b"];
 const OR_M = ["z-ai/glm-5.3:free", "nvidia/nemotron-3-ultra-550b-a55b:free", "openrouter/free"];
+// OUSWISFLIX: the ones the server tries itself when the model asked for can't answer: without gemini-2.0-flash,
+// llama-3.3-70b-versatile and nvidia/nemotron-3-ultra-550b-a55b:free, which their services answer 404 for now (gone:
+// the real server's own log, 29 Dec), each such try cost the TV's wait. A TV that asks for one of them by name is
+// still passed on as before (its 404 back to it)
+const GONE = new Set(["gemini-2.0-flash", "llama-3.3-70b-versatile", "nvidia/nemotron-3-ultra-550b-a55b:free"]);
+const GEMINI_TRY = GEMINI_M.filter((m) => !GONE.has(m));
 const ALT = [
-  { name: "groq", base: (e) => e.GROQ_BASE || "https://api.groq.com", path: "/openai/v1/chat/completions", key: "GROQ_API_KEY", models: GROQ_M },
-  { name: "openrouter", base: (e) => e.OPENROUTER_BASE || "https://openrouter.ai", path: "/api/v1/chat/completions", key: "OPENROUTER_API_KEY", models: OR_M },
+  { name: "groq", base: (e) => e.GROQ_BASE || "https://api.groq.com", path: "/openai/v1/chat/completions", key: "GROQ_API_KEY", models: GROQ_M, tries: GROQ_M.filter((m) => !GONE.has(m)) },
+  { name: "openrouter", base: (e) => e.OPENROUTER_BASE || "https://openrouter.ai", path: "/api/v1/chat/completions", key: "OPENROUTER_API_KEY", models: OR_M, tries: OR_M.filter((m) => !GONE.has(m)) },
 ];
 const SECRETS = ["GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "SUBDL_API_KEY", "SUBSOURCE_API_KEY", "ADMIN_TOKEN", "LOGS_PASSWORD"];
 export const DEFAULTS = { DEVICE_DAILY: 800, GEMINI_DAILY: 4000, GROQ_DAILY: 4000, OPENROUTER_DAILY: 900, SUBDL_DAILY: 3000, SUBSOURCE_DAILY: 3000, NEW_TVS_PCT: 30 };
@@ -97,7 +104,7 @@ function geminiShape(text, by, after) {
 function geminiHasText(body) {
   try { const r = JSON.parse(body); const ps = r.candidates[0].content.parts; return ps.some((p) => typeof p.text === "string" && p.text && !p.thought); } catch (e) { return false; }
 }
-function modelNow(p) { const t = now(); for (const m of p.models) { const k = p.name + "|" + m; if (!gone.has(k) && t >= (rest.get(k) || 0)) return m; } return null; }
+function modelNow(p) { const t = now(); for (const m of p.tries || p.models) { const k = p.name + "|" + m; if (!gone.has(k) && t >= (rest.get(k) || 0)) return m; } return null; }
 function restAfter(p, m, st, body) {
   const k = p.name + "|" + m, t = now();
   if (st === 404) gone.add(k);
@@ -112,7 +119,19 @@ function altBody(p, m, q) {
   if (p.name === "groq" && m.startsWith("openai/gpt-oss")) b.reasoning_effort = "low"; // (its thinking short: the TV waits)
   return JSON.stringify(b);
 }
-async function askOthers(env, q, until) {
+// OUSWISFLIX: the services after Gemini take a short request only (Groq's free allowance answers 413 for a long one):
+// past ALT_MAX letters, the longest block between <<< and >>> (a Wikipedia article, the episodes' summaries) is cut
+// down to fit, its start kept; the rest of the request (the question, the list of characters) as it is
+export const ALT_MAX = 12000;
+export function shortFor(text) {
+  if (typeof text !== "string" || text.length <= ALT_MAX) return text;
+  let best = null; for (let a = text.indexOf("<<<\n"); a >= 0; a = text.indexOf("<<<\n", a + 4)) { const b = text.indexOf("\n>>>", a + 4); if (b < 0) break; if (!best || b - a > best[1] - best[0]) best = [a + 4, b]; }
+  if (!best) return text;
+  const keep = Math.max(0, (best[1] - best[0]) - (text.length - ALT_MAX));
+  return text.slice(0, best[0]) + text.slice(best[0], best[0] + keep) + "\n[…]" + text.slice(best[1]);
+}
+async function askOthers(env, q, until, short) {
+  if (short) q = Object.assign({}, q, { text: shortFor(q.text) });
   for (const p of ALT) {
     if (!env[p.key] || now() < (provRest.get(p.name) || 0)) continue;
     for (;;) {
@@ -143,13 +162,22 @@ const CHAIN_MS = 75e3; // (the TV waits 90 s for the Story World's bonds, its lo
 // OUSWISFLIX: the Story World's names: the TV waits 25 s for them, so each Gemini model gets 10 s at most (a model that
 // Google keeps busy no longer holds the answer past the TV's wait); every other request as before
 const NAMES_TRY_MS = 10e3;
+// OUSWISFLIX: the Story World's bonds (the TV waits 90 s): each Gemini model 20 s at most, Gemini's turn ending with 30 s
+// left for the services after it (so a busy Google no longer uses up the TV's whole wait), and those services sent the
+// request cut down (shortFor). Every other request (the subtitles' and the descriptions' translation) as before
+const BONDS_TRY_MS = 20e3, OTHERS_MS = 30e3;
+// OUSWISFLIX: the subtitles' translation (the TV waits 45 s): the whole answer within 40 s, each Gemini model 12 s at most,
+// Gemini's turn ending at 25 s so 15 s are left for the services after it (sent the request whole). Others as before
+const SUBS_CHAIN_MS = 40e3, SUBS_TRY_MS = 12e3, SUBS_OTHERS_MS = 15e3;
+const isSubs = (rq) => (rq.contents || []).some((c) => ((c && c.parts) || []).some((p) => p && typeof p.text === "string" && p.text.startsWith("You translate film, TV and anime subtitles into Arabic")));
+const isBonds = (rq) => (rq.contents || []).some((c) => ((c && c.parts) || []).some((p) => p && typeof p.text === "string" && p.text.includes("Reply with two lists. first:")));
 const isNames = (rq) => (rq.contents || []).some((c) => ((c && c.parts) || []).some((p) => p && typeof p.text === "string" && p.text.includes("For every one, reply with: i; name:")));
 async function geminiChain(env, model, bodyText, rq) {
-  const t0 = now(), until = t0 + CHAIN_MS, tryMs = isNames(rq) ? NAMES_TRY_MS : 40000; let gst = 0, gbody = "", gfrom = "", asked = 0;
+  const t0 = now(), subs = isSubs(rq), until = t0 + (subs ? SUBS_CHAIN_MS : CHAIN_MS), bonds = isBonds(rq), tryMs = isNames(rq) ? NAMES_TRY_MS : bonds ? BONDS_TRY_MS : subs ? SUBS_TRY_MS : 40000, gUntil = until - (ALT.some((p) => env[p.key]) ? (bonds ? OTHERS_MS : subs ? SUBS_OTHERS_MS : 0) : 0); let gst = 0, gbody = "", gfrom = "", asked = 0;
   if (env.GEMINI_API_KEY) {
-    for (const m of [model, ...GEMINI_M.filter((x) => x !== model)]) {
+    for (const m of [model, ...GEMINI_TRY.filter((x) => x !== model)]) {
       const k = "gemini|" + m; if (gone.has(k) || now() < (rest.get(k) || 0)) continue;
-      const left = until - now(); if (left < 8e3) break;
+      const left = gUntil - now(); if (left < 8e3) break;
       if (!(await use(env, "gemini"))) { if (!asked) { gst = 429; gfrom = "Gemini's day spent"; gbody = JSON.stringify({ error: { code: 429, message: "the app's Gemini allowance for today is spent (PerDay)" } }); } break; }
       const r = await up(`${geminiBase(env)}/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY }, body: m === model ? bodyText : geminiBodyFor(rq, m) }, Math.min(tryMs, left));
       asked++;
@@ -169,7 +197,7 @@ async function geminiChain(env, model, bodyText, rq) {
     }
   } else { gst = 429; gfrom = "Gemini not asked"; gbody = JSON.stringify({ error: { code: 429, message: "the app's Gemini allowance for today is spent (PerDay)" } }); }
   if (!gfrom) { gst = 429; gfrom = "every Gemini model resting"; gbody = JSON.stringify({ error: { code: 429, message: "every Gemini model is resting" } }); }
-  const a = await askOthers(env, readRequest(rq), until);
+  const a = await askOthers(env, readRequest(rq), until, bonds);
   if (a) { console.log(`proxy: answered by ${a.name} (${a.model}) after ${gfrom}`); return json(200, geminiShape(a.text, `${a.name} ${a.model}`, gfrom)); }
   console.log(`proxy: none of the others answered (after ${gfrom})`); // (Gemini's own answer back, a refusal as it came: the TV rests its model, or waits)
   return new Response(scrub(env, gbody || JSON.stringify({ error: { code: gst || 503, message: "no answer" } })), { status: gst || 503, headers: { "content-type": "application/json; charset=utf-8" } });
