@@ -431,5 +431,8 @@
  "Paste your DeepSeek API key (paid by its own balance). When the free ones can't answer, the translations and the Story World go on with it. Get one at": "الصق مفتاح DeepSeek (مدفوع من رصيدك). لما ما تقدر المجانية ترد، الترجمة وعالم القصة يكمّلون فيه. تقدر تاخذ مفتاح من",
  "Groq didn’t accept this key.": "Groq ما قبل هالمفتاح.",
  "OpenRouter didn’t accept this key.": "OpenRouter ما قبل هالمفتاح.",
- "DeepSeek didn’t accept this key.": "DeepSeek ما قبل هالمفتاح."
+ "DeepSeek didn’t accept this key.": "DeepSeek ما قبل هالمفتاح.",
+ "Source code": "الكود المصدري",
+ "The app’s whole code is open, under GPL-3.0. OK for its code to scan with your phone": "كود التطبيق كامل مفتوح برخصة GPL-3.0. اضغط OK لرمز تصوّره بجوالك",
+ "The app’s whole code, open under GPL-3.0: scan with your phone": "كود التطبيق كامل مفتوح برخصة GPL-3.0: صوّر الرمز بجوالك"
 }

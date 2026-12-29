@@ -325,6 +325,7 @@ static void on_fanart_card(int on, void *ud) { (void)ud; (void)on; int own = fan
 static void on_trakt_card(int on, void *ud) { (void)ud; if (on == traktOn) return; relang(); if (on) toast(T("Ratings and comments now come from Trakt too"), 2000, NULL); }
 /* About: the update rows (as the update stands now) and Share logs */
 static void discord_card(void);
+static void source_card(void);
 static unsigned aboutSeen;
 /* Settings > Profiles: the profiles and Add as cards, 4 to a row (the face, the name, a lock or "in use" mark), then
    Ask at start as a row */
@@ -348,6 +349,7 @@ static int about_opts(void) {
   { Setting *s = &supS[n++]; set_act(s, "__check", T("Check for updates"), ""); s->raw = 1; } /* (its answer comes as a toast) */
   set_act(&supS[n++], "__logs", "Report a bug / Share logs", "");
   set_act(&supS[n++], "__oxGuide", "Getting started guide", "The first steps again: your addons, Live TV and what the app can do"); /* OUSWISFLIX: the welcome steps (screens/oxwelcome.c) */
+  set_act(&supS[n++], "__source", "Source code", "The app\xe2\x80\x99s whole code is open, under GPL-3.0. OK for its code to scan with your phone"); /* OUSWISFLIX: where its source is (GPL-3.0) */
   { extern int crashrep_available(void); if (crashrep_available()) { extern int crashrep_summaries_built(void); int sm = crashrep_summaries_built(); set_s(&supS[n++], "crashReports", sm ? "Send crash and device reports" : "Send crash reports", "", OO, 2, sm ? "true" : "false"); } /* (one switch for both: the owner, 2026-12-01) */ } /* (only a crash: sealed, kept 30 days; core/crashrep.c. Help improve playback: a short summary after a film, no title or address: crashrep_film_end. Both on by default, the owner 2026-12-01) */
   /* OUSWISFLIX: the source project's support and Discord rows are not shown (its donation and chat links) */ /* Discord's mark beside it; OK: a card with its code (before the support row: that one takes the room left) */
   set_s(&supS[n++], "nerdStats", "Stats for nerds", "", OO, 2, "false"); /* under it: the list scrolls to it */
@@ -821,7 +823,7 @@ static int key(int k) {
       else if (!strcmp(op->k, "__selMany")) sel_set(1); else if (!strcmp(op->k, "__selStop")) sel_set(0); /* OUSWISFLIX: Choose several */
       else if (!strcmp(op->k, "__selDel")) { extern void askcard_open(const char *, const char *, void (*)(void *), void *); if (nSel) askcard_open(acct_count_words(nSel, 0), T("Remove"), selrm_yes, NULL); }
       else if (!strcmp(op->k, "__restoreAddons")) { extern void askcard_open(const char *, const char *, void (*)(void *), void *); askcard_open(T1("Bring back your addons as they were before the last change ({when})?", "when", acct_backup_when()), T("Bring back"), restore_yes, NULL); } /* OUSWISFLIX */
-      else if (!strcmp(op->k, "__support")) { if (welcome_github_url()[0]) { supWant = !supWant; tween_to(&supK, (float)supWant, 0.5f, EASE_IN_OUT); orbs_pulse(supWant ? ORB_RIGHT : ORB_LEFT, 0.6f); } } /* the other code, turned over */ else if (!strcmp(op->k, "__upd")) update_install(); else if (!strcmp(op->k, "__check")) { if (update_state() != UPD_CHECKING) toast(T("Checking for updates…"), 1500, NULL); update_check(1); } else if (!strcmp(op->k, "__discord")) discord_card(); else if (!strcmp(op->k, "__logout")) logout(); else if (!strcmp(op->k, "__signin")) { extern void ox_guest_set(int on); ox_guest_set(0); fprintf(stderr, "[login] a guest goes to sign in\n"); app_go(SCR_LOGIN, NULL, 1); } else if (!strcmp(op->k, "__addAddon")) { extern void addaddon_open(void); addaddon_open(); } /* OUSWISFLIX: one window: the phone's code and the link typed with the remote */ else if (!strcmp(op->k, "__fonts")) { extern void fontgrid_show(void); fontgrid_show(); } else if (!strcmp(op->k, "__ownFont")) qrcard_show_font(); return 1; } /* (only Log out signs out: a row with no action of its own does nothing) */
+      else if (!strcmp(op->k, "__support")) { if (welcome_github_url()[0]) { supWant = !supWant; tween_to(&supK, (float)supWant, 0.5f, EASE_IN_OUT); orbs_pulse(supWant ? ORB_RIGHT : ORB_LEFT, 0.6f); } } /* the other code, turned over */ else if (!strcmp(op->k, "__upd")) update_install(); else if (!strcmp(op->k, "__check")) { if (update_state() != UPD_CHECKING) toast(T("Checking for updates…"), 1500, NULL); update_check(1); } else if (!strcmp(op->k, "__discord")) discord_card(); else if (!strcmp(op->k, "__source")) source_card(); else if (!strcmp(op->k, "__logout")) logout(); else if (!strcmp(op->k, "__signin")) { extern void ox_guest_set(int on); ox_guest_set(0); fprintf(stderr, "[login] a guest goes to sign in\n"); app_go(SCR_LOGIN, NULL, 1); } else if (!strcmp(op->k, "__addAddon")) { extern void addaddon_open(void); addaddon_open(); } /* OUSWISFLIX: one window: the phone's code and the link typed with the remote */ else if (!strcmp(op->k, "__fonts")) { extern void fontgrid_show(void); fontgrid_show(); } else if (!strcmp(op->k, "__ownFont")) qrcard_show_font(); return 1; } /* (only Log out signs out: a row with no action of its own does nothing) */
     if (is_switch(op)) { set_val(op, !strcmp(cur_val(op), "true") ? "false" : "true", 0); return 1; } /* a switch: OK flips it */
     open_pick(); return 1; }
   return 1;
@@ -1240,6 +1242,10 @@ static void draw_support(const Setting *o, float x, float y, float h, int f, flo
 /* the community: Discord's mark in its colour beside the row's words; OK opens its code on a card like the others */
 #define DISC_B 36.0f /* (inside an ordinary row: Join our Discord is as tall as the others, only Support stays big) */
 static void disc_badge(float x, float y, int f) { gfx_rrect(x, y, DISC_B, DISC_B, DISC_B * 0.28f, RGB(0x58, 0x65, 0xf2)); if (f) gfx_ring(x, y, DISC_B, DISC_B, DISC_B * 0.28f, 2, WHITE_A(200)); icon_draw("discord", x + DISC_B * 0.18f, y + DISC_B * 0.18f, DISC_B * 0.64f, WHITE_A(255)); }
+/* OUSWISFLIX: the app's source (GPL-3.0): its GitHub page's code on a card, as the other codes */
+static void source_card(void) {
+  QrCardOpts o; memset(&o, 0, sizeof o); o.title = T("Source code"); o.sub = T("The app\xe2\x80\x99s whole code, open under GPL-3.0: scan with your phone"); o.url = "https://github.com/vipkash13-prog/-OUSWISFLIX"; qrcard_show(&o);
+}
 static void discord_card(void) {
   QrCardOpts o; memset(&o, 0, sizeof o); o.title = T("Join our Discord"); o.sub = T("News, help and requests: scan with your phone"); o.url = DISCORD_URL;
   o.badge = "discord"; o.badgeBg = RGB(0x58, 0x65, 0xf2); qrcard_show(&o);
