@@ -283,6 +283,20 @@ cinwalk() { # tag
   [ "$(cur_scr)" = 9 ] && adb logcat -d | has "\[cinema\] back" && echo "$t: Back from Discover came back to Private Cinema" || { echo "error: $t: Back from Discover did not come back to Private Cinema (the screen now: $(cur_scr))"; fail=1; }
   key BACK 2; shot "$t-175-cinema-back-lobby"
   [ "$(cur_scr)" = 9 ] && [ "$(cur_cine)" = lobby ] && echo "$t: Back from a room came back to the lobby" || { echo "error: $t: Back from the moods room did not come back to the lobby (the screen: $(cur_scr), the cinema: $(cur_cine))"; fail=1; }
+  # the Star journey door: its room, the stars of what was watched with their faces (TMDB's pictures, on the internet),
+  # OK on the first star its works (the person's page), Back from them its room again, Back its lobby
+  key "$fw" 1.2; key DPAD_CENTER 3; for i in $(seq 1 30); do adb logcat -d | has "\[cinema\] stars: [0-9]* from" && break; sleep 1; done; sleep 8; shot "$t-177-cinema-stars-room"
+  lg=$(adb logcat -d); echo "$lg" | grep -E "\[cinema\] (room|stars:|star faces)" | tail -4
+  echo "$lg" | has "\[cinema\] room: stars" && [ "$(cur_cine)" = stars ] || { echo "error: $t: the lobby's Star journey door did not open its room on the stars (now: $(cur_cine))"; fail=1; }
+  if echo "$lg" | has "\[cinema\] stars: [1-9][0-9]* from"; then
+    fl=$(echo "$lg" | grep -o "\[cinema\] star faces: [0-9]* of [0-9]*" | tail -1); fs=$(echo "$fl" | awk '{print $4}'); fv=$(echo "$fl" | awk '{print $6}')
+    if [ -n "$fs" ] && [ "$fs" -gt 0 ] && [ "$fs" = "$fv" ]; then echo "$t: the stars' faces are in ($fs of $fv)"; else echo "error: $t: the stars' faces did not all show (${fs:-0} of ${fv:-0})"; fail=1; fi
+    key DPAD_CENTER 1; for i in $(seq 1 25); do adb logcat -d | has "\[cinema\] star opened" && break; sleep 1; done; sleep 6; shot "$t-178-cinema-star-works"
+    adb logcat -d | has "\[cinema\] star opened: tt\|\[cinema\] star opened: nm" && [ "$(cur_scr)" = 5 ] && echo "$t: OK on a star opened its works" || { echo "error: $t: OK on a star did not open its works (the screen now: $(cur_scr))"; fail=1; }
+    key BACK 3; shot "$t-179-cinema-back-from-star"
+    [ "$(cur_scr)" = 9 ] && [ "$(cur_cine)" = stars ] && echo "$t: Back from a star's works came back to Star journey" || { echo "error: $t: Back from a star's works did not come back to Star journey (the screen: $(cur_scr), the cinema: $(cur_cine))"; fail=1; }
+  else echo "error: $t: no stars in Star journey (the walks before it watched a series: its cast should be there)"; fail=1; fi
+  key BACK 2; [ "$(cur_cine)" = lobby ] || { echo "error: $t: Back from Star journey did not come back to the lobby (now: $(cur_cine))"; fail=1; }
   key BACK 3; shot "$t-176-cinema-back-out"
   [ -n "$prev" ] && [ "$(cur_scr)" = "$prev" ] && echo "$t: Back from Private Cinema went back to the page before it" || { echo "error: $t: Back from Private Cinema did not go back to the page before it (before: $prev, now: $(cur_scr))"; fail=1; }
   lg=$(adb logcat -d); echo "$lg" > "$OUT/$t-cinema-logcat.txt"

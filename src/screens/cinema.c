@@ -246,12 +246,12 @@ static float btn_draw(float xr, float y, float h, const char *t, const char *ico
   uint32_t col = primary ? RGB(26, 18, 6) : (lit ? GOLDL : WHITE_A(235)); float tx = x + w / 2;
   if (icon) { float ix = R ? x + w - h * 0.45f - iz : x + h * 0.45f; icon_draw(icon, ix, y + (h - iz) / 2, iz, col); tx = R ? x + (w - iz - 14) / 2 : x + iz + 14 + (w - iz - 14) / 2; }
   text_draw(t, tx, y + (h - text_line_height(30)) / 2, 30, 700, col, 0, 0, ALIGN_CENTER); return w; }
-static void face(const char *img, float cx, float cy, float d, int lit) {
+static int face(const char *img, float cx, float cy, float d, int lit) {
   GLuint t = img && img[0] ? img_get_shaped(img, (int)d, (int)d, d / 2, 2) : 0;
   if (lit) gfx_alpha_tex(gfx_radial_tex(), cx - d, cy - d, 2 * d, 2 * d, GOLD_A(90));
   gfx_circle(cx, cy, d / 2 + 4, GOLDD_A(200));
   if (t) gfx_image(t, cx - d / 2, cy - d / 2, d, d, 0, WHITE_A(255), 0, 0, 1, 1); else ph_circle(cx, cy, d / 2);
-  gfx_ring(cx - d / 2 - 4, cy - d / 2 - 4, d + 8, d + 8, d / 2 + 4, 2.5f, lit ? GOLDL_A(255) : GOLD_A(200)); }
+  gfx_ring(cx - d / 2 - 4, cy - d / 2 - 4, d + 8, d + 8, d / 2 + 4, 2.5f, lit ? GOLDL_A(255) : GOLD_A(200)); return t != 0; }
 
 /* the premiere */
 enum { B_PLAY, B_INFO, B_NEXT, B_ALL };
@@ -307,6 +307,7 @@ static const int ROOM_ORD[3][3] = { { Z_MOODS, Z_STARS, Z_MORE }, { Z_STARS, Z_M
 static int room_now(void) { return C.room >= 0 && C.room < 3 ? C.room : RM_MOODS; }
 static int zone_at(int z) { for (int k = 0; k < 3; k++) if (ROOM_ORD[room_now()][k] == z) return k; return 0; }
 static float zone_y(int z) { float y = ROWS_Y; for (int k = 0; k < 3; k++) { int q = ROOM_ORD[room_now()][k]; if (q == z) return y; y += zone_h(q) + 20; } return y; }
+static int facesVis, facesShown; /* (the stars' faces in view, and those whose picture is in: told in the log as they change) */
 static void star_label(const char *nm, float cx, float y, int lit) { /* a star's name whole: on two lines where it needs them, smaller where even they are short */
   float maxw = 164; int px = 21; while (px > 15 && text_width(nm, px, 700, 0) > maxw * 1.9f) px--;
   if (text_width(nm, px, 700, 0) <= maxw) text_draw(nm, cx, y, px, lit ? 800 : 600, lit ? GOLDL : WHITE_A(220), 0, 0, ALIGN_CENTER);
@@ -314,13 +315,13 @@ static void star_label(const char *nm, float cx, float y, int lit) { /* a star's
 static void stars_draw(float a, float y) {
   float h = zone_h(Z_STARS); gfx_opacity_push(a); panel(X(PANEL_X, PANEL_W), y, PANEL_W, h, C.zone == Z_STARS);
   panel_title(y + 44, "star", T("Star journey"), T("Discover your favourite stars' works"));
-  int n = nstars(); float d = 122, step = 172, cy = y + 86;
+  int n = nstars(); float d = 122, step = 172, cy = y + 86; facesVis = facesShown = 0;
   gfx_clip_push(X(112, 1300), y, 1300, h);
   if (!S.done) for (int i = 0; i < V_STARS; i++) ph_circle(XC(ROW_XR - d / 2 - i * step), cy, d / 2);
   else if (!n) text_draw(T("Your stars show here as you watch more"), XT(ROW_XR), cy - 16, 26, 500, WHITE_A(170), 0, 1200, AL());
   for (int i = 0; i < n; i++) { float p = i - C.starOff.v; if (p < -1 || p > V_STARS) continue; float va = row_vis(p, V_STARS); if (va <= 0.01f) continue;
     float cx = XC(ROW_XR - d / 2 - p * step); int lit = C.zone == Z_STARS && C.star == i && !topNav.active; gfx_opacity_push(va);
-    face(S.st.s[i].img, cx, cy, lit ? d * 1.06f : d, lit); star_label(star_name(i), cx, cy + d / 2 + 14, lit); gfx_opacity_pop();
+    int inView = p > -0.5f && p < V_STARS - 0.5f && S.st.s[i].img[0]; facesVis += inView; /* (a star TMDB has no picture of: not counted) */ if (face(S.st.s[i].img, cx, cy, lit ? d * 1.06f : d, lit) && inView) facesShown++; star_label(star_name(i), cx, cy + d / 2 + 14, lit); gfx_opacity_pop();
     if (C.zone == Z_STARS && C.star == i) { float dd = d * 1.06f + 8; focus_at(cx - dd / 2, cy - dd / 2, dd, dd, dd / 2); } }
   gfx_clip_pop();
   if (n > V_STARS && C.starOff.v < n - V_STARS - 0.05f) chevron(XC(80), cy, 1);
@@ -507,6 +508,7 @@ static void enter(const void *pp) {
 static void leave(void) { mood_restore(); C.entered = 0; }
 static void tick(float dt) {
   C.barWas = topNav.active; stars_tick(); tile_art_tick();
+  { static int lv = -1, ls = -1; if (C.room >= 0 && S.done && (facesVis != lv || facesShown != ls)) { lv = facesVis; ls = facesShown; fprintf(stderr, "[cinema] star faces: %d of %d shown\n", ls, lv); } }
   if (C.waiting && taste_ready()) picks_load(C.held);
   /* the premiere turns by itself while the focus is elsewhere, among its first five */
   { int lim = hero_lim(); if (lim > 1 && C.pIdx < lim && (C.zone != Z_HERO || topNav.active) && app_now() - C.rotAt > 12) { show_pick((C.pIdx + 1) % lim); } }
