@@ -1522,6 +1522,7 @@ static void filt_chip_focus(int r, int c) { Board *b = cur(); if (!b || r >= b->
 #define OPT_H 46.0f         /* a choice: a little smaller than its pill (56), centred on the same line */
 #define OPT_PX 22
 #define OPT_PAD 18.0f
+#define OPT_CHK 26.0f      /* OUSWISFLIX: the room for the tick before the choice in use */
 /* a pill's chevron, centred at (cx, cy): pointing to where its choices open when closed, back to the pill when they are
    open, turning over as they open and close; two short strokes of dots, nothing else */
 static void chev_draw(float cx, float cy, float k, int rtl, uint32_t col) {
@@ -1559,7 +1560,8 @@ static void filt_draw(Board *b, Row *r, int ri, float y, float rowA, int active)
     float ah = FL.hFrom >= 100 ? OPT_H : h, bh = FL.hTo >= 100 ? OPT_H : h; hh = ah + (bh - ah) * g; } /* (its height too: a choice is smaller than a pill) */
   /* the pills (quiet), the highlight over them, then their words (taking the highlight's colours where it lies) */
   for (int i = 0; i < n; i++) { int set = i == 2 && FL.genre[0]; float px = FL.cx[i]; gfx_rrect(px, cy, w[i], h, h / 2, WHITE_A(active ? 24 : 18)); gfx_ring(px, cy, w[i], h, h / 2, set ? 2 : 1, set ? col_alpha(ACC2, 0.9f) : WHITE_A(36)); }
-  if (ha > 0.001f && hw > 1) { float nx = nudge_x(&r->nudge); int inLine = FL.hFrom >= 100 && FL.hTo >= 100 && FL.rroom > 1; if (inLine) gfx_clip_push(FL.rx0, cy - 8, FL.rroom, h + 16); lglass_accent(hx + nx, cy + (h - hh) / 2, hw, hh, hh / 2, ha); if (inLine) gfx_clip_pop(); } /* (along the choices: inside their room) */
+  if (ha > 0.001f && hw > 1) { float nx = nudge_x(&r->nudge); int inLine = FL.hTo >= 100 && FL.rroom > 1; /* (OUSWISFLIX: the focus in the open list, also while it glides there from its pill) */ if (inLine) { gfx_clip_push(FL.rx0, cy - 8, FL.rroom, h + 16); float hy = cy + (h - hh) / 2; gfx_rrect(hx + nx, hy, hw, hh, hh / 2, WHITE_A((int)(30 * ha))); gfx_rrect(hx + nx + OPT_PAD, hy + hh - 7, hw - 2 * OPT_PAD, 3, 1.5f, col_alpha(ACC | 0xff000000u, ha)); gfx_clip_pop(); } /* (OUSWISFLIX: along an open list's choices the focus is a soft lift and an accent line under it, the one in use its tick: no full accent pill there) */
+    else lglass_accent(hx + nx, cy + (h - hh) / 2, hw, hh, hh / 2, ha); } /* (along the choices: inside their room) */
   for (int i = 0; i < n; i++) { int set = i == 2 && FL.genre[0]; float px = FL.cx[i], u = hl_over(hx, hw, px, w[i]) * ha;
     uint32_t tc = col_mix(WHITE_A(set ? 255 : 225), ACC_FG, u); float tx = rtl ? px + w[i] - 26 - tw[i] : px + 26;
     gfx_clip_push(px + 12, cy, w[i] - 24 - 18, h); text_draw(t[i], tx, cy + h / 2 - text_line_height(24) / 2, 24, 700, tc, 0, 0, ALIGN_LEFT); gfx_clip_pop(); /* (inside its pill while it changes size) */
@@ -1580,7 +1582,7 @@ static void filt_open(int which) {
       snprintf(FL.opt[i], sizeof FL.opt[i], "%s%s%s", cs[i].title, twin && an[i][0] ? " · " : "", twin ? an[i] : ""); } FL.n = nc; curOpt = FL.cat < nc ? FL.cat : 0; }
   else { int req, k = 0; static char g[199][48]; int ng = disc_genres(g, 199, &req); if (!req) snprintf(FL.opt[k++], sizeof FL.opt[k], "%s", T("All genres"));
     for (int i = 0; i < ng && k < 200; i++) { snprintf(FL.opt[k], sizeof FL.opt[k], "%s", g[i]); if (!strcmp(g[i], FL.genre)) curOpt = k; k++; } FL.n = k; }
-  FL.idx = curOpt; if (FL.idx > 3) FL.top = FL.idx - 3; FL.listW = 0; for (int i = 0; i < FL.n; i++) { { float tw = text_width(FL.opt[i], OPT_PX, 700, 0); FL.ow[i] = (tw < OPT_TW ? tw : OPT_TW) + 2 * OPT_PAD; } /* (as drawn: bold, a long name cut at OPT_TW) */ FL.ox[i] = FL.listW; FL.listW += FL.ow[i] + (i + 1 < FL.n ? 6 : 0); } tween_set(&FL.sx, 0); /* (the choices in one line, measured once) */
+  FL.idx = curOpt; if (FL.idx > 3) FL.top = FL.idx - 3; FL.listW = 0; for (int i = 0; i < FL.n; i++) { { float tw = text_width(FL.opt[i], OPT_PX, 700, 0); FL.ow[i] = (tw < OPT_TW ? tw : OPT_TW) + 2 * OPT_PAD + OPT_CHK; } /* (as drawn: bold, a long name cut at OPT_TW) */ FL.ox[i] = FL.listW; FL.listW += FL.ow[i] + (i + 1 < FL.n ? 6 : 0); } tween_set(&FL.sx, 0); /* (the choices in one line, measured once) */
   FL.open = 1; tween_set(&FL.a, 0); tween_to(&FL.a, 1, 0.32f, EASE_CSS_EASEOUT); sound_focus(); /* its choices open out in the line, the pills after it move aside */
 }
 static void filt_close(void) { if (!FL.open) return; FL.open = 0; tween_to(&FL.a, 0, 0.26f, EASE_IN_OUT); } /* its choices go back into the pill, the pills after it close the gap */
@@ -1622,8 +1624,9 @@ static void filt_list_draw(Board *b) {
   for (int i = 0; i < FL.n; i++) { float cx, w; hl_rect(100 + i, &cx, &w); if (cx + w < x0 - 2 || cx > x0 + room + 2) continue;
     int cur = i == curOpt; float u = hl_over(FL.hx, FL.hw, cx, w) * FL.ha.v;
     float oy = y0 + (ph - OPT_H) / 2; /* (centred on the pills' line) */
-    if (cur && u < 0.5f) { float k = strip_fade_at(cx + w / 2, x0, room, fl, fr); if (k > 0.05f) gfx_ring(cx, oy, w, OPT_H, OPT_H / 2, 1.5f, WHITE_A((int)(70 * k))); } /* the one in use */
-    text_draw_hfade(FL.opt[i], cx + OPT_PAD, oy + OPT_H / 2 - text_line_height(OPT_PX) / 2, OPT_PX, cur ? 700 : 600, col_mix(WHITE_A(cur ? 255 : 200), ACC_FG, u), 0, OPT_TW, x0, room, fl, fr);
+    float tx = rtl ? cx + OPT_PAD : cx + OPT_PAD + OPT_CHK; /* (the tick's room at the reading start) */
+    if (cur) { float k = strip_fade_at(cx + w / 2, x0, room, fl, fr); if (k > 0.05f) icon_draw("check", rtl ? cx + w - OPT_PAD - 20 : cx + OPT_PAD, oy + (OPT_H - 20) / 2, 20, col_alpha(ACC2 | 0xff000000u, k)); } /* the one in use: its tick (OUSWISFLIX) */
+    text_draw_hfade(FL.opt[i], tx, oy + OPT_H / 2 - text_line_height(OPT_PX) / 2, OPT_PX, cur || u > 0.5f ? 700 : 600, col_mix(WHITE_A(cur ? 255 : 200), WHITE_A(255), u), 0, OPT_TW, x0, room, fl, fr);
     if (live) hit_add(cx, oy, w, OPT_H, filt_pick, NULL, i, 0); }
   gfx_opacity_pop(); gfx_clip_pop();
 }
