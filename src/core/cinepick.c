@@ -29,6 +29,22 @@ int cp_stars_rank(CpStars *t) {
   for (int i = 1; i < t->n; i++) { CpStar v = t->s[i]; int k = i - 1; while (k >= 0 && better(&v, &t->s[k])) { t->s[k + 1] = t->s[k]; k--; } t->s[k + 1] = v; }
   return t->n; }
 
+static int seen_day(int tid, const int *seenTid, const int *seenDay, int nseen) { for (int i = 0; i < nseen; i++) if (seenTid[i] == tid) return seenDay[i]; return -1; }
+int cp_stars_day(const CpStars *t, int today, const int *seenTid, const int *seenDay, int nseen, int fresh, int *out) {
+  if (!t || !out || t->n <= 0) return 0;
+  int n = t->n, used[CP_MAXSTARS] = { 0 }, k = 0; out[k++] = 0; used[0] = 1; /* the highest-scored first */
+  for (int place = 0; place < fresh && k < n; place++) { int best = -1; float bp = 0; int bLast = 0, bRested = 0;
+    for (int i = 1; i < n; i++) { if (used[i]) continue;
+      int last = seen_day(t->s[i].tid, seenTid, seenDay, nseen), rested = !(last >= today - 2 && last <= today - 1);
+      int age = last < 0 ? 8 : today - last; if (age < 0) age = 0; if (age > 8) age = 8; /* (never shown: as rested as can be) */
+      float pri = 0.5f * (float)(t->s[i].n > 4 ? 4 : t->s[i].n) + 0.3f * (1.0f - (float)(t->s[i].first > 16 ? 16 : t->s[i].first) / 16.0f) + 0.4f * (float)age; /* (how long rested first, then how often in the history and how lately: the whole history goes round before a face comes back, the strong ones back first) */
+      int take = best < 0 || (rested != bRested ? rested > bRested : rested ? pri > bp + 1e-4f : last < bLast); /* (short of rested ones: the one shown longest ago) */
+      if (take) { best = i; bp = pri; bLast = last; bRested = rested; } }
+    if (best < 0) break;
+    out[k++] = best; used[best] = 1; }
+  for (int i = 1; i < n; i++) if (!used[i]) out[k++] = i;
+  return k; }
+
 /* the approved order: Mystery, Action, Thrill, Funny, Romantic, Epic, Scary, True story, Feel-good, Surprise me */
 static const int MOODS[CP_NMOODS] = { TMD_MIND, TMD_ACTION, TMD_THRILL, TMD_FUNNY, TMD_ROMANCE, TMD_EPIC, TMD_SCARY, TMD_TRUE, TMD_FEELGOOD, TMD_SURPRISE };
 static const char *const WORDS[CP_NMOODS] = { "Mystery", "Action", "Thrill", "Funny", "Romantic", "Epic", "Scary", "True story", "Feel-good", "Surprise me" };

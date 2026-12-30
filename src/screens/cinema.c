@@ -32,6 +32,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <time.h>
 
 #define GOLD RGB(214, 178, 110)
 #define GOLDL RGB(240, 212, 156)
@@ -49,16 +50,44 @@ static struct {
 
 /* ---- the stars of this profile's taste: the cast of its newest watched titles, counted (core/cinepick.c) ---- */
 #define CIN_WATCHED 16
-static struct { char id[CIN_WATCHED][32], ty[CIN_WATCHED][8]; int n, next, done; double askedAt, builtAt; char who[64]; CpStars st; } S;
+static struct { char id[CIN_WATCHED][32], ty[CIN_WATCHED][8]; int n, next, done, day; double askedAt, builtAt; char who[64]; unsigned fp; CpStars st, base; } S; /* (base: as ranked; st: the day's order) */
 static const char *profile_key(void) { return profiles_active(); }
+/* the stars of the day (core/cinepick.c cp_stars_day): the day as this TV counts it (SB_CINE_DAY_ADD: development, days
+   ahead); what each profile was shown and when, and the day's five, kept in the store as
+   "day|history|tid,tid,...|tid:day,tid:day,..." (history: the watched titles' fingerprint) */
+static int cine_today(void) { time_t t = time(NULL); struct tm lt; localtime_r(&t, &lt); long off = (long)lt.tm_gmtoff; const char *a = getenv("SB_CINE_DAY_ADD");
+  return (int)(((long long)t + off) / 86400) + (a ? atoi(a) : 0); }
+static void stars_day(void) {
+  int today = cine_today(); S.day = today; S.st = S.base; if (S.base.n <= 1) return;
+  char key[96]; snprintf(key, sizeof key, "cineStars_%s", S.who); const char *v = store_get(key, "");
+  int pday = -1; unsigned pfp = 0; int chosen[8], nc = 0, sT[64], sD[64], ns = 0; const char *p = v;
+  if (sscanf(p, "%d|%u|", &pday, &pfp) == 2) { p = strchr(p, '|'); p = p ? strchr(p + 1, '|') : NULL;
+    if (p) { p++; while (*p && *p != '|' && nc < 8) { chosen[nc++] = atoi(p); while (*p && *p != ',' && *p != '|') p++; if (*p == ',') p++; }
+      if (*p == '|') p++; while (*p && ns < 64) { int t2 = 0, d2 = 0; if (sscanf(p, "%d:%d", &t2, &d2) == 2 && today - d2 <= 30) { sT[ns] = t2; sD[ns] = d2; ns++; } while (*p && *p != ',') p++; if (*p == ',') p++; } } }
+  int ord[CP_MAXSTARS], n = 0;
+  if (pday == today && pfp == S.fp && nc) { /* (the same day, the same history: the same faces in the same order) */
+    int used[CP_MAXSTARS] = { 0 }; for (int c = 0; c < nc; c++) for (int i = 0; i < S.base.n; i++) if (!used[i] && S.base.s[i].tid == chosen[c]) { used[i] = 1; ord[n++] = i; break; }
+    for (int i = 0; i < S.base.n; i++) if (!used[i]) ord[n++] = i; }
+  else { n = cp_stars_day(&S.base, today, sT, sD, ns, 4, ord);
+    int show = n < 5 ? n : 5; for (int c = 0; c < show; c++) { int tid = S.base.s[ord[c]].tid, f = -1; for (int i = 0; i < ns; i++) if (sT[i] == tid) f = i;
+      if (f < 0 && ns < 64) f = ns++; if (f >= 0) { sT[f] = tid; sD[f] = today; } }
+    char out[1024]; size_t k = (size_t)snprintf(out, sizeof out, "%d|%u|", today, S.fp);
+    for (int c = 0; c < show && k < sizeof out; c++) k += (size_t)snprintf(out + k, sizeof out - k, "%s%d", c ? "," : "", S.base.s[ord[c]].tid);
+    if (k < sizeof out) k += (size_t)snprintf(out + k, sizeof out - k, "|");
+    for (int i = 0; i < ns && k < sizeof out; i++) k += (size_t)snprintf(out + k, sizeof out - k, "%s%d:%d", i ? "," : "", sT[i], sD[i]);
+    if (k < sizeof out) store_set(key, out); }
+  for (int i = 0; i < n; i++) S.st.s[i] = S.base.s[ord[i]]; S.st.n = n;
+  fprintf(stderr, "[cinema] stars of the day %d:", today); for (int i = 0; i < (n < 5 ? n : 5); i++) fprintf(stderr, " %s", S.st.s[i].name); fprintf(stderr, "\n"); }
 static void stars_start(void) {
-  double now = app_now(); if (S.builtAt > 0 && now - S.builtAt < 600 && !strcmp(S.who, profile_key())) return; /* (kept 10 minutes for the same person) */
-  memset(&S, 0, sizeof S); snprintf(S.who, sizeof S.who, "%s", profile_key()); cp_stars_clear(&S.st);
+  double now = app_now();
   const cJSON *lib = store_node("lib"), *e; struct { const cJSON *o; const char *lw; } L[200]; int nl = 0;
   cJSON_ArrayForEach(e, lib) { if (nl >= 200) break; if (!e->string || strncmp(e->string, "tt", 2)) continue; const cJSON *st = js_obj(e, "state");
     if (js_num(st, "overallTimeWatched", 0) < 10 * 60000.0 && js_num(st, "timesWatched", 0) < 1) continue;
     L[nl].o = e; L[nl].lw = js_str(st, "lastWatched", ""); nl++; }
   for (int i = 1; i < nl; i++) { __typeof__(L[0]) v = L[i]; int k = i - 1; while (k >= 0 && strcmp(L[k].lw, v.lw) < 0) { L[k + 1] = L[k]; k--; } L[k + 1] = v; } /* newest first (ISO times) */
+  unsigned fp = 2166136261u; for (int i = 0; i < nl && i < CIN_WATCHED; i++) for (const char *q = L[i].o->string; *q; q++) { fp ^= (unsigned char)*q; fp *= 16777619u; } /* (which titles, in which order) */
+  if (!strcmp(S.who, profile_key()) && fp == S.fp && (S.done || S.n)) { if (S.done && S.day != cine_today()) stars_day(); return; } /* (the same history: no new reading; a new day: the next faces) */
+  memset(&S, 0, sizeof S); snprintf(S.who, sizeof S.who, "%s", profile_key()); S.fp = fp; cp_stars_clear(&S.st); cp_stars_clear(&S.base);
   for (int i = 0; i < nl && S.n < CIN_WATCHED; i++) { snprintf(S.id[S.n], sizeof S.id[0], "%s", L[i].o->string); snprintf(S.ty[S.n], sizeof S.ty[0], "%s", !strcmp(js_str(L[i].o, "type", "movie"), "series") ? "series" : "movie"); S.n++; }
   S.askedAt = now; if (!S.n) { S.done = 1; S.builtAt = now; }
   fprintf(stderr, "[cinema] stars: %d watched titles to read\n", S.n);
@@ -69,7 +98,7 @@ static void stars_tick(void) { /* one title at a time: the title page's own peop
     if (k < 0 && now - S.askedAt < 8) return; /* (on its way; a title that never answers is skipped after 8 s) */
     if (k > 0 && c) cp_stars_add(&S.st, c, k, 6, S.next);
     S.next++; S.askedAt = now; }
-  cp_stars_rank(&S.st); S.done = 1; S.builtAt = now;
+  cp_stars_rank(&S.st); S.base = S.st; stars_day(); S.done = 1; S.builtAt = now;
   fprintf(stderr, "[cinema] stars: %d from %d titles\n", S.st.n, S.st.titles);
 }
 static int nstars(void) { return S.done ? (S.st.n > 12 ? 12 : S.st.n) : 0; }

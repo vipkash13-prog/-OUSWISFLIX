@@ -1,3 +1,4 @@
+#include <stdlib.h>
 /* tests/cinepick: Private Cinema's choices (src/core/cinepick.c) on fixed data */
 #include "core/cinepick.h"
 #include "core/taste.h"
@@ -41,5 +42,34 @@ int main(void) {
     int all[] = { 0, 0, 0 }; n = cp_turns(all, 3, 1, o); CHECK(n == 3 && o[0] == 0 && o[1] == 1 && o[2] == 2, "only films: their own order, none invented");
     n = cp_turns(all, 0, 1, o); CHECK(n == 0, "nothing in, nothing out");
     int seen[6] = { 0 }; n = cp_turns(ser, 6, 1, o); for (int i = 0; i < n; i++) seen[o[i]]++; int once = 1; for (int i = 0; i < 6; i++) once &= seen[i] == 1; CHECK(once, "each pick exactly once"); }
+  /* the stars of the day: a history of 24 faces (the strongest met in 3 titles, three in 2, the rest once), days in a row
+     the way screens/cinema.c keeps them: the five shown each day remembered with that day */
+  { CpStars h; cp_stars_clear(&h);
+    for (int i = 0; i < 24; i++) { CpStar *x = &h.s[h.n++]; x->tid = 500 + i; x->n = i == 0 ? 3 : i < 4 ? 2 : 1; x->first = i % 16; snprintf(x->name, sizeof x->name, "Star %d", i); snprintf(x->img, sizeof x->img, "/s%d.jpg", i); }
+    cp_stars_rank(&h);
+    int sT[64], sD[64], ns = 0, shown[40][5] = { { 0 } }, everShown[24] = { 0 }, ok = 1, stable = 1, anchor = 1, back = 0;
+    for (int day = 100; day < 112; day++) { int o[CP_MAXSTARS], o2[CP_MAXSTARS];
+      int n = cp_stars_day(&h, day, sT, sD, ns, 4, o); int n2 = cp_stars_day(&h, day, sT, sD, ns, 4, o2);
+      stable &= n == n2 && !memcmp(o, o2, sizeof(int) * (size_t)n); anchor &= n == 24 && o[0] == 0;
+      for (int p = 0; p < 5; p++) { int tid = h.s[o[p]].tid; shown[day - 100][p] = tid; everShown[tid - 500] = 1;
+        if (p > 0) for (int back2 = 1; back2 <= 2 && day - back2 >= 100; back2++) for (int q = 1; q < 5; q++) if (shown[day - 100 - back2][q] == tid) ok = 0;
+        int f = -1; for (int i = 0; i < ns; i++) if (sT[i] == tid) f = i; if (f < 0 && ns < 64) { f = ns++; sT[f] = tid; } if (f >= 0) sD[f] = day; }
+      if (day >= 103) for (int q = 1; q < 5; q++) back |= shown[day - 100][q] >= 501 && shown[day - 100][q] <= 503; }
+    int all = 1; for (int i = 0; i < 24; i++) all &= everShown[i];
+    if (getenv("CP_DUMP")) for (int d = 0; d < 12; d++) { for (int p = 0; p < 5; p++) printf("%d ", shown[d][p] - 500); printf("\n"); }
+    CHECK(anchor, "stars of the day: the highest-scored one first every day");
+    CHECK(ok, "stars of the day: none of the four shown again within two days");
+    CHECK(stable, "stars of the day: the same day, the same order (nothing at random)");
+    CHECK(all, "stars of the day: twelve days go through the whole history");
+    CHECK(back, "stars of the day: the strong ones (met in two titles) come back after their rest");
+    /* the history changes: a new highest one takes the first place */
+    CpStars h2 = h; for (int i = 0; i < h2.n; i++) if (h2.s[i].tid == 505) h2.s[i].n = 4; cp_stars_rank(&h2); int o[CP_MAXSTARS]; cp_stars_day(&h2, 112, sT, sD, ns, 4, o);
+    CHECK(h2.s[o[0]].tid == 505 && h2.s[o[0]].n == 4, "stars of the day: the first place follows the history (%d)", h2.s[o[0]].tid);
+    /* a short history: all of it shown, those shown longest ago first, none twice */
+    CpStars sm; cp_stars_clear(&sm); for (int i = 0; i < 4; i++) { CpStar *x = &sm.s[sm.n++]; x->tid = 900 + i; x->n = 1; x->first = i; }
+    int st2[2] = { 901, 902 }, sd2[2] = { 111, 110 }, o3[CP_MAXSTARS]; int n3 = cp_stars_day(&sm, 112, st2, sd2, 2, 4, o3);
+    int seen4[4] = { 0 }; for (int i = 0; i < n3; i++) seen4[o3[i]]++;
+    CHECK(n3 == 4 && o3[0] == 0 && o3[1] == 3 && o3[2] == 2 && o3[3] == 1 && seen4[0] == 1 && seen4[1] == 1 && seen4[2] == 1 && seen4[3] == 1, "stars of the day: a short history, rested first, then the one shown longest ago (%d %d %d %d)", o3[0], o3[1], o3[2], o3[3]);
+    CpStars none; cp_stars_clear(&none); CHECK(cp_stars_day(&none, 112, NULL, NULL, 0, 4, o3) == 0, "stars of the day: no history, nothing"); }
   printf("%s: %d failed\n", fails ? "cinepick FAILED" : "cinepick ok", fails); return fails ? 1 : 0;
 }
