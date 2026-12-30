@@ -36,7 +36,6 @@
 #include "screens/lib.h"
 #include "core/json.h"
 #include "core/rating.h" /* (OUSWISFLIX: the banner reads a title's place) */
-#include "screens/cinema.h" /* (OUSWISFLIX: Private Cinema's card opens it) */
 #include <math.h>
 
 #define MAXROWS 512 /* every installed catalog has its row (the answers' tokens carry the row in 9 bits) */ /* (OUSWISFLIX: 512, was 128) */
@@ -1930,12 +1929,8 @@ static void ci_draw(Board *b, float A) {
 #define HB_H 770.0f
 #define HB_R 18.0f
 #define HB_PUSH (HB_Y + HB_H + 48 - 150) /* the rows lower this far while it shows: only the next row's title in view under it */
-/* OUSWISFLIX: Private Cinema's card, a row of its own under the banner on the Movies and the Series pages only (never on
-   Home; on those pages' genre pages too); its own focus and its own OK (screens/cinema.h), nothing of the
-   banner's Genres button */
-#define CINE_GAP 18.0f
-#define CINE_H 150.0f
-#define CINE_PUSH (CINE_GAP + CINE_H) /* the rows lower this much more under it */
+/* OUSWISFLIX: Private Cinema is a tab of its own in the top bar (screens/cinema.c, after My Space): its card under the
+   banner of the Movies and Series pages is gone; those pages keep their deeper shade (hb_cine) and the Genres button */
 static int hb_cine(void) { return !strcmp(homeType, "movie") || !strcmp(homeType, "series"); }
 static int hb_layout(void) { return style_shown() == LY_UNFOLD && home_edit_available() && !home_rows_only(); }
 /* OUSWISFLIX: the featured title. It was stuck on one: the turn every five minutes started over at each opening, on the
@@ -1977,18 +1972,8 @@ static void hb_info(const Item *it) { DetailParams p; memset(&p, 0, sizeof p); p
 static int hb_key(Board *b, int k) { /* 1: the banner took the key */
   if (!HB.on) return 0; const Item *it = hb_item(b); /* (the key comes already as the reading order sees it: core/app.c mirrors it once in Arabic) */
   int nb = homeType[0] ? 3 : 2; if (HB.btn >= nb) HB.btn = nb - 1; /* (OUSWISFLIX: the Series / Movies page: Genres too) */
-  if (HB.cine && !hb_cine()) HB.cine = 0;
-  if (HB.cine) { /* OUSWISFLIX: Private Cinema's card: OK opens it; Up to the banner's buttons, Down to the rows, Back to the bar */
-    if (k == K_OK) { sound_play(SND_TAB); fprintf(stderr, "[home] cinema card opened (%s)\n", homeType); cinema_open(homeType); return 1; }
-    if (k == K_UP) { HB.cine = 0; sound_focus(); fprintf(stderr, "[home] banner button: %s\n", HB.btn == 0 ? "play" : HB.btn == 1 ? "info" : "genres"); return 1; }
-    if (k == K_DOWN) { int n = first_visible_row(b, 0, 1); if (n >= 0) { HB.on = 0; HB.cine = 0; b->rowIdx = n; hero_soon(b, hs_ms(b)); sound_focus(); } return 1; }
-    if (k == K_LEFT || k == K_RIGHT) { nudge_start(&b->nudge, k); return 1; }
-    if (k == K_BACK && topNav.active) return 0;
-    if (k == K_BACK) { topnav_focus(); return 1; }
-    return 1; }
   if (k == K_LEFT || k == K_RIGHT) { int n = HB.btn + (k == K_RIGHT ? 1 : -1); if (n >= 0 && n < nb) { HB.btn = n; sound_focus(); fprintf(stderr, "[home] banner button: %s\n", n == 0 ? "play" : n == 1 ? "info" : "genres"); } else nudge_start(&b->nudge, k); return 1; }
   if (k == K_OK) { if (HB.btn == 2) { extern void genremenu_open(const char *type); fprintf(stderr, "[home] genres menu opened (%s)\n", homeType[0] ? homeType : "home"); genremenu_open(homeType); return 1; } if (it) { if (HB.btn == 0) hb_play(it); else hb_info(it); } return 1; }
-  if (k == K_DOWN && hb_cine()) { HB.cine = 1; sound_focus(); fprintf(stderr, "[home] cinema card focused\n"); return 1; } /* (OUSWISFLIX: the Movies and Series pages: Private Cinema's card first) */
   if (k == K_DOWN) { int n = first_visible_row(b, 0, 1); if (n >= 0) { HB.on = 0; b->rowIdx = n; hero_soon(b, hs_ms(b)); sound_focus(); } return 1; }
   if (k == K_BACK && topNav.active) return 0; /* (Back with the bar already focused: the exit question, as from the rows) */
   if (k == K_UP || k == K_BACK) { topnav_focus(); return 1; }
@@ -2023,32 +2008,6 @@ static void hb_words(const Item *it, float x, float y, float w, float h, float t
     if (lu[0] && !img_failed(lu) && logo_fit(lu, 560, 170, &lw, &lh, &lt)) { ly = fy - 20 - lh; gfx_image(lt, rtl ? tx - lw : tx, ly, lw, lh, 0, WHITE_A(255), 0, 0, 1, 1); }
     else { ly = fy - 20 - 2 * 70; const TmdbLoc *Ln = tmdb_loc(it->type, it->id, 1); text_draw_wrapped(Ln && Ln->name && Ln->name[0] ? Ln->name : it->name, tx, ly, TW, 2, 64, 800, WHITE_A(255), -1.2f, al, 70); } }
 }
-/* OUSWISFLIX: Private Cinema's card: a film reel in gold, OUSWIS PRIVATE CINEMA and its name, a line on what is in it,
-   «Enter the lobby», a few of the page's own posters at its far end; lit white with a gold glow, as the banner's focus */
-static void cine_reel(float cx, float cy, float r, uint32_t c) {
-  gfx_ring(cx - r, cy - r, 2 * r, 2 * r, r, 4, c); gfx_rrect(cx - r * 0.16f, cy - r * 0.16f, r * 0.32f, r * 0.32f, r * 0.16f, c);
-  for (int q = 0; q < 5; q++) { float a = -1.5708f + q * 1.2566f, hx = cx + cosf(a) * r * 0.55f, hy = cy + sinf(a) * r * 0.55f, hr = r * 0.2f; gfx_ring(hx - hr, hy - hr, 2 * hr, 2 * hr, hr, 3, c); } }
-static void cine_draw(Board *b, float x, float y, float w, int f, int rtl, int al) {
-  float h = CINE_H, R = 22; uint32_t gold = ACC2 | 0xff000000u, goldl = WHITE_A(255); /* (the app's own colours: graphite, white words, its accent) */
-  if (f) gfx_shadow(x - 4, y - 4, w + 8, h + 8, R + 4, 24, WHITE_A(60));
-  gfx_rrect_h(x, y, w, h, R, rtl ? RGB(18, 18, 20) : RGB(46, 46, 50), rtl ? RGB(46, 46, 50) : RGB(18, 18, 20));
-  /* the page's own posters at the far end (its first row with pictures), faded into the card */
-  { const Row *pr = NULL; for (int i = 0; i < b->n && !pr; i++) { const Row *r = &b->rows[i]; int np = 0; for (int c = 0; c < r->items.n && np < 4; c++) np += r->items.items[c].poster[0] != 0; if (np >= 4 && !r->gtile) pr = r; }
-    float pw = 86, ph = 128, py = y + (h - ph) / 2; int shown = 0;
-    for (int c = 0; pr && c < pr->items.n && shown < 4; c++) { const Item *it = &pr->items.items[c]; if (!it->poster[0]) continue; GLuint t = img_get_shaped(it->poster, (int)pw, (int)ph, 10, 1); if (!t) { shown++; continue; }
-      float px = rtl ? x + 30 + shown * 100 : x + w - 30 - pw - shown * 100; gfx_image(t, px, py, pw, ph, 0, WHITE_A(225), 0, 0, 1, 1); shown++; }
-    if (rtl) gfx_rrect_h(x + 230, y, 260, h, 0, RGBA(18, 18, 20, 0), RGBA(22, 22, 24, 250)); else gfx_rrect_h(x + w - 490, y, 260, h, 0, RGBA(22, 22, 24, 250), RGBA(18, 18, 20, 0)); }
-  if (f) gfx_ring(x, y, w, h, R, 4, WHITE_A(255)); else gfx_ring(x, y, w, h, R, 2, WHITE_A(70));
-  float rc = rtl ? x + w - 92 : x + 92, cy = y + h / 2; cine_reel(rc, cy - 4, 42, goldl);
-  float tx = rtl ? x + w - 168 : x + 168, tw = w - 168 - 520;
-  text_draw("OUSWIS PRIVATE CINEMA", tx, y + 20, 17, 700, gold, 0.6f, tw, al);
-  text_draw(T("The private cinema"), tx, y + 42, 44, 900, goldl, 0, tw, al);
-  text_draw(T("Stars you love, and a mood that picks a film or a series for you tonight"), tx, y + 102, 22, 500, WHITE_A(215), 0, tw, al);
-  /* Enter the lobby, before the posters */
-  const char *el = T("Enter the lobby"); float bw = text_width(el, 26, 700, 0) + 96, bh = 60, bx = rtl ? x + 460 : x + w - 460 - bw, by = cy - bh / 2;
-  if (f) gfx_rrect(bx, by, bw, bh, bh / 2, WHITE_A(255)); else gfx_ring(bx, by, bw, bh, bh / 2, 2, WHITE_A(200));
-  uint32_t fg = f ? RGB(18, 18, 20) : WHITE_A(240); icon_draw(rtl ? "p_chev_l" : "p_chev_r", rtl ? bx + 24 : bx + bw - 24 - 26, by + bh / 2 - 13, 26, fg);
-  text_draw(el, rtl ? bx + bw - 30 : bx + 30, by + (bh - text_line_height(26)) / 2, 26, 700, fg, 0, 0, al); }
 static void hb_draw(Board *b, float A) {
   float k = HB.k.v; if (k <= 0.003f || A <= 0.003f) return; const Item *it = hb_item(b); if (!it) return;
   int rtl = app_rtl(), al = rtl ? ALIGN_RIGHT : ALIGN_LEFT, foc = HB.on && !topNav.active; float x = HB_X, w = SB_W - 2 * HB_X, y = HB_Y - (1 - k) * (HB_H + HB_Y), h = HB_H;
@@ -2078,14 +2037,13 @@ static void hb_draw(Board *b, float A) {
     float ix = rtl ? X + bw - 40 - 34 : X + 40; icon_draw(ic[i], ix, by + bh / 2 - 17, 34, fg);
     text_draw(lb[i], rtl ? ix - 14 : ix + 34 + 14, by + bh / 2 - text_line_height(30) / 2.0f, 30, 700, fg, 0, 0, al);
     bx = rtl ? X - 20 : X + bw + 20; }
-  if (hb_cine()) cine_draw(b, x, y + h + CINE_GAP, w, foc && HB.cine, rtl, al);
   gfx_opacity_pop(); }
 static void uf_draw(Board *b, float A) {
   int f0 = first_visible_row(b, 0, 1); if (f0 < 0) return; float clipTop = 90, y = uf_top(b, f0); int vis = 0;
   if (b->kind == 0 && hb_layout() && HB.k.v < 0.999f && focusOn(b)) { const Item *fi = focused_of(b); static char bgId[SB_ID]; static Tween bgA; if (fi && strcmp(fi->id, bgId)) { snprintf(bgId, sizeof bgId, "%s", fi->id); tween_set(&bgA, 0); } tween_to(&bgA, 1, 0.5f, EASE_CSS_EASE); tween_tick(&bgA, app_dt()); /* OUSWISFLIX: the focused title's picture, faint, behind the page */
     if (fi && fi->background[0]) { float asp = 0; GLuint t = img_get(fi->background, SB_W / 2, SB_H / 2, &asp); if (t && asp > 0) { float u0, v0, u1, v1; img_cover_uv(asp, (float)SB_W / SB_H, 0, &u0, &v0, &u1, &v1); float a = 0.32f * bgA.v * (1 - HB.k.v) * A; gfx_image(t, 0, 0, SB_W, SB_H, 0, WHITE_A((int)(255 * a)), u0, v0, u1, v1); gfx_rrect_v(0, SB_H * 0.4f, SB_W, SB_H * 0.6f, 0, BLACK_A(0), col_alpha(PAGE, a > 0 ? 0.9f : 0)); } } }
   if (b->kind == 0 && hb_layout() && !strncmp(homeType, "xt", 2) && !hb_item(b)) { HB.on = 0; tween_set(&HB.k, 0); } /* OUSWISFLIX: Live TV's films and series (an Xtream list has no wide pictures): no empty banner, the rows from the top */
-  if (b->kind == 0 && hb_layout()) { tween_to(&HB.k, HB.on || (topNav.active && HB.btn >= 0 && b->rowIdx == f0 && HB.k.to > 0.5f) ? 1 : 0, 0.34f, EASE_CSS_EASE); tween_tick(&HB.k, app_dt()); hb_draw(b, A); y += (150 + HB_PUSH + (hb_cine() ? CINE_PUSH : 0) - y) * HB.k.v; } /* (OUSWISFLIX: the rows start under the banner wherever the focused row would stand) */ /* (OUSWISFLIX: the banner, the rows under it) */
+  if (b->kind == 0 && hb_layout()) { tween_to(&HB.k, HB.on || (topNav.active && HB.btn >= 0 && b->rowIdx == f0 && HB.k.to > 0.5f) ? 1 : 0, 0.34f, EASE_CSS_EASE); tween_tick(&HB.k, app_dt()); hb_draw(b, A); y += (150 + HB_PUSH - y) * HB.k.v; } /* (OUSWISFLIX: the rows start under the banner wherever the focused row would stand) */ /* (OUSWISFLIX: the banner, the rows under it) */
   gfx_clip_push(0, clipTop, SB_W, SB_H - clipTop);
   for (int i = f0; i < b->n; i++) { Row *r = &b->rows[i]; if (!row_on(b, i)) continue; float h = row_h(r), cb = y + cards_dy(r) + card_h(r) + (r->round ? UF_NAMES * RK(r) * (1 - clampf(r->uk.v * 2, 0, 1)) : 0); /* (a live row's foot: under its badges' names, which fade with it, never left floating under the bar) */
     if (y < SB_H && cb > clipTop) { float fa = clampf((cb - clipTop) / 80, 0, 1); if (fa > 0.003f) row_put(b, r, i, y, A * fa, vis++); }
