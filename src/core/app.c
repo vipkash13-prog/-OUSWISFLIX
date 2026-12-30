@@ -641,11 +641,15 @@ void topnav_draw(void) {
       /* the current tab, when the focus is elsewhere: a softer piece of glass inside it */
       static Tween mk[NAV_NTAB]; /* (only while the focus is out of the bar: moving to Search or Settings, nothing is left lit on the tabs) */
       for (int i = NAV_HOME; i <= NAV_LASTTAB; i++) { tween_to(&mk[i - NAV_HOME], chipCur(i) && !topNav.active ? 1 : 0, 0.2f, EASE_CSS_EASE); tween_tick(&mk[i - NAV_HOME], DT); }
-      for (int i = NAV_HOME; i <= NAV_LASTTAB; i++) { float a = mk[i - NAV_HOME].v * (1 - (topnav_editk > 1 ? 1 : topnav_editk)); if (a > 0.01f) { gfx_opacity_push(a); gfx_rrect(topNav.chipX[i], 50 - 31, topNav.chipW[i], 62, 31, RGBA(255, 255, 255, 46)); gfx_opacity_pop(); } } } /* (OUSWISFLIX: the page shown, a grey pill behind its word) */
+      for (int i = NAV_HOME; i <= NAV_LASTTAB; i++) { float a = mk[i - NAV_HOME].v * (1 - (topnav_editk > 1 ? 1 : topnav_editk)); if (a > 0.01f) { gfx_opacity_push(a);
+          if (i == NAV_CIN) { float gx2 = topNav.chipX[i], gw2 = topNav.chipW[i]; gfx_shadow(gx2, 50 - 31 + 6, gw2, 62, 31, 26, RGBA(214, 178, 110, 120)); gfx_rrect_v(gx2, 50 - 31, gw2, 62, 31, RGB(240, 212, 156), RGB(200, 160, 90)); } /* OUSWISFLIX: Private Cinema shown: its pill lit in champagne gold */
+          else gfx_rrect(topNav.chipX[i], 50 - 31, topNav.chipW[i], 62, 31, RGBA(255, 255, 255, 46)); gfx_opacity_pop(); } } } /* (OUSWISFLIX: the page shown, a grey pill behind its word) */
     /* the focus: liquid accent glass that stretches as it glides and settles back round (its speed, smoothed) */
     float pa = topNav.pill.v * (1 - (topnav_editk > 1 ? 1 : topnav_editk < 0 ? 0 : topnav_editk)); if (pa > 0.001f) { /* OUSWISFLIX: the focus, a red line under the word that glides from tab to tab (and a soft light behind it) */
       float x = topNav.px.v + 40, w = topNav.pw.v - 80; gfx_opacity_push(pa); gfx_offset_push(nx, ny);
       gfx_rrect(x - 40, 50 - 31, w + 80, 62, 31, WHITE_A(255)); /* OUSWISFLIX: the focus, a white pill gliding from tab to tab */
+      { float cx2 = topNav.chipX[NAV_CIN], d2 = fabsf((x - 40) - cx2) / (topNav.chipW[NAV_CIN] > 1 ? topNav.chipW[NAV_CIN] : 1), g = d2 >= 1 ? 0 : 1 - d2; /* (on Private Cinema: the pill turns champagne gold) */
+        if (g > 0.01f) { gfx_opacity_push(g); gfx_shadow(x - 40, 50 - 31 + 6, w + 80, 62, 31, 30, RGBA(214, 178, 110, 150)); gfx_rrect_v(x - 40, 50 - 31, w + 80, 62, 31, RGB(244, 220, 166), RGB(206, 166, 96)); gfx_opacity_pop(); } }
       gfx_offset_pop(); gfx_opacity_pop(); }
     for (int i = NAV_HOME; i <= NAV_LASTTAB; i++) {
       int cur = chipCur(i), f = chipFocused(i); float x = topNav.chipX[i], w = topNav.chipW[i];
@@ -656,9 +660,10 @@ void topnav_draw(void) {
         float ty = 50 - text_line_height(32) / 2.0f, k = e->v, tx = x + w / 2;
         if (i == NAV_CIN) { /* OUSWISFLIX: Private Cinema: a gold crown before its words, the words in champagne gold (dark on the white pill) */
           float iz = CIN_ICON, iy = 50 - iz / 2 - 2, ix = app_rtl() ? x + w - NAV_TAB_PAD / 2 - iz : x + NAV_TAB_PAD / 2; tx = app_rtl() ? x + (w - iz - 10) / 2 : x + iz + 10 + (w - iz - 10) / 2;
-          icon_draw("cin_crown", ix, iy, iz, f ? col_alpha(RGB(120, 86, 30), k) : RGB(240, 212, 156));
+          int onGold = f || (cur && !topNav.active); /* (on its gold pill: dark words and crown) */
+          icon_draw("cin_crown", ix, iy, iz, onGold ? col_alpha(RGB(70, 46, 12), k) : RGB(240, 212, 156));
           if (k < 0.999f) text_draw(chipLabel(i), tx, ty, 32, 400, RGBA(240, 212, 156, (int)(225 * (1 - k))), 0, 0, ALIGN_CENTER);
-          if (k > 0.001f) text_draw(chipLabel(i), tx, ty, 32, 700, f ? col_alpha(RGB(20, 20, 20), k) : RGBA(240, 212, 156, (int)(255 * k)), 0, 0, ALIGN_CENTER); }
+          if (k > 0.001f) text_draw(chipLabel(i), tx, ty, 32, 700, onGold ? col_alpha(RGB(32, 22, 6), k) : RGBA(240, 212, 156, (int)(255 * k)), 0, 0, ALIGN_CENTER); }
         else {
         if (k < 0.999f) text_draw(chipLabel(i), tx, ty, 32, 400, WHITE_A((int)(184 * (1 - k))), 0, 0, ALIGN_CENTER);
         if (k > 0.001f) text_draw(chipLabel(i), tx, ty, 32, 700, f ? col_alpha(RGB(20, 20, 20), k) : WHITE_A((int)(255 * k)), 0, 0, ALIGN_CENTER); } } /* (OUSWISFLIX: dark on the white pill) */

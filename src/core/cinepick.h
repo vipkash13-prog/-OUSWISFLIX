@@ -36,4 +36,8 @@ const char *cp_reason_key(int src, int cold);
    kind kept in the engine's order, the rest of the longer kind after the shorter runs out. Only the mood's own picks: none
    added, none dropped. Returns n */
 int cp_turns(const int *series, int n, int seriesFirst, int *out);
+/* OUSWISFLIX: a name in Latin letters written in Arabic letters, as it sounds (the stars' names where no source has them
+   in Arabic): the usual spelling of common first names, else letter by letter by English sounds. Only Arabic letters,
+   spaces and digits come out. Returns the length written */
+int cp_ar_letters(const char *latin, char *out, int cap);
 #endif

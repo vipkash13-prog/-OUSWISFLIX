@@ -365,6 +365,8 @@ int tmdb_own_key(void) { drain(); return key[0] && strcmp(key, builtin) != 0; } 
 unsigned tmdb_generation(void) { drain(); return gen; }
 int tmdb_wanted(const char *id) { drain(); return (key[0] || (arBase[0] && !strcmp(i18n_lang(), "ar"))) && strcmp(i18n_lang(), "en") && (is_imdb(id) || is_tmdbid(id)); } /* (OUSWISFLIX: or the Arabic store, with no key) */
 /* OUSWISFLIX: the words to show: TMDB's in the app's language, else the addon's own (English when that is all there is) */
+const char *tmdb_person_name(const TmdbLoc *L, const char *en) { /* OUSWISFLIX: read only, from the names a title page's lookup keeps */
+  if (!L || !en || !*en) return NULL; const cJSON *t = cJSON_GetObjectItemCaseSensitive(((const Loc *)L)->names, en); return cJSON_IsString(t) && t->valuestring[0] ? t->valuestring : NULL; }
 const char *tmdb_words(const TmdbLoc *L, const char *fallback) {
   if (L && L->overview && L->overview[0]) return L->overview;
   if (!fallback) return "";

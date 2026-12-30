@@ -47,6 +47,7 @@ const char *tmdb_words(const TmdbLoc *L, const char *fallback); /* the overview 
    or when lookups are off. light = 1 for rows (no episodes); 0 for a title page (a series' episodes too). */
 const TmdbLoc *tmdb_loc(const char *type, const char *id, int light);
 int  tmdb_state(const char *type, const char *id, int light);   /* TMDB_OFF / PENDING / READY / NONE; asks too */
+const char *tmdb_person_name(const TmdbLoc *L, const char *en); /* OUSWISFLIX: one of the title's people in the app's language (a title page's lookup: light 0), else NULL */
 void tmdb_first(const char *type, const char *id, int light);   /* the focused title goes ahead of the queue */
 
 /* the wait pattern: a screen keeps one TmdbWait per thing it holds back (the focused card, the hero, the page).

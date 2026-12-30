@@ -71,5 +71,12 @@ int main(void) {
     int seen4[4] = { 0 }; for (int i = 0; i < n3; i++) seen4[o3[i]]++;
     CHECK(n3 == 4 && o3[0] == 0 && o3[1] == 3 && o3[2] == 2 && o3[3] == 1 && seen4[0] == 1 && seen4[1] == 1 && seen4[2] == 1 && seen4[3] == 1, "stars of the day: a short history, rested first, then the one shown longest ago (%d %d %d %d)", o3[0], o3[1], o3[2], o3[3]);
     CpStars none; cp_stars_clear(&none); CHECK(cp_stars_day(&none, 112, NULL, NULL, 0, 4, o3) == 0, "stars of the day: no history, nothing"); }
+  { /* OUSWISFLIX: a star's name in Arabic letters where no source has it in Arabic: only Arabic letters come out */
+    static const char *const in[][2] = { { "Cillian Murphy", "كيليان مورفي" }, { "Bryan Cranston", "بريان كرانستون" }, { "Robert Downey Jr.", "روبرت داوني جونيور" },
+      { "Christian Bale", "كريستيان بيل" }, { "Kate Winslet", "كيت وينسليت" }, { "Penélope Cruz", "بينيلوب كروز" }, { "Song Kang-ho", "سونغ كانغ هو" }, { "", "" } };
+    for (int i = 0; in[i][0][0]; i++) { char o[160]; cp_ar_letters(in[i][0], o, sizeof o); CHECK(!strcmp(o, in[i][1]), "Arabic letters: %s -> %s (got %s)", in[i][0], in[i][1], o);
+      int latin = 0; for (const char *q = o; *q; q++) if ((*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z')) latin = 1; CHECK(!latin, "Arabic letters: no Latin letter left in %s", o); }
+    char sm2[8]; int ln = cp_ar_letters("Benedict Cumberbatch", sm2, sizeof sm2); CHECK(ln < (int)sizeof sm2 && (int)strlen(sm2) == ln, "Arabic letters: a short buffer is never overrun (%d)", ln);
+    char e2[16]; CHECK(cp_ar_letters(NULL, e2, sizeof e2) == 0 && !e2[0], "Arabic letters: no name, nothing"); }
   printf("%s: %d failed\n", fails ? "cinepick FAILED" : "cinepick ok", fails); return fails ? 1 : 0;
 }

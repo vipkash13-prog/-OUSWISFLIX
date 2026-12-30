@@ -225,9 +225,10 @@ gwalk() { # tag
 # spread and the comments, as Settings > Keys shows them), Down through them, Back lets them down, Back again home
 # OUSWISFLIX Private Cinema, a page of its own: its tab in the top bar after My Space (the bar's last), never a card
 # under the banner of the Movies and the Series pages (two Downs from the bar there: the banner's buttons, then the
-# rows); the banner's Genres button its menu only, never Private Cinema; in the cinema: Down from the bar its
-# premiere, a mood chosen (its picks), «All picks» on it opens Discover and Back comes back to the cinema, Back
-# from the cinema the page it was opened from (the last one before it on the bar's way).
+# rows); the banner's Genres button its menu only, never Private Cinema; in the cinema: its lobby first (Down from
+# the bar its doors), the Choose your mood door its room, a mood chosen (its picks), «All picks» on it opens Discover
+# and Back comes back to the cinema, Back from the room its lobby, Back from the lobby the page it was opened from
+# (the last one before it on the bar's way).
 # Every Back is checked by the screen it stands on now: the last "[nav] from -> to" line (SB_NAVLOG: 1 Home's page,
 # 2 Discover, 9 Private Cinema) and Private Cinema's own last "[cinema] now:" line, never by a line from before
 cur_scr() { adb logcat -d | grep -o "\[nav\] [0-9]* -> [0-9]*" | tail -1 | awk '{print $4}'; }
@@ -255,16 +256,17 @@ cinwalk() { # tag
     cin_start "$ty"; for i in 1 2 3 4 5 6 7 8; do key "$fw" 0.6; [ "$(cur_scr)" = 9 ] && break; done; sleep 3; shot "$t-162-cinema-tab-$ty"
     [ "$(cur_scr)" = 9 ] && adb logcat -d | has "\[cinema\] opened (\(movie\|series\), page)" && echo "$t: the Private Cinema tab opened its page ($ty)" || { echo "error: $t: the bar's Private Cinema tab did not open its page ($ty; the screen now: $(cur_scr))"; fail=1; }
     prev=$(adb logcat -d | grep -o "\[nav\] [0-9]* -> 9" | tail -1 | awk '{print $2}')
-    key DPAD_DOWN 2; shot "$t-163-cinema-premiere-$ty"
-    adb logcat -d | has "\[cinema\] from the bar: the premiere" || { echo "error: $t: Down from the bar did not come to the cinema's premiere ($ty)"; fail=1; }
+    [ "$(cur_cine)" = lobby ] || { echo "error: $t: Private Cinema did not open on its lobby ($ty; now: $(cur_cine))"; fail=1; }
+    key DPAD_DOWN 2; shot "$t-163-cinema-lobby-$ty"
+    adb logcat -d | has "\[cinema\] from the bar: the lobby" || { echo "error: $t: Down from the bar did not come to the lobby's doors ($ty)"; fail=1; }
     key BACK 3; shot "$t-166-cinema-back-$ty"
     [ -n "$prev" ] && [ "$(cur_scr)" = "$prev" ] && echo "$t: Back from Private Cinema went back to the page before it ($ty: $prev)" || { echo "error: $t: Back from Private Cinema did not go back to the page before it ($ty; before: $prev, now: $(cur_scr))"; fail=1; }
   done
   # in the cinema: the moods (one chosen, its picks), «All picks» on that mood opens Discover, Back from it, Back out
   cin_start series; for i in 1 2 3 4 5 6 7 8; do key "$fw" 0.6; [ "$(cur_scr)" = 9 ] && break; done; sleep 3
   prev=$(adb logcat -d | grep -o "\[nav\] [0-9]* -> 9" | tail -1 | awk '{print $2}')
-  key DPAD_DOWN 2; for i in 1 2 3; do key DPAD_DOWN 1.5; [ "$(cur_cine)" = moods ] && break; done; shot "$t-167-cinema-moods"
-  [ "$(cur_cine)" = moods ] || { echo "error: $t: Down did not reach the cinema's moods (now: $(cur_cine))"; fail=1; }
+  key DPAD_DOWN 2; key DPAD_CENTER 3; shot "$t-167-cinema-moods"   # (the lobby's first door: Choose your mood, its room)
+  adb logcat -d | has "\[cinema\] room: moods" && [ "$(cur_cine)" = moods ] || { echo "error: $t: the lobby's Choose your mood door did not open its room on the moods (now: $(cur_cine))"; fail=1; }
   key "$fw" 1.5; key DPAD_CENTER 5; shot "$t-168-cinema-mood-chosen"
   lg=$(adb logcat -d); echo "$lg" | grep -E "\[cinema\] (mood|picks|premiere)" | tail -4
   echo "$lg" | has "\[cinema\] mood [A-Za-z -]*: [0-9]" || { echo "error: $t: OK on a mood did not make it the cinema's mood"; fail=1; }
@@ -279,7 +281,9 @@ cinwalk() { # tag
   [ "$(cur_scr)" = 2 ] && adb logcat -d | has "\[cinema\] Discover opened (on the mood)" || { echo "error: $t: «All picks for this mood» did not open Discover on it (the screen now: $(cur_scr))"; fail=1; }
   key BACK 3; shot "$t-174-cinema-back-from-discover"
   [ "$(cur_scr)" = 9 ] && adb logcat -d | has "\[cinema\] back" && echo "$t: Back from Discover came back to Private Cinema" || { echo "error: $t: Back from Discover did not come back to Private Cinema (the screen now: $(cur_scr))"; fail=1; }
-  key BACK 3; shot "$t-175-cinema-back-out"
+  key BACK 2; shot "$t-175-cinema-back-lobby"
+  [ "$(cur_scr)" = 9 ] && [ "$(cur_cine)" = lobby ] && echo "$t: Back from a room came back to the lobby" || { echo "error: $t: Back from the moods room did not come back to the lobby (the screen: $(cur_scr), the cinema: $(cur_cine))"; fail=1; }
+  key BACK 3; shot "$t-176-cinema-back-out"
   [ -n "$prev" ] && [ "$(cur_scr)" = "$prev" ] && echo "$t: Back from Private Cinema went back to the page before it" || { echo "error: $t: Back from Private Cinema did not go back to the page before it (before: $prev, now: $(cur_scr))"; fail=1; }
   lg=$(adb logcat -d); echo "$lg" > "$OUT/$t-cinema-logcat.txt"
   if echo "$lg" | grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash in Private Cinema"; fail=1; fi
