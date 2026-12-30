@@ -197,8 +197,12 @@ static int may_fill(Ctx *c, double now) { /* the film first, always: no fill whi
 #ifdef SB_PHONE
   double need = c->tight || c->heavy ? 27 : 18; /* (seconds buffered: the player keeps at most 30) */
 #else
-  double need = c->tor ? (c->tight || c->heavy ? 14 : 8) : 30; /* OUSWISFLIX: a TV: 30 s of the film buffered first (8 left it at 3 s and stalling, 1.5.7 reports); under 15 s the reader stops */
-  if (!c->tor && c->ahead < 15 && c->steadySince) { c->steadySince = 0; c->backUntil = now + 10; return 0; }
+  double need = c->tor ? (c->tight || c->heavy ? 14 : 8) : 30, low = 15; /* OUSWISFLIX: a TV: 30 s of the film buffered first (8 left it at 3 s and stalling, 1.5.7 reports); under 15 s the reader stops */
+  /* OUSWISFLIX: a player that never keeps 30 s ahead (a heavy film: its buffer is full in megabytes first, about 20 s
+     of a 4K remux) would never let a picture be made beside it: once it has played 20 s, the measure is the most it
+     has kept (four fifths of it to read, under half of it to stop), never more than the 30 and 15 above */
+  if (!c->tor && now - c->t0 >= 20 && c->maxAhead > 0 && c->maxAhead < 37.5) { need = fmax(10, c->maxAhead * 0.8); low = fmin(15, c->maxAhead * 0.55); }
+  if (!c->tor && c->ahead < low && c->steadySince) { c->steadySince = 0; c->backUntil = now + 10; return 0; }
 #endif
   if (c->ahead >= need) { if (!c->steadySince) c->steadySince = now; } else { c->steadySince = 0; return 0; }
   return now - c->steadySince >= (c->got < 24 ? 1 : 3); }
