@@ -138,6 +138,11 @@ pwalk() { # tag
   local cs; cs=$(adb logcat -d | grep -o '\[player\] cards: [a-z]*' | awk '{printf "%s ", $3}')
   echo "$t: player cards opened: $cs"
   [ "$cs" = "subtitles audio " ] || { echo "error: $t: Subtitles and Audio should each open their own cards (got: $cs)"; fail=1; }
+  # (OUSWISFLIX: the player's whole log from the film's start kept before it is cleared, so a film that never played
+  # says why: its opening, the reads of its file and the player's own words; the same keys and checks as before)
+  adb logcat -d > "$OUT/$t-player-start-logcat.txt" 2>/dev/null
+  echo "$t: the film's start: $(grep -oE '\[(video|player)\] (ev first picture after [0-9]+ ms|picture running after [0-9.]+ s)' "$OUT/$t-player-start-logcat.txt" | head -2 | tr '\n' ' ')"
+  grep -E "StremioOrigin: \[(video|player|ctx|range|play)\]" "$OUT/$t-player-start-logcat.txt" | grep -iE "error|fail|refus|timeout|HTTP [3-5][0-9][0-9]|closed|gave up|back to|first picture|running after" | head -12 | cut -c1-220
   key BACK 2; adb logcat -c; wake; key DPAD_UP 1.2; shot "$t-25-player-bar"
   wake; key DPAD_RIGHT 1.5; shot "$t-26-player-seek"   # the bar: Right forward in every language
   wake; key DPAD_DOWN 1.5; shot "$t-27-player-buttons"
