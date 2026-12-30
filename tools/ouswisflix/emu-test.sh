@@ -250,7 +250,7 @@ cinwalk() { # tag
   key BACK 3; shot "$t-171-cinema-back-from-discover"
   adb logcat -d | has "\[nav\] 2 -> 9 " && echo "$t: Back from Discover came back to the lobby" || { echo "error: $t: Back from Discover did not come back to Private Cinema's lobby"; fail=1; }
   # (back from Discover the focus is on the door, in the lower row: a Back takes it up to the cards first, as on Home, the next one leaves)
-  for i in 1 2; do key BACK 3; adb logcat -d | has "\[nav\] 9 -> " && break; done; shot "$t-172-cinema-back-out"
+  for i in 1 2; do key BACK 3; adb logcat -d | has "\[nav\] 9 -> 1 " && break; done; shot "$t-172-cinema-back-out"   # (the line of leaving to the page, not the earlier "9 -> 2" into Discover)
   lg=$(adb logcat -d); echo "$lg" > "$OUT/$t-cinema-logcat.txt"; echo "$lg" | grep -o "\[nav\] [0-9]* -> [0-9]*" | tr '\n' ' '; echo
   echo "$lg" | has "\[nav\] 9 -> 1 " && echo "$t: Back from the lobby went back to the page it was opened from" || { echo "error: $t: Back from the lobby did not go back to the Movies or Series page"; fail=1; }
   if echo "$lg" | grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash in Private Cinema"; fail=1; fi
