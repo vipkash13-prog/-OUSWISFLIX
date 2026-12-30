@@ -1576,7 +1576,8 @@ static void filt_open(int which) {
     for (int i = 0; i < nt; i++) snprintf(optType[k++], 16, "%s", tt[i]);
     for (int i = 0; i < k && i < 200; i++) { snprintf(FL.opt[i], sizeof FL.opt[i], "%s", type_txt(optType[i])); if (!strcmp(optType[i], FL.type)) curOpt = i; } FL.n = k; }
   else if (which == 1) { static CatalogDef cs[64]; static char an[64][64]; int nc = disc_cats(cs, an, 64);
-    for (int i = 0; i < nc && i < 200; i++) snprintf(FL.opt[i], sizeof FL.opt[i], "%s%s%s", cs[i].title, an[i][0] ? " · " : "", an[i]); FL.n = nc; curOpt = FL.cat < nc ? FL.cat : 0; }
+    for (int i = 0; i < nc && i < 200; i++) { int twin = 0; for (int j = 0; j < nc && !twin; j++) twin = j != i && !strcmp(cs[j].title, cs[i].title) && strcmp(an[j], an[i]); /* (OUSWISFLIX: its addon's name only beside a name another addon's catalog has too) */
+      snprintf(FL.opt[i], sizeof FL.opt[i], "%s%s%s", cs[i].title, twin && an[i][0] ? " · " : "", twin ? an[i] : ""); } FL.n = nc; curOpt = FL.cat < nc ? FL.cat : 0; }
   else { int req, k = 0; static char g[199][48]; int ng = disc_genres(g, 199, &req); if (!req) snprintf(FL.opt[k++], sizeof FL.opt[k], "%s", T("All genres"));
     for (int i = 0; i < ng && k < 200; i++) { snprintf(FL.opt[k], sizeof FL.opt[k], "%s", g[i]); if (!strcmp(g[i], FL.genre)) curOpt = k; k++; } FL.n = k; }
   FL.idx = curOpt; if (FL.idx > 3) FL.top = FL.idx - 3; FL.listW = 0; for (int i = 0; i < FL.n; i++) { { float tw = text_width(FL.opt[i], OPT_PX, 700, 0); FL.ow[i] = (tw < OPT_TW ? tw : OPT_TW) + 2 * OPT_PAD; } /* (as drawn: bold, a long name cut at OPT_TW) */ FL.ox[i] = FL.listW; FL.listW += FL.ow[i] + (i + 1 < FL.n ? 6 : 0); } tween_set(&FL.sx, 0); /* (the choices in one line, measured once) */
