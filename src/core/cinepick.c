@@ -44,3 +44,11 @@ const char *cp_reason_key(int src, int cold) {
     case 4: return "Why: new, and to your taste";
     default: return "Why: from your taste, what you watched and rated"; }
 }
+int cp_turns(const int *series, int n, int seriesFirst, int *out) {
+  int at[2] = { 0, 0 }, kind[2] = { seriesFirst ? 1 : 0, seriesFirst ? 0 : 1 }, t = 0, k = 0; /* at: where each kind's next one is looked for */
+  while (k < n) { int got = -1;
+    for (int tries = 0; tries < 2 && got < 0; tries++) { int q = (t + tries) % 2;
+      for (int i = at[q]; i < n; i++) if ((series[i] != 0) == kind[q]) { got = i; at[q] = i + 1; t = q; break; } }
+    if (got < 0) break;
+    out[k++] = got; t ^= 1; }
+  return k; }

@@ -205,8 +205,34 @@ static void personas(void) {
   printf("  moment chosen = kind started:         %d/%d = %.1f %%  (after 50 starts %.1f %%; series or film right %.1f %%)\n", mom, momN, 100.0 * mom / (momN ? momN : 1), 100.0 * lateOk / (late ? late : 1), 100.0 * kindOk / (momN ? momN : 1));
   tg_free(&g); }
 
+/* OUSWISFLIX (Private Cinema): real series, as TMDB's details answer them (their TV genres; their keywords given here by
+   name, as the answer carries them): a romantic, frightening or suspense series gets that genre, others and films none */
+static int has_gen(const TgNode *n, int g) { for (int i = 0; i < n->ng; i++) if (n->gen[i] == g) return 1; return 0; }
+static const TgNode *real_one(TgGraph *g, int id, int tv, const char *imdb, const int *gen, int ng, const char *const *kws) {
+  cJSON *d = cJSON_CreateObject(); cJSON_AddNumberToObject(d, "id", id); cJSON_AddStringToObject(d, tv ? "name" : "title", imdb); cJSON_AddStringToObject(d, "imdb_id", imdb);
+  cJSON *ga = cJSON_AddArrayToObject(d, "genres"); for (int i = 0; i < ng; i++) { cJSON *o = cJSON_CreateObject(); cJSON_AddNumberToObject(o, "id", gen[i]); cJSON_AddItemToArray(ga, o); }
+  cJSON *k = cJSON_AddObjectToObject(d, "keywords"), *ka = cJSON_AddArrayToObject(k, tv ? "results" : "keywords");
+  for (int i = 0; kws[i]; i++) { cJSON *o = cJSON_CreateObject(); cJSON_AddNumberToObject(o, "id", 70000 + i); cJSON_AddStringToObject(o, "name", kws[i]); cJSON_AddItemToArray(ka, o); }
+  tg_take_details(g, id * 2 + tv, d, 1e9); cJSON_Delete(d); return tg_get(g, id * 2 + tv); }
+static void series_genres(void) {
+  TgGraph g; tg_init(&g);
+  { int gen[] = { 18, 9648 }; const char *kw[] = { "haunted house", "Ghost", "supernatural horror", "family", NULL }; const TgNode *n = real_one(&g, 72844, 1, "tt6763664", gen, 2, kw); /* The Haunting of Hill House */
+    CHECK(n && has_gen(n, 27) && !has_gen(n, 10749) && n->ng == 3, "Hill House: Horror from its keywords, nothing else"); }
+  { int gen[] = { 35, 18 }; const char *kw[] = { "north korea", "Romance", "paragliding", NULL }; const TgNode *n = real_one(&g, 94796, 1, "tt10850932", gen, 2, kw); /* Crash Landing on You */
+    CHECK(n && has_gen(n, 10749) && !has_gen(n, 27) && !has_gen(n, 53), "Crash Landing on You: Romance from its keywords"); }
+  { int gen[] = { 80, 18 }; const char *kw[] = { "serial killer", "psychological thriller", "fbi", NULL }; const TgNode *n = real_one(&g, 67744, 1, "tt5290382", gen, 2, kw); /* Mindhunter */
+    CHECK(n && has_gen(n, 53) && !has_gen(n, 27) && !has_gen(n, 10749), "Mindhunter: Thriller from its keywords"); }
+  { int gen[] = { 18, 80 }; const char *kw[] = { "drug dealer", "chemistry teacher", "cancer", NULL }; const TgNode *n = real_one(&g, 1396, 1, "tt0903747", gen, 2, kw); /* Breaking Bad */
+    CHECK(n && n->ng == 2 && has_gen(n, 18) && has_gen(n, 80), "Breaking Bad: its own genres only"); }
+  { int gen[] = { 80, 18, 9648, 10765, 10759, 99 }; const char *kw[] = { "romance", "horror", NULL }; const TgNode *n = real_one(&g, 70523, 1, "tt5753856", gen, 6, kw); /* six genres already: no room */
+    CHECK(n && n->ng == 6 && !has_gen(n, 10749) && !has_gen(n, 27), "a series with six genres: none added"); }
+  { int gen[] = { 35 }; const char *kw[] = { "romance", "zombie", NULL }; const TgNode *n = real_one(&g, 19913, 0, "tt1022603", gen, 1, kw); /* (500) Days of Summer, a film */
+    CHECK(n && n->ng == 1 && has_gen(n, 35), "a film: its genres as TMDB gives them"); }
+  tg_free(&g); printf("series genres from keywords: %s\n", fails ? "FAILED" : "all good"); }
+
 int main(void) {
   fixed_tests(); printf("fixed histories: %s\n", fails ? "FAILED" : "all good");
+  series_genres();
   if (getenv("SB_TASTE_PERSONA")) { key = getenv("TMDB_API_KEY"); live = getenv("SB_TASTE_LIVE") != NULL; curl_global_init(CURL_GLOBAL_DEFAULT);
     { FILE *c = fopen("build/taste-replay-graph.json", "rb"); if (c) { fseek(c, 0, SEEK_END); long n = ftell(c); fseek(c, 0, SEEK_SET); char *b = malloc((size_t)n + 1); if (fread(b, 1, (size_t)n, c) != (size_t)n) {} b[n] = 0; fclose(c); cache = cJSON_Parse(b); free(b); } if (!cache) cache = cJSON_CreateObject(); }
     personas(); }

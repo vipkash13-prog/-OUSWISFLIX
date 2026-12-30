@@ -88,7 +88,12 @@ static int cur_mood(void) { TasteMoment M; taste_moment(&M); return M.chosen > T
 static void picks_load(int place) {
   itemlist_clear(&C.picks); C.pIdx = 0; C.held = place; int m = cp_mood_engine(place); if (m < 0) return;
   taste_pick_moment(m); taste_row(&C.picks, 24); C.waiting = !taste_ready() && sb_signed_in(); /* (signed out: Taste builds nothing, so no wait shown that never ends) */
-  fprintf(stderr, "[cinema] mood %s: %d picks\n", cp_mood_words(place), C.picks.n);
+  int ns = 0; /* films and series in turn, the page's own kind first: the mood's own picks only (core/cinepick.c) */
+  if (C.picks.n > 1) { int ser[24], ord[24], n = C.picks.n < 24 ? C.picks.n : 24; for (int i = 0; i < n; i++) ns += ser[i] = !strcmp(C.picks.items[i].type, "series");
+    int k = cp_turns(ser, n, !strcmp(C.type, "series"), ord); Item *re = calloc((size_t)n, sizeof(Item));
+    if (re && k == n) { for (int i = 0; i < n; i++) re[i] = C.picks.items[ord[i]]; memcpy(C.picks.items, re, sizeof(Item) * (size_t)n); } free(re); }
+  else ns = C.picks.n && !strcmp(C.picks.items[0].type, "series");
+  fprintf(stderr, "[cinema] mood %s: %d picks (%d series, %d films)\n", cp_mood_words(place), C.picks.n, ns, C.picks.n - ns);
 }
 static const Item *pick(void) { return C.picks.n && C.pIdx < C.picks.n ? &C.picks.items[C.pIdx] : NULL; }
 static void mood_restore(void) { if (!C.keepMood) taste_pick_moment(C.savedMood); }
@@ -186,7 +191,7 @@ static int lobby_key(int k) {
     if (k == K_UP) { topnav_focus(); return 1; }
     if (k == K_DOWN) { C.zone = 1; C.idx = C.idx == 0 ? 0 : line_n() - 1; sound_focus(); return 1; }
     if (k == K_OK) { sound_play(SND_TAB);
-      if (C.idx == 1) { C.mode = M_MOOD; C.zone = 0; C.tile = C.held >= 0 ? C.held : 0; C.btn = 0; picks_load(C.tile); fprintf(stderr, "[cinema] watch mood opened\n"); return 1; }
+      if (C.idx == 1) { C.mode = M_MOOD; C.zone = 0; C.tile = C.held >= 0 ? C.held : 0; C.btn = 0; picks_load(C.tile); fprintf(stderr, "[cinema] watch mood opened\n[cinema] now: watch mood\n"); return 1; }
       if (nstars()) { C.zone = 1; C.idx = 0; } else toast(T("Your stars show here as you watch more"), 2600, NULL); return 1; }
     return k != K_BACK; }
   if (k == K_RIGHT && C.idx + 1 < line_n()) { C.idx++; sound_focus(); return 1; }
@@ -258,7 +263,7 @@ static int mood_key(int k) {
     else if (k == K_RIGHT) { if (c == 0) C.tile++; else if (pick()) { C.zone = 1; C.btn = 0; sound_focus(); return 1; } else return 1; }
     else if (k == K_LEFT) { if (c == 1) C.tile--; else return 1; }
     else if (k == K_OK) { if (C.held != C.tile) picks_load(C.tile); if (pick()) { C.zone = 1; C.btn = 0; } sound_play(SND_TAB); return 1; }
-    else if (k == K_BACK) { C.mode = M_LOBBY; C.zone = 0; C.idx = 1; return 1; }
+    else if (k == K_BACK) { C.mode = M_LOBBY; C.zone = 0; C.idx = 1; fprintf(stderr, "[cinema] now: lobby\n"); return 1; } /* (the line the emulator's walk reads: where it is now) */
     else return 1;
     sound_focus(); C.moodAt = app_now(); return 1; } /* (the mood in focus shows its pick a moment after the focus rests there) */
   const Item *it = pick();
@@ -283,7 +288,7 @@ static void enter(const void *pp) {
   if (pp) { const CinemaParams *cp = pp; memset(&C.type, 0, sizeof C.type); snprintf(C.type, sizeof C.type, "%s", cp->type[0] ? cp->type : "movie");
     itemlist_clear(&C.picks); C.mode = cp->mood ? M_MOOD : M_LOBBY; C.zone = 0; C.idx = 0; C.tile = 0; C.btn = 0; C.held = -1; C.pIdx = 0;
     C.savedMood = cur_mood(); C.keepMood = 0; C.bgFor[0] = 0; C.fw = 0; if (C.mode == M_MOOD) picks_load(0);
-    fprintf(stderr, "[cinema] opened (%s, %s)\n", C.type, C.mode == M_MOOD ? "watch mood" : "lobby"); }
+    fprintf(stderr, "[cinema] opened (%s, %s)\n[cinema] now: %s\n", C.type, C.mode == M_MOOD ? "watch mood" : "lobby", C.mode == M_MOOD ? "watch mood" : "lobby"); }
   else if (C.mode == M_MOOD && C.held >= 0) { int keep = C.pIdx; taste_pick_moment(cp_mood_engine(C.held)); taste_row(&C.picks, 24); C.pIdx = keep < C.picks.n ? keep : 0; } /* (back from a title page: the same pick) */
   C.keepMood = 0; C.entered = 1; stars_start(); tween_set(&C.ringA, 1);
 }

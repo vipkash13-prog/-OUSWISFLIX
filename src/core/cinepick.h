@@ -24,4 +24,9 @@ int  cp_mood_place(int engineMood);    /* the place of a Taste mood in the cinem
 /* the reason line's words (an i18n key) for a pick: src as core/taste.c keeps it (0 For you, 1-2 near what was
    watched, 3 a hidden gem, 4 new), cold: the profile's taste not known yet */
 const char *cp_reason_key(int src, int cold);
+/* a mood's picks, films and series in turn (Watch mood shows one at a time: a row of the best scores is often all one
+   kind): series[i] says whether pick i is a series; out gets the new order, the page's own kind first (seriesFirst), each
+   kind kept in the engine's order, the rest of the longer kind after the shorter runs out. Only the mood's own picks: none
+   added, none dropped. Returns n */
+int cp_turns(const int *series, int n, int seriesFirst, int *out);
 #endif

@@ -515,6 +515,7 @@ int main(int argc, char **argv) {
       else if (!strncmp(o, "coll:", 5)) { snprintf(dp.it.type, sizeof dp.it.type, "collection"); snprintf(dp.it.id, sizeof dp.it.id, "%s", o); app_go(SCR_SIM, &dp, 0); }
       else if (!strcmp(o, "lib")) app_go(SCR_LIB, NULL, 0);
       else if (!strncmp(o, "genres:", 7)) { extern void genremenu_open(const char *type); extern void board_home_set_type(const char *t); board_home_set_type(o + 7); genremenu_open(o + 7); } /* (OUSWISFLIX: the Genres menu of the Movies or Series page, its Private Cinema card first) */
+      else if (!strncmp(o, "page:", 5)) topnav_switch(!strcmp(o + 5, "series") ? NAV_DISC : NAV_MOV); /* (OUSWISFLIX: the Series or Movies page, as its tab opens it: the focus on the bar) */
       else if (!strncmp(o, "cinema", 6)) { extern void cinema_dev_open(const char *spec); extern void board_home_set_type(const char *t); board_home_set_type("movie"); cinema_dev_open(o[6] == ':' ? o + 7 : ""); } /* (OUSWISFLIX: Private Cinema, "cinema:mood" its Watch mood) */
       else if (!strcmp(o, "live")) { topNav.idx = NAV_LIVE; app_go(SCR_LIVE, NULL, 1); } /* (OUSWISFLIX: Live TV, as its tab opens it) */
       else if (!strcmp(o, "logs")) { extern void logcard_show(void); logcard_show(); } /* (the Share logs card) */

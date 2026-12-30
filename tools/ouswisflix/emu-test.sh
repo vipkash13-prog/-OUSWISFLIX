@@ -218,41 +218,55 @@ gwalk() { # tag
 
 # a title's ratings and reviews: their own button in the page's list, OK raises them into the page (the score, its
 # spread and the comments, as Settings > Keys shows them), Down through them, Back lets them down, Back again home
-# OUSWISFLIX Private Cinema: its card first in the Genres menu (Movies, Series), its lobby, Watch mood (a mood, the next
-# mood, its pick's buttons: «Another one»), Back to the lobby, the Discover door, the Genres menu itself unchanged below it
+# OUSWISFLIX Private Cinema: its own card under the banner of the Movies and the Series pages (one Down from the
+# banner's buttons), OK on it its lobby; the banner's Genres button its menu only, never Private Cinema; Watch mood (a
+# mood, the next, a pick's «Another one»), Back to the lobby, the Discover door and Back from it, Back out to the page.
+# Every Back is checked by the screen it stands on now: the last "[nav] from -> to" line (SB_NAVLOG: 1 Home's page,
+# 2 Discover, 9 Private Cinema) and Private Cinema's own last "[cinema] now:" line, never by a line from before
+cur_scr() { adb logcat -d | grep -o "\[nav\] [0-9]* -> [0-9]*" | tail -1 | awk '{print $4}'; }
+cur_cine() { adb logcat -d | grep -o "\[cinema\] now: [a-z ]*" | tail -1 | cut -d' ' -f3-; }
+cin_start() { # type: the Movies or the Series page, as its tab opens it (the focus on the bar); the log so far kept and read for a crash first
+  adb logcat -d >> "$OUT/cinema-all-logcat.txt" 2>/dev/null
+  if adb logcat -d | grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: a crash in Private Cinema's walk"; fail=1; fi
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=page:$1;SB_NAVLOG=1'" >/dev/null
+  for w in $(seq 1 60); do adb logcat -d | has "\[dev\] opened page:$1" && break; sleep 1; done; sleep 6; }
 cinwalk() { # tag
-  local t="$1" fw=DPAD_RIGHT ty lg; [ "$t" = ar ] && fw=DPAD_LEFT
+  local t="$1" fw=DPAD_RIGHT ty lg nb i; [ "$t" = ar ] && fw=DPAD_LEFT
   for ty in movie series; do
-    adb shell am force-stop "$PKG"; adb logcat -c
-    adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=genres:$ty;SB_NAVLOG=1'" >/dev/null   # (SB_NAVLOG: each screen change logged, "[nav] from -> to": 1 Home, 2 Discover, 9 Private Cinema)
-    for w in $(seq 1 60); do adb logcat -d | has "\[dev\] opened genres:$ty" && break; sleep 1; done; sleep 5; shot "$t-160-cinema-genres-$ty"
-    key DPAD_UP 2; shot "$t-161-cinema-card-$ty"
+    cin_start "$ty"; shot "$t-160-cinema-page-$ty"
+    key DPAD_DOWN 2; key DPAD_DOWN 2; shot "$t-161-cinema-card-$ty"   # (Down from the bar: the banner's buttons; Down again: the card)
+    adb logcat -d | has "\[home\] cinema card focused" || { echo "error: $t: Down from the banner's buttons did not reach Private Cinema's card ($ty)"; fail=1; }
     key DPAD_CENTER 5; shot "$t-162-cinema-lobby-$ty"
-    adb logcat -d | has "\[cinema\] opened ($ty, lobby)" || { echo "error: $t: OK on the Private Cinema card (the $ty Genres menu) did not open its lobby"; fail=1; }
-  done
-  key "$fw" 1.5; shot "$t-163-cinema-mood-card"
-  key DPAD_CENTER 6; shot "$t-164-cinema-watch-mood"
-  adb logcat -d | has "\[cinema\] watch mood opened" || { echo "error: $t: OK on the Watch mood card did not open it"; fail=1; }
-  key "$fw" 6; shot "$t-165-cinema-mood-second"
-  key "$fw" 1.5; key "$fw" 1.5; shot "$t-166-cinema-another-focused"
-  key DPAD_CENTER 3; shot "$t-167-cinema-another-one"
+    [ "$(cur_scr)" = 9 ] && adb logcat -d | has "\[cinema\] opened ($ty, lobby)" || { echo "error: $t: OK on Private Cinema's card did not open its lobby ($ty; the screen now: $(cur_scr))"; fail=1; }
+    key BACK 3; shot "$t-163-cinema-back-to-page-$ty"
+    [ "$(cur_scr)" = 1 ] || { echo "error: $t: Back from the lobby did not go back to the $ty page (the screen now: $(cur_scr))"; fail=1; }
+    # the banner's Genres button: its menu, nothing of Private Cinema
+    cin_start "$ty"; key DPAD_DOWN 2; key "$fw" 1.2; key "$fw" 1.5; shot "$t-164-cinema-genres-button-$ty"
+    key DPAD_CENTER 3; shot "$t-165-cinema-genres-menu-$ty"
+    lg=$(adb logcat -d)
+    echo "$lg" | has "\[home\] genres menu opened ($ty)" && ! echo "$lg" | has "\[cinema\] opened" && [ "$(cur_scr)" = 1 ] && echo "$t: the Genres button opened its menu only ($ty)" || { echo "error: $t: the Genres button did not open its own menu alone ($ty; the screen now: $(cur_scr))"; fail=1; }
+    key BACK 2; done
+  # Watch mood, from the Series page's card
+  cin_start series; key DPAD_DOWN 2; key DPAD_DOWN 2; key DPAD_CENTER 5
+  key "$fw" 1.5; shot "$t-166-cinema-mood-card"
+  key DPAD_CENTER 6; shot "$t-167-cinema-watch-mood"
+  [ "$(cur_cine)" = "watch mood" ] || { echo "error: $t: OK on the Watch mood card did not open it (now: $(cur_cine))"; fail=1; }
+  key "$fw" 6; shot "$t-168-cinema-mood-second"
+  key "$fw" 1.5; key "$fw" 1.5; shot "$t-169-cinema-another-focused"
+  key DPAD_CENTER 3; shot "$t-170-cinema-another-one"
   lg=$(adb logcat -d); echo "$lg" | grep -E "\[cinema\] (mood|another)" | head -6
   echo "$lg" | has "\[cinema\] mood [A-Za-z -]*: [1-9]" || echo "warning: $t: no picks for the moods here (the test's account has no history; the buttons need a pick)"
-  # Back to the lobby: from a pick's buttons a Back goes to the moods first, then one more to the lobby; with no pick
-  # the focus never leaves the moods (the buttons need a pick), so one Back. Private Cinema itself never left (no "[nav] 9 ->")
-  local nb=1 lv; echo "$lg" | has "\[cinema\] mood [A-Za-z -]*: [1-9]" && nb=2
-  lv=$(adb logcat -d | grep -c "\[nav\] 9 -> " || true); for i in $(seq 1 $nb); do key BACK 2; done; sleep 1; shot "$t-168-cinema-back-lobby"
-  [ "$(adb logcat -d | grep -c "\[nav\] 9 -> " || true)" = "$lv" ] || { echo "error: $t: Back from Watch mood left Private Cinema (it should come back to the lobby)"; fail=1; }
-  key DPAD_DOWN 1.5; shot "$t-169-cinema-discover-door"   # (from the Watch mood card: Down goes to the door below it)
-  key DPAD_CENTER 8; shot "$t-170-cinema-discover"
-  lg=$(adb logcat -d)
-  echo "$lg" | has "\[cinema\] Discover opened" && echo "$lg" | has "\[nav\] 9 -> 2 " || { echo "error: $t: the lobby's Discover door did not open Discover"; fail=1; }
-  key BACK 3; shot "$t-171-cinema-back-from-discover"
-  adb logcat -d | has "\[nav\] 2 -> 9 " && echo "$t: Back from Discover came back to the lobby" || { echo "error: $t: Back from Discover did not come back to Private Cinema's lobby"; fail=1; }
-  # (back from Discover the focus is on the door, in the lower row: a Back takes it up to the cards first, as on Home, the next one leaves)
-  for i in 1 2; do key BACK 3; adb logcat -d | has "\[nav\] 9 -> 1 " && break; done; shot "$t-172-cinema-back-out"   # (the line of leaving to the page, not the earlier "9 -> 2" into Discover)
-  lg=$(adb logcat -d); echo "$lg" > "$OUT/$t-cinema-logcat.txt"; echo "$lg" | grep -o "\[nav\] [0-9]* -> [0-9]*" | tr '\n' ' '; echo
-  echo "$lg" | has "\[nav\] 9 -> 1 " && echo "$t: Back from the lobby went back to the page it was opened from" || { echo "error: $t: Back from the lobby did not go back to the Movies or Series page"; fail=1; }
+  for i in 1 2; do key BACK 2; [ "$(cur_cine)" = lobby ] && break; done; shot "$t-171-cinema-back-lobby"   # (from a pick's buttons a Back goes to the moods first)
+  [ "$(cur_cine)" = lobby ] && [ "$(cur_scr)" = 9 ] || { echo "error: $t: Back from Watch mood did not come back to the lobby (now: $(cur_cine), screen $(cur_scr))"; fail=1; }
+  key DPAD_DOWN 1.5; shot "$t-172-cinema-discover-door"   # (from the Watch mood card: Down goes to the door below it)
+  key DPAD_CENTER 8; shot "$t-173-cinema-discover"
+  [ "$(cur_scr)" = 2 ] && adb logcat -d | has "\[cinema\] Discover opened" || { echo "error: $t: the lobby's Discover door did not open Discover (the screen now: $(cur_scr))"; fail=1; }
+  key BACK 3; shot "$t-174-cinema-back-from-discover"
+  [ "$(cur_scr)" = 9 ] && echo "$t: Back from Discover came back to the lobby" || { echo "error: $t: Back from Discover did not come back to Private Cinema's lobby (the screen now: $(cur_scr))"; fail=1; }
+  for i in 1 2; do key BACK 3; [ "$(cur_scr)" = 1 ] && break; done; shot "$t-175-cinema-back-out"   # (back from Discover the focus is on the door: a Back takes it up to the cards first, as on Home)
+  [ "$(cur_scr)" = 1 ] && echo "$t: Back from the lobby went back to the Series page" || { echo "error: $t: Back from the lobby did not go back to the Series page (the screen now: $(cur_scr))"; fail=1; }
+  lg=$(adb logcat -d); echo "$lg" > "$OUT/$t-cinema-logcat.txt"
   if echo "$lg" | grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash in Private Cinema"; fail=1; fi
   if alive; then echo "$t: the app is running after Private Cinema"; else echo "error: $t: the app is not running after Private Cinema"; fail=1; fi
 }

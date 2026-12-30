@@ -34,5 +34,12 @@ int main(void) {
   /* the reasons */
   CHECK(strstr(cp_reason_key(0, 1), "until we learn"), "a cold start says so");
   CHECK(strstr(cp_reason_key(3, 0), "hidden gem") && strstr(cp_reason_key(4, 0), "new") && strstr(cp_reason_key(1, 0), "close to") && strstr(cp_reason_key(0, 0), "your taste"), "each source its words");
+  /* films and series in turn: the page's own kind first, each kind in the engine's order, nothing added or dropped */
+  { int ser[] = { 0, 0, 0, 1, 0, 1 }, o[6]; int n = cp_turns(ser, 6, 1, o);
+    CHECK(n == 6 && o[0] == 3 && o[1] == 0 && o[2] == 5 && o[3] == 1 && o[4] == 2, "series page: a series first, then in turn (got %d: %d %d %d %d %d %d)", n, o[0], o[1], o[2], o[3], o[4], o[5]);
+    n = cp_turns(ser, 6, 0, o); CHECK(n == 6 && o[0] == 0 && o[1] == 3 && o[2] == 1 && o[3] == 5 && o[4] == 2 && o[5] == 4, "films page: a film first, then in turn");
+    int all[] = { 0, 0, 0 }; n = cp_turns(all, 3, 1, o); CHECK(n == 3 && o[0] == 0 && o[1] == 1 && o[2] == 2, "only films: their own order, none invented");
+    n = cp_turns(all, 0, 1, o); CHECK(n == 0, "nothing in, nothing out");
+    int seen[6] = { 0 }; n = cp_turns(ser, 6, 1, o); for (int i = 0; i < n; i++) seen[o[i]]++; int once = 1; for (int i = 0; i < 6; i++) once &= seen[i] == 1; CHECK(once, "each pick exactly once"); }
   printf("%s: %d failed\n", fails ? "cinepick FAILED" : "cinepick ok", fails); return fails ? 1 : 0;
 }
