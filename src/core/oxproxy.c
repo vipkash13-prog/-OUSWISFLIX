@@ -27,12 +27,15 @@ int oxp_url(const char *url) { size_t n = strlen(SB_PROXY_BASE); return n && url
 void oxp_hdr(char *out, size_t cap) { pthread_once(&once, make_id); snprintf(out, cap, "X-OX-Device: %s", dev); }
 
 /* the server not answering (no connection, no answer in time, its own fault): said once, on the main thread, and again
-   only after ten minutes; what the TV keeps (the Arabic store, TMDB, the translations kept) shows meanwhile */
-static volatile int down, downSt;
+   only after ten minutes; what the TV keeps (the Arabic store, TMDB, the translations kept) shows meanwhile.
+   OUSWISFLIX: said only when two requests in a row got no answer: one slow request alone (a description's translation
+   while Gemini was busy, its other service through the server late) showed it with the server well (1.5.13) */
+static volatile int down, downSt, badRow;
 void oxp_seen(int st) {
   int bad = st == 0 || st == 500 || st == 502 || st == 504 || st >= 520;
-  if (bad && !down) fprintf(stderr, "[proxy] no answer from the server (%d)\n", st);
-  if (bad) { downSt = st; down = 1; } else if (st > 0) down = 0; }
+  if (bad && !badRow) fprintf(stderr, "[proxy] no answer from the server (%d)\n", st);
+  if (bad) { downSt = st; if (++badRow >= 2 && !down) { down = 1; fprintf(stderr, "[proxy] %d requests in a row without an answer\n", badRow); } }
+  else if (st > 0) { if (badRow == 1 && !down) fprintf(stderr, "[proxy] the server answered again: one request without an answer, no message\n"); down = 0; badRow = 0; } }
 void oxp_pump(void) {
   static double next; if (!down) return; double now = app_now(); if (now < next) return;
   next = now + 600; fprintf(stderr, "[proxy] the server isn't answering (%d): the Arabic message shown\n", downSt);

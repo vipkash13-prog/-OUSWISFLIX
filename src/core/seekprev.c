@@ -82,7 +82,7 @@ typedef struct Ctx {
   double focusT; int focusOn, dense, dir;
   double slot; int W, H, hSet, tier, nDec, nDecT; double meanMs;                        /* tier 0 the whole grid, 1 the spread and the finger, 2 the finger only */
   Job q[32]; int nq, nFetch, solo, plain; int wantRgb[8]; int nWant;
-  int lanes, clean, failRow, multi; double backUntil, backS, steadySince; long winMax; /* lanes: readers allowed now (3, one more per 2 clean reads, 4 while it plays, 8 paused); multi: -1 not known, 1 the server answers many ranges at once, 0 not */
+  int lanes, clean, failRow, multi, okReads; double backUntil, backS, steadySince, lastBusy; long winMax; /* OUSWISFLIX okReads: keyframes this film's server gave (its refusals then are a limit on connections, not a file that can't be read); lastBusy: its last refusal */ /* lanes: readers allowed now (3, one more per 2 clean reads, 4 while it plays, 8 paused); multi: -1 not known, 1 the server answers many ranges at once, 0 not */
   struct { int k; unsigned char *rgb; double used; } ring[RING];
   long jpgBytes, jpgMax; /* the pictures kept in memory and the most this device's memory allows (mem_thin) */
   long bytes, guess, capBytes; int got, fails, heavy, saved, prep, tight, roomy; double t0, playSince, fillUntil, bufBack; /* tight: the link under 3x the film's bitrate (while it plays only the finger's pictures); roomy: 6x or more (3 readers) */
@@ -212,9 +212,17 @@ static long win_fit(Ctx *c) { int n = c->nfsz < 64 ? c->nfsz : 64; if (n < 4) re
   for (int i = 1; i < n; i++) { long v = a[i]; int j = i; while (j > 0 && a[j - 1] > v) { a[j] = a[j - 1]; j--; } a[j] = v; } return (long)(a[n * 85 / 100] * 1.15) + 32768; } /* (a bigger one is read on by a second request) */
 static void enqueue(Ctx *c, int k, unsigned char *fr, long fl, int focus) { if (c->nq < 32) { int at = c->nq; if (focus) { at = 0; while (at < c->nq && c->q[at].focus) at++; memmove(c->q + at + 1, c->q + at, sizeof(Job) * (c->nq - at)); } /* (the finger's pictures first, ahead of the fill) */
     c->q[at].k = k; c->q[at].frame = fr; c->q[at].len = fl; c->q[at].focus = focus; c->nq++; c->qBytes += fl; pthread_cond_broadcast(&c->cv); } else { free(fr); c->e[k].st = 0; } }
-static void went_ok(Ctx *c) { c->failRow = 0; c->backS = 0; int top = c->tight ? 1 : c->heavy ? 2 : 4; /* (a heavy film or a tight link: fewer readers beside the film) */ /* (four at most, paused too: a debrid account counts every connection, playback's with them; TorBox allows 8 in all) */ if (++c->clean >= 2 && c->lanes < top) { c->clean = 0; c->lanes++; } } /* (one more reader per 2 clean reads) */
-static void went_busy(Ctx *c, const char *why) { c->lanes = 1; c->clean = 0; c->backS = c->backS > 0 ? fmin(30, c->backS * 2) : 2; c->backUntil = mono() + c->backS; c->failRow++;
-  fprintf(stderr, "[seekprev] %s: one reader, waiting %.0f s\n", why, c->backS); if (c->failRow >= 5) { c->stop = 1; fprintf(stderr, "[seekprev] 5 refusals in a row: none for this film\n"); } }
+static void went_ok(Ctx *c) { c->failRow = 0; c->backS = 0; c->okReads++; int top = c->tight ? 1 : c->heavy ? 2 : 4; /* (a heavy film or a tight link: fewer readers beside the film) */ /* (four at most, paused too: a debrid account counts every connection, playback's with them; TorBox allows 8 in all) */ if (++c->clean >= 2 && c->lanes < top) { c->clean = 0; c->lanes++; } } /* (one more reader per 2 clean reads) */
+static void went_busy(Ctx *c, const char *why) { c->lanes = 1; c->clean = 0; c->failRow++; c->lastBusy = mono();
+  /* OUSWISFLIX: a server that gave this film's keyframes before and now refuses (a debrid account's limit on connections
+     at once, HTTP 509, while the film reads beside it): never given up for the whole film (it left a picture every two
+     minutes, the same one shown press after press, 1.5.13 on a TV): it waits longer, a minute and then two, and tries
+     again while the film's buffer is full; a file whose keyframes no read ever gave stops as before */
+  int limit = c->failRow >= 5 && !c->tor && c->okReads > 0;
+  c->backS = limit ? fmin(120, fmax(60, c->backS * 2)) : c->backS > 0 ? fmin(30, c->backS * 2) : 2; c->backUntil = c->lastBusy + c->backS;
+  fprintf(stderr, "[seekprev] %s: one reader, waiting %.0f s\n", why, c->backS);
+  if (limit) fprintf(stderr, "[seekprev] %d refusals in a row from a server that gave %d: its limit on connections, trying again in %.0f s (never given up for this film)\n", c->failRow, c->okReads, c->backS);
+  else if (c->failRow >= 5) { c->stop = 1; fprintf(stderr, "[seekprev] 5 refusals in a row: none for this film\n"); } }
 static void ensure_net(void) { if (!fnet) { pthread_mutex_lock(&poolMu); if (npool) fnet = pool[--npool]; pthread_mutex_unlock(&poolMu); } if (!fnet) fnet = net_range_new(); }
 #define BATCH 20
 static void *fetch_run(void *arg) { Ctx *c = arg; nice_to(10);
@@ -225,7 +233,7 @@ static void *fetch_run(void *arg) { Ctx *c = arg; nice_to(10);
     double now = mono(); int focus = 0, k = room ? pick(c, &focus) : -1; if (room) c->exhausted = k < 0 && c->tier == 0 && !c->partial;
     if (!focus && c->capBytes > 0 && c->bytes >= c->capBytes) { static int said; if (!said) { said = 1; fprintf(stderr, "[seekprev] %ld MB read: no more background fill for this film (the finger still gets its pictures)\n", c->bytes >> 20); } k = -1; }
     int rcap = c->tor ? 3 : 1; /* OUSWISFLIX: one reader beside a film (Real-Debrid, an addon's file): three readers held its buffer at 3 s and it stalled (1.5.7 reports) */
-    int ok = k >= 0 && me < c->lanes && me < rcap && now >= c->backUntil && (focus || may_fill(c, now)) && !(c->focusOn && !focus && me > 0) && !(c->got < 48 && (c->buffering || c->paused) && me > 0); /* (the film still loading: one reader only) */ /* (the finger down: only one reader goes on filling) */
+    int ok = k >= 0 && me < c->lanes && me < rcap && (now >= c->backUntil || (focus && now - c->lastBusy >= 10)) && (focus || may_fill(c, now)) && !(c->focusOn && !focus && me > 0) && !(c->got < 48 && (c->buffering || c->paused) && me > 0); /* (the film still loading: one reader only) */ /* OUSWISFLIX: the finger's picture asked once in 10 s at most while a refusing server is waited for (the long wait is the fill's) */ /* (the finger down: only one reader goes on filling) */
     if (!ok) { struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts); ts.tv_nsec += 200000000; if (ts.tv_nsec >= 1000000000) { ts.tv_sec++; ts.tv_nsec -= 1000000000; } pthread_cond_timedwait(&c->cv, &c->mu, &ts); continue; }
     long cap = sp_metered && sp_metered() ? METER_CAP : WIFI_CAP;
     /* a batch: this one and the next ones the plan wants, all in one request, when the server answers that way */
@@ -496,9 +504,11 @@ static void link_for(Ctx *c, double mbps) { extern double best_net_mbps(void); d
 #ifdef SB_PHONE
   c->tight = (mbps > 0 && link > 0 && mbps * 3 > link) || (link <= 0 && mbps >= 20); c->roomy = !c->tight && link > 0 && mbps > 0 && link >= mbps * 6;
 #else /* a TV: wired or a steady Wi-Fi, and the buffer guard (may_fill) stops the readers as soon as the film's buffer falls: tight under 1.5x the film's bitrate, roomy from 2x */
-  c->tight = (mbps > 0 && link > 0 && mbps * 1.5 > link) || (link <= 0 && mbps >= 20); c->roomy = !c->tight && link > 0 && mbps > 0 && link >= mbps * 2;
+  /* OUSWISFLIX: a link not measured (0: Settings' speed test never run) is no tight link: the buffer guard decides, as
+     for any other (a 4K film on such a TV had only the finger's pictures, 7 in three minutes, 1.5.13) */
+  c->tight = mbps > 0 && link > 0 && mbps * 1.5 > link; c->roomy = !c->tight && link > 0 && mbps > 0 && link >= mbps * 2;
 #endif
-  fprintf(stderr, "[seekprev] link %.0f Mbit/s for a %.0f Mbit/s film: %s\n", link, mbps, c->tight ? "while it plays only the finger's pictures, the rest paused" : c->roomy ? "3 readers beside it" : "1 reader beside it"); }
+  fprintf(stderr, "[seekprev] link %.0f Mbit/s%s for a %.0f Mbit/s film: %s\n", link, link <= 0 ? " (not measured)" : "", mbps, c->tight ? "while it plays only the finger's pictures, the rest paused" : c->roomy ? "3 readers beside it" : "1 reader beside it"); }
 static double key_mbps(const char *key) { double sz = 0, du = 0; const char *q = key ? strrchr(key, '|') : NULL; if (q) { du = atof(q + 1); const char *p2 = q - 1; while (p2 > key && *p2 != '|') p2--; sz = atof(p2 + 1); } return du > 0 && sz > 0 ? sz * 8 / du / 1e6 : 0; }
 static void ctx_open(MkvSession *m, const char *key, int partial) { Ctx *c = ctx_make(m, key, partial, 0, 0); if (!c) return; pthread_mutex_lock(&gmu); cur = c; pthread_mutex_unlock(&gmu); }
 

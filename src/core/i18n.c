@@ -49,7 +49,10 @@ static void first_run_defaults(void) {
     { "sk", "slo" }, { "sl", "slv" }, { "et", "est" }, { "lv", "lav" }, { "lt", "lit" }, { "sq", "alb" }, { "mk", "mac" }, { "is", "ice" }, { "ca", "cat" }, { "eu", "baq" }, { "gl", "glg" }, { "ka", "geo" },
     { "hy", "arm" }, { "bn", "ben" }, { "ta", "tam" }, { "te", "tel" }, { "ur", "urd" }, { "ml", "mal" }, { "si", "sin" }, { "tl", "tgl" }, { "ku", "kur" }, { "mn", "mon" }, { "fa", "per" }, { "th", "tha" },
     { "vi", "vie" }, { "id", "ind" }, { "ms", "may" } }; /* (a TV in any language Settings offers starts with it) */
-  const char *tv = i18n_tv_lang(), *c = NULL; for (size_t i = 0; i < sizeof M / sizeof M[0]; i++) if (!strcmp(M[i][0], tv)) c = M[i][1];
+  /* OUSWISFLIX: the subtitles in the app's own language (Arabic from the very first start, main.c), not the TV's: a TV
+     set to English started every film with English subtitles in an Arabic app (1.5.13); a language chosen in Settings
+     is never changed, only one not set yet */
+  const char *tv = lang, *c = NULL; for (size_t i = 0; i < sizeof M / sizeof M[0]; i++) if (!strcmp(M[i][0], tv)) c = M[i][1];
   if (!c) return;
   if (!store_get("subsLang", NULL)) store_set("subsLang", c);
   /* (the audio stays Original by default: each film in its own language) */
