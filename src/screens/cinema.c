@@ -212,6 +212,19 @@ static float tile_y(int i) { return TILES_Y + (i / 2) * (TILE_H + TILE_G); }
 static const char *BTN[4] = { "Play this", "Another one", "Title page", "All picks for this mood" };
 static float btn_xr[4], btn_w[4];
 static const char *pick_name(const Item *it); static void pick_facts(const Item *it, char *out, size_t cap);
+/* the pick's place while it has none (signed out, nothing watched yet, the picks still coming, or none for the mood):
+   a reel in the cinema's gold on a warm screen with a strip of film at its top and foot, the mood's name and why it is
+   empty, never a bare grey box */
+static void reel_at(float cx, float cy, float r, uint32_t c) {
+  gfx_ring(cx - r, cy - r, 2 * r, 2 * r, r, 4, c); gfx_rrect(cx - r * 0.16f, cy - r * 0.16f, r * 0.32f, r * 0.32f, r * 0.16f, c);
+  for (int q = 0; q < 5; q++) { float a = -1.5708f + q * 1.2566f, hx = cx + cosf(a) * r * 0.55f, hy = cy + sinf(a) * r * 0.55f, hr = r * 0.2f; gfx_ring(hx - hr, hy - hr, 2 * hr, 2 * hr, hr, 3, c); } }
+static void empty_pick(float x, float y, float w, float h) {
+  gfx_rrect_v(x, y, w, h, 24, RGBA(52, 40, 22, 150), RGBA(18, 14, 9, 210)); gfx_ring(x, y, w, h, 24, 1.5f, GOLDL_A(60));
+  for (int e = 0; e < 2; e++) { float sy = e ? y + h - 40 : y + 18; for (float sx = x + 34; sx + 26 <= x + w - 30; sx += 52) gfx_rrect(sx, sy, 26, 22, 6, GOLDL_A(26)); } /* (the film's holes) */
+  float cx = x + w / 2, cy = y + h * 0.36f; gfx_circle(cx, cy, 92, GOLDL_A(18)); reel_at(cx, cy, 64, GOLDL_A(225));
+  const char *mn = C.held >= 0 ? T(cp_mood_words(C.held)) : T("Watch mood");
+  text_draw(mn, cx, cy + 96, 44, 900, GOLDL, 0, w - 80, ALIGN_CENTER);
+  text_draw(T(C.waiting ? "Getting your picks ready…" : sb_signed_in() ? "Nothing for this mood yet" : "Sign in and watch a little, and your picks show here"), cx, cy + 160, 27, 600, WHITE_A(205), 0, w - 120, ALIGN_CENTER); }
 static void mood_draw(void) {
   header(T("Watch mood"), T("What's your mood tonight? Pick one, we choose one title"));
   for (int i = 0; i < CP_NMOODS; i++) { float x = X(tile_x(i), TILE_W), y = tile_y(i); int foc = C.zone == 0 && C.tile == i, held = C.held == i;
@@ -221,7 +234,7 @@ static void mood_draw(void) {
   /* the pick */
   float rx = X(72, 1100), ry = TILES_Y, rw = 1100, rh = 5 * TILE_H + 4 * TILE_G; glass_box(rx, ry, rw, rh, 34, 1, 1);
   const Item *it = pick(); float ix = rx + 24, iy = ry + 24, iw = rw - 48, ih = 330;
-  if (!it) { ph_box(ix, iy, iw, ih, 24); text_draw(T(C.waiting ? "Getting your picks ready…" : sb_signed_in() ? "Nothing for this mood yet" : "Sign in and watch a little, and your picks show here"), XT(1124), iy + ih + 40, 28, 600, WHITE_A(200), 0, 1000, AL()); return; }
+  if (!it) { empty_pick(rx + 24, ry + 24, rw - 48, rh - 48); return; }
   GLuint tex = it->background[0] ? img_get_shaped(it->background, (int)iw, (int)ih, 24, 1) : 0;
   if (tex) gfx_image(tex, ix, iy, iw, ih, 0, WHITE_A(255), 0, 0, 1, 1); else ph_box(ix, iy, iw, ih, 24);
   gfx_rrect_v(ix, iy + ih * 0.35f, iw, ih * 0.65f, 24, RGBA(8, 8, 10, 0), RGBA(8, 8, 10, 236)); gfx_ring(ix, iy, iw, ih, 24, 1, WHITE_A(40));
