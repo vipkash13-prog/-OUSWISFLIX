@@ -2029,16 +2029,16 @@ static void cine_reel(float cx, float cy, float r, uint32_t c) {
   gfx_ring(cx - r, cy - r, 2 * r, 2 * r, r, 4, c); gfx_rrect(cx - r * 0.16f, cy - r * 0.16f, r * 0.32f, r * 0.32f, r * 0.16f, c);
   for (int q = 0; q < 5; q++) { float a = -1.5708f + q * 1.2566f, hx = cx + cosf(a) * r * 0.55f, hy = cy + sinf(a) * r * 0.55f, hr = r * 0.2f; gfx_ring(hx - hr, hy - hr, 2 * hr, 2 * hr, hr, 3, c); } }
 static void cine_draw(Board *b, float x, float y, float w, int f, int rtl, int al) {
-  float h = CINE_H, R = 22; uint32_t gold = RGB(214, 178, 110), goldl = RGB(240, 212, 156);
-  if (f) gfx_shadow(x - 4, y - 4, w + 8, h + 8, R + 4, 24, RGBA(214, 178, 110, 110));
-  gfx_rrect_h(x, y, w, h, R, rtl ? RGB(16, 12, 8) : RGB(46, 34, 18), rtl ? RGB(46, 34, 18) : RGB(16, 12, 8));
+  float h = CINE_H, R = 22; uint32_t gold = ACC2 | 0xff000000u, goldl = WHITE_A(255); /* (the app's own colours: graphite, white words, its accent) */
+  if (f) gfx_shadow(x - 4, y - 4, w + 8, h + 8, R + 4, 24, WHITE_A(60));
+  gfx_rrect_h(x, y, w, h, R, rtl ? RGB(18, 18, 20) : RGB(46, 46, 50), rtl ? RGB(46, 46, 50) : RGB(18, 18, 20));
   /* the page's own posters at the far end (its first row with pictures), faded into the card */
   { const Row *pr = NULL; for (int i = 0; i < b->n && !pr; i++) { const Row *r = &b->rows[i]; int np = 0; for (int c = 0; c < r->items.n && np < 4; c++) np += r->items.items[c].poster[0] != 0; if (np >= 4 && !r->gtile) pr = r; }
     float pw = 86, ph = 128, py = y + (h - ph) / 2; int shown = 0;
     for (int c = 0; pr && c < pr->items.n && shown < 4; c++) { const Item *it = &pr->items.items[c]; if (!it->poster[0]) continue; GLuint t = img_get_shaped(it->poster, (int)pw, (int)ph, 10, 1); if (!t) { shown++; continue; }
       float px = rtl ? x + 30 + shown * 100 : x + w - 30 - pw - shown * 100; gfx_image(t, px, py, pw, ph, 0, WHITE_A(225), 0, 0, 1, 1); shown++; }
-    if (rtl) gfx_rrect_h(x + 230, y, 260, h, 0, RGBA(16, 12, 8, 0), RGBA(18, 14, 9, 250)); else gfx_rrect_h(x + w - 490, y, 260, h, 0, RGBA(18, 14, 9, 250), RGBA(16, 12, 8, 0)); }
-  if (f) gfx_ring(x, y, w, h, R, 4, WHITE_A(255)); else gfx_ring(x, y, w, h, R, 2, RGBA(214, 178, 110, 190));
+    if (rtl) gfx_rrect_h(x + 230, y, 260, h, 0, RGBA(18, 18, 20, 0), RGBA(22, 22, 24, 250)); else gfx_rrect_h(x + w - 490, y, 260, h, 0, RGBA(22, 22, 24, 250), RGBA(18, 18, 20, 0)); }
+  if (f) gfx_ring(x, y, w, h, R, 4, WHITE_A(255)); else gfx_ring(x, y, w, h, R, 2, WHITE_A(70));
   float rc = rtl ? x + w - 92 : x + 92, cy = y + h / 2; cine_reel(rc, cy - 4, 42, goldl);
   float tx = rtl ? x + w - 168 : x + 168, tw = w - 168 - 520;
   text_draw("OUSWIS PRIVATE CINEMA", tx, y + 20, 17, 700, gold, 0.6f, tw, al);
@@ -2046,8 +2046,8 @@ static void cine_draw(Board *b, float x, float y, float w, int f, int rtl, int a
   text_draw(T("Stars you love, and a mood that picks a film or a series for you tonight"), tx, y + 102, 22, 500, WHITE_A(215), 0, tw, al);
   /* Enter the lobby, before the posters */
   const char *el = T("Enter the lobby"); float bw = text_width(el, 26, 700, 0) + 96, bh = 60, bx = rtl ? x + 460 : x + w - 460 - bw, by = cy - bh / 2;
-  if (f) gfx_rrect(bx, by, bw, bh, bh / 2, goldl); else gfx_ring(bx, by, bw, bh, bh / 2, 2, RGBA(240, 212, 156, 220));
-  uint32_t fg = f ? RGB(24, 18, 8) : goldl; icon_draw(rtl ? "p_chev_l" : "p_chev_r", rtl ? bx + 24 : bx + bw - 24 - 26, by + bh / 2 - 13, 26, fg);
+  if (f) gfx_rrect(bx, by, bw, bh, bh / 2, WHITE_A(255)); else gfx_ring(bx, by, bw, bh, bh / 2, 2, WHITE_A(200));
+  uint32_t fg = f ? RGB(18, 18, 20) : WHITE_A(240); icon_draw(rtl ? "p_chev_l" : "p_chev_r", rtl ? bx + 24 : bx + bw - 24 - 26, by + bh / 2 - 13, 26, fg);
   text_draw(el, rtl ? bx + bw - 30 : bx + 30, by + (bh - text_line_height(26)) / 2, 26, 700, fg, 0, 0, al); }
 static void hb_draw(Board *b, float A) {
   float k = HB.k.v; if (k <= 0.003f || A <= 0.003f) return; const Item *it = hb_item(b); if (!it) return;
@@ -2059,8 +2059,12 @@ static void hb_draw(Board *b, float A) {
   tween_tick(&HR.x, app_dt()); float xf = HR.hasPrev ? HR.x.v : 1; if (xf >= 0.999f) HR.hasPrev = 0; /* (OUSWISFLIX: the last title fading into the new one) */
   for (int pass = HR.hasPrev ? 0 : 1; pass < 2; pass++) { const Item *pi = pass ? it : &HR.prev; float pa = pass ? xf : 1;
     float asp = 0; GLuint t = img_get(pi->background, (int)w, (int)h, &asp); if (t && asp > 0) { float u0, v0, u1, v1; img_cover_uv(asp, w / h, 0, &u0, &v0, &u1, &v1); gfx_image(t, x, y, w, h, HB_R, WHITE_A((int)(255 * pa)), u0, v0, u1, v1); } }
+  if (hb_cine()) { /* (OUSWISFLIX: the Movies and Series pages: a deeper shade behind the words and the buttons, for bright pictures) */
+    if (rtl) gfx_rrect_h(x + w * 0.22f, y, w * 0.78f, h, HB_R, BLACK_A(0), BLACK_A(240)); else gfx_rrect_h(x, y, w * 0.78f, h, HB_R, BLACK_A(240), BLACK_A(0));
+    gfx_rrect_v(x, y + h * 0.32f, w, h * 0.68f, HB_R, BLACK_A(0), BLACK_A(225)); }
+  else {
   if (rtl) gfx_rrect_h(x + w * 0.35f, y, w * 0.65f, h, HB_R, BLACK_A(0), BLACK_A(215)); else gfx_rrect_h(x, y, w * 0.65f, h, HB_R, BLACK_A(215), BLACK_A(0)); /* the words' side shaded */
-  gfx_rrect_v(x, y + h * 0.45f, w, h * 0.55f, HB_R, BLACK_A(0), BLACK_A(170)); /* and the foot */
+  gfx_rrect_v(x, y + h * 0.45f, w, h * 0.55f, HB_R, BLACK_A(0), BLACK_A(170)); } /* and the foot */
   gfx_ring(x, y, w, h, HB_R, 1, WHITE_A(foc ? 60 : 24));
   float pad = 56, tx = rtl ? x + w - pad : x + pad, TW = w * 0.46f, by = y + h - pad - 64; /* the buttons' top */
   if (HR.hasPrev) { float oa = 1 - 2 * xf; if (oa > 0) { gfx_opacity_push(oa); hb_words(&HR.prev, x, y, w, h, tx, TW, by, rtl, al); gfx_opacity_pop(); } } /* (the last title's words go first, the new ones come after) */
