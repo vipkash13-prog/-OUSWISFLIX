@@ -53,6 +53,7 @@ int      tg_find(const TgGraph *g, const char *imdb);  /* the code an IMDb id ma
 void     tg_load(TgGraph *g, const cJSON *j);
 cJSON   *tg_save(TgGraph *g, int factsMax);             /* the most used facts kept, the stubs they point to */
 int      tg_take_details(TgGraph *g, int code, const cJSON *d, double now); /* a details answer (with recommendations, keywords, external_ids) into the graph */
+void     tg_tv_genres_from_keywords(TgNode *n, const cJSON *kws); /* OUSWISFLIX: a series' Romance, Horror, Thriller from its keywords' names */
 /* the whole build; stop: set by another thread to end it early (what is known is kept). 0 when nothing came of it */
 int      tg_build(TgGraph *g, const TgInput *in, TgFetch fetch, void *ud, TgOut *out, volatile int *stop);
 int      tg_build_baseline(TgGraph *g, const TgInput *in, TgFetch fetch, void *ud, TgOut *out, volatile int *stop); /* the fork-style baseline (the tests): a one-hop tally, then the same facts re-rank */

@@ -138,6 +138,11 @@ pwalk() { # tag
   local cs; cs=$(adb logcat -d | grep -o '\[player\] cards: [a-z]*' | awk '{printf "%s ", $3}')
   echo "$t: player cards opened: $cs"
   [ "$cs" = "subtitles audio " ] || { echo "error: $t: Subtitles and Audio should each open their own cards (got: $cs)"; fail=1; }
+  # (OUSWISFLIX: the player's whole log from the film's start kept before it is cleared, so a film that never played
+  # says why: its opening, the reads of its file and the player's own words; the same keys and checks as before)
+  adb logcat -d > "$OUT/$t-player-start-logcat.txt" 2>/dev/null
+  echo "$t: the film's start: $(grep -oE '\[(video|player)\] (ev first picture after [0-9]+ ms|picture running after [0-9.]+ s)' "$OUT/$t-player-start-logcat.txt" | head -2 | tr '\n' ' ')"
+  grep -E "StremioOrigin: \[(video|player|ctx|range|play)\]" "$OUT/$t-player-start-logcat.txt" | grep -iE "error|fail|refus|timeout|HTTP [3-5][0-9][0-9]|closed|gave up|back to|first picture|running after" | head -12 | cut -c1-220
   key BACK 2; adb logcat -c; wake; key DPAD_UP 1.2; shot "$t-25-player-bar"
   wake; key DPAD_RIGHT 1.5; shot "$t-26-player-seek"   # the bar: Right forward in every language
   wake; key DPAD_DOWN 1.5; shot "$t-27-player-buttons"
@@ -218,6 +223,58 @@ gwalk() { # tag
 
 # a title's ratings and reviews: their own button in the page's list, OK raises them into the page (the score, its
 # spread and the comments, as Settings > Keys shows them), Down through them, Back lets them down, Back again home
+# OUSWISFLIX Private Cinema: its own card under the banner of the Movies and the Series pages (one Down from the
+# banner's buttons), OK on it its lobby; the banner's Genres button its menu only, never Private Cinema; Watch mood (a
+# mood, the next, a pick's «Another one»), Back to the lobby, the Discover door and Back from it, Back out to the page.
+# Every Back is checked by the screen it stands on now: the last "[nav] from -> to" line (SB_NAVLOG: 1 Home's page,
+# 2 Discover, 9 Private Cinema) and Private Cinema's own last "[cinema] now:" line, never by a line from before
+cur_scr() { adb logcat -d | grep -o "\[nav\] [0-9]* -> [0-9]*" | tail -1 | awk '{print $4}'; }
+cur_cine() { adb logcat -d | grep -o "\[cinema\] now: [a-z ]*" | tail -1 | cut -d' ' -f3-; }
+cin_start() { # type: the Movies or the Series page, as its tab opens it (the focus on the bar); the log so far kept and read for a crash first
+  adb logcat -d >> "$OUT/cinema-all-logcat.txt" 2>/dev/null
+  if adb logcat -d | grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: a crash in Private Cinema's walk"; fail=1; fi
+  adb shell am force-stop "$PKG"; adb logcat -c
+  adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=page:$1;SB_NAVLOG=1'" >/dev/null
+  for w in $(seq 1 60); do adb logcat -d | has "\[dev\] opened page:$1" && break; sleep 1; done; sleep 6; }
+cinwalk() { # tag
+  local t="$1" fw=DPAD_RIGHT ty lg nb i; [ "$t" = ar ] && fw=DPAD_LEFT
+  for ty in movie series; do
+    cin_start "$ty"; shot "$t-160-cinema-page-$ty"
+    key DPAD_DOWN 2; key DPAD_DOWN 2; shot "$t-161-cinema-card-$ty"   # (Down from the bar: the banner's buttons; Down again: the card)
+    adb logcat -d | has "\[home\] cinema card focused" || { echo "error: $t: Down from the banner's buttons did not reach Private Cinema's card ($ty)"; fail=1; }
+    key DPAD_CENTER 5; shot "$t-162-cinema-lobby-$ty"
+    [ "$(cur_scr)" = 9 ] && adb logcat -d | has "\[cinema\] opened ($ty, lobby)" || { echo "error: $t: OK on Private Cinema's card did not open its lobby ($ty; the screen now: $(cur_scr))"; fail=1; }
+    key BACK 3; shot "$t-163-cinema-back-to-page-$ty"
+    [ "$(cur_scr)" = 1 ] || { echo "error: $t: Back from the lobby did not go back to the $ty page (the screen now: $(cur_scr))"; fail=1; }
+    # the banner's Genres button: its menu, nothing of Private Cinema
+    cin_start "$ty"; key DPAD_DOWN 2; key "$fw" 1.2; key "$fw" 1.5; shot "$t-164-cinema-genres-button-$ty"
+    key DPAD_CENTER 3; shot "$t-165-cinema-genres-menu-$ty"
+    lg=$(adb logcat -d)
+    echo "$lg" | has "\[home\] genres menu opened ($ty)" && ! echo "$lg" | has "\[cinema\] opened" && [ "$(cur_scr)" = 1 ] && echo "$t: the Genres button opened its menu only ($ty)" || { echo "error: $t: the Genres button did not open its own menu alone ($ty; the screen now: $(cur_scr))"; fail=1; }
+    key BACK 2; done
+  # Watch mood, from the Series page's card
+  cin_start series; key DPAD_DOWN 2; key DPAD_DOWN 2; key DPAD_CENTER 5
+  key "$fw" 1.5; shot "$t-166-cinema-mood-card"
+  key DPAD_CENTER 6; shot "$t-167-cinema-watch-mood"
+  [ "$(cur_cine)" = "watch mood" ] || { echo "error: $t: OK on the Watch mood card did not open it (now: $(cur_cine))"; fail=1; }
+  key "$fw" 6; shot "$t-168-cinema-mood-second"
+  key "$fw" 1.5; key "$fw" 1.5; shot "$t-169-cinema-another-focused"
+  key DPAD_CENTER 3; shot "$t-170-cinema-another-one"
+  lg=$(adb logcat -d); echo "$lg" | grep -E "\[cinema\] (mood|another)" | head -6
+  echo "$lg" | has "\[cinema\] mood [A-Za-z -]*: [1-9]" || echo "warning: $t: no picks for the moods here (the test's account has no history; the buttons need a pick)"
+  for i in 1 2; do key BACK 2; [ "$(cur_cine)" = lobby ] && break; done; shot "$t-171-cinema-back-lobby"   # (from a pick's buttons a Back goes to the moods first)
+  [ "$(cur_cine)" = lobby ] && [ "$(cur_scr)" = 9 ] || { echo "error: $t: Back from Watch mood did not come back to the lobby (now: $(cur_cine), screen $(cur_scr))"; fail=1; }
+  key DPAD_DOWN 1.5; shot "$t-172-cinema-discover-door"   # (from the Watch mood card: Down goes to the door below it)
+  key DPAD_CENTER 8; shot "$t-173-cinema-discover"
+  [ "$(cur_scr)" = 2 ] && adb logcat -d | has "\[cinema\] Discover opened" || { echo "error: $t: the lobby's Discover door did not open Discover (the screen now: $(cur_scr))"; fail=1; }
+  key BACK 3; shot "$t-174-cinema-back-from-discover"
+  [ "$(cur_scr)" = 9 ] && echo "$t: Back from Discover came back to the lobby" || { echo "error: $t: Back from Discover did not come back to Private Cinema's lobby (the screen now: $(cur_scr))"; fail=1; }
+  for i in 1 2; do key BACK 3; [ "$(cur_scr)" = 1 ] && break; done; shot "$t-175-cinema-back-out"   # (back from Discover the focus is on the door: a Back takes it up to the cards first, as on Home)
+  [ "$(cur_scr)" = 1 ] && echo "$t: Back from the lobby went back to the Series page" || { echo "error: $t: Back from the lobby did not go back to the Series page (the screen now: $(cur_scr))"; fail=1; }
+  lg=$(adb logcat -d); echo "$lg" > "$OUT/$t-cinema-logcat.txt"
+  if echo "$lg" | grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash in Private Cinema"; fail=1; fi
+  if alive; then echo "$t: the app is running after Private Cinema"; else echo "error: $t: the app is not running after Private Cinema"; fail=1; fi
+}
 vwalk() { # tag
   local t="$1"
   start
@@ -1280,7 +1337,7 @@ PART="${3:-all}"; echo "== the test's part: $PART (the long tests: ${HEAVY:-none
 case "$PART" in
   all)
     firstrun; english; arabic
-    start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
+    start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; cinwalk ar; set_lang en; cinwalk en; set_lang ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
     heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; set_lang en; wwalk en; set_lang ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; acctwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; tmdbwalk ar; subfallwalk ar; livesubswalk ar; dubwalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar; offwalk ar; guestwalk ar; stylewalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
@@ -1288,7 +1345,7 @@ case "$PART" in
   live-guide)      # a series in the player, Home's rows and the old layout, Live TV, two channels at once, its full guide
     arabic; start; SHOTQ=1; pwalk ar; SHOTQ=0; swalk ar; hwalk ar; owalk ar; lwalk ar; lstart ar; dwalk ar; heavy guide && gdwalk ar ;;
   story-subs)      # the remote's arrows, the genres, machine Arabic and the subtitle sources
-    arabic; start; play_setup; rwalk ar; gwalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar; subfallwalk ar; offwalk ar; stylewalk ar; livesubswalk ar ;;
+    arabic; start; play_setup; rwalk ar; gwalk ar; cinwalk ar; set_lang en; cinwalk en; set_lang ar; live_setup; mwalk ar; heavy subsrc && twalk ar; subfallwalk ar; offwalk ar; stylewalk ar; livesubswalk ar ;;
   story-world)     # the Story World, the Arabic auto-dub
     arabic; start; play_setup; live_setup; ywalk ar; heavy storynew && storynew; dubwalk ar ;;
   addons-torrent)  # the rows kept, What's new, the torrent lock, the addons

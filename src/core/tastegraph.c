@@ -46,6 +46,18 @@ static void stub_from(TgNode *n, const cJSON *r, int tv) {
   n->vote = (float)jnum(r, "vote_average"); n->votes = (int)jnum(r, "vote_count"); n->pop = (float)jnum(r, "popularity"); snprintf(n->lang, sizeof n->lang, "%s", jstr(r, "original_language"));
   const char *d = jstr(r, tv ? "first_air_date" : "release_date"); snprintf(n->rel, sizeof n->rel, "%s", d); n->year = (short)atoi(d);
   const cJSON *gi = cJSON_GetObjectItemCaseSensitive(r, "genre_ids"), *e; n->ng = 0; cJSON_ArrayForEach(e, gi) if (cJSON_IsNumber(e) && n->ng < 6) n->gen[n->ng++] = (unsigned short)e->valueint; }
+/* OUSWISFLIX (Private Cinema): TMDB's series genres have no Romance, Horror or Thriller (its TV list has none of the three),
+   so a romantic, frightening or suspense series never reached those moods. Its own keywords say it, by their names (not
+   by guessed ids): such a series gets the film genre too (10749, 27, 53), if it has room; films are left as they are */
+static int kw_named(const char *nm, const char *const *list) { for (int i = 0; list[i]; i++) if (!strcmp(nm, list[i])) return 1; return 0; }
+void tg_tv_genres_from_keywords(TgNode *n, const cJSON *kws) {
+  static const char *const ROM[] = { "romance", "love", "romantic comedy", "love triangle", "forbidden love", "first love", "unrequited love", "love affair", "young love", "romantic drama", NULL };
+  static const char *const HOR[] = { "zombie", "vampire", "ghost", "haunted house", "haunting", "demon", "exorcism", "slasher", "possession", NULL };
+  int rom = 0, hor = 0, thr = 0; const cJSON *e;
+  cJSON_ArrayForEach(e, kws) { const char *nm = jstr(e, "name"); if (!*nm) continue; char lc[96]; int i = 0; for (; nm[i] && i < 95; i++) lc[i] = (char)(nm[i] >= 'A' && nm[i] <= 'Z' ? nm[i] + 32 : nm[i]); lc[i] = 0;
+    rom |= kw_named(lc, ROM); hor |= kw_named(lc, HOR) || strstr(lc, "horror") != NULL; thr |= strstr(lc, "thriller") != NULL || !strcmp(lc, "suspense"); }
+  const unsigned short add[3] = { 10749, 27, 53 }; const int want[3] = { rom, hor, thr };
+  for (int a = 0; a < 3; a++) { if (!want[a]) continue; int have = 0; for (int q = 0; q < n->ng; q++) have |= n->gen[q] == add[a]; if (!have && n->ng < 6) n->gen[n->ng++] = add[a]; } }
 int tg_take_details(TgGraph *g, int code, const cJSON *d, double now) {
   if (!cJSON_IsObject(d) || !jnum(d, "id")) return 0; int tv = code & 1; TgNode *n = tg_add(g, code); if (!n) return 0; int adult = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(d, "adult"));
   put_str(&n->name, jstr(d, tv ? "name" : "title")); put_str(&n->poster, jstr(d, "poster_path")); put_str(&n->back, jstr(d, "backdrop_path"));
@@ -56,7 +68,8 @@ int tg_take_details(TgGraph *g, int code, const cJSON *d, double now) {
   else n->runtime = (short)jnum(d, "runtime");
   { const cJSON *c = cJSON_GetObjectItemCaseSensitive(d, "belongs_to_collection"); n->coll = cJSON_IsObject(c) ? (int)jnum(c, "id") : 0; }
   { const cJSON *gs = cJSON_GetObjectItemCaseSensitive(d, "genres"), *e; n->ng = 0; cJSON_ArrayForEach(e, gs) if (n->ng < 6) n->gen[n->ng++] = (unsigned short)jnum(e, "id"); }
-  { const cJSON *k = cJSON_GetObjectItemCaseSensitive(d, "keywords"), *l = cJSON_GetObjectItemCaseSensitive(k, tv ? "results" : "keywords"), *e; n->nkw = 0; cJSON_ArrayForEach(e, l) if (n->nkw < TG_KW) n->kw[n->nkw++] = (int)jnum(e, "id"); }
+  { const cJSON *k = cJSON_GetObjectItemCaseSensitive(d, "keywords"), *l = cJSON_GetObjectItemCaseSensitive(k, tv ? "results" : "keywords"), *e; n->nkw = 0; cJSON_ArrayForEach(e, l) if (n->nkw < TG_KW) n->kw[n->nkw++] = (int)jnum(e, "id");
+    if (tv) tg_tv_genres_from_keywords(n, l); }
   { const char *im = jstr(d, "imdb_id"); if (!*im) im = jstr(cJSON_GetObjectItemCaseSensitive(d, "external_ids"), "imdb_id"); if (!strncmp(im, "tt", 2) && strlen(im) < 16) { snprintf(n->imdb, sizeof n->imdb, "%s", im); find_put(g, im, code); } }
   int recs[TG_REC], nr = 0; const cJSON *rl = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(d, "recommendations"), "results"), *e;
   cJSON_ArrayForEach(e, rl) { if (nr >= TG_REC) break; int id = (int)jnum(e, "id"); if (id <= 0) continue; const char *mt = jstr(e, "media_type"); int rtv = *mt ? !strcmp(mt, "tv") : tv; int rc = id * 2 + rtv; if (rc == code) continue;
