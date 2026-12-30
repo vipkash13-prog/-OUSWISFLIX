@@ -209,16 +209,18 @@ jobs:
         run: |
           set -e
           APK=$(ls dist/*-release.apk 2>/dev/null | head -1); [ -n "$APK" ] || { echo "لا نسخة موقعة في هذا البناء: الإصدار التجريبي لم يتغير"; exit 0; }
-          cp "$APK" OUSWISFLIX.apk; sha256sum OUSWISFLIX.apk
-          N="نسخة تجريبية للتلفزيون، ليست إصداراً رسمياً. من البناء رقم ${{ github.run_number }} (التشغيل ${{ github.run_id }})، موقعة بمفتاح المستودع."
+          NUM="OUSWISFLIX-${{ github.run_number }}.apk"   # (the same file under its build's number too: the fixed link moves on to each new build, this one stays)
+          cp "$APK" OUSWISFLIX.apk; cp "$APK" "$NUM"; sha256sum OUSWISFLIX.apk "$NUM"
+          N="نسخة تجريبية للتلفزيون، ليست إصداراً رسمياً. من البناء رقم ${{ github.run_number }} (التشغيل ${{ github.run_id }})، موقعة بمفتاح المستودع. نسخة كل بناء تبقى باسم رقمه."
           if gh release view ouswisflix-test -R "$R" >/dev/null 2>&1; then
             gh release edit ouswisflix-test -R "$R" --prerelease --title ouswisflix-test --notes "$N"
-            gh release upload ouswisflix-test OUSWISFLIX.apk -R "$R" --clobber
+            gh release upload ouswisflix-test OUSWISFLIX.apk "$NUM" -R "$R" --clobber
           else
-            gh release create ouswisflix-test OUSWISFLIX.apk -R "$R" --prerelease --title ouswisflix-test --notes "$N" --target "${{ github.sha }}"
+            gh release create ouswisflix-test OUSWISFLIX.apk "$NUM" -R "$R" --prerelease --title ouswisflix-test --notes "$N" --target "${{ github.sha }}"
           fi
           gh api -X DELETE "repos/$R/git/refs/heads/ci-test-release" >/dev/null 2>&1 || true   # (the one-off branch that published build 12)
           echo "https://github.com/$R/releases/download/ouswisflix-test/OUSWISFLIX.apk"
+          echo "https://github.com/$R/releases/download/ouswisflix-test/$NUM"
 
   # the emulator's test in six parts at once, each on an emulator of its own (tools/ouswisflix/emu-test.sh <part>)
   emu:
