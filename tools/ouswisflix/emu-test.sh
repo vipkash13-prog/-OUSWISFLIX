@@ -318,12 +318,14 @@ cinacctwalk() { # tag
   cin_tab; [ "$(cur_scr)" = 9 ] || { echo "error: $t: Private Cinema's tab did not open again for the ten moods (the screen now: $(cur_scr))"; fail=1; }
   key DPAD_DOWN 2; key "$fw" 1.5; key DPAD_CENTER 6
   for mi in 0 1 2 3 4 5 6 7 8 9; do nm="${MW[$mi]}"; sleep 2
+    for i in $(seq 1 25); do ln=$(adb logcat -d | grep "\[cinema\] mood [A-Za-z -]*: [0-9]* picks" | tail -1 | grep -o "mood .*")   # (a mood under ten waits for TMDB's fill: Majid 378)
+      case "$ln" in "mood $nm: "[1-9][0-9]*) break ;; esac; sleep 1; done
     key DPAD_CENTER 3; key "$fw" 1.5; key DPAD_CENTER 3; shot "$t-182-cinacct-another-$mi"; snap "$L"
     ln=$(grep "\[cinema\] mood [A-Za-z -]*: [0-9]* picks" "$L" | tail -1 | grep -o "mood .*"); an=$(grep -o "\[cinema\] another one: [0-9]* of [0-9]*" "$L" | tail -1)
     echo "$t: $ln; $an"
     case "$ln" in "mood $nm: "*) ;; *) echo "error: $t: the mood in focus is not $nm ($ln)"; fail=1 ;; esac
     [ "$(echo "$ln" | sed -E 's/.*: ([0-9]+) picks.*/\1/')" -ge 10 ] 2>/dev/null || { echo "error: $t: the $nm mood has under ten picks ($ln)"; fail=1; }
-    echo "$an" | grep -qE "another one: 2 of ([1-9][0-9])" && echo "$t: «غيره» brought another pick on $nm" || { echo "error: $t: «غيره» brought no other pick on $nm ($an)"; fail=1; }
+    echo "$an" | grep -qE "another one: 2 of ([2-9]|[1-9][0-9]+)$" && echo "$t: «غيره» brought another pick on $nm" || { echo "error: $t: «غيره» brought no other pick on $nm ($an)"; fail=1; }   # («غيره» checked on its own; the ten picks above, each mood)
     key DPAD_UP 1.5; if [ $((mi % 2)) = 0 ]; then key "$fw" 3; else key "$rv" 1.5; key DPAD_DOWN 3; fi; done
   for i in 1 2 3 4; do key BACK 2; [ "$(cur_scr)" = 1 ] && break; done; snap "$L"
   grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in Private Cinema on a watched account"; fail=1; }
