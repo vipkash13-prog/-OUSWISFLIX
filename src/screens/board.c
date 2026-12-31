@@ -1665,6 +1665,7 @@ static void cine_words(const Row *r, int i, const Item *it, float x, float y, fl
   if (r->shape == SH_TOP && i >= 0 && i < 10) { char nb[4]; snprintf(nb, sizeof nb, "%d", i + 1); 
     text_draw(nb, rtl ? x + w - 12 : x + 16, y + 6, 64, 800, BLACK_A(110), -1.0f, 0, al); text_draw(nb, rtl ? x + w - 14 : x + 14, y + 4, 64, 800, WHITE_A(245), -1.0f, 0, al); } } /* (a soft shadow under it: any picture) */
 /* a word of the name starting with one of these (never inside one: "Christopher" is no top) */
+static int own_row(const Row *r) { return !strncmp(r->key, "c:ox", 4); } /* (OUSWISFLIX: a row of the app's own, core/stremio.c's ox keys) */
 static int rank_name(const char *t) { static const char *const W[] = { "top", "trending", "popular", "most watched" };
   for (const char *p = t; *p; p++) { if (p != t && ((unsigned char)p[-1] >= 128 || isalnum((unsigned char)p[-1]))) continue; for (int i = 0; i < 4; i++) if (!strncasecmp(p, W[i], strlen(W[i]))) return 1; } return 0; }
 /* Cinema: the first catalog named for a ranking (5 titles or more) a Top 10, one per Home. A catalog still on its way keeps
@@ -1673,7 +1674,7 @@ static void lay_shapes(Board *b) {
   int ly = b->kind == 0 ? style_shown() : 0, top = 0;
   for (int i = 0; i < b->n; i++) { Row *r = &b->rows[i]; unsigned char sh = SH_NONE;
     int cat = r->hasDef && !r->shelved && !r->closing, there = cat ? !(r->answered && !r->items.n) : 0;
-    if ((ly == LY_CINEMA || ly == LY_CLASSIC || ly == LY_UNFOLD) && there && ((!top && rank_name(r->title)) || strstr(r->key, "top10")) && (!r->answered || r->items.n >= 5)) { sh = SH_TOP; top = 1; } /* (OUSWISFLIX: the daily Top 10 rows, films, series and anime, each with its big figures) */ /* (OUSWISFLIX: Classic too, its figures big beside the posters) */
+    if ((ly == LY_CINEMA || ly == LY_CLASSIC || ly == LY_UNFOLD) && there && ((!top && !own_row(r) && rank_name(r->title)) || strstr(r->key, "top10")) && (!r->answered || r->items.n >= 5)) { sh = SH_TOP; top = 1; } /* (OUSWISFLIX: the app's own rows a Top 10 by their key only: a genre's «Popular» or «Top Rated», or «Trending Now» when today's list is late, no Top 10) */ /* (OUSWISFLIX: the daily Top 10 rows, films, series and anime, each with its big figures) */ /* (OUSWISFLIX: Classic too, its figures big beside the posters) */
     if (sh == SH_TOP && (ly == LY_CLASSIC || ly == LY_UNFOLD) && r->answered && r->items.n > 10) { r->items.n = 10; r->more = 0; } /* (ten, no more) */
     if (sh != r->shape) { r->shape = sh; slide_row(r); tween_set(&r->off, r->off.to); } } }
 /* a channel as a tile (Unfold's open row): dark glass, its logo in the middle, its name under it */
@@ -2288,7 +2289,7 @@ static void uf_unit(Board *b, Row *r, int ri, int ci, float cy, int active) {
 static void uf_row_draw(Board *b, Row *r, int ri, float y, int near, float rowA) {
   int rtl = app_rtl(), active = focusOn(b) && ri == b->rowIdx, edit = ovNoTitle; float u = clampf(r->uk.v, 0, 1);
   float d = 0.04f + (ri < 3 ? ri : 3) * 0.06f, rx = app_revealing() ? 30 * (1 - ease_apply(EASE_WEB, app_reveal_x(d, 0.5f))) : 0, ra = ease_apply(EASE_CSS_EASE, app_reveal_x(d, 0.4f)) * rowA;
-  if (ra <= 0.001f) return; if (!r->locAt && r->items.n && near) r->locAt = app_now(); if (r->shape == SH_TOP && !strstr(r->key, "top10_")) t10_take(r); /* (OUSWISFLIX: the badges go by the films' row) */
+  if (ra <= 0.001f) return; if (!r->locAt && r->items.n && near) r->locAt = app_now(); if (r->shape == SH_TOP && strstr(r->key, "top10") && !strstr(r->key, "top10_") && own_row(r)) t10_take(r); /* (OUSWISFLIX: the badges go by today's Top 10 alone, never a genre's Popular row) */
   gfx_offset_push(nudge_x(&r->nudge), nudge_y(&r->nudge) + rx); gfx_opacity_push(ra);
   if (!edit) { float k = RK(r), bl = y + BL(tpx_f(r)), tx = rtl ? SB_W - 48 : 48; int t0 = (int)(26 * k + 0.5f), t1 = (int)(30 * k + 0.5f); if (t0 < 22) t0 = 22; if (t1 < 22) t1 = 22; uint32_t tc = WHITE_A((int)(153 + 102 * u));
     if (t0 == t1 || u <= 0.001f || u >= 0.999f) { int tp = u < 0.5f ? t0 : t1; text_draw(T(r->title), tx, bl - BL(tp), tp, 700, tc, -0.3f, SB_W - 260, rtl ? ALIGN_RIGHT : ALIGN_LEFT); }
