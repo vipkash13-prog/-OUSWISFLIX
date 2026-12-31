@@ -163,24 +163,25 @@ def mood_surprise():  # a violet night sky, stars and shooting stars
     img = layer(img, lambda d: mountains(d, 190, 8, (8, 4, 14, 255), 12))
     return img
 
-def backdrop():       # the pages' ground: deep black, red velvet folds at the sides, a warm light from the top, gold dust
+def backdrop():       # the pages' ground (the approved design's): a deep maroon dark, red velvet folds at the sides, warmer below, gold dust
     BW, BH = 1920, 1080
     y, x = np.mgrid[0:BH, 0:BW].astype(float)
-    a = np.zeros((BH, BW, 3)) + np.array([7, 5, 5], float)
-    for side, w in ((0, 520), (1, 380)):
+    t = y / BH
+    a = np.zeros((BH, BW, 3)) + (np.array([20, 12, 12], float)[None, None] * (1 - t[..., None]) + np.array([40, 20, 20], float)[None, None] * t[..., None])
+    a = glow(a, 960, 640, 1000, 480, (10, 4, 4), 1.0)
+    for side, w, amp in ((0, 520, 0.22), (1, 380, 0.16)):
         dist = x if side == 0 else (BW - 1 - x)
-        k = np.clip(1 - dist / w, 0, 1) ** 1.6
-        fold = 0.55 + 0.45 * np.sin(dist / 26 + (0 if side == 0 else 1.3)) * np.sin(dist / 61 + 0.7)
-        drape = 0.75 + 0.25 * (y / BH)
-        a += (k * fold * drape)[..., None] * np.array([96, 10, 16], float)
-    a = glow(a, 220, 1000, 700, 260, (120, 14, 20), 0.55)
-    a = glow(a, 960, -80, 900, 420, (110, 80, 40), 0.30)
-    a = glow(a, 1700, 200, 500, 300, (90, 60, 30), 0.12)
+        k = np.clip(1 - dist / w, 0, 1) ** 1.3
+        fold = 0.5 + 0.5 * np.sin(dist / 24 + (0 if side == 0 else 1.3)) * np.sin(dist / 57 + 0.7)
+        a += (k * (0.45 + 0.55 * fold) * (0.7 + 0.3 * t) * amp)[..., None] * np.array([120, 16, 24], float)
+    a = glow(a, 240, 1020, 700, 280, (60, 20, 16), 0.5)
+    a = glow(a, 1760, 260, 420, 420, (40, 28, 20), 0.3)
+    a = glow(a, 960, -60, 900, 300, (40, 30, 18), 0.3)
     img = to_img(a); rnd = random.Random(11)
     img = layer(img, lambda d: [d.ellipse([px, py, px + s, py + s], fill=(240, 212, 156, rnd.randint(40, 150))) for px, py, s in [(rnd.randint(0, BW), rnd.randint(0, BH), rnd.choice((1, 2, 2, 3))) for _ in range(380)]], blur=1)
     a = grain(np.asarray(img, float), 3, 11)
-    v = 1 - 0.55 * (((x - BW / 2) / (BW / 2)) ** 2 * 0.5 + ((y - BH / 2) / (BH / 2)) ** 2 * 0.5)
-    to_img(a * np.clip(v, 0.3, 1)[..., None]).save(os.path.join(OUT, "bg.jpg"), quality=88, optimize=True, progressive=True)
+    v = 1 - 0.25 * (((x - BW / 2) / (BW / 2)) ** 2 * 0.5 + ((y - BH / 2) / (BH / 2)) ** 2 * 0.5)
+    to_img(a * np.clip(v, 0.5, 1)[..., None]).save(os.path.join(OUT, "bg.jpg"), quality=88, optimize=True, progressive=True)
 
 MOODS = [mood_mystery, mood_action, mood_thrill, mood_funny, mood_romantic, mood_epic, mood_scary, mood_true, mood_feelgood, mood_surprise]
 

@@ -351,7 +351,7 @@ static void mood_draw(void) {
     if (foc) focus_at(x, y, TILE_W, TILE_H, 18); }
   /* the pick */
   float rx = X(72, 1100), ry = TILES_Y, rw = 1100, rh = 5 * TILE_H + 4 * TILE_G; glass_box(rx, ry, rw, rh, 34, 1, 1);
-  const Item *it = pick(); float ix = rx + 24, iy = ry + 24, iw = rw - 48, ih = 300;
+  const Item *it = pick(); float ix = rx + 24, iy = ry + 24, iw = rw - 48, ih = 284; /* (Majid 379: the picture a little lower, so the lines under it end above the buttons) */
   if (!it) { empty_pick(rx + 24, ry + 24, rw - 48, rh - 48); return; }
   { float k = ease((float)(app_now() - C.modeAt) / 0.5f); gfx_opacity_push(k); } /* (a pick coming in: faded in) */
   GLuint tex = it->background[0] ? img_get_shaped(it->background, (int)iw, (int)ih, 24, 1) : 0;
@@ -368,10 +368,10 @@ static void mood_draw(void) {
       text_draw(t, iz ? (R ? x + (w - iz - 8) / 2 : x + iz + 8 + (w - iz - 8) / 2) : x + w / 2, cy + (chh - text_line_height(22)) / 2, 22, 600, WHITE_A(235), 0, 0, ALIGN_CENTER); xr -= w + 10; } }
   { const TmdbLoc *L = tmdb_loc(it->type, it->id, 1); const char *ds = tmdb_words(L, it->description); /* its real words: TMDB's in the app's language, else the addon's; on the Arabic page Arabic only (the app's translation, as the title page has it) */
     if (ds && *ds && ar_ui() && has_latin(ds) && !has_ar(ds)) { const char *m = mtrans_ar(ds); ds = m && has_ar(m) ? m : NULL; }
-    ds = no_empty_quotes(ds); if (ds && *ds) text_draw_wrapped(ds, XT(1124), iy + ih + 18, iw - 20, 2, 24, 500, WHITE_A(215), 0, AL(), 34); }
-  text_draw(T(cp_reason_key(src, cold)), XT(1124), iy + ih + 96, 25, 600, GOLDL, 0, iw - 20, AL());
+    ds = no_empty_quotes(ds); if (ds && *ds) text_draw_wrapped(ds, XT(1124), iy + ih + 14, iw - 20, 2, 24, 500, WHITE_A(215), 0, AL(), 34); }
+  text_draw(T(cp_reason_key(src, cold)), XT(1124), iy + ih + 88, 25, 600, GOLDL, 0, iw - 20, AL());
   { char line[200]; snprintf(line, sizeof line, "%s · %s", T(lib_item_watched(it) ? "Watched" : "Not watched yet"), T(lib_has(it->id) ? "In your list" : "Not in your list"));
-    text_draw(line, XT(1124), iy + ih + 134, 22, 400, WHITE_A(160), 0, iw - 20, AL()); }
+    text_draw(line, XT(1124), iy + ih + 124, 22, 400, WHITE_A(160), 0, iw - 20, AL()); } /* (it ends above the buttons: Majid 379) */
   gfx_opacity_pop();
   float xr = 1124, by = ry + rh - 94; for (int b = 0; b < 4; b++) { float w = pill_icon(xr, by, 70, T(BTN[b]), 26, 700, b == 0, C.zone == 1 && C.btn == b, b == 0 ? "play" : NULL);
     btn_xr[b] = xr; btn_w[b] = w; xr -= w + 16; }
@@ -445,9 +445,7 @@ static void tick(float dt) {
 }
 static void draw(void) {
   R = app_rtl();
-  gfx_rect(0, 0, SB_W, SB_H, INK_A(60)); /* (the velvet ground, a little deeper) */
-  gfx_rrect_h(0, 0, SB_W, SB_H, 0, BLACK_A(R ? 170 : 60), BLACK_A(R ? 60 : 170));
-  gfx_rrect_v(0, 0, SB_W, 330, 0, BLACK_A(210), BLACK_A(0)); gfx_rrect_v(0, SB_H - 380, SB_W, 380, 0, BLACK_A(0), BLACK_A(240)); /* (the design's shading: dark at the top and the bottom) */
+  gfx_rrect_v(0, 0, SB_W, 330, 0, BLACK_A(150), BLACK_A(0)); /* (Majid 379: the velvet ground as the approved design's, not darker: only the top shaded, under the bar) */
   gfx_alpha_tex(gfx_radial_tex(), (R ? SB_W - 760 : -560), -420, 1320, 900, GOLD_A(40)); /* (a soft gold light over the title's corner, a slow beam passing) */
   { float t = (float)fmod(app_now(), 16.0) / 16.0f, bx = R ? SB_W * 1.2f - t * SB_W * 1.6f : -SB_W * 0.2f + t * SB_W * 1.6f; gfx_glare(bx - 240, 0, 480, SB_H, 0, 0.5f, GOLDL_A(10)); }
   if (C.mode != C.modeWas) { C.modeWas = C.mode; C.modeAt = app_now(); }
