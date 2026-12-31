@@ -181,7 +181,10 @@ def backdrop():       # the pages' ground (the approved design's): a deep maroon
     img = layer(img, lambda d: [d.ellipse([px, py, px + s, py + s], fill=(240, 212, 156, rnd.randint(40, 150))) for px, py, s in [(rnd.randint(0, BW), rnd.randint(0, BH), rnd.choice((1, 2, 2, 3))) for _ in range(380)]], blur=1)
     a = grain(np.asarray(img, float), 3, 11)
     v = 1 - 0.25 * (((x - BW / 2) / (BW / 2)) ** 2 * 0.5 + ((y - BH / 2) / (BH / 2)) ** 2 * 0.5)
-    to_img(a * np.clip(v, 0.5, 1)[..., None]).save(os.path.join(OUT, "bg.jpg"), quality=88, optimize=True, progressive=True)
+    # (Majid 380: the app dims every backdrop for its words; this ground is made brighter by as much, per colour, so on the
+    #  screen it comes out as the approved design's: build 380 showed (19, 16, 13) where the design has (42, 22, 23))
+    gain = np.array([42 / 19.0, 22 / 15.5, 23 / 13.3])
+    to_img(a * np.clip(v, 0.5, 1)[..., None] * gain).save(os.path.join(OUT, "bg.jpg"), quality=88, optimize=True, progressive=True)
 
 MOODS = [mood_mystery, mood_action, mood_thrill, mood_funny, mood_romantic, mood_epic, mood_scary, mood_true, mood_feelgood, mood_surprise]
 
