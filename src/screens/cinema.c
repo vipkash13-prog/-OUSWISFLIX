@@ -128,6 +128,7 @@ static void picks_load(int place) {
     if (re && k == n) { for (int i = 0; i < n; i++) re[i] = C.picks.items[ord[i]]; memcpy(C.picks.items, re, sizeof(Item) * (size_t)n); } free(re); }
   else ns = C.picks.n && !strcmp(C.picks.items[0].type, "series");
   fprintf(stderr, "[cinema] mood %s: %d picks (%d series, %d films)\n", cp_mood_words(place), C.picks.n, ns, C.picks.n - ns);
+  { char nl[600] = ""; for (int i = 0; i < C.picks.n && i < 8; i++) snprintf(nl + strlen(nl), sizeof nl - strlen(nl), "%s%s", i ? " | " : "", C.picks.items[i].id); fprintf(stderr, "[cinema] mood %s titles: %s\n", cp_mood_words(place), nl); } /* (which titles: the emulator's walk and a report read them) */
 }
 static const Item *pick(void) { return C.picks.n && C.pIdx < C.picks.n ? &C.picks.items[C.pIdx] : NULL; }
 static void mood_restore(void) { if (!C.keepMood) taste_pick_moment(C.savedMood); }
