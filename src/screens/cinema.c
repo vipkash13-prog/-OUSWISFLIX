@@ -49,7 +49,8 @@
 #define CREAM_LO RGB(236, 218, 178) /* (OUSWISFLIX: the Play button light, its words near-black: they read on any picture) */
 extern void board_disc_set_type(const char *t);
 
-enum { M_LOBBY = 0, M_MOOD };
+enum { M_LOBBY = 0, M_MOOD, M_HARVEST, M_GUESS, M_AFTER }; /* (OUSWISFLIX, Majid 379: the inner pages, screens/cinema_pages.inc) */
+static void harvest_open(void); static void guess_open(void); static void after_open(void);
 static struct {
   char type[16]; int mode, zone, idx, savedMood, keepMood, entered;
   /* the mood page: the mood in focus (its place), the one whose picks are held, the picks, the one shown */
@@ -278,19 +279,18 @@ static void lobby_draw(void) {
   if (!n && S.done) { float mx = X(1454, 392); glass_box(mx, 836, 392, 104, 24, 0, 1); text_draw_wrapped(T("Your stars show here after you watch"), mx + 196, 864, 340, 2, 24, 600, GOLDL_A(235), 0, ALIGN_CENTER, 32); } /* (no dark circles: the words, in a glass box) */
   for (int i = 0; i < shown; i++) { float cx = R ? 1788 - i * 170 : SB_W - 1788 + i * 170; int lit = C.zone == 1 && C.idx == i && !topNav.active; /* (every star's name under its face) */
     if (lit) gfx_alpha_tex(gfx_radial_tex(), cx - 110, 780, 220, 220, GOLD_A(80)); face_n(S.st.s[i].img, star_name(i), cx, 890, 112); star_label(star_name(i), cx, 954, 156, lit); }
-  /* Discover's door */
-  float dx = X(72, 788); glass_box(dx, 820, 788, 140, 28, 0, 1);
-  text_draw(T("Discover"), XT(820), 844, 40, 900, GOLDL, 0, 700, AL());
-  icon_draw("cin_compass", R ? dx + 40 : dx + 788 - 40 - 48, 866, 48, GOLDL);
-  text_draw(T("The For you shelf, every mood and every catalog, as they are"), XT(820), 906, 22, 500, WHITE_A(185), 0, 700, AL());
+  /* Discover's door and, beside it, the three small ones (Majid 379): the last film watched, Guess the scene, the harvest */
+  static const char *const DN[4] = { "Last film you watched", "Guess the scene", "Your harvest", "Discover" }, *const DS[4] = { "Its seal, its story, what next", "Ten scenes, four titles", "Your month in numbers", "Every mood and catalog" }, *const DI[4] = { "cin_clap", "g_star", "d_award", "cin_compass" };
+  for (int d = 0; d < 4; d++) { float dx = X(789 - d * 239, 220); glass_box(dx, 820, 220, 140, 24, 0, 1); icon_draw(DI[d], R ? dx + 220 - 24 - 36 : dx + 24, 836, 36, GOLDL);
+    text_draw(T(DN[d]), R ? dx + 220 - 22 : dx + 22, 880, 23, 800, GOLDL, 0, 180, AL()); text_draw(T(DS[d]), R ? dx + 220 - 22 : dx + 22, 916, 17, 500, WHITE_A(190), 0, 180, AL()); }
   footer(T("Left and Right between the cards · Down for the stars · OK opens · Back leaves"));
   /* the focus */
   if (C.zone == 0) { if (C.idx == 0) focus_at(ax, CARD_Y, SJ_W, CARD_H2, 34); else focus_at(bx, CARD_Y, WM_W, CARD_H2, 34); }
   else if (C.idx < shown) { float cx = R ? 1788 - C.idx * 170 : SB_W - 1788 + C.idx * 170; focus_at(cx - 56, 890 - 56, 112, 112, 56); }
-  else focus_at(dx, 820, 788, 140, 28);
+  else { int d = C.idx - shown; float dx = X(789 - d * 239, 220); focus_at(dx, 820, 220, 140, 24); }
 }
 /* the Discover door sits after the stars in the bottom line (at the line's far end) */
-static int line_n(void) { int n = nstars(); return (n > 5 ? 5 : n) + 1; }
+static int line_n(void) { int n = nstars(); return (n > 5 ? 5 : n) + 4; } /* (the stars, then the last film, Guess the scene, the harvest and Discover) */
 static void open_disc(int onMood) {
   if (onMood && C.held >= 0) taste_moment_quiet(cp_mood_engine(C.held)); /* («All of this mood's picks», pressed: Discover opens on that mood) */
   board_disc_set_type(C.type); fprintf(stderr, "[cinema] Discover opened (%s)\n", onMood ? "on the mood" : "as it is"); app_go(SCR_DISC, NULL, 0); }
@@ -306,8 +306,8 @@ static int lobby_key(int k) {
     return k != K_BACK; }
   if (k == K_RIGHT && C.idx + 1 < line_n()) { C.idx++; sound_focus(); return 1; }
   if (k == K_LEFT && C.idx > 0) { C.idx--; sound_focus(); return 1; }
-  if (k == K_UP) { C.zone = 0; C.idx = C.idx == line_n() - 1 ? 1 : 0; sound_focus(); return 1; }
-  if (k == K_OK) { sound_play(SND_TAB); if (C.idx == line_n() - 1) open_disc(0); else credits_person_imdb(S.st.s[C.idx].tid, on_star_imdb, (void *)(uintptr_t)++askGen); return 1; }
+  if (k == K_UP) { C.zone = 0; C.idx = C.idx >= line_n() - 4 ? 1 : 0; sound_focus(); return 1; } /* (from the doors under Watch mood: Watch mood) */
+  if (k == K_OK) { sound_play(SND_TAB); int sh = line_n() - 4; if (C.idx == line_n() - 1) open_disc(0); else if (C.idx == sh) after_open(); else if (C.idx == sh + 1) guess_open(); else if (C.idx == sh + 2) harvest_open(); else credits_person_imdb(S.st.s[C.idx].tid, on_star_imdb, (void *)(uintptr_t)++askGen); return 1; }
   if (k == K_BACK) { C.zone = 0; C.idx = 0; return 1; }
   return 1;
 }
@@ -419,9 +419,12 @@ static int mood_key(int k) {
   return 1;
 }
 
+#include "screens/cinema_pages.inc"
+
 /* ---- the screen ---- */
 static void set_bg(void) { /* (OUSWISFLIX, the royal design: the cinema's own velvet ground, tools/ouswisflix/cinema-art.py, on both its pages) */
   char u[512]; extern const char *plat_asset_dir(void); snprintf(u, sizeof u, "file://%s/cinema/bg.jpg", plat_asset_dir());
+  if (C.mode == M_AFTER) { cJSON *e = lib_get(A.id); const TmdbLoc *L = e ? tmdb_loc("movie", A.id, 1) : NULL; const char *b = L && L->backdrop && L->backdrop[0] ? L->backdrop : e ? js_str(e, "background", "") : ""; if (b[0]) snprintf(u, sizeof u, "%s", b); } /* (after the film: the film's own picture) */
   if (u[0] && strcmp(u, C.bgFor)) { snprintf(C.bgFor, sizeof C.bgFor, "%s", u); bg_set(u, 250, NULL); } }
 static void enter(const void *pp) {
   if (pp) { const CinemaParams *cp = pp; memset(&C.type, 0, sizeof C.type); snprintf(C.type, sizeof C.type, "%s", cp->type[0] ? cp->type : "movie");
@@ -435,7 +438,7 @@ static void leave(void) { mood_restore(); C.entered = 0; fprintf(stderr, "[cinem
 static int barWas; /* (OUSWISFLIX: the focus was on the top bar a frame ago: Down from Private Cinema's tab) */
 static int key(int k) {
   if (barWas && k == K_DOWN) { barWas = 0; C.zone = 0; if (C.mode != M_MOOD) C.idx = 0; sound_focus(); fprintf(stderr, "[cinema] from the bar: %s\n", C.mode == M_MOOD ? "the moods" : "the lobby's cards"); return 1; } /* (from its tab: the first card, as the page opens) */
-  barWas = 0; if (C.mode == M_MOOD) return mood_key(k); return lobby_key(k); }
+  barWas = 0; if (C.mode == M_MOOD) return mood_key(k); if (C.mode == M_HARVEST) return harvest_key(k); if (C.mode == M_GUESS) return guess_key(k); if (C.mode == M_AFTER) return after_key(k); return lobby_key(k); }
 static void tick(float dt) {
   barWas = topNav.active; timer_tick(&C.pop, dt); stars_tick();
   if (C.mode == M_MOOD) { if (C.zone == 0 && C.tile != C.held && app_now() - C.moodAt > 0.25) picks_load(C.tile);
@@ -450,7 +453,7 @@ static void draw(void) {
   { float t = (float)fmod(app_now(), 16.0) / 16.0f, bx = R ? SB_W * 1.2f - t * SB_W * 1.6f : -SB_W * 0.2f + t * SB_W * 1.6f; gfx_glare(bx - 240, 0, 480, SB_H, 0, 0.5f, GOLDL_A(10)); }
   if (C.mode != C.modeWas) { C.modeWas = C.mode; C.modeAt = app_now(); }
   { float k = ease((float)(app_now() - C.modeAt) / 0.45f); gfx_opacity_push(k); gfx_offset_push(0, 24 * (1 - k)); /* (the lobby and the moods' page: each comes in, softly) */
-    if (C.mode == M_MOOD) { mood_draw(); footer(T("Arrows between the moods · OK chooses · «Another one» brings the next pick of the same mood")); } else lobby_draw();
+    if (C.mode == M_MOOD) { mood_draw(); footer(T("Arrows between the moods · OK chooses · «Another one» brings the next pick of the same mood")); } else if (C.mode == M_HARVEST) harvest_draw(); else if (C.mode == M_GUESS) guess_draw(); else if (C.mode == M_AFTER) after_draw(); else lobby_draw();
     gfx_offset_pop(); gfx_opacity_pop(); }
   focus_draw();
 }

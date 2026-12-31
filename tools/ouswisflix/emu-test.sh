@@ -328,6 +328,22 @@ cinacctwalk() { # tag
     echo "$an" | grep -qE "another one: 2 of ([2-9]|[1-9][0-9]+)$" && echo "$t: «غيره» brought another pick on $nm" || { echo "error: $t: «غيره» brought no other pick on $nm ($an)"; fail=1; }   # («غيره» checked on its own; the ten picks above, each mood)
     key DPAD_UP 1.5; if [ $((mi % 2)) = 0 ]; then key "$fw" 3; else key "$rv" 1.5; key DPAD_DOWN 3; fi; done
   for i in 1 2 3 4; do key BACK 2; [ "$(cur_scr)" = 1 ] && break; done; snap "$L"
+  # the inner pages (Majid 379), from the lobby's small doors beside Discover: the harvest, Guess the scene, the last film
+  adb shell am force-stop "$PKG"; adb logcat -c; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+  for i in $(seq 1 90); do adb logcat -d | has "\[taste\] built:" && break; sleep 2; done; sleep 4
+  cin_tab; key DPAD_DOWN 2; key "$fw" 1.5; key DPAD_DOWN 1.5; key "$rv" 1.5   # (Watch mood, Down: Discover; back one: the harvest)
+  key DPAD_CENTER 8; shot "$t-183-cinacct-harvest"; key DPAD_CENTER 6; shot "$t-183b-cinacct-harvest-year"; key DPAD_CENTER 3
+  adb logcat -d | has "\[cinema\] now: harvest" && adb logcat -d | grep -o "\[cinema\] harvest (month): .*" | tail -1 | sed "s/^/$t: /" || { echo "error: $t: the harvest did not open from its door"; fail=1; }
+  key BACK 2; key "$rv" 1.5; key DPAD_CENTER 3
+  for i in $(seq 1 30); do adb logcat -d | has "\[cinema\] guess: question 1 of 10" && break; sleep 1; done; sleep 5; shot "$t-184-cinacct-guess"
+  adb logcat -d | has "\[cinema\] guess: question 1 of 10" && echo "$t: Guess the scene: its first scene" || { echo "error: $t: Guess the scene showed no scene"; fail=1; }
+  key DPAD_CENTER 1.5; shot "$t-185-cinacct-guess-answered"; adb logcat -d | grep -o "\[cinema\] guess: answered .*" | tail -1 | sed "s/^/$t: /"
+  adb logcat -d | has "\[cinema\] guess: answered" || { echo "error: $t: OK on a title did not answer"; fail=1; }
+  key BACK 2; key "$rv" 1.5; key DPAD_CENTER 6; shot "$t-186-cinacct-after"; key DPAD_DOWN 4; shot "$t-187-cinacct-after-next"   # (a key stops the count before the next one plays)
+  adb logcat -d | grep -o "\[cinema\] now: after ([a-z0-9]*)" | tail -1 | sed "s/^/$t: /"; adb logcat -d | grep -o "\[cinema\] after: .*" | sed "s/^/$t: /" | head -4
+  adb logcat -d | has "\[cinema\] now: after (tt" || { echo "error: $t: the last film's page did not open from its door"; fail=1; }
+  adb logcat -d | has "\[cinema\] after: the next one plays" && { echo "error: $t: a key did not stop the count on the last film's page"; fail=1; }
+  key BACK 2; snap "$L"; grep -q "\[cinema\] now: lobby" "$L" && echo "$t: Back from the inner pages: the lobby" || { echo "error: $t: Back from the last film's page did not come to the lobby"; fail=1; }
   grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in Private Cinema on a watched account"; fail=1; }
   kill "$sp" 2>/dev/null; adb shell am force-stop "$PKG"
   adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_TEST_SIGNOUT=1'" >/dev/null; sleep 10; adb shell am force-stop "$PKG"   # (signed out of the test account: the walks after it as before)

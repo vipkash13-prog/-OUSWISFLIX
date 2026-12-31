@@ -13,6 +13,7 @@ int  httpd_start(void);
 /* the address to put in a QR: "http://<LAN IP>:8099/t/<token><suffix>" (suffix "", "/tmdb", "/trakt", "/ts", "/note");
    0 (and "") when the TV has no network address. Starts the server. */
 int  httpd_url(const char *suffix, char *out, size_t cap);
+void httpd_set_share(const char *path); /* OUSWISFLIX (Private Cinema): the picture served at /t/<token>/harvest.png */
 /* the address as shown under a code, the token hidden ("/t/••••") */
 void httpd_url_shown(const char *url, char *out, size_t cap);
 /* text typed on the phone: the latest sequence number; when it is past `since`, the text (at most 80

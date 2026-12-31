@@ -3,7 +3,7 @@
 (SB_STREMIO_API=http://10.0.2.2:<port>, SB_TEST_SIGNIN=1): its addon list read and written as the app does
 (addonCollectionGet / addonCollectionSet), kept in a file the test reads. Never a real account.
   stremio-mock.py <port> <state.json>    GET /state: the list now; POST /fail-get?on=1: reading the list fails"""
-import json, sys, os, threading
+import json, sys, os, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 PORT, STATE = int(sys.argv[1]), sys.argv[2]
@@ -22,7 +22,7 @@ if os.environ.get("MOCK_LIB"):
     for i, (iid, ty, nm) in enumerate([("tt0120338", "movie", "Titanic"), ("tt3783958", "movie", "La La Land"), ("tt1375666", "movie", "Inception"),
                                        ("tt0167260", "movie", "The Lord of the Rings: The Return of the King"), ("tt15239678", "movie", "Dune: Part Two"),
                                        ("tt0944947", "series", "Game of Thrones"), ("tt10850932", "series", "Crash Landing on You"), ("tt0903747", "series", "Breaking Bad")]):
-        t = "2026-12-%02dT20:00:00.000Z" % (10 + i)
+        t = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() - (8 - i) * 1800))   # (watched in the last hours, the newest last: this month's, for the harvest)
         LIB[iid] = {"_id": iid, "type": ty, "name": nm, "poster": "", "removed": False, "temp": False, "_ctime": t, "_mtime": t,
                     "state": {"timesWatched": 1, "flaggedWatched": 1, "lastWatched": t, "timeWatched": 6000000, "overallTimeWatched": 6000000, "duration": 6000000, "video_id": iid, "watched": "", "noNotif": False, "season": 0, "episode": 0, "timeOffset": 0}}
 class H(BaseHTTPRequestHandler):
