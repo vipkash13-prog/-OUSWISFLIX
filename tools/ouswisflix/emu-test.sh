@@ -281,6 +281,39 @@ cinwalk() { # tag
   if echo "$lg" | grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash in Private Cinema"; fail=1; fi
   if alive; then echo "$t: the app is running after Private Cinema"; else echo "error: $t: the app is not running after Private Cinema"; fail=1; fi
 }
+# Private Cinema on a test account with a watch history (OUSWISFLIX, Majid 372; the stand-in for Stremio's server,
+# tools/ouswisflix/stremio-mock.py MOCK_LIB=1: eight films and series watched, never a real account): its stars and
+# moods from what was watched; opening it and looking through its moods counts no mood (only OK counts one) and
+# leaving it puts nothing in Discover's place; the Romantic, Epic and True story picks; Play light with dark words
+cinacctwalk() { # tag
+  local t="$1" fw=DPAD_RIGHT SP=8094 st="$OUT/../cine-acct-state.json" lg L i n0 n1; [ "$t" = ar ] && fw=DPAD_LEFT
+  rm -f "$st"; MOCK_LIB=1 python3 "$(dirname "$0")/stremio-mock.py" "$SP" "$st" > "$OUT/../stremiomock-cine.log" 2>&1 & local sp=$!; sleep 2
+  adb shell am force-stop "$PKG"; adb logcat -c
+  local env="SB_SKIP_LOGIN=1;SB_STREMIO_API=http://10.0.2.2:$SP;SB_TEST_SIGNIN=1;SB_OPEN=page:series;SB_NAVLOG=1"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+  for i in $(seq 1 90); do adb logcat -d | has "\[taste\] built:" && break; sleep 2; done; sleep 4
+  cin_tab; for i in $(seq 1 40); do adb logcat -d | has "\[cinema\] stars: [0-9]* from" && break; sleep 1; done; sleep 6; shot "$t-176-cinacct-lobby"
+  lg=$(adb logcat -d); echo "$lg" | grep -E "\[lib\] sync:|\[taste\] built:|\[cinema\] stars: [0-9]* from|\[cinema\] opened" | head -5 | cut -c1-200
+  echo "$lg" | has "\[cinema\] stars: [1-9][0-9]* from" && echo "$t: Private Cinema on a watched account: its stars from what was watched" || { echo "error: $t: Private Cinema found no stars on an account with a watch history"; fail=1; }
+  # Watch mood: through Romantic, Epic and True story by the arrows (no OK): nothing counted
+  key DPAD_DOWN 2; key "$fw" 1.5; key DPAD_CENTER 6; shot "$t-177-cinacct-mood-first"
+  key DPAD_DOWN 2; key DPAD_DOWN 5; shot "$t-178-cinacct-romantic"; key "$fw" 5; shot "$t-179-cinacct-epic"; key DPAD_DOWN 5; shot "$t-180-cinacct-true-story"
+  L="$OUT/$t-176-cinacct-logcat.txt"; snap "$L"; n0=$(grep -c "\[taste\] mood counted" "$L")
+  grep -E "\[cinema\] mood (Romantic|Epic|True story)" "$L" | cut -c1-240
+  [ "$n0" = 0 ] && echo "$t: opening Private Cinema and looking through its moods counted none" || { echo "error: $t: opening Private Cinema or looking through its moods counted a mood ($n0)"; fail=1; }
+  for m in Romantic Epic; do grep -q "\[cinema\] mood $m: [1-9]" "$L" && echo "$t: the $m mood has picks on a watched account" || { echo "error: $t: the $m mood has no picks on a watched account"; fail=1; }; done
+  grep -q "\[cinema\] mood True story: [1-9]" "$L" || echo "$t: (note) True story has no picks on this account"
+  # OK on a mood: counted once; its pick's buttons, Play first
+  key DPAD_CENTER 4; shot "$t-181-cinacct-play"; snap "$L"; n1=$(grep -c "\[taste\] mood counted" "$L")
+  [ "$n1" = 1 ] && echo "$t: OK on a mood counted it once" || { echo "error: $t: OK on a mood counted $n1, not 1"; fail=1; }
+  # leaving: Discover's moment as it was
+  for i in 1 2 3; do key BACK 2; [ "$(cur_scr)" = 1 ] && break; done; sleep 2; snap "$L"
+  grep -o "\[cinema\] left: the moment [0-9-]* (it was [0-9-]*)" "$L" | tail -1
+  grep -o "\[cinema\] left: the moment [0-9-]* (it was [0-9-]*)" "$L" | tail -1 | awk '{ gsub(/\)/, "", $NF); exit !($5 == $NF) }' && echo "$t: leaving Private Cinema left Discover's mood as it was" || { echo "error: $t: leaving Private Cinema changed Discover's mood"; fail=1; }
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in Private Cinema on a watched account"; fail=1; }
+  kill "$sp" 2>/dev/null; adb shell am force-stop "$PKG"
+  adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_TEST_SIGNOUT=1'" >/dev/null; sleep 10; adb shell am force-stop "$PKG"   # (signed out of the test account: the walks after it as before)
+}
 vwalk() { # tag
   local t="$1"
   start
@@ -1343,7 +1376,7 @@ PART="${3:-all}"; echo "== the test's part: $PART (the long tests: ${HEAVY:-none
 case "$PART" in
   all)
     firstrun; english; arabic
-    start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; cinwalk ar; set_lang en; cinwalk en; set_lang ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
+    start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; cinwalk ar; cinacctwalk ar; set_lang en; cinwalk en; set_lang ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
     heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; set_lang en; wwalk en; set_lang ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; acctwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; tmdbwalk ar; subfallwalk ar; livesubswalk ar; dubwalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar; offwalk ar; guestwalk ar; stylewalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
@@ -1351,7 +1384,7 @@ case "$PART" in
   live-guide)      # a series in the player, Home's rows and the old layout, Live TV, two channels at once, its full guide
     arabic; start; SHOTQ=1; pwalk ar; SHOTQ=0; swalk ar; hwalk ar; owalk ar; lwalk ar; lstart ar; dwalk ar; heavy guide && gdwalk ar ;;
   story-subs)      # the remote's arrows, the genres, machine Arabic and the subtitle sources
-    arabic; start; play_setup; rwalk ar; gwalk ar; cinwalk ar; set_lang en; cinwalk en; set_lang ar; live_setup; mwalk ar; heavy subsrc && twalk ar; subfallwalk ar; offwalk ar; stylewalk ar; livesubswalk ar ;;
+    arabic; start; play_setup; rwalk ar; gwalk ar; cinwalk ar; cinacctwalk ar; set_lang en; cinwalk en; set_lang ar; live_setup; mwalk ar; heavy subsrc && twalk ar; subfallwalk ar; offwalk ar; stylewalk ar; livesubswalk ar ;;
   story-world)     # the Story World, the Arabic auto-dub
     arabic; start; play_setup; live_setup; ywalk ar; heavy storynew && storynew; dubwalk ar ;;
   addons-torrent)  # the rows kept, What's new, the torrent lock, the addons

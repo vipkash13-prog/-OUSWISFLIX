@@ -55,6 +55,15 @@ int main(void) {
   m = MD('m', 105, 6.8f, 35, 10751, 10749); no("family comedy with a romance tag", m, TMD_ROMANCE);
   m = MD('s', 43, 7.6f, 80, 10759, 18); no("FBI (crime, action & adventure, drama)", m, TMD_EPIC);
   m = MD('s', 45, 7.2f, 10759, 18); no("action & adventure series alone", m, TMD_EPIC);
+  /* Majid, 372: Romantic only with romance leading or with drama; a romantic comedy (romance first, comedy, no drama) is Funny's */
+  m = MD('m', 102, 7.0f, 10749, 35); no("romantic comedy, romance first (Funny's, 372)", m, TMD_ROMANCE); yes("romantic comedy, romance first", m, TMD_FUNNY);
+  m = MD('m', 120, 7.4f, 10749); yes("a romance alone", m, TMD_ROMANCE);
+  m = MD('m', 110, 7.2f, 35, 18, 10749); yes("comedy, drama and romance", m, TMD_ROMANCE);
+  /* Epic: epic, history, fantasy, war; no crime, police or investigation */
+  m = MD('s', 50, 8.1f, 10765, 9648, 18); no("fantasy series with an investigation (Mystery)", m, TMD_EPIC);
+  m = MD('m', 150, 7.6f, 36, 10752, 18); yes("long history war film", m, TMD_EPIC);
+  m = MD('s', 55, 8.0f, 10768, 18); yes("war series", m, TMD_EPIC);
+  m = MD('m', 135, 7.4f, 37, 18); no("western (not one of epic, history, fantasy, war)", m, TMD_EPIC);
   m = MD('s', 57, 8.5f, 10765, 18, 10759); yes("Game of Thrones", m, TMD_EPIC);
   m = MD('m', 155, 8.0f, 36, 18, 10752); yes("long war history film", m, TMD_EPIC);
   /* Surprise: every title */

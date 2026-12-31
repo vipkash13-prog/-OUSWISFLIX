@@ -15,6 +15,16 @@ if not os.path.exists(STATE):
     json.dump([entry("https://v3-cinemeta.strem.io/manifest.json", "com.linvo.cinemeta", "Cinemeta", True),
                entry("http://10.0.2.2:9/keep-a/manifest.json", "test.keep.a", "Keep A"),
                entry("http://10.0.2.2:9/keep-b/manifest.json", "test.keep.b", "Keep B")], open(STATE, "w"))
+# MOCK_LIB=1: the test account has watched these (its library: datastoreMeta / datastoreGet, as Stremio answers them),
+# films and series of every kind, for the Private Cinema's stars and moods (emu-test.sh cinacctwalk)
+LIB = {}
+if os.environ.get("MOCK_LIB"):
+    for i, (iid, ty, nm) in enumerate([("tt0120338", "movie", "Titanic"), ("tt3783958", "movie", "La La Land"), ("tt1375666", "movie", "Inception"),
+                                       ("tt0167260", "movie", "The Lord of the Rings: The Return of the King"), ("tt15239678", "movie", "Dune: Part Two"),
+                                       ("tt0944947", "series", "Game of Thrones"), ("tt10850932", "series", "Crash Landing on You"), ("tt0903747", "series", "Breaking Bad")]):
+        t = "2026-12-%02dT20:00:00.000Z" % (10 + i)
+        LIB[iid] = {"_id": iid, "type": ty, "name": nm, "poster": "", "removed": False, "temp": False, "_ctime": t, "_mtime": t,
+                    "state": {"timesWatched": 1, "flaggedWatched": 1, "lastWatched": t, "timeWatched": 6000000, "overallTimeWatched": 6000000, "duration": 6000000, "video_id": iid, "watched": "", "noNotif": False, "season": 0, "episode": 0, "timeOffset": 0}}
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def send(self, code, obj):
@@ -37,6 +47,9 @@ class H(BaseHTTPRequestHandler):
             with LOCK: json.dump(req["addons"], open(STATE, "w")); SETS["n"] += 1
             print("mock: the list written:", len(req["addons"]), "addons", flush=True); self.send(200, {"result": {"success": True}}); return
         if m == "getUser": self.send(200, {"result": {"_id": "testuser0000", "email": "tester@example.invalid"}}); return
+        if m == "datastoreMeta" and req.get("collection") == "libraryItem": self.send(200, {"result": [[k, v["_mtime"]] for k, v in LIB.items()]}); return
+        if m == "datastoreGet" and req.get("collection") == "libraryItem":
+            ids = req.get("ids") or []; self.send(200, {"result": [LIB[i] for i in ids if i in LIB] if ids else ([] if not req.get("all") else list(LIB.values()))}); return
         if m in ("datastoreGet", "datastoreMeta"): self.send(200, {"result": []}); return
         self.send(200, {"result": {"success": True}})
 ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()
