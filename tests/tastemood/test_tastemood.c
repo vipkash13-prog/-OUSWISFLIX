@@ -11,7 +11,7 @@ int main(void) {
   /* Majid's case: an animated comedy that TMDB also files under Romance is not Romantic, but it is Funny */
   unsigned m = MD('m', 100, 7.5f, 16, 35, 10749, 10751); no("animated romantic comedy", m, TMD_ROMANCE); yes("animated romantic comedy", m, TMD_FUNNY);
   m = MD('m', 115, 7.8f, 10749, 18); yes("romance drama", m, TMD_ROMANCE); no("romance drama", m, TMD_FUNNY);
-  m = MD('m', 105, 7.0f, 35, 10749); yes("romantic comedy", m, TMD_ROMANCE); yes("romantic comedy", m, TMD_FUNNY);
+  m = MD('m', 105, 7.0f, 35, 10749); no("romantic comedy with no drama (Funny only, Majid 367)", m, TMD_ROMANCE); yes("romantic comedy", m, TMD_FUNNY);
   m = MD('m', 130, 7.0f, 28, 12, 10749); no("action film with a side romance", m, TMD_ROMANCE); yes("action film with a side romance", m, TMD_ACTION);
   m = MD('s', 60, 8.0f, 18, 10749); yes("romance series (keyword)", m, TMD_ROMANCE);
   m = MD('s', 60, 8.0f, 18, 80, 10749); no("crime drama series with a love story", m, TMD_ROMANCE);
@@ -50,6 +50,13 @@ int main(void) {
   m = MD('m', 194, 7.9f, 18, 10749); no("Titanic", m, TMD_FEELGOOD);
   m = MD('s', 55, 7.8f, 10759, 9648, 18, 53); no("Squid Game", m, TMD_EPIC); yes("Squid Game", m, TMD_THRILL);
   m = MD('m', 100, 7.5f, 16, 35, 10751); yes("animated family comedy", m, TMD_FEELGOOD);
+  /* Majid, 367: a comedy with only a love story is not Romantic; a police series is not Epic */
+  m = MD('m', 105, 6.8f, 35, 10749); no("Focker-in-Law (comedy, romance)", m, TMD_ROMANCE); yes("Focker-in-Law (comedy, romance)", m, TMD_FUNNY);
+  m = MD('m', 105, 6.8f, 35, 10751, 10749); no("family comedy with a romance tag", m, TMD_ROMANCE);
+  m = MD('s', 43, 7.6f, 80, 10759, 18); no("FBI (crime, action & adventure, drama)", m, TMD_EPIC);
+  m = MD('s', 45, 7.2f, 10759, 18); no("action & adventure series alone", m, TMD_EPIC);
+  m = MD('s', 57, 8.5f, 10765, 18, 10759); yes("Game of Thrones", m, TMD_EPIC);
+  m = MD('m', 155, 8.0f, 36, 18, 10752); yes("long war history film", m, TMD_EPIC);
   /* Surprise: every title */
   m = MD('m', 90, 5.0f, 16); yes("anything", m, TMD_SURPRISE);
   printf("tastemood %s: %d failed\n", fails ? "FAIL" : "ok", fails); return fails != 0; }

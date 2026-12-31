@@ -25,9 +25,9 @@ static inline unsigned tm_mood_bits(char ty, const unsigned short *gen, int ng, 
   if (act && !kidsish && first != 35 && first != 10749) m |= 1u << TMD_ACTION;
   if ((thr || myst || (crime && act)) && !funny && !kidsish && !horror && !rom) m |= 1u << TMD_THRILL; /* (a horror title is Scary's alone) */
   if (myst && !funny && !kidsish && !horror) m |= 1u << TMD_MIND;
-  if ((rom && !series ? 1 : rom && (L(10749) || L(18) || L(35))) && !kidsish && !hard && !horror && !thr && !crime && !war) m |= 1u << TMD_ROMANCE; /* (a series: TMDB gives series no Romance, its love story comes from its keywords, after its genres) */
+  if ((rom && !series ? 1 : rom && (L(10749) || L(18) || L(35))) && !kidsish && !hard && !horror && !thr && !crime && !war && (first != 35 || drama)) m |= 1u << TMD_ROMANCE; /* (a comedy first with only a love story: Funny's; a comedy with drama and love, such as La La Land, Romantic too) */ /* (a series: TMDB gives series no Romance, its love story comes from its keywords, after its genres) */
   if (horror && !kidsish && !funny) m |= 1u << TMD_SCARY;
-  if ((L(12) || L(14) || L(10759) || L(10765) || L(36) || L(37) || L(10752) || L(10768)) && !horror && !thr && !kidsish && first != 35 && vote >= 7 && (series || runtime >= 125)) m |= 1u << TMD_EPIC; /* (grand adventure or history leading, no thriller or horror) */
+  if ((L(12) || L(14) || L(10765) || L(36) || L(37) || L(10752) || L(10768)) && !horror && !thr && !crime && !kidsish && first != 35 && vote >= 7 && (series || runtime >= 125)) m |= 1u << TMD_EPIC; /* (grand adventure, fantasy or history leading; no thriller, horror or crime: a police series is no epic, and a series' «Action & Adventure» alone, most of them procedurals, makes none) */
   if ((truek || doc || G(36)) && !kidsish) m |= 1u << TMD_TRUE;
   if ((funny || G(10402) || kids || anim) && !hard && !horror && !thr && !crime && !war && !doc && vote >= 6.5f) m |= 1u << TMD_FEELGOOD; /* (light: a comedy, a musical, a family film; no epic or tragedy) */
   /* the other pills (Discover), as they were */

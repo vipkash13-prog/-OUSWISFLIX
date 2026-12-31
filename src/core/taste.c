@@ -312,6 +312,11 @@ static void mood_used(int m, float w) { if (m <= TMD_FORYOU || m >= TMD_MORE) re
 void taste_pick_moment(int m) { if (m == TMD_MORE) return; int v = m > TMD_FORYOU && m < TMD_MORE ? m : -1; if (v == chosenMood) return;
   if (v > 0) { TasteMoment M; taste_moment(&M); int in = 0; for (int i = 0; i < M.nchips; i++) in |= M.chips[i] == v; if (!in) moodFromMore = v; } /* (from More: in the line for the visit) */
   chosenMood = v; mood_used(v, 1); ver++; }
+/* OUSWISFLIX (Private Cinema): the moment put back as it was, uncounted (leaving the cinema is no pick), and a mood's
+   row read without taking the mood (the mood cards' pictures): neither counts as a mood used */
+void taste_moment_quiet(int m) { int v = m > TMD_FORYOU && m < TMD_MORE ? m : -1; if (v == chosenMood) return; chosenMood = v; ver++; }
+void taste_mood_count(int m) { mood_used(m, 1); } /* (a mood chosen with OK: counted once) */
+int taste_row_peek(int m, ItemList *out, int max) { int keep = chosenMood; chosenMood = m > TMD_FORYOU && m < TMD_MORE ? m : -1; int n = taste_row(out, max); chosenMood = keep; return n; }
 /* the picks a row may show (never a card without its name or poster, nor one watched, in the library, Not for me,
    failing to play or resting), in the pool's order */
 static int lib_watched_now(const char *id);
