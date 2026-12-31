@@ -313,7 +313,10 @@ cinacctwalk() { # tag
   # every mood (Majid 376: «غيره» silent on Romantic): ten picks at least in each, and «غيره» brings the second
   local rv=DPAD_LEFT mi nm ln an; [ "$t" = ar ] && rv=DPAD_RIGHT
   local MW=("Mystery" "Action" "Thrill" "Funny" "Romantic" "Epic" "Scary" "True story" "Feel-good" "Surprise me")
-  cin_tab; key DPAD_DOWN 2; key "$fw" 1.5; key DPAD_CENTER 6
+  adb shell am force-stop "$PKG"; adb logcat -c; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null   # (the app again as at the walk's start, its focus on the page's tab: the bar's way to Private Cinema as before)
+  for i in $(seq 1 90); do adb logcat -d | has "\[taste\] built:" && break; sleep 2; done; sleep 4
+  cin_tab; [ "$(cur_scr)" = 9 ] || { echo "error: $t: Private Cinema's tab did not open again for the ten moods (the screen now: $(cur_scr))"; fail=1; }
+  key DPAD_DOWN 2; key "$fw" 1.5; key DPAD_CENTER 6
   for mi in 0 1 2 3 4 5 6 7 8 9; do nm="${MW[$mi]}"; sleep 2
     key DPAD_CENTER 3; key "$fw" 1.5; key DPAD_CENTER 3; shot "$t-182-cinacct-another-$mi"; snap "$L"
     ln=$(grep "\[cinema\] mood [A-Za-z -]*: [0-9]* picks" "$L" | tail -1 | grep -o "mood .*"); an=$(grep -o "\[cinema\] another one: [0-9]* of [0-9]*" "$L" | tail -1)
