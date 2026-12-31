@@ -3486,13 +3486,7 @@ static void draw_subs_(void) {
 /* scrubbing with the remote: the film steps back (a little darker), the picture at the scrub's time large in the middle,
    its two neighbours either side smaller and fainter, sliding out from behind it as it opens; the time under it and
    how far from where the scrub began. In 0.18 s, out 0.45 s (where it was, after the seek is let go). No picture yet
-   for that time: the same card waiting, a ring filling with how much of the film has its pictures (as the phone) */
-/* the videos whose "Previews ready" has been seen (the store, the last 200, newest last): it is said once a video */
-static int ready_seen(const char *vid) { const char *l = store_get("prevReadySeen", ""); size_t n = strlen(vid); if (!n) return 0;
-  for (const char *p = l; (p = strstr(p, vid)); p += n) if ((p == l || p[-1] == ' ') && (p[n] == ' ' || !p[n])) return 1; return 0; }
-static void ready_mark(const char *vid) { if (!vid || !*vid || ready_seen(vid)) return; const char *l = store_get("prevReadySeen", ""); char b[8192]; snprintf(b, sizeof b, "%s%s%s", l, *l ? " " : "", vid);
-  int words = 1; for (const char *p = b; *p; p++) words += *p == ' '; char *q = b; while (words > 200 && (q = strchr(q, ' '))) { q++; words--; } /* (the oldest go) */
-  store_set("prevReadySeen", q && words <= 200 ? q : b); }
+   for that time: its time and chapter only (OUSWISFLIX) */
 /* under the controls while the previews are up: the film a little darker, a light vignette (one stretched quad) */
 static void prev_shade(void) { if (stripT < 0 || seekK.v <= 0.01f || live_bcast()) return; float k = ease_apply(EASE_OUT, clampf(seekK.v, 0, 1));
   gfx_rect(0, 0, SB_W, SB_H, BLACK_A((int)(56 * k))); bake(); if (vigTex) gfx_alpha_tex(vigTex, 0, 0, SB_W, SB_H, BLACK_A((int)(96 * k))); }
@@ -3537,7 +3531,7 @@ static void prev_strip(double t, double from, float a) {
     if (fabs(cvN - cur) > 1.5) cur = cvN - dir * 1.5; cvFrom = cur; cvAt = now; }
   double pos = CV_POS();
   #undef CV_POS
-  SpPic fm; if (sp_get_cell(t, -1, 1, &fm) && fm.w > 0) { float r = (float)fm.h / fm.w; asp = r > 0.62f ? 0.62f : r; }
+  SpPic fm; if (sp_get_cell(t, -1, 0, &fm) && fm.w > 0) { float r = (float)fm.h / fm.w; asp = r > 0.62f ? 0.62f : r; } /* (only its shape: never counted as the picture shown) */
   float ch = cw * asp, cx = SB_W / 2, cy = strip_cy(k);
   int pc = sp_progress(); if (pc < 0) pc = 0;
   static struct { int i; double at, ct; SpPic pic, was; } seen[12]; /* each place: the picture it shows, and the one it shows less of as a nearer one comes in (0.3 s) */
@@ -3549,7 +3543,7 @@ static void prev_strip(double t, double from, float a) {
   for (int o = 0; o < no; o++) { int i = ord[o]; double ct = t + (i - cvN) * stepT; if (ct < -stepT * 0.5 || ct > dur() + stepT * 0.5) continue; if (ct < 0) ct = 0;
     StripBox sb; if (!strip_box((float)(i - pos), k, cw, ch, &sb)) continue; float x = sb.x, y = sb.y, w = sb.w, h = sb.h, r = sb.r;
     /* the picture made nearest the place: always a real one (never a loader); a nearer one coming in crossfades over it */
-    SpPic m; int has = sp_get_cell(ct, -1, i == cvN, &m) && m.w > 0;
+    SpPic m; int has = sp_get_cell(ct, sl * 0.75, i == cvN, &m) && m.w > 0; /* OUSWISFLIX: only a picture of this very place (within three quarters of a slot of the grid), never the nearest one minutes off */
     int q = 0, free_ = -1; for (; q < 12; q++) { if (seen[q].i == i && fabs(seen[q].ct - ct) < 0.5) break; if (free_ < 0 && (seen[q].i == INT32_MIN || abs(seen[q].i - cvN) > 3)) free_ = q; }
     if (!has && (q == 12 || seen[q].pic.w <= 0 || !(sp_get_cell(seen[q].pic.t, 0.05, i == cvN, &m) && m.w > 0 && m.k == seen[q].pic.k))) continue; /* (its picture still being unpacked: the place keeps the one it showed; a place that never had one waits, the middle first) */
     if (q == 12) { q = free_ >= 0 ? free_ : 0; seen[q].i = i; seen[q].ct = ct; seen[q].pic = m; seen[q].at = 0; }
@@ -3560,22 +3554,17 @@ static void prev_strip(double t, double from, float a) {
     if (pa < 0.999f) { SpPic o; if (sp_get_cell(seen[q].was.t, 0.05, 0, &o) && o.k == seen[q].was.k) gfx_image(o.tex, x, y, w, h, r, tc, 0, o.v0, o.u1, o.v1); } /* (asked again each frame: its texture kept, never another picture's) */
     if (pa < 0.999f) gfx_opacity_push(pa); gfx_image(m.tex, x, y, w, h, r, tc, 0, m.v0, m.u1, m.v1); if (pa < 0.999f) gfx_opacity_pop();
     strip_over(&sb); if (i == cvN) midPic = 1; }
-  float fy = cy - ch / 2, ty = strip_time(t, from, cx, fy + ch);
-  { static double at90, scrubAt; static int doneHere; if (scrubAt != seekStartAt) { scrubAt = seekStartAt; at90 = pc >= 90 ? 1 : 0; doneHere = pc >= 100 && ready_seen(P.vid); } if (pc >= 90 && !at90) at90 = now; else if (pc < 90) at90 = 0; /* (under 90 %: it stays while the scrub goes on; from 90 %: it goes after a moment, 1.5 s after reaching it at most) */
-    if (pc >= 100 && !doneHere) ready_mark(P.vid); /* ("Previews ready" shows once for a video, the scrub it is first seen on; never again after, this run or the next) */
-    /* OUSWISFLIX: "Previews N%" only while the pictures here are still coming: it goes (0.4 s) as soon as the middle
-       picture shows, the background is done or stopped, or all are made; its number follows each frame. It stood at "3%"
-       before: the background had stopped at its reading limit while the pictures near the scrub were made on demand */
-    static double readyAt; int ready = midPic || pc >= 100 || sp_done(); if (!ready) readyAt = 0; else if (!readyAt) readyAt = now;
-    double goAt = doneHere ? -1e18 : readyAt ? readyAt - 0.2 : 1e18; (void)at90;
-    float ha = clampf(1 - (float)(now - goAt) / 0.4f, 0, 1); if (ha > 0.01f) { /* how much has its pictures ("Previews 64%", "Previews ready"); it leaves with the strip (inside its fade) */
-      char n[48], pn[8]; snprintf(pn, sizeof pn, "%d", pc); snprintf(n, sizeof n, "%s", T1("Previews {n}%", "n", pn)); /* (OUSWISFLIX: no "ready" line: it just goes) */ float tw = text_width(n, 28, 700, 0), r = 13, w = 2 * r + 12 + tw + 36, h = 50, gx = cx - w / 2, gy = fy - 40 - h; (void)ty; /* (above the middle picture: clear of the time, the bar and the subtitles) */
-      gfx_opacity_push(ha); gfx_rrect(gx, gy, w, h, h / 2, BLACK_A(120)); gfx_ring(gx, gy, w, h, h / 2, 1, WHITE_A(30)); float rx = gx + 18, ry = gy + h / 2;
-      gfx_ring(rx, ry - r, 2 * r, 2 * r, r, 3, WHITE_A(45)); int seg = 48; for (int q = 0; q < seg * pc / 100; q++) { float an = -1.5708f + 6.2832f * q / seg; gfx_circle(rx + r + cosf(an) * (r - 1.5f), ry + sinf(an) * (r - 1.5f), 1.8f, ACC2 | 0xff000000u); }
-      text_draw(n, rx + 2 * r + 12, ry - text_line_height(28) / 2.0f, 28, 700, WHITE_A(235), 0, 0, ALIGN_LEFT); gfx_opacity_pop(); } }
+  float fy = cy - ch / 2;
+  /* OUSWISFLIX: a place with no picture made yet shows its time and its chapter only, in the middle (no picture of
+     another place, no "Previews N%": what isn't ready is simply not shown) */
+  if (midPic) strip_time(t, from, cx, fy + ch);
+  else { float ty = strip_time(t, from, cx, cy - 70); if (chapters_on()) { char cb[64]; const char *cn = chap_name(chap_at(t), cb, sizeof cb); if (cn && *cn) text_draw(cn, cx, ty + 6, 28, 700, WHITE_A(215), 0, 0, ALIGN_CENTER); } }
+  (void)pc;
   gfx_opacity_pop(); }
 static void prev_pic(double t, float cx, float bottom, float a) { /* the pointer over the bar: one picture over its time */
-  SpPic m; if (a <= 0.01f || !prev_ok() || !sp_get(t, &m) || m.w <= 0) return; float w = 320, h = w * m.h / m.w; if (h > w * 0.62f) h = w * 0.62f;
+  SpPic m; if (a <= 0.01f || !prev_ok() || !sp_get(t, &m) || m.w <= 0) return;
+  { double st = atof(store_get("seekStep", "10")); if (st < 1) st = 10; if (fabs(m.t - t) > st * 0.75) return; } /* OUSWISFLIX: only a picture of this place */
+  float w = 320, h = w * m.h / m.w; if (h > w * 0.62f) h = w * 0.62f;
   float x = clampf(cx - w / 2, 72, SB_W - 72 - w), y = bottom - 12 - h; gfx_opacity_push(a); gfx_shadow(x, y + 10, w, h, 16, 34, BLACK_A(150)); gfx_image(m.tex, x, y, w, h, 16, WHITE_A(255), 0, m.v0, m.u1, m.v1); gfx_ring(x, y, w, h, 16, 1, WHITE_A(30)); gfx_opacity_pop(); }
 /* the CC button of a trailer: the subtitles icon, and when they are off a slash drawn from its top-left (0.26 s) with a gap cut around it */
 static void cc_icon(float x, float y, float sz, uint32_t col, uint32_t gap) {
