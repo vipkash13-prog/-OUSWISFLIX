@@ -335,9 +335,12 @@ static void enter(const void *pp) {
   C.keepMood = 0; C.entered = 1; stars_start(); tween_set(&C.ringA, 1);
 }
 static void leave(void) { mood_restore(); C.entered = 0; }
-static int key(int k) { if (C.mode == M_MOOD) return mood_key(k); return lobby_key(k); }
+static int barWas; /* (OUSWISFLIX: the focus was on the top bar a frame ago: Down from Private Cinema's tab) */
+static int key(int k) {
+  if (barWas && k == K_DOWN) { barWas = 0; C.zone = 0; if (C.mode != M_MOOD) C.idx = 0; sound_focus(); fprintf(stderr, "[cinema] from the bar: %s\n", C.mode == M_MOOD ? "the moods" : "the lobby's cards"); return 1; } /* (from its tab: the first card, as the page opens) */
+  barWas = 0; if (C.mode == M_MOOD) return mood_key(k); return lobby_key(k); }
 static void tick(float dt) {
-  timer_tick(&C.pop, dt); stars_tick();
+  barWas = topNav.active; timer_tick(&C.pop, dt); stars_tick();
   if (C.mode == M_MOOD) { if (C.zone == 0 && C.tile != C.held && app_now() - C.moodAt > 0.25) picks_load(C.tile);
     if (C.waiting && taste_ready()) picks_load(C.held >= 0 ? C.held : 0); }
   set_bg();

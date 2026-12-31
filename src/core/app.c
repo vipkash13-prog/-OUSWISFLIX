@@ -421,30 +421,32 @@ static void clock_draw_time(void) { float W = text_width("00:00", CLOCK_PX, 600,
 /* ---- the top bar: centred tabs, the corner icons, one pill that glides to the focused tab ---- */
 TopNav topNav = { .idx = NAV_HOME };
 extern const char *board_disc_type(void); extern void board_disc_set_type(const char *type); /* (screens/board.c: Discover's type) */
-static const char *chipLabel(int i) { return i == NAV_DISC ? T("Shows") : i == NAV_MOV ? T("Movies") : i == NAV_HOME ? T("Home") : i == NAV_LIVE ? T("Live TV") : T("My Space"); } /* OUSWISFLIX's tabs */
+static const char *chipLabel(int i) { return i == NAV_DISC ? T("Shows") : i == NAV_MOV ? T("Movies") : i == NAV_HOME ? T("Home") : i == NAV_LIVE ? T("Live TV") : i == NAV_CIN ? T("The private cinema") : T("My Space"); } /* OUSWISFLIX's tabs */
 static int disc_tab(void) { return !strcmp(board_disc_type(), "series") ? NAV_DISC : NAV_MOV; }
 extern const char *board_home_type(void); extern void board_home_set_type(const char *t); /* OUSWISFLIX: Series and Movies are Home's page for that type */
 static int home_tab(void) { const char *t = board_home_type(); return !strcmp(t, "series") ? NAV_DISC : !strcmp(t, "movie") ? NAV_MOV : !strncmp(t, "xt", 2) ? NAV_LIVE : NAV_HOME; } /* Discover shown: the Series tab or the Movies tab, by its type */
 static int chipCur(int i) {
-  Scr t = i == NAV_SEARCH ? SCR_SEARCH : i == NAV_SET ? SCR_SET : (i == NAV_DISC || i == NAV_MOV || i == NAV_HOME) ? SCR_HOME : i == NAV_LIVE ? SCR_LIVE : SCR_LIB;
+  Scr t = i == NAV_SEARCH ? SCR_SEARCH : i == NAV_SET ? SCR_SET : (i == NAV_DISC || i == NAV_MOV || i == NAV_HOME) ? SCR_HOME : i == NAV_LIVE ? SCR_LIVE : i == NAV_CIN ? SCR_CINEMA : SCR_LIB;
   if (i == NAV_LIVE) return SCR == SCR_LIVE || ((SCR == SCR_HOME || SCR == SCR_DETAIL || SCR == SCR_SIM) && home_tab() == NAV_LIVE); /* (OUSWISFLIX: Live TV, its films and series pages too) */
-  if (t == SCR_HOME) return ((SCR == SCR_HOME || SCR == SCR_DETAIL || SCR == SCR_SIM || SCR == SCR_CINEMA) && home_tab() == i) || (SCR == SCR_DISC && disc_tab() == i); /* (Private Cinema: the Movies or Series tab it was opened from) */
+  if (t == SCR_HOME) return ((SCR == SCR_HOME || SCR == SCR_DETAIL || SCR == SCR_SIM) && home_tab() == i) || (SCR == SCR_DISC && disc_tab() == i);
   return t == SCR;
 }
 static int chipFocused(int i) { return topNav.active && topNav.idx == i && !update_pill_focused(); } /* the update notice holds the highlight */
 /* the Settings + Search pill: the clock's pill's height and glass, a disc each */
 static float corner_pill_w(void) { float w = clockW() + 2 * CLOCK_PAD + (SCR != SCR_LOGIN ? CLOCK_FACE + CLOCK_IN : 0); return w < 158 ? 158 : w; } /* the clock's pill's size at rest */
 static float corner_pill_x(void) { return app_rtl() ? topNav.chipX[NAV_SEARCH] : topNav.chipX[NAV_SET]; }
+#define NAV_TAB_PAD 54.0f /* OUSWISFLIX: a tab's room around its words (80 before Private Cinema's tab; six tabs and the wordmark in one bar) */
+#define CIN_ICON 32.0f /* OUSWISFLIX: Private Cinema's crown before its words in the bar */
 #define NAV_WORD_H 50.0f /* OUSWISFLIX: the wordmark at the start of the bar (assets/wordmark.png, 1274x244: the red word alone) */
 #define NAV_WORD_W (NAV_WORD_H * 1274 / 244.0f)
 static void topnav_layout(void) {
   float w[NAV_NTAB], tot = 0;
-  for (int i = 0; i < NAV_NTAB; i++) { int f = chipFocused(NAV_HOME + i) || chipCur(NAV_HOME + i); w[i] = text_width(chipLabel(NAV_HOME + i), 32, f ? 700 : 400, 0) + 80; tot += w[i] + 18; }
+  for (int i = 0; i < NAV_NTAB; i++) { int f = chipFocused(NAV_HOME + i) || chipCur(NAV_HOME + i); w[i] = text_width(chipLabel(NAV_HOME + i), 32, f ? 700 : 400, 0) + NAV_TAB_PAD + (NAV_HOME + i == NAV_CIN ? CIN_ICON + 10 : 0); tot += w[i] + 18; }
   (void)tot; /* OUSWISFLIX: from the bar's start, as a streaming service's on a television: the one watching (and its arrow), Search, Settings, then the tabs; the wordmark at the far end */
   #define PUT(i, off, wd) do { topNav.chipX[i] = app_rtl() ? SB_W - (off) - (wd) : (off); topNav.chipW[i] = (wd); } while (0)
   float off = 56 + CLOCK_FACE + 44;
   PUT(NAV_SEARCH, off, 72); off += 72; PUT(NAV_SET, off, 72); off += 72 + 20;
-  { static const int ORDT[NAV_NTAB] = { NAV_HOME, NAV_DISC, NAV_LIVE, NAV_MOV, NAV_LIB }; /* (OUSWISFLIX: Live TV beside Series) */
+  { static const int ORDT[NAV_NTAB] = { NAV_HOME, NAV_DISC, NAV_LIVE, NAV_MOV, NAV_LIB, NAV_CIN }; /* (OUSWISFLIX: Live TV beside Series; Private Cinema after My Space) */
     for (int q = 0; q < NAV_NTAB; q++) { int i = ORDT[q] - NAV_HOME; PUT(NAV_HOME + i, off, w[i]); off += w[i] + 6; } }
   #undef PUT
   { float cx, cy, d; whos_bar_target(&cx, &cy, &d); topNav.chipX[NAV_FACE] = cx - d / 2; topNav.chipW[NAV_FACE] = d; } /* (drawn only with profiles) */
@@ -452,7 +454,7 @@ static void topnav_layout(void) {
 }
 static void topnav_paint(void) {
   topnav_layout();
-  int fc = topNav.active && topNav.idx >= NAV_HOME && topNav.idx <= NAV_LIVE ? topNav.idx : -1;
+  int fc = topNav.active && topNav.idx >= NAV_HOME && topNav.idx <= NAV_LASTTAB ? topNav.idx : -1;
   if (fc >= 0) {
     float x = topNav.chipX[fc], w = topNav.chipW[fc];
     if (topNav.pillShown < 0.5f && !topNav.pill.on) { tween_set(&topNav.px, x); tween_set(&topNav.pw, w); } /* appears in place */
@@ -464,14 +466,23 @@ static void topnav_paint(void) {
     tween_to(&topNav.cornerF[i], f, 0.2f, EASE_CSS_EASE); tween_to(&topNav.cornerS[i], f, 0.3f, EASE_OUT); tween_to(&topNav.dotK[i], f, 0.24f, EASE_STD); }
   tween_to(&topNav.setRot, chipFocused(NAV_SET) ? 90 : 0, 0.5f, EASE_OUT);
 }
-static Scr chipScr(int i) { return i == NAV_SEARCH ? SCR_SEARCH : i == NAV_SET ? SCR_SET : (i == NAV_DISC || i == NAV_MOV || i == NAV_HOME) ? SCR_HOME : i == NAV_LIVE ? SCR_LIVE : SCR_LIB; }
-static int tab_of(Scr s) { if (s == SCR_DETAIL || s == SCR_SIM || s == SCR_HOME || s == SCR_CINEMA) return home_tab(); if (s == SCR_DISC) return disc_tab(); for (int j = 0; j < NAV_FACE; j++) if (chipScr(j) == s) return j; return -1; } /* the tab a page belongs to (Discover: by its type) */
+static Scr chipScr(int i) { return i == NAV_SEARCH ? SCR_SEARCH : i == NAV_SET ? SCR_SET : (i == NAV_DISC || i == NAV_MOV || i == NAV_HOME) ? SCR_HOME : i == NAV_LIVE ? SCR_LIVE : i == NAV_CIN ? SCR_CINEMA : SCR_LIB; }
+static int tab_of(Scr s) { if (s == SCR_CINEMA) return NAV_CIN; if (s == SCR_DETAIL || s == SCR_SIM || s == SCR_HOME) return home_tab(); if (s == SCR_DISC) return disc_tab(); for (int j = 0; j < NAV_FACE; j++) if (chipScr(j) == s) return j; return -1; } /* the tab a page belongs to (Discover: by its type) */
 void topnav_focus(void) { topNav.active = 1; topnav_paint(); }
+static int walkWas = -1; static Scr walkFrom = SCR_HOME; static char walkType[16];
 void topnav_switch(int i) {
-  i = i < 0 ? 0 : i > NAV_LIVE ? NAV_LIVE : i;
+  i = i < 0 ? 0 : i > NAV_LASTTAB ? NAV_LASTTAB : i;
   if (i == topNav.idx && tab_of(SCR) == i && (app_is_board(SCR) || SCR == SCR_SEARCH || SCR == SCR_SET)) return;
   { int cs = tab_of(SCR);
     if (i == NAV_SEARCH || i == NAV_SET) { navf.kind = NAV_ZOOM; navf.x = topNav.chipX[i] + topNav.chipW[i] / 2; navf.y = 50; } else nav_slide(i >= cs ? 1 : -1); }
+  if (i == NAV_CIN) { /* OUSWISFLIX: Private Cinema, a page of its own: the page it is opened from kept under it, so Back returns there */
+    topNav.idx = i; topNav.active = 1;
+    if (SCR != SCR_CINEMA) { extern void cinema_open(const char *type); Scr from = walkWas == 1 && walkFrom != SCR_CINEMA ? walkFrom : SCR; const char *ht = from == SCR_HOME || from == SCR_DISC ? walkType : board_home_type();
+      char ty[16]; snprintf(ty, sizeof ty, "%s", ht); /* (the page the walk began on: the one under the cinema, so Back returns to it) */
+      if (from == SCR_HOME && strcmp(board_home_type(), ty)) board_home_set_type(ty);
+      cinema_open(!strcmp(ty, "series") ? "series" : "movie"); /* (opened as its card opened it: its lobby, the page's kind first) */
+      if (nback > 0 && backStack[nback - 1] != from) { backStack[nback - 1] = from; fprintf(stderr, "[nav] Private Cinema over the page the bar was reached from (%d)\n", from); } }
+    topNav.active = 1; topnav_paint(); return; }
   topNav.idx = i; nback = 0; topNav.active = 1;
   if (i == NAV_DISC || i == NAV_MOV || i == NAV_HOME) { board_home_set_type(i == NAV_DISC ? "series" : i == NAV_MOV ? "movie" : ""); board_disc_set_type(i == NAV_DISC ? "series" : "movie"); } /* OUSWISFLIX: Series / Movies: Home's page of that type */
   app_go(chipScr(i), NULL, 1); topNav.active = 1; topnav_paint();
@@ -500,8 +511,8 @@ static int topnav_key(int k) {
     else if (k == K_RIGHT) { topnav_flush(1); topNav.idx = NAV_SEARCH; topnav_paint(); return 1; }
   } else if (topNav.idx == NAV_SEARCH && k == K_LEFT && SCR != SCR_LOGIN) { topnav_flush(1); topNav.idx = NAV_FACE; topnav_paint(); return 1; }
   if (k == K_LEFT || k == K_RIGHT) { /* OUSWISFLIX: in reading order: the one watching, Search, Settings, the tabs */
-    static const int ORD[] = { NAV_SEARCH, NAV_SET, NAV_HOME, NAV_DISC, NAV_LIVE, NAV_MOV, NAV_LIB }; int p = 0; for (int q = 0; q < 7; q++) if (ORD[q] == topNav.idx) p = q;
-    p += k == K_RIGHT ? 1 : -1; if (p < 0) p = 0; if (p > 6) p = 6; int i = ORD[p];
+    static const int ORD[] = { NAV_SEARCH, NAV_SET, NAV_HOME, NAV_DISC, NAV_LIVE, NAV_MOV, NAV_LIB, NAV_CIN }; int p = 0; for (int q = 0; q < 8; q++) if (ORD[q] == topNav.idx) p = q;
+    p += k == K_RIGHT ? 1 : -1; if (p < 0) p = 0; if (p > 7) p = 7; int i = ORD[p];
     if (i == topNav.idx) { nudge_start(&topNav.nudge, k); return 1; } /* the end of the bar */
     Scr t = chipScr(i);
     if ((t == SCR_SEARCH || t == SCR_SET) && SCR != t) { topnav_flush(1); topNav.idx = i; topnav_paint(); return 1; }
@@ -517,7 +528,10 @@ static int topnav_key(int k) {
   } else if (k == K_UP) topnav_nudge();
   return 1;
 }
+/* OUSWISFLIX: the page the focus came up to the bar from (Private Cinema's Back returns there, not to a tab the walk
+   along the bar passed on its way, such as My Space) */
 void topnav_tick(float dt) {
+  if (topNav.active && walkWas != 1) { walkFrom = SCR; snprintf(walkType, sizeof walkType, "%s", board_home_type()); } walkWas = topNav.active ? 1 : 0;
   if (topNav.want >= 0 && NOW >= topNav.swAt) topnav_flush(0);
   tween_tick(&topNav.px, dt); tween_tick(&topNav.pw, dt); tween_tick(&topNav.pill, dt); for (int i = 0; i < 2; i++) { tween_tick(&topNav.cornerF[i], dt); tween_tick(&topNav.cornerS[i], dt); tween_tick(&topNav.dotK[i], dt); } tween_tick(&topNav.setRot, dt);
   nudge_tick(&topNav.nudge, dt); if (edKick > 0) { edKick -= dt / 0.9f; if (edKick < 0) edKick = 0; }
@@ -603,7 +617,7 @@ static void face_act(int i, int b) { (void)i; (void)b; app_overlay_close(); face
 float topnav_editk; /* the Appearance studio (screens/board.c): 0..1 as it opens: the Settings + Search pill goes up and away, the tabs' capsule narrows to the studio's title; the clock pill stays (Colour and Clock show on it) */
 const char *topnav_edit_label = "Appearance"; /* the capsule's words while it is open (English: translated here) */
 /* the tabs' capsule, from its left end to its right (right to left the tabs stand the other way round) */
-static void caps_span(float *x0, float *x1) { int a = app_rtl() ? NAV_LIB : NAV_HOME, b = app_rtl() ? NAV_HOME : NAV_LIB; *x0 = topNav.chipX[a] - 8; *x1 = topNav.chipX[b] + topNav.chipW[b] + 8; }
+static void caps_span(float *x0, float *x1) { int a = app_rtl() ? NAV_LASTTAB : NAV_HOME, b = app_rtl() ? NAV_HOME : NAV_LASTTAB; *x0 = topNav.chipX[a] - 8; *x1 = topNav.chipX[b] + topNav.chipW[b] + 8; }
 void topnav_draw(void) {
   if (!topNav.laidOut) topnav_paint();
   { extern int xlive_bar_hidden(void); if (xlive_bar_hidden() && !topNav.active) return; } /* OUSWISFLIX: Live TV's channels and guide have a header of their own */
@@ -629,29 +643,40 @@ void topnav_draw(void) {
       float w = text_width(elCur, 32, 700, 0) + 112; if (elW <= 0 || ekS < 0.001f) elW = w; else elW += (w - elW) * fminf(1, DT * 16); }
     { static Tween lit; tween_to(&lit, topNav.active ? 1 : 0, 0.3f, EASE_CSS_EASE); tween_tick(&lit, DT);
       float cx0, cx1; caps_span(&cx0, &cx1);
-      { static float lean; float want = topNav.active && topNav.idx >= NAV_HOME && topNav.idx <= NAV_LIVE ? ((topNav.px.v + topNav.pw.v / 2 - cx0) / (cx1 - cx0) - 0.5f) * 0.12f : 0; lean += (want - lean) * fminf(1, DT * 0.8f); /* the light leans a little towards the focused tab, slowly */
+      { static float lean; float want = topNav.active && topNav.idx >= NAV_HOME && topNav.idx <= NAV_LASTTAB ? ((topNav.px.v + topNav.pw.v / 2 - cx0) / (cx1 - cx0) - 0.5f) * 0.12f : 0; lean += (want - lean) * fminf(1, DT * 0.8f); /* the light leans a little towards the focused tab, slowly */
         lgSpotLean = lean; lgAlive = topnav_editk < 0 ? 0 : topnav_editk > 1 ? 1 : topnav_editk; } /* (Edit Home: the glass alive, lg_glass) */
-      { float gx = hx0 + (cx0 - hx0) * op, gy = 50 - 39, gw = (hx1 - hx0) + ((cx1 - cx0) - (hx1 - hx0)) * op, gh = 78; if (topNav.active && topNav.idx >= NAV_HOME && topNav.idx <= NAV_LIVE) lg_squish(&gx, &gy, &gw, &gh, nx, ny); /* the focus pushed against the end: the capsule bulges with it */
+      { float gx = hx0 + (cx0 - hx0) * op, gy = 50 - 39, gw = (hx1 - hx0) + ((cx1 - cx0) - (hx1 - hx0)) * op, gh = 78; if (topNav.active && topNav.idx >= NAV_HOME && topNav.idx <= NAV_LASTTAB) lg_squish(&gx, &gy, &gw, &gh, nx, ny); /* the focus pushed against the end: the capsule bulges with it */
         if (ekS > 0.001f) { float cm = (cx0 + cx1) / 2; gx += (cm - elW / 2 - gx) * ekS; gw += (elW - gw) * ekS; }
         if (ekS > 0.001f) lg_glass(gx, gy, gw, gh, gh / 2, ACC, 0.85f + 0.3f * lit.v); else (void)gw; } /* (OUSWISFLIX: flat tabs, no capsule; the studio keeps its title's) */
       /* the current tab, when the focus is elsewhere: a softer piece of glass inside it */
       static Tween mk[NAV_NTAB]; /* (only while the focus is out of the bar: moving to Search or Settings, nothing is left lit on the tabs) */
-      for (int i = NAV_HOME; i <= NAV_LIVE; i++) { tween_to(&mk[i - NAV_HOME], chipCur(i) && !topNav.active ? 1 : 0, 0.2f, EASE_CSS_EASE); tween_tick(&mk[i - NAV_HOME], DT); }
-      for (int i = NAV_HOME; i <= NAV_LIVE; i++) { float a = mk[i - NAV_HOME].v * (1 - (topnav_editk > 1 ? 1 : topnav_editk)); if (a > 0.01f) { gfx_opacity_push(a); gfx_rrect(topNav.chipX[i], 50 - 31, topNav.chipW[i], 62, 31, RGBA(255, 255, 255, 46)); gfx_opacity_pop(); } } } /* (OUSWISFLIX: the page shown, a grey pill behind its word) */
+      for (int i = NAV_HOME; i <= NAV_LASTTAB; i++) { tween_to(&mk[i - NAV_HOME], chipCur(i) && !topNav.active ? 1 : 0, 0.2f, EASE_CSS_EASE); tween_tick(&mk[i - NAV_HOME], DT); }
+      for (int i = NAV_HOME; i <= NAV_LASTTAB; i++) { float a = mk[i - NAV_HOME].v * (1 - (topnav_editk > 1 ? 1 : topnav_editk)); if (a > 0.01f) { gfx_opacity_push(a);
+          if (i == NAV_CIN) { float gx2 = topNav.chipX[i], gw2 = topNav.chipW[i]; gfx_shadow(gx2, 50 - 31 + 6, gw2, 62, 31, 26, RGBA(214, 178, 110, 120)); gfx_rrect_v(gx2, 50 - 31, gw2, 62, 31, RGB(240, 212, 156), RGB(200, 160, 90)); } /* OUSWISFLIX: Private Cinema shown: its pill lit in champagne gold */
+          else gfx_rrect(topNav.chipX[i], 50 - 31, topNav.chipW[i], 62, 31, RGBA(255, 255, 255, 46)); gfx_opacity_pop(); } } } /* (OUSWISFLIX: the page shown, a grey pill behind its word) */
     /* the focus: liquid accent glass that stretches as it glides and settles back round (its speed, smoothed) */
     float pa = topNav.pill.v * (1 - (topnav_editk > 1 ? 1 : topnav_editk < 0 ? 0 : topnav_editk)); if (pa > 0.001f) { /* OUSWISFLIX: the focus, a red line under the word that glides from tab to tab (and a soft light behind it) */
       float x = topNav.px.v + 40, w = topNav.pw.v - 80; gfx_opacity_push(pa); gfx_offset_push(nx, ny);
       gfx_rrect(x - 40, 50 - 31, w + 80, 62, 31, WHITE_A(255)); /* OUSWISFLIX: the focus, a white pill gliding from tab to tab */
+      { float cx2 = topNav.chipX[NAV_CIN], d2 = fabsf((x - 40) - cx2) / (topNav.chipW[NAV_CIN] > 1 ? topNav.chipW[NAV_CIN] : 1), g = d2 >= 1 ? 0 : 1 - d2; /* (on Private Cinema: the pill turns champagne gold) */
+        if (g > 0.01f) { gfx_opacity_push(g); gfx_shadow(x - 40, 50 - 31 + 6, w + 80, 62, 31, 30, RGBA(214, 178, 110, 150)); gfx_rrect_v(x - 40, 50 - 31, w + 80, 62, 31, RGB(244, 220, 166), RGB(206, 166, 96)); gfx_opacity_pop(); } }
       gfx_offset_pop(); gfx_opacity_pop(); }
-    for (int i = NAV_HOME; i <= NAV_LIVE; i++) {
+    for (int i = NAV_HOME; i <= NAV_LASTTAB; i++) {
       int cur = chipCur(i), f = chipFocused(i); float x = topNav.chipX[i], w = topNav.chipW[i];
       int opening = i != NAV_HOME && opT < 0.999f; if (opening) { gfx_offset_push((1 - opT) * (hc - (x + w / 2)), 0); gfx_opacity_push(opT); } /* (from under Home) */
       float ek0 = topnav_editk < 0 ? 0 : topnav_editk > 1 ? 1 : topnav_editk; if (ek0 > 0.001f) { gfx_offset_push(0, -12 * ek0); gfx_opacity_push(1 - ek0); } /* (Edit Home: the tabs' words make way) */
       if (f) gfx_offset_push(nx, ny);
       { static Tween em[NAV_NTAB]; Tween *e = &em[i - NAV_HOME]; tween_to(e, f || (cur && !topNav.active) ? 1 : 0, 0.22f, EASE_CSS_EASE); tween_tick(e, DT); /* bold while focused, or the page shown with the focus elsewhere: crossfaded both ways */
-        float ty = 50 - text_line_height(32) / 2.0f, k = e->v;
-        if (k < 0.999f) text_draw(chipLabel(i), x + w / 2, ty, 32, 400, WHITE_A((int)(184 * (1 - k))), 0, 0, ALIGN_CENTER);
-        if (k > 0.001f) text_draw(chipLabel(i), x + w / 2, ty, 32, 700, f ? col_alpha(RGB(20, 20, 20), k) : WHITE_A((int)(255 * k)), 0, 0, ALIGN_CENTER); } /* (OUSWISFLIX: dark on the white pill) */
+        float ty = 50 - text_line_height(32) / 2.0f, k = e->v, tx = x + w / 2;
+        if (i == NAV_CIN) { /* OUSWISFLIX: Private Cinema: a gold crown before its words, the words in champagne gold (dark on the white pill) */
+          float iz = CIN_ICON, iy = 50 - iz / 2 - 2, ix = app_rtl() ? x + w - NAV_TAB_PAD / 2 - iz : x + NAV_TAB_PAD / 2; tx = app_rtl() ? x + (w - iz - 10) / 2 : x + iz + 10 + (w - iz - 10) / 2;
+          int onGold = f || (cur && !topNav.active); /* (on its gold pill: dark words and crown) */
+          icon_draw("cin_crown", ix, iy, iz, onGold ? col_alpha(RGB(70, 46, 12), k) : RGB(240, 212, 156));
+          if (k < 0.999f) text_draw(chipLabel(i), tx, ty, 32, 400, RGBA(240, 212, 156, (int)(225 * (1 - k))), 0, 0, ALIGN_CENTER);
+          if (k > 0.001f) text_draw(chipLabel(i), tx, ty, 32, 700, onGold ? col_alpha(RGB(32, 22, 6), k) : RGBA(240, 212, 156, (int)(255 * k)), 0, 0, ALIGN_CENTER); }
+        else {
+        if (k < 0.999f) text_draw(chipLabel(i), tx, ty, 32, 400, WHITE_A((int)(184 * (1 - k))), 0, 0, ALIGN_CENTER);
+        if (k > 0.001f) text_draw(chipLabel(i), tx, ty, 32, 700, f ? col_alpha(RGB(20, 20, 20), k) : WHITE_A((int)(255 * k)), 0, 0, ALIGN_CENTER); } } /* (OUSWISFLIX: dark on the white pill) */
       if (f) gfx_offset_pop();
       if (ek0 > 0.001f) { gfx_opacity_pop(); gfx_offset_pop(); }
       if (opening) { gfx_opacity_pop(); gfx_offset_pop(); }
