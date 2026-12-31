@@ -66,6 +66,7 @@ int  taste_row(ItemList *out, int max);                           /* the row for
 void taste_moment_quiet(int mood);                                /* OUSWISFLIX: the pill put back, not counted as taken */
 void taste_mood_count(int mood);                                  /* OUSWISFLIX: a mood chosen (OK), counted once */
 int  taste_row_peek(int mood, ItemList *out, int max);             /* OUSWISFLIX: a mood's row, the mood neither taken nor counted */
+int  taste_row_fill(int mood, ItemList *out, int max);             /* OUSWISFLIX: after it, the pool's titles of the same kind (tm_mood_loose), read only; how many added */
 int  taste_ready(void);                                           /* 0 nothing yet (the first build on its way), 1 picks, 2 cold start */
 void taste_row_shown(const Item *it, int place);                  /* resting (shown on 5 days over 14 and never opened: sleeps 90 days) and the fallback's count */
 void taste_row_opened(const char *id);                            /* a pick opened from the row */

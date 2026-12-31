@@ -310,6 +310,19 @@ cinacctwalk() { # tag
   for i in 1 2 3; do key BACK 2; [ "$(cur_scr)" = 1 ] && break; done; sleep 2; snap "$L"
   grep -o "\[cinema\] left: the moment [0-9-]* (it was [0-9-]*)" "$L" | tail -1
   grep -o "\[cinema\] left: the moment [0-9-]* (it was [0-9-]*)" "$L" | tail -1 | awk '{ gsub(/\)/, "", $NF); exit !($5 == $NF) }' && echo "$t: leaving Private Cinema left Discover's mood as it was" || { echo "error: $t: leaving Private Cinema changed Discover's mood"; fail=1; }
+  # every mood (Majid 376: «غيره» silent on Romantic): ten picks at least in each, and «غيره» brings the second
+  local rv=DPAD_LEFT mi nm ln an; [ "$t" = ar ] && rv=DPAD_RIGHT
+  local MW=("Mystery" "Action" "Thrill" "Funny" "Romantic" "Epic" "Scary" "True story" "Feel-good" "Surprise me")
+  cin_tab; key DPAD_DOWN 2; key "$fw" 1.5; key DPAD_CENTER 6
+  for mi in 0 1 2 3 4 5 6 7 8 9; do nm="${MW[$mi]}"; sleep 2
+    key DPAD_CENTER 3; key "$fw" 1.5; key DPAD_CENTER 3; shot "$t-182-cinacct-another-$mi"; snap "$L"
+    ln=$(grep "\[cinema\] mood [A-Za-z -]*: [0-9]* picks" "$L" | tail -1 | grep -o "mood .*"); an=$(grep -o "\[cinema\] another one: [0-9]* of [0-9]*" "$L" | tail -1)
+    echo "$t: $ln; $an"
+    case "$ln" in "mood $nm: "*) ;; *) echo "error: $t: the mood in focus is not $nm ($ln)"; fail=1 ;; esac
+    [ "$(echo "$ln" | sed -E 's/.*: ([0-9]+) picks.*/\1/')" -ge 10 ] 2>/dev/null || { echo "error: $t: the $nm mood has under ten picks ($ln)"; fail=1; }
+    echo "$an" | grep -qE "another one: 2 of ([1-9][0-9])" && echo "$t: «غيره» brought another pick on $nm" || { echo "error: $t: «غيره» brought no other pick on $nm ($an)"; fail=1; }
+    key DPAD_UP 1.5; if [ $((mi % 2)) = 0 ]; then key "$fw" 3; else key "$rv" 1.5; key DPAD_DOWN 3; fi; done
+  for i in 1 2 3 4; do key BACK 2; [ "$(cur_scr)" = 1 ] && break; done; snap "$L"
   grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in Private Cinema on a watched account"; fail=1; }
   kill "$sp" 2>/dev/null; adb shell am force-stop "$PKG"
   adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_TEST_SIGNOUT=1'" >/dev/null; sleep 10; adb shell am force-stop "$PKG"   # (signed out of the test account: the walks after it as before)

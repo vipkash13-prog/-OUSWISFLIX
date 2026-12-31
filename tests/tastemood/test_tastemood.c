@@ -68,4 +68,22 @@ int main(void) {
   m = MD('m', 155, 8.0f, 36, 18, 10752); yes("long war history film", m, TMD_EPIC);
   /* Surprise: every title */
   m = MD('m', 90, 5.0f, 16); yes("anything", m, TMD_SURPRISE);
+  /* OUSWISFLIX (Majid 376): the same kind a mood under ten is filled with (tm_mood_loose), Majid's lines kept */
+  #define LO(m, ty, ...) tm_mood_loose(m, ty, (unsigned short[]){ __VA_ARGS__ }, NG(__VA_ARGS__))
+  if (!LO(TMD_ROMANCE, 'm', 18, 10749)) { printf("FAIL: a romantic drama (drama first) should fill Romantic\n"); fails++; }
+  if (!LO(TMD_ROMANCE, 's', 10765, 10749, 18)) { printf("FAIL: a fantasy romance drama series should fill Romantic\n"); fails++; }
+  if (LO(TMD_ROMANCE, 'm', 35, 10749)) { printf("FAIL: a romantic comedy without drama should never fill Romantic\n"); fails++; }
+  if (LO(TMD_ROMANCE, 'm', 16, 10749, 18)) { printf("FAIL: a cartoon should never fill Romantic\n"); fails++; }
+  if (LO(TMD_ROMANCE, 'm', 80, 10749, 18)) { printf("FAIL: a crime title should never fill Romantic\n"); fails++; }
+  if (!LO(TMD_EPIC, 'm', 12, 14)) { printf("FAIL: a short fantasy adventure film should fill Epic\n"); fails++; }
+  if (LO(TMD_EPIC, 's', 10765, 9648)) { printf("FAIL: a fantasy investigation series should never fill Epic\n"); fails++; }
+  if (LO(TMD_EPIC, 'm', 12, 80)) { printf("FAIL: an adventure with crime should never fill Epic\n"); fails++; }
+  if (!LO(TMD_TRUE, 'm', 18, 10752)) { printf("FAIL: a war drama should fill True story\n"); fails++; }
+  if (!LO(TMD_TRUE, 's', 99)) { printf("FAIL: a documentary series should fill True story\n"); fails++; }
+  if (LO(TMD_TRUE, 'm', 16, 99)) { printf("FAIL: a cartoon should never fill True story\n"); fails++; }
+  if (!LO(TMD_MIND, 's', 80, 18)) { printf("FAIL: a crime drama should fill Mystery\n"); fails++; }
+  if (LO(TMD_SCARY, 'm', 35, 27)) { printf("FAIL: a horror comedy should never fill Scary\n"); fails++; }
+  if (LO(TMD_FEELGOOD, 'm', 35, 27)) { printf("FAIL: a horror comedy should never fill Feel-good\n"); fails++; }
+  if (!LO(TMD_SURPRISE, 'm', 99)) { printf("FAIL: Surprise me takes any title\n"); fails++; }
+  #undef LO
   printf("tastemood %s: %d failed\n", fails ? "FAIL" : "ok", fails); return fails != 0; }

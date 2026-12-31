@@ -426,6 +426,17 @@ int taste_row(ItemList *out, int max) {
       const cJSON *mk; cJSON_ArrayForEach(mk, marks()) { if (js_num(mk, "m", 0) != TASTE_LOVE || strcmp(js_str(mk, "ty", ""), "movie")) continue; cJSON *l = lib_get(mk->string); double t; if (!l || !js_str(l, "poster", "")[0] || lib_signal(l, &t) == 0 || !t || now - t < 730 * 86400.0) continue;
         Item it; memset(&it, 0, sizeof it); snprintf(it.id, sizeof it.id, "%s", mk->string); snprintf(it.type, sizeof it.type, "movie"); snprintf(it.name, sizeof it.name, "%s", js_str(l, "name", "")); snprintf(it.poster, sizeof it.poster, "%s", js_str(l, "poster", "")); out->items[out->n++] = it; break; } } }
   free(ti); out->total = out->n; return out->n; }
+/* OUSWISFLIX (Majid 376): a Private Cinema mood with under ten picks of its own, filled after them with the pool's titles of
+   the same kind (core/tastemood.h tm_mood_loose), best first; read only, nothing taken, counted or ranked anew */
+int taste_row_fill(int mood, ItemList *out, int max) {
+  if (!npool || mood <= TMD_FORYOU || mood >= TMD_MORE || out->n >= max) return 0;
+  if (!out->items) { out->items = calloc((size_t)max + 1, sizeof(Item)); if (!out->items) return 0; out->n = 0; }
+  double now = wall(); const cJSON *rest = store_node("tasteRest"); int *ok = malloc(sizeof(int) * (size_t)npool), n = 0, add = 0; if (!ok) return 0;
+  for (int i = 0; i < npool; i++) { const Pick *p = &pool[i]; if (!pick_ok(p, now, rest) || !tm_mood_loose(mood, p->ty, p->gen, p->ng)) continue;
+    int dup = 0; for (int k = 0; k < out->n && !dup; k++) dup = !strcmp(out->items[k].id, p->imdb); if (!dup) ok[n++] = i; }
+  for (int i = 1; i < n; i++) { int v = ok[i], k = i - 1; while (k >= 0 && pick_score(&pool[ok[k]]) < pick_score(&pool[v])) { ok[k + 1] = ok[k]; k--; } ok[k + 1] = v; }
+  for (int i = 0; i < n && out->n < max; i++) { fill_item(&out->items[out->n++], &pool[ok[i]]); add++; }
+  free(ok); out->total = out->n; return add; }
 /* OUSWISFLIX (Private Cinema, screens/cinema.c): what the engine knows of one of its picks, read only: 1 when it is in
    the pool (src as kept: 0 For you, 1-2 Because, 3 gems, 4 new; vote TMDB's; cold the pool's cold start) */
 int taste_pick_facts(const char *id, int *src, float *vote, int *cold) {

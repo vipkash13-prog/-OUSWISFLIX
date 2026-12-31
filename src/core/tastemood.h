@@ -40,3 +40,28 @@ static inline unsigned tm_mood_bits(char ty, const unsigned short *gen, int ng, 
   #undef G
   #undef L
   return m; }
+
+/* OUSWISFLIX (Majid 376: «غيره» silent on Romantic, one pick): the Private Cinema fills a mood that has under ten picks
+   of its own with titles of the same kind, after its own: this rule, looser (no rating, length or keyword), with the
+   lines Majid drew kept (a romantic comedy without drama Funny's, no crime or investigation Epic, no cartoon in the
+   grown-up moods). Discover's pills and For you keep tm_mood_bits alone */
+static inline int tm_mood_loose(int mood, char ty, const unsigned short *gen, int ng) {
+  #define G(x) tm_has(gen, ng, x)
+  #define L(x) tm_lead(gen, ng, x)
+  (void)ty; int kidsish = tm_kidsish(gen, ng), first = ng > 0 ? gen[0] : 0;
+  int funny = G(35), horror = G(27), thr = G(53), crime = G(80), myst = G(9648), war = G(10752) || G(10768), drama = G(18), doc = G(99);
+  int act = G(28) || G(10759), rom = G(10749), r = 0;
+  switch (mood) {
+    case TMD_ROMANCE: r = rom && (drama || !funny) && !kidsish && !horror && !thr && !crime && !war; break;
+    case TMD_EPIC: r = (L(12) || L(14) || L(10765) || L(36) || L(10752) || L(10768)) && !horror && !thr && !crime && !myst && !kidsish && first != 35; break;
+    case TMD_TRUE: r = (doc || G(36) || (drama && war)) && !kidsish; break;   /* (a documentary, history, a war drama) */
+    case TMD_MIND: r = (myst || (crime && drama)) && !funny && !kidsish && !horror; break;
+    case TMD_ACTION: r = (act || L(12)) && !kidsish && first != 35 && first != 10749; break;
+    case TMD_THRILL: r = (thr || myst || crime) && !funny && !kidsish && !horror; break;
+    case TMD_FUNNY: r = funny && !horror; break;
+    case TMD_SCARY: r = (horror || (thr && myst)) && !kidsish && !funny; break;
+    case TMD_FEELGOOD: r = (funny || G(10402) || G(10751) || G(10762) || G(16) || (rom && !drama)) && !horror && !thr && !crime && !war && !doc; break;
+    case TMD_SURPRISE: r = 1; break; }
+  #undef G
+  #undef L
+  return r; }

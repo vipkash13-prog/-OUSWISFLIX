@@ -126,13 +126,13 @@ static void on_star_imdb(const char *imdb, void *ud) {
 static int cur_mood(void) { TasteMoment M; taste_moment(&M); return M.chosen > TMD_FORYOU && M.chosen < TMD_MORE ? M.chosen : TMD_FORYOU; }
 static void picks_load(int place) {
   itemlist_clear(&C.picks); C.pIdx = 0; C.held = place; int m = cp_mood_engine(place); if (m < 0) return;
-  taste_row_peek(m, &C.picks, 24); /* (read only: opening the cinema or looking through its moods takes no mood and changes neither Discover's order nor For you; only OK counts one) */ C.waiting = !taste_ready() && sb_signed_in(); /* (signed out: Taste builds nothing, so no wait shown that never ends) */
+  taste_row_peek(m, &C.picks, 24); int own = C.picks.n; if (own < 10) taste_row_fill(m, &C.picks, 24); /* (OUSWISFLIX, Majid 376: under ten of its own, the same kind after them: «غيره» never silent) */ /* (read only: opening the cinema or looking through its moods takes no mood and changes neither Discover's order nor For you; only OK counts one) */ C.waiting = !taste_ready() && sb_signed_in(); /* (signed out: Taste builds nothing, so no wait shown that never ends) */
   int ns = 0; /* films and series in turn, the page's own kind first: the mood's own picks only (core/cinepick.c) */
   if (C.picks.n > 1) { int ser[24], ord[24], n = C.picks.n < 24 ? C.picks.n : 24; for (int i = 0; i < n; i++) ns += ser[i] = !strcmp(C.picks.items[i].type, "series");
     int k = cp_turns(ser, n, !strcmp(C.type, "series"), ord); Item *re = calloc((size_t)n, sizeof(Item));
     if (re && k == n) { for (int i = 0; i < n; i++) re[i] = C.picks.items[ord[i]]; memcpy(C.picks.items, re, sizeof(Item) * (size_t)n); } free(re); }
   else ns = C.picks.n && !strcmp(C.picks.items[0].type, "series");
-  fprintf(stderr, "[cinema] mood %s: %d picks (%d series, %d films)\n", cp_mood_words(place), C.picks.n, ns, C.picks.n - ns);
+  fprintf(stderr, "[cinema] mood %s: %d picks (%d series, %d films; %d its own)\n", cp_mood_words(place), C.picks.n, ns, C.picks.n - ns, own);
   { char nl[600] = ""; for (int i = 0; i < C.picks.n && i < 8; i++) snprintf(nl + strlen(nl), sizeof nl - strlen(nl), "%s%s", i ? " | " : "", C.picks.items[i].id); fprintf(stderr, "[cinema] mood %s titles: %s\n", cp_mood_words(place), nl); } /* (which titles: the emulator's walk and a report read them) */
 }
 static const Item *pick(void) { return C.picks.n && C.pIdx < C.picks.n ? &C.picks.items[C.pIdx] : NULL; }
@@ -369,7 +369,7 @@ static int mood_key(int k) {
   if (k == K_UP || k == K_BACK) { C.zone = 0; sound_focus(); return 1; }
   if (k == K_OK && it) { sound_play(SND_TAB);
     if (C.btn == 0) act_play(it);
-    else if (C.btn == 1) { if (C.picks.n > 1) C.pIdx = (C.pIdx + 1) % C.picks.n; fprintf(stderr, "[cinema] another one: %d of %d\n", C.pIdx + 1, C.picks.n); }
+    else if (C.btn == 1) { if (C.picks.n > 1) C.pIdx = (C.pIdx + 1) % C.picks.n; else toast(T("Only this pick for this mood right now"), 2600, NULL); fprintf(stderr, "[cinema] another one: %d of %d\n", C.pIdx + 1, C.picks.n); }
     else if (C.btn == 2) { DetailParams p; memset(&p, 0, sizeof p); p.it = *it; taste_row_opened(it->id); app_go(SCR_DETAIL, &p, 0); }
     else open_disc(1);
     return 1; }
