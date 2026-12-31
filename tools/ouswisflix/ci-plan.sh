@@ -5,7 +5,7 @@
 #                 emulator walk again; the signed file alone is checked (tools/ouswisflix/release-check.sh)
 #   mode=proxy    only the app's own server changed (tools/ouswisflix/proxy/, tests/proxy/): the app's code is the same,
 #                 so no emulator walk; the server's own test and its check from outside (the proxy job) are enough
-#   mode=full     the emulator's six parts (emu-test.sh), each on its own emulator at the same time
+#   mode=full     the emulator's seven parts (emu-test.sh), each on its own emulator at the same time
 #   heavy=...     the long tests (emu-heavy.sh) whose code changed ("all": every one; "": none). The nightly run on
 #                 main (schedule) runs them all, whatever changed; so does a run with no build passed before it.
 # Writes mode=, heavy=, base= to $GITHUB_OUTPUT (or prints them). Needs the repository's whole history (fetch-depth 0).

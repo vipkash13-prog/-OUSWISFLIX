@@ -1370,7 +1370,7 @@ live_setup() { echo "== Live TV's account, as the walks after it found it"; SHOT
 # episode; Home's rows counted from it), with their checks again, their pictures taken by their own part
 play_setup() { echo "== the films played, as the walks after them found the TV"; SHOTQ=1; pwalk ar; swalk ar; SHOTQ=0; }
 
-# the part of the test this emulator runs: six at once in CI (.github/workflows/build.yml), each on an emulator of its
+# the part of the test this emulator runs: seven at once in CI (.github/workflows/build.yml), each on an emulator of its
 # own; "all" (the default) every walk on one, in the order they always ran
 PART="${3:-all}"; echo "== the test's part: $PART (the long tests: ${HEAVY:-none})"
 case "$PART" in
@@ -1384,11 +1384,13 @@ case "$PART" in
   live-guide)      # a series in the player, Home's rows and the old layout, Live TV, two channels at once, its full guide
     arabic; start; SHOTQ=1; pwalk ar; SHOTQ=0; swalk ar; hwalk ar; owalk ar; lwalk ar; lstart ar; dwalk ar; heavy guide && gdwalk ar ;;
   story-subs)      # the remote's arrows, the genres, machine Arabic and the subtitle sources
-    arabic; start; play_setup; rwalk ar; gwalk ar; cinwalk ar; cinacctwalk ar; set_lang en; cinwalk en; set_lang ar; live_setup; mwalk ar; heavy subsrc && twalk ar; subfallwalk ar; offwalk ar; stylewalk ar; livesubswalk ar ;;
+    arabic; start; play_setup; rwalk ar; gwalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar; subfallwalk ar; offwalk ar; stylewalk ar; livesubswalk ar ;;
   story-world)     # the Story World, the Arabic auto-dub
     arabic; start; play_setup; live_setup; ywalk ar; heavy storynew && storynew; dubwalk ar ;;
   addons-torrent)  # the rows kept, What's new, the torrent lock, the addons
-    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; set_lang en; wwalk en; set_lang ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; acctwalk ar; guestwalk ar ;;
+    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; set_lang en; wwalk en; set_lang ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; guestwalk ar ;;
+  cinema)          # Private Cinema in Arabic and in English, on a watched test account; the addons on a test account
+    arabic; start; cinwalk ar; cinacctwalk ar; set_lang en; cinwalk en; set_lang ar; acctwalk ar ;;
   ai-debrid)       # the AI after Gemini, debrid addons' streams, 200 catalogs
     arabic; start; play_setup; live_setup; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; tmdbwalk ar; heavy rows && cwalk ar ;;
   *) echo "error: no such part of the test: $PART"; exit 1 ;;
@@ -1399,7 +1401,7 @@ adb exec-out run-as "$PKG" cat files/data/latin.txt > "$OUT/$PART-latin-logcat.t
 echo "lines in English letters alone on the screens (Arabic): $(sort -u "$OUT/$PART-latin-logcat.txt" 2>/dev/null | wc -l)"
 
 # Gemini was only ever the test's stand-in: its questions answered there, none with another key (a part alone keeps its
-# log for the check over all six: some parts never ask it)
+# log for the check over all seven: some parts never ask it)
 gmn=$(grep -c "gemini-mock: .* answered" "$OUT/../geminimock.log" 2>/dev/null); echo "Gemini's stand-in answered ${gmn:-0} questions: $(grep -o 'gemini-mock: [a-z ]* answered' "$OUT/../geminimock.log" | sort | uniq -c | tr -s ' ' | tr '\n' ';')"
 if [ "$PART" = all ]; then [ "${gmn:-0}" -ge 1 ] || { echo "error: Gemini's stand-in was never asked (the app asked elsewhere, or nothing)"; fail=1; }
 else cp "$OUT/../geminimock.log" "$OUT/gemini-mock-$PART.log" 2>/dev/null || : > "$OUT/gemini-mock-$PART.log"; fi
