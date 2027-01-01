@@ -359,8 +359,8 @@ static void after_draw(void) {
     text_draw(T("New stamp"), cx, cy - 92, 30, 800, GOLDL, 0, 0, ALIGN_CENTER); gfx_rrect_h(cx - 85, cy - 48, 170, 2, 1, GOLD_A(0), GOLDL_A(200)); 
     { const char *cn = A.land ? T(A.land->name) : "\u2026"; int px = 60; while (px > 36 && text_width(cn, px, 900, 0) > 236) px--; /* (the whole name: smaller, then on two lines) */
       if (text_width(cn, px, 900, 0) <= 236) text_draw(cn, cx, cy - 44 + (60 - px) / 2, px, 900, RGB(247, 223, 166), 0, 0, ALIGN_CENTER); else text_draw_wrapped(cn, cx, cy - 58, 236, 2, 36, 900, RGB(247, 223, 166), 0, ALIGN_CENTER, 42); } gfx_rrect_h(cx - 85, cy + 36, 170, 2, 1, GOLDL_A(200), GOLD_A(0)); text_draw(d, cx, cy + 46, 26, 700, GOLDL, 0, 250, ALIGN_CENTER);
-    const char *pb = T("Added to your cinema passport"); float w = text_width(pb, 24, 800, 0) + 80, x = cx - w / 2; gfx_shadow(x, 646, w, 66, 33, 18, GOLD_A(50)); gfx_rrect_v(x, 640, w, 66, 33, CREAM_HI, CREAM_LO); gfx_ring(x, 640, w, 66, 33, 1.5f, GOLD_A(220));
-    pic("ticket-raw.png", R ? x + w - 66 : x + 16, 652, 48, 42, 0, 0, 1, 1); text_draw(pb, R ? x + w / 2 - 14 : x + w / 2 + 14, 640 + (66 - text_line_height(24)) / 2, 24, 900, INK_BTN, 0, 0, ALIGN_CENTER);
+    const char *pb = T("Added to your cinema passport"); float w = text_width(pb, 24, 800, 0) + 80, x = cx - w / 2; gfx_shadow(x, 646, w, 66, 33, 14, GOLD_A(40)); gfx_rrect_v(x, 640, w, 66, 33, RGB(240, 214, 152), RGB(206, 168, 96)); /* (Majid 386: a deeper gold under black words) */ gfx_ring(x, 640, w, 66, 33, 1.5f, GOLD_A(220));
+    pic("ticket-raw.png", R ? x + w - 66 : x + 16, 652, 48, 42, 0, 0, 1, 1); text_draw(pb, R ? x + w / 2 - 14 : x + w / 2 + 14, 640 + (66 - text_line_height(24)) / 2, 24, 900, RGB(0, 0, 0), 0, 0, ALIGN_CENTER);
     if (A.zone == 0 && A.btn == 3) focus_at(x, 640, w, 66, 33); }
   /* the countdown to the first of Watch next */
   if (A.nNext && A.next[0].it.id[0]) { float x = X(56, 520), y = 826, left = 10 - (float)(app_now() - A.openAt); if (!A.cdOn) left = 10;
@@ -380,7 +380,7 @@ static void after_draw(void) {
   /* Did you know: the design's framed box, the fact the AI was sure of (none: no box) */
   if (A.fact[0]) { float x = X(788, 1076), y = 364, h = 222; gfx_rrect_v(x, y, 1076, h, 14, RGBA(40, 30, 20, 225), RGBA(16, 11, 8, 235)); gfx_ring(x, y, 1076, h, 14, 1.5f, GOLD_A(150));
     ornate_corners(x, y, 1076, h, 120); pic("qemblem-raw.png", x + 538 - 60, y - 34, 120, 70, 0, 0, 1, 1); /* (his frame's corners and its emblem) */
-    text_draw(T("Did you know?"), R ? x + 1076 - 118 : x + 118, y + 38, 32, 900, WHITE_A(250), 0, 0, AL()); text_draw_wrapped(A.fact, R ? x + 1076 - 118 : x + 118, y + 88, 1076 - 236, 3, 24, 500, WHITE_A(225), 0, AL(), 36); } /* (Majid 386: the words well inside his corners) */
+    text_draw(T("Did you know?"), R ? x + 1076 - 140 : x + 140, y + 44, 32, 900, WHITE_A(250), 0, 0, AL()); text_draw_wrapped(A.fact, R ? x + 1076 - 140 : x + 140, y + 92, 1076 - 280, 3, 23, 500, WHITE_A(225), 0, AL(), 34); } /* (Majid 386: the words well inside his corners) */
   /* Liked it? */
   { int mk = taste_mark(A.id); const char *lb[3] = { "Loved it", "It was OK", "Didn't like it" }; int mm[3] = { TASTE_LOVE, TASTE_LIKE, TASTE_NO };
     float tw = text_width(T("Liked it?"), 34, 800, 0); text_draw(T("Liked it?"), XT(xr), 626, 34, 800, WHITE_A(250), 0, 0, AL()); float x0 = xr - tw - 24;
@@ -395,7 +395,7 @@ static void after_draw(void) {
       text_draw(T(lab[i]), R ? x + w - 56 : x + 56, 744, 16, 600, GOLD, 0, 0, AL()); text_draw(val[i], R ? x + w - 56 : x + 56, 768, 21, 600, WHITE_A(240), 0, w - 70, AL()); x0 -= w + 14; } }
   /* Watch next: three real ones, each why, its own glass colour */
   { text_draw(T("Watch next"), XT(xr), 818, 30, 800, WHITE_A(250), 0, 0, AL()); static const uint32_t gc[3] = { RGB(240, 212, 156), RGB(200, 70, 70), RGB(60, 170, 140) }, gb[3] = { RGBA(10, 20, 48, 160), RGBA(48, 10, 12, 160), RGBA(8, 40, 34, 160) };
-    for (int i = 0; i < A.nNext; i++) { ANext *n = &A.next[i]; if (!n->it.name[0]) continue; float y = 862, w = 330, h = 118, /* (it ends above the keys' hint) */ x = R ? 1864 - 330 - i * 358 : SB_W - 1864 + i * 358;
+    for (int i = 0; i < A.nNext; i++) { ANext *n = &A.next[i]; if (!n->it.name[0]) continue; float y = 856, w = 330, h = 110, /* (it ends above the keys' hint) */ x = R ? 1864 - 330 - i * 358 : SB_W - 1864 + i * 358;
       GLuint t = img_get_shaped(n->art, (int)w, (int)h, 16, 1); if (t) gfx_image(t, x, y, w, h, 0, WHITE_A(255), 0, 0, 1, 1); else gfx_rrect(x, y, w, h, 16, gb[i]);
       gfx_rrect_v(x, y + h * 0.4f, w, h * 0.6f, 16, INK_A(0), INK_A(230)); int foc = A.zone == 1 && A.btn == i; gfx_ring(x, y, w, h, 16, foc ? 3 : 2, foc ? GOLDL : gc[i]);
       float tg = text_width(n->tag, 14, 700, 0) + 22, tx = R ? x + w - 12 - tg : x + 12; gfx_rrect(tx, y + 12, tg, 26, 13, gb[i]); gfx_ring(tx, y + 12, tg, 26, 13, 1, GOLD_A(170)); text_draw(n->tag, tx + tg / 2, y + 12 + (26 - text_line_height(14)) / 2, 14, 700, WHITE_A(245), 0, 0, ALIGN_CENTER); /* (Majid 386: smaller tags) */
