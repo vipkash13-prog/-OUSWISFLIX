@@ -94,6 +94,8 @@ static void ch_name(const char *in, char *out, size_t cap, int *q) {
   out[o] = 0; while (o && strchr(" |:-", out[o - 1])) out[--o] = 0; /* (no separator left at its end) */
   if (!out[0]) snprintf(out, cap, "%s", in); }
 
+static const char *cat_name(const char *in) { static char o[2][160]; static int w; w ^= 1; int q = 0; ch_name(in, o[w], sizeof o[w], &q); if (q) { size_t L = strlen(o[w]); snprintf(o[w] + L, sizeof o[w] - L, " %dK", q); } return o[w]; }
+
 /* ---- the channels' list for a category ---- */
 static const char *cat_id_at(int i, const char **name, int *count, int *locked) {
   static char nm[96]; if (locked) *locked = 0;
@@ -308,7 +310,8 @@ static void draw_channels(void) {
     float ix = R ? lx + lw - 24 - 34 : lx + 24; icon_draw(lk ? "pf_lock" : cat_icon(X.catIdx, nm), ix, top + 18, 34, X.catIdx == 0 ? RGB(255, 200, 40) : GOLD);
     int first = X.catIdx == 0, last = X.catIdx + 1 >= ncats(); float nx = R ? ix - 16 : ix + 50;
     if (!first) text_draw(R ? "\xe2\x80\xba" : "\xe2\x80\xb9", nx, top + 35 - text_line_height(30) / 2.0f, 30, 800, GOLD, 0, 0, al); /* (the one before: toward the start) */
-    float tx = R ? nx - 26 : nx + 26; float nw = text_width(nm, 30, 800, 0); if (nw > lw - 300) nw = lw - 300; text_draw(nm, tx, top + 35 - text_line_height(30) / 2.0f, 30, 800, WHITE_A(255), 0, lw - 300, al);
+    nm = cat_name(nm); int tp = 30; while (tp > 22 && text_width(nm, tp, 800, 0) > lw - 300) tp--; /* (Majid: cleaned as the channels, whole) */
+    float tx = R ? nx - 26 : nx + 26; float nw = text_width(nm, tp, 800, 0); if (nw > lw - 300) nw = lw - 300; text_draw(nm, tx, top + 35 - text_line_height(tp) / 2.0f, tp, 800, WHITE_A(255), 0, lw - 300, al);
     if (!last) text_draw(R ? "\xe2\x80\xb9" : "\xe2\x80\xba", R ? tx - nw - 16 : tx + nw + 16, top + 35 - text_line_height(30) / 2.0f, 30, 800, GOLD, 0, 0, al); /* (the one after) */
     char c1[96]; if (R) ar_count(cnt, "\xd9\x82\xd9\x86\xd8\xa7\xd8\xa9 \xd9\x88\xd8\xa7\xd8\xad\xd8\xaf\xd8\xa9", "\xd9\x82\xd9\x86\xd8\xa7\xd8\xaa\xd8\xa7\xd9\x86", "\xd9\x82\xd9\x86\xd9\x88\xd8\xa7\xd8\xaa", "\xd9\x82\xd9\x86\xd8\xa7\xd8\xa9", c1, sizeof c1); else snprintf(c1, sizeof c1, "%d %s", cnt, cnt == 1 ? "channel" : "channels"); /* قناة واحدة، قناتان، قنوات، قناة */
     float cw = text_width(c1, 24, 600, 0), cx = R ? lx + 24 : lx + lw - 24 - cw; text_draw(c1, cx, top + 35 - text_line_height(24) / 2.0f, 24, 600, WHITE_A(160), 0, 0, ALIGN_LEFT); gfx_circle(R ? cx + cw + 14 : cx - 14, top + 35, 5, GOLD); }
@@ -334,7 +337,7 @@ static void draw_channels(void) {
     for (int i = 0; i < nc; i++) { float y = py + 66 + i * (prh + 6) - X.panOff; if (y < py - prh || y > py + ph) continue; const char *nm = ""; int cnt = 0, lk = 0; cat_id_at(i, &nm, &cnt, &lk);
       float rx = px + 18, rw = pw - 36; if (i == X.panIdx) gold_focus(rx, y, rw, prh, 14);
       float ix = R ? rx + rw - 22 - 34 : rx + 22; icon_draw(lk ? "pf_lock" : cat_icon(i, nm), ix, y + 21, 34, i == 0 ? RGB(255, 200, 40) : GOLD);
-      text_draw(nm, R ? ix - 18 : ix + 52, y + prh / 2 - text_line_height(29) / 2.0f, 29, 800, WHITE_A(250), 0, rw - 180, al);
+      nm = cat_name(nm); int tp = 29; while (tp > 22 && text_width(nm, tp, 800, 0) > rw - 180) tp--; text_draw(nm, R ? ix - 18 : ix + 52, y + prh / 2 - text_line_height(tp) / 2.0f, tp, 800, WHITE_A(250), 0, rw - 180, al);
       char c1[24], c2[24]; snprintf(c1, sizeof c1, "%d", cnt); sx(c1, c2, sizeof c2); text_draw(c2, R ? rx + 24 : rx + rw - 24, y + prh / 2 - text_line_height(24) / 2.0f, 24, 600, WHITE_A(150), 0, 0, R ? ALIGN_LEFT : ALIGN_RIGHT); }
     gfx_clip_pop(); }
   const XtCh *c = cur_ch(); float pr = 0; const XtProg *p = c ? xt_now(c->sid, &pr) : NULL, *nx = c ? xt_next(c->sid) : NULL;
@@ -348,7 +351,10 @@ static void draw_channels(void) {
     if (p) { float lh = text_line_height(34) * 1.15f; int nl = text_draw_wrapped(xtg_ar(p->title), m0, y, miw, 2, 34, 800, WHITE_A(255), 0, al, lh); y += (nl > 0 ? nl : 1) * lh + 14;
       if (p->desc[0]) { int dl = text_draw_wrapped(xtg_ar(p->desc), m0, y, miw, 4, 24, 500, WHITE_A(195), 0, al, 38); y += (dl > 0 ? dl : 1) * 38 + 14; }
       char a[32], b[32], tm[96]; hm(p->st, a, sizeof a); hm(p->en, b, sizeof b); snprintf(tm, sizeof tm, " \xe2\x80\xa2 %s \xe2\x80\x93 %s", a, b); const char *lv = T("Live now"); float lvw = text_width(lv, 24, 800, 0);
-      gfx_circle(R ? m0 - 6 : m0 + 6, y + text_line_height(24) / 2.0f, 6, RGB(255, 77, 77)); text_draw(lv, R ? m0 - 20 : m0 + 20, y, 24, 800, RGB(255, 77, 77), 0, 0, al); text_draw(tm, R ? m0 - 20 - lvw : m0 + 20 + lvw, y, 24, 500, WHITE_A(190), 0, miw - lvw - 20, al); }
+      gfx_circle(R ? m0 - 6 : m0 + 6, y + text_line_height(24) / 2.0f, 6, RGB(255, 77, 77)); text_draw(lv, R ? m0 - 20 : m0 + 20, y, 24, 800, RGB(255, 77, 77), 0, 0, al); text_draw(tm, R ? m0 - 20 - lvw : m0 + 20 + lvw, y, 24, 500, WHITE_A(190), 0, miw - lvw - 20, al);
+      float by = y + 48, bx0 = mx + 34; gfx_rrect(bx0, by, miw, 10, 5, WHITE_A(30)); float fill = miw * pr; gfx_rrect_h(R ? bx0 + miw - fill : bx0, by, fill, 10, 5, RGB(240, 214, 152), RGB(201, 155, 82)); /* (its progress) */
+      char pc[24], pd[32], en[96]; snprintf(pc, sizeof pc, "%d", (int)(pr * 100 + 0.5f)); sx(pc, pd, sizeof pd); snprintf(pc, sizeof pc, R ? "%s\xd9\xaa" : "%s%%", pd); snprintf(en, sizeof en, "%s", T1("Ends {t}", "t", b));
+      text_draw(pc, R ? mx + 34 : mx + mw - 34, by + 20, 21, 600, WHITE_A(160), 0, 0, R ? ALIGN_LEFT : ALIGN_RIGHT); text_draw(en, m0, by + 20, 21, 600, WHITE_A(160), 0, 0, al); }
     else text_draw_wrapped(T("No guide for this channel"), m0, y, miw, 2, 26, 600, WHITE_A(160), 0, al, 38);
     /* «تشغيل فوري», «أضف للمفضلة» */
     float bw = 330, bx = mx + (mw - bw) / 2, by = my + mh - 196; int f0 = X.zone == 3 && X.btnIdx == 0 && !X.panOn, f1 = X.zone == 3 && X.btnIdx == 1 && !X.panOn;
@@ -357,33 +363,26 @@ static void draw_channels(void) {
     float fy = by + 100; int fav = xt_fav(c->sid); if (f1) gold_focus(bx, fy, bw, 64, 14); else gfx_ring(bx, fy, bw, 64, 14, 1.5f, WHITE_A(40));
     { const char *t = fav ? T("In favorites") : T("Add to my favorites"); float tw = text_width(t, 26, 700, 0), gx = bx + (bw - tw - 38) / 2; icon_draw("star", R ? gx + tw + 8 : gx, fy + 17, 30, fav ? RGB(243, 194, 60) : WHITE_A(220)); text_draw(t, R ? gx : gx + 38, fy + 32 - text_line_height(26) / 2.0f, 26, 700, WHITE_A(240), 0, 0, ALIGN_LEFT); } }
   /* its live picture and the guide, on the far side */
-  float pw = 620, ph = 349, px = RX(1220, pw), py = top; /* (clear of the middle card) */
+  float pw = 600, ph = 338, px = RX(1240, pw), py = top; /* (Majid: 40 apart from the middle card) */
   if (c) { Item it; xt_ch_item(c, &it);
     /* its picture only once the remote has rested on it a second (moving down the list, none starts: no load, no
        black between channels); until then its logo on a calm ground, over the last picture as that one fades */
     static int dwSid; static double dwAt; if (c->sid != dwSid) { dwSid = c->sid; dwAt = app_now(); }
-    int rested = app_now() - dwAt >= 1.0 && app_idle() >= 0.9;
-    if (rested && !app_overlay && !topNav.active && X.mode == M_CH) lpk_want(&it, px, py, pw, ph);
+    int rested = app_now() - dwAt >= 1.0 && app_idle() >= 0.9; static int keepSid; if (rested) keepSid = c->sid; /* (Majid: on «تشغيل فوري» it plays on, the same channel) */
+    if ((rested || keepSid == c->sid) && !app_overlay && !topNav.active && X.mode == M_CH) lpk_want(&it, px, py, pw, ph);
     lpk_draw(it.id, "", px, py, pw, ph, 22, 1, RGB(34, 30, 24), RGB(18, 16, 13));
     { static float la; float want = lpk_state(it.id, NULL, 0) == 2 ? 0 : 1; la += (want - la) * fminf(1, app_dt() * (want > la ? 14 : 5)); /* (the logo leaves as the picture comes in, comes back at once on a move) */
       if (la > 0.01f) { float ls = 150; gfx_opacity_push(la); logo_box(c, px + (pw - ls) / 2, py + (ph - ls) / 2, ls, 30, 1); gfx_opacity_pop(); } }
     gfx_ring(px, py, pw, ph, 22, 1.5f, GOLD_A(120));
     float tgx = R ? px + pw - 22 - 70 : px + 22; live_tag(tgx, py + 20); char q[24] = ""; if (lpk_state(it.id, q, sizeof q) == 2 && q[0]) { float qw = text_width(q, 20, 800, 0) + 22, qx = R ? tgx - 12 - qw : tgx + 82; gfx_rrect(qx, py + 20, qw, 30, 6, BLACK_A(160)); text_draw(q, qx + qw / 2, py + 35 - text_line_height(20) / 2.0f, 20, 800, WHITE_A(255), 0, 0, ALIGN_CENTER); }
-    float ty = py + ph + 20; panel_box(px, ty, pw, 82, 18); { char nm[256]; ch_name(c->name, nm, sizeof nm, NULL); text_draw(p ? xtg_ar(p->title) : nm, R ? px + pw - 26 : px + 26, ty + 41 - text_line_height(29) / 2.0f, 29, 800, WHITE_A(255), 0, pw - 52, al); }
-    float ey = ty + 102, eh = my + mh - ey, e0 = R ? px + pw - 28 : px + 28, ew = pw - 56; panel_box(px, ey, pw, eh, 18);
-    if (p) { char a[32], b[32], pc[24], pd[32], en[96]; hm(p->st, a, sizeof a); hm(p->en, b, sizeof b);
-      float aw = text_width(a, 28, 800, 0); text_draw(xtg_ar(p->title), e0, ey + 22, 29, 800, WHITE_A(255), 0, ew - aw - 24, al); text_draw(a, R ? px + 28 : px + pw - 28, ey + 24, 28, 800, GOLD, 0, 0, R ? ALIGN_LEFT : ALIGN_RIGHT);
-      float by = ey + 80; gfx_rrect(px + 28, by, ew, 10, 5, WHITE_A(30)); float fill = ew * pr; gfx_rrect_h(R ? px + 28 + ew - fill : px + 28, by, fill, 10, 5, RGB(240, 214, 152), RGB(201, 155, 82));
-      snprintf(pc, sizeof pc, "%d", (int)(pr * 100 + 0.5f)); sx(pc, pd, sizeof pd); snprintf(pc, sizeof pc, R ? "%s\xd9\xaa" : "%s%%", pd); snprintf(en, sizeof en, "%s", T1("Ends {t}", "t", b));
-      text_draw(pc, R ? px + 28 : px + pw - 28, by + 20, 21, 600, WHITE_A(160), 0, 0, R ? ALIGN_LEFT : ALIGN_RIGHT); text_draw(en, e0, by + 20, 21, 600, WHITE_A(160), 0, 0, al);
-      float ny = by + 64; const XtEpg *e = xt_epg(c->sid); const XtProg *n2p = NULL; if (nx) for (int q2 = 0; e && q2 < e->n; q2++) if (e->p[q2].st > nx->st) { n2p = &e->p[q2]; break; }
-      const XtProg *nn[2] = { nx, n2p };
-      for (int r = 0; r < 2 && nn[r]; r++) { float yy = ny + r * 64; gfx_rect(px + 28, yy, ew, 1.5f, WHITE_A(20)); char t1[32]; hm(nn[r]->st, t1, sizeof t1); float t1w = text_width(t1, 26, 600, 0);
-        text_draw(t1, R ? px + 28 : px + pw - 28, yy + 32 - text_line_height(26) / 2.0f, 26, 600, WHITE_A(170), 0, 0, R ? ALIGN_LEFT : ALIGN_RIGHT);
-        if (r == 0) { const char *nl = T("Next:"); float nlw = text_width(nl, 28, 800, 0) + 10; text_draw(nl, e0, yy + 32 - text_line_height(28) / 2.0f, 28, 800, GOLD, 0, 0, al); text_draw(xtg_ar(nn[r]->title), R ? e0 - nlw : e0 + nlw, yy + 32 - text_line_height(28) / 2.0f, 28, 700, WHITE_A(245), 0, ew - nlw - t1w - 24, al); }
-        else text_draw(xtg_ar(nn[r]->title), e0, yy + 32 - text_line_height(28) / 2.0f, 28, 700, WHITE_A(230), 0, ew - t1w - 24, al); }
-      if (!nx) text_draw(T("Nothing more in the guide"), e0, ny + 18, 26, 600, WHITE_A(150), 0, ew, al); }
-    else text_draw(T("No guide for this channel"), e0, ey + 30, 26, 600, WHITE_A(160), 0, ew, al); }
+    float ey = py + ph + 24, eh = my + mh - ey, e0 = R ? px + pw - 28 : px + 28, ew = pw - 56; panel_box(px, ey, pw, eh, 18); /* (Majid: what comes next only) */
+    const XtEpg *e = xt_epg(c->sid); const XtProg *up[6]; int nu = 0; for (int q2 = 0; e && e->state == 1 && q2 < e->n && nu < 6; q2++) if (e->p[q2].st >= (p ? p->en : time(NULL))) up[nu++] = &e->p[q2];
+    if (!nu && nx) up[nu++] = nx;
+    text_draw(T("Next:"), e0, ey + 18, 26, 800, GOLD, 0, 0, al); int fits = (int)((eh - 70) / 64); if (nu > fits) nu = fits;
+    for (int r = 0; r < nu; r++) { float yy = ey + 62 + r * 64; if (r) gfx_rect(px + 28, yy, ew, 1.5f, WHITE_A(20)); char t1[32]; hm(up[r]->st, t1, sizeof t1); float t1w = text_width(t1, 26, 600, 0);
+      text_draw(t1, R ? px + 28 : px + pw - 28, yy + 32 - text_line_height(26) / 2.0f, 26, 600, r ? WHITE_A(170) : GOLD, 0, 0, R ? ALIGN_LEFT : ALIGN_RIGHT);
+      text_draw(xtg_ar(up[r]->title), e0, yy + 32 - text_line_height(28) / 2.0f, 28, 700, WHITE_A(r ? 225 : 250), 0, ew - t1w - 24, al); }
+    if (!nu) text_draw(p ? T("Nothing more in the guide") : T("No guide for this channel"), e0, ey + 70, 26, 600, WHITE_A(150), 0, ew, al); }
   /* the foot: the remote's keys, the subscription's end and the last update (never the server) */
   gfx_rect(0, 982, SB_W, SB_H - 982, RGBA(8, 7, 5, 190)); gfx_rrect_h(0, 982, SB_W, 1.5f, 0, GOLD_A(40), GOLD_A(110));
   { XtInfo in; xt_info(&in); char t[200], n[32], m[32], ag[80], d1[120]; if (in.days >= 0) { snprintf(n, sizeof n, "%d", in.days); sx(n, m, sizeof m); snprintf(d1, sizeof d1, "%s", T1("Ends in {n} days", "n", m)); } else snprintf(d1, sizeof d1, "%s", T("No end date"));
