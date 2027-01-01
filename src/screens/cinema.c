@@ -51,7 +51,7 @@ extern void board_disc_set_type(const char *t);
 
 enum { M_LOBBY = 0, M_MOOD, M_HARVEST, M_GUESS, M_AFTER }; /* (OUSWISFLIX, Majid 379: the inner pages, screens/cinema_pages.inc) */
 static void harvest_open(void); static void guess_open(void); static void after_open(void);
-static int sub_current(void);
+static int sub_current(void); static const char *title_ar(const char *nm);
 static struct {
   char type[16]; int mode, zone, idx, savedMood, keepMood, entered;
   /* the mood page: the mood in focus (its place), the one whose picks are held, the picks, the one shown */
@@ -218,7 +218,7 @@ static float pill_icon(float xr, float y, float h, const char *t, int px, int wt
   float iz = icon ? 26 : 0, tw = text_width(t, px, wt, 0), w = tw + h + (icon ? iz + 12 : 0), x = R ? xr - w : SB_W - xr;
   if (primary) { gfx_shadow(x, y + 8, w, h, h / 2, 22, GOLD_A(lit ? 110 : 50)); gfx_rrect_v(x, y, w, h, h / 2, CREAM_HI, CREAM_LO); gfx_ring(x, y, w, h, h / 2, 1.5f, GOLD_A(200)); } /* (a deeper gold under near-black words: they read clearly, focused or not) */
   else { gfx_rrect(x, y, w, h, h / 2, lit ? RGBA(46, 36, 20, 235) : INK_A(170)); gfx_ring(x, y, w, h, h / 2, 1.5f, GOLD_A(lit ? 220 : 120)); }
-  uint32_t col = primary ? INK_TXT : (lit ? GOLDL : WHITE_A(240)); if (primary) wt = wt < 800 ? 800 : wt; float tx = x + w / 2;
+  uint32_t col = primary ? RGB(6, 3, 0) : (lit ? GOLDL : WHITE_A(240)); if (primary) wt = 900; /* (Majid 384: dark and clear on the TV) */ float tx = x + w / 2;
   if (icon) { float ix = R ? x + w - h / 2 - iz : x + h / 2; icon_draw(icon, ix, y + (h - iz) / 2, iz, col); tx = R ? x + (w - iz - 12) / 2 : x + iz + 12 + (w - iz - 12) / 2; }
   text_draw(t, tx, y + (h - text_line_height(px)) / 2, px, wt, col, 0, 0, ALIGN_CENTER); return w; }
 static float pill(float xr, float y, float h, const char *t, int px, int wt, int primary, int lit) { return pill_icon(xr, y, h, t, px, wt, primary, lit, NULL); }
@@ -236,8 +236,9 @@ static void mood_tile(float x, float y, float w, float h, int i, int lit, int he
 /* the lobby's mood chip (the royal design): black glass, a gold hairline, the mood's gold icon over its name */
 static void mood_chip(float x, float y, float w, float h, int i, int held) {
   gfx_rrect_v(x, y, w, h, 14, RGBA(40, 32, 20, 220), RGBA(14, 11, 8, 235)); gfx_rrect_v(x, y, w, h * 0.5f, 14, GOLDL_A(16), GOLDL_A(0));
-  { char nm[32]; snprintf(nm, sizeof nm, "mood-icon-%d.png", i); float iz = h - 16; pic(nm, R ? x + w - 10 - iz : x + 10, y + 8, iz, iz, 0, 0, 1, 1); /* (his gold icon before the name, as his design) */
-    text_draw(T(cp_mood_words(i)), R ? x + w - 20 - iz : x + 20 + iz, y + (h - text_line_height(23)) / 2, 23, 800, held ? GOLDL : WHITE_A(240), 0, w - iz - 30, AL()); }
+  { char nm[32]; snprintf(nm, sizeof nm, "mood-icon-%d.png", i); float iz = h - 24 < w * 0.32f ? h - 24 : w * 0.32f; pic(nm, R ? x + w - 8 - iz : x + 8, y + (h - iz) / 2, iz, iz, 0, 0, 1, 1); /* (his gold icon before the name, as his design) */
+    const char *t = T(cp_mood_words(i)); float tw = w - iz - 22; int px = 21; while (px > 14 && text_width(t, px, 800, 0) > tw) px--; /* (the whole name, smaller where long) */
+    text_draw(t, R ? x + w - 14 - iz : x + 14 + iz, y + (h - text_line_height(px)) / 2, px, 800, held ? GOLDL : WHITE_A(240), 0, 0, AL()); }
   gfx_ring(x, y, w, h, 14, held ? 2.5f : 1.2f, held ? GOLD_A(255) : GOLD_A(130)); }
 /* a star's portrait in the lobby's fan: TMDB's picture in a gold frame (the first letter of the name where it has none) */
 static void portrait(const char *img, const char *nm, float cx, float cy, float w, float h, int big) {
@@ -279,7 +280,7 @@ static void lobby_draw(void) {
   text_draw(T("Watch mood"), XT(wr), CARD_Y + 40, 56, 900, GOLDL, 0, WM_W - 96, AL());
   text_draw(T("Tell us your mood and we pick one title for it"), XT(wr), CARD_Y + 124, 25, 500, WHITE_A(215), 0, WM_W - 96, AL());
   text_draw(T("No scrolling through lists"), XT(wr), CARD_Y + 166, 23, 400, GOLDL_A(235), 0, WM_W - 96, AL());
-  { float cw = (WM_W - 96 - 2 * 14) / 3, ch = 66; for (int i = 0; i < 6; i++) { float xr = wr - (i % 3) * (cw + 14), x = R ? xr - cw : SB_W - xr, y = CARD_Y + 228 + (i / 3) * (ch + 16); /* (six moods, each its gold icon over its name) */
+  { float cw = (WM_W - 52 - 4 * 10) / 5, ch = 66, w0 = R ? bx + WM_W - 26 : SB_W - (bx + 26); for (int i = 0; i < CP_NMOODS; i++) { float xr = w0 - (i % 5) * (cw + 10), x = R ? xr - cw : SB_W - xr, y = CARD_Y + 228 + (i / 5) * (ch + 14); /* (Majid 384: the ten moods, two rows of five, the card's whole width) */ /* (six moods, each its gold icon over its name) */
       mood_chip(x, y, cw, ch, i, C.held == i); } }
   /* the stars of this taste */
   float lw = text_width(T("Stars from your taste"), 32, 700, 0);
@@ -370,9 +371,9 @@ static void mood_draw(void) {
   if (tex) gfx_image(tex, ix, iy, iw, ih, 0, WHITE_A(255), 0, 0, 1, 1); else ph_box(ix, iy, iw, ih, 24);
   gfx_rrect_v(ix, iy + ih * 0.3f, iw, ih * 0.7f, 24, INK_A(0), INK_A(240)); gfx_ring(ix, iy, iw, ih, 24, 1.5f, GOLD_A(120));
   { const char *g = T("Picked for you"); float gw = text_width(g, 23, 700, 0) + 40, gx = R ? ix + iw - 24 - gw : ix + 24; gfx_shadow(gx, iy + 28, gw, 48, 24, 16, BLACK_A(190)); gfx_rrect_v(gx, iy + 24, gw, 48, 24, GOLDL, GOLD_HI); gfx_ring(gx, iy + 24, gw, 48, 24, 1.5f, RGBA(255, 236, 196, 230)); /* (a bright gold under near-black words) */ text_draw(g, gx + gw / 2, iy + 24 + (48 - text_line_height(23)) / 2, 23, 800, INK_TXT, 0, 0, ALIGN_CENTER); }
-  { const char *nm = pick_name(it); int px = text_width(nm, 66, 900, -0.5f) > iw - 70 ? 52 : 66; text_draw(nm, XT(1112), iy + ih - 150 + (66 - px), px, 900, GOLDL, -0.5f, iw - 70, AL()); }
+  { const char *nm = title_ar(pick_name(it)); /* (Majid 384: a Latin-only title in Arabic letters) */ int px = text_width(nm, 66, 900, -0.5f) > iw - 70 ? 52 : 66; text_draw(nm, XT(1112), iy + ih - 150 + (66 - px), px, 900, GOLDL, -0.5f, iw - 70, AL()); }
   int src = 0, cold = 0; float vote = 0; if (!taste_pick_facts(it->id, &src, &vote, &cold)) { float v = cinefill_vote(it->id); if (v > 0) { vote = v; cold = 1; } } /* (Majid 378: a title of TMDB's fill: among the best rated for the mood) */
-  if (vote > 0) { float bw = 104, bh = bw * 1.0f, bx = R ? ix + 20 : ix + iw - 20 - bw, by = iy + 16; pic("rating-raw.png", bx, by, bw, bh, 0, 0, 1, 1); char r[16]; snprintf(r, sizeof r, "%.1f", vote); /* (his empty badge, the real rating written on it) */
+  if (vote > 0) { float bw = 92, bh = bw * 1.0f, bx = R ? rx - 38 : rx + rw - bw + 38, by = ry - 30; /* (Majid 384: at the card's corner, never over the picture's own title) */ pic("rating-raw.png", bx, by, bw, bh, 0, 0, 1, 1); char r[16]; snprintf(r, sizeof r, "%.1f", vote); /* (his empty badge, the real rating written on it) */
     text_draw(r, bx + bw / 2, by + bh * 0.47f - text_line_height(30) / 2, 30, 900, RGB(58, 38, 10), 0, 0, ALIGN_CENTER); }
   { const char *pt[6]; int np = pick_parts(it, pt); float xr = 1112, cy = iy + ih - 66, chh = 42, lim = iw - 60; /* (the royal design: its facts as chips, its rating and kind first under a gold star) */
     for (int k = 0; k < np; k++) { char t[160]; snprintf(t, sizeof t, "%s", pt[k]); /* (the rating on his badge, over the picture: Majid 382) */

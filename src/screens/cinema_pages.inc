@@ -422,10 +422,12 @@ static int after_key(int k) {
 /* ======================= the cinema's own sub-navigation (Majid 382) ======================= */
 /* under the app's bar (never touched), in his bar's look: the cinema's sections, the one open lit; Up from a page's
    top comes here, Up again the app's bar; Down the page; OK opens the section */
-static const char *const SUBN[6] = { "Lobby", "Watch mood", "Star journey", "Guess the scene", "Your harvest", "Last film you watched" }; /* (Majid 382's order) */
-static int sub_current(void) { return C.mode == M_MOOD ? 1 : C.mode == M_GUESS ? 3 : C.mode == M_HARVEST ? 4 : C.mode == M_AFTER ? 5 : (C.zone == 1 && C.idx < line_n() - 4) ? 2 : 0; }
+static const char *const SUBN[6] = { "Watch mood", "Star journey", "Guess the scene", "Your harvest", "Last film you watched", "Lobby" }; /* (Majid's design, from the right: the Lobby the last, on the left) */
+static int sub_current(void) { return C.mode == M_MOOD ? 0 : C.mode == M_GUESS ? 2 : C.mode == M_HARVEST ? 3 : C.mode == M_AFTER ? 4 : (C.zone == 1 && C.idx < line_n() - 4) ? 1 : 5; }
 static void subnav_draw(void) {
-  float y = 100, h = 62; pic("subnav-bar.png", 0, y, SB_W, h, 0, 0, 1, 1); int cur = sub_current(); float xr = 1848;
+  float y = 100, h = 62; pic("subnav-bar.png", 0, y, SB_W, h, 0, 0, 1, 1); int cur = sub_current(); float tot = 0;
+  for (int i = 0; i < 6; i++) tot += text_width(T(SUBN[i]), 23, i == cur ? 900 : 700, 0) + (i == cur ? 70 : 64) + (i < 5 ? 16 : 0);
+  float xr = (SB_W + tot) / 2; /* (the row in the middle, as his design) */
   for (int i = 0; i < 6; i++) { const char *t = T(SUBN[i]); int on = i == cur; float tw = text_width(t, 23, on ? 900 : 700, 0), w = tw + (on ? 70 : 64), x = R ? xr - w : SB_W - xr, iy = y + (h - 46) / 2;
     if (on) { gfx_shadow(x, iy + 4, w, 46, 23, 20, GOLD_A(120)); gfx_rrect_v(x, iy, w, 46, 23, CREAM_HI, CREAM_LO); gfx_ring(x, iy, w, 46, 23, 1.5f, GOLD_A(230)); }
     else pic("subnav-slot.png", x - 6, iy - 2, w + 12, 50, 0, 0, 1, 1);
@@ -433,9 +435,9 @@ static void subnav_draw(void) {
     if (C.sub && C.subIdx == i && !topNav.active) focus_at(x, iy, w, 46, 23); xr -= w + 16; } }
 static void subnav_open(int i) {
   fprintf(stderr, "[cinema] sub: %s\n", SUBN[i]); C.sub = 0;
-  if (i == 1) { C.mode = M_MOOD; C.zone = 0; C.tile = C.held >= 0 ? C.held : 0; C.btn = 0; picks_load(C.tile); fprintf(stderr, "[cinema] now: watch mood\n"); }
-  else if (i == 2) { C.mode = M_LOBBY; if (nstars()) { C.zone = 1; C.idx = 0; } else { C.zone = 0; C.idx = 0; } fprintf(stderr, "[cinema] now: lobby\n"); }
-  else if (i == 3) guess_open(); else if (i == 4) harvest_open(); else if (i == 5) after_open();
+  if (i == 0) { C.mode = M_MOOD; C.zone = 0; C.tile = C.held >= 0 ? C.held : 0; C.btn = 0; picks_load(C.tile); fprintf(stderr, "[cinema] now: watch mood\n"); }
+  else if (i == 1) { C.mode = M_LOBBY; if (nstars()) { C.zone = 1; C.idx = 0; } else { C.zone = 0; C.idx = 0; } fprintf(stderr, "[cinema] now: lobby\n"); }
+  else if (i == 2) guess_open(); else if (i == 3) harvest_open(); else if (i == 4) after_open();
   else { C.mode = M_LOBBY; C.zone = 0; C.idx = 0; fprintf(stderr, "[cinema] now: lobby\n"); } }
 static int subnav_key(int k) {
   if (k == K_RIGHT && C.subIdx < 5) { C.subIdx++; sound_focus(); return 1; } if (k == K_LEFT && C.subIdx > 0) { C.subIdx--; sound_focus(); return 1; }
