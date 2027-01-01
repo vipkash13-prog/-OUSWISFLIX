@@ -494,7 +494,9 @@ dwalk() { # tag
   key DPAD_CENTER 8; key $toCats 1.5                           # Channels, then back to the category's title over the list
   key DPAD_CENTER 2; shot "$t-109-live-categories"             # OK on it: the list of all the categories
   adb logcat -d | has "\[xlive\] the categories opened" || { echo "error: $t: OK on the category's title did not open the categories"; fail=1; }
-  key BACK 1.5; key $far 1.2; key $far 1.5; key DPAD_DOWN 2; key DPAD_CENTER 14   # closed; the next category twice: Sports (past Favourites and Recent), its first channel full screen
+  key BACK 1.5; key $far 1.2; key $far 1.5; key DPAD_DOWN 2   # closed; the next category twice: Sports (past Favourites and Recent), its first channel
+  local j; for j in 1 2 3 4 5 6 7 8; do key DPAD_DOWN 0.6; done; sleep 1; shot "$t-109b-live-backups"   # down to its channels of the same name: «احتياطي ١، ٢»
+  for j in 1 2 3 4 5 6 7 8; do key DPAD_UP 0.6; done; key DPAD_CENTER 14   # back up to its first channel: full screen
   adb logcat -d | has -E "\[xlive\] category: [0-9]+ \([1-9][0-9]* channels\)" || { echo "error: $t: the two channels did not start from a category picked on the channels page's title"; fail=1; }
   if adb logcat -d | grep -E "\[xlive\] list: " | awk '{ for (i = 2; i < NF; i++) if ($i == "of" && $(i - 1) + 0 != $(i + 1) + 0) bad = 1 } END { exit !bad }'; then echo "error: $t: a category's list has not as many channels as its count"; fail=1; fi
   adb logcat -d | grep "\[xlive\] a channel full screen" | tail -1

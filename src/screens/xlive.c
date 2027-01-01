@@ -339,10 +339,10 @@ static void draw_channels(void) {
     gfx_clip_pop(); }
   const XtCh *c = cur_ch(); float pr = 0; const XtProg *p = c ? xt_now(c->sid, &pr) : NULL, *nx = c ? xt_next(c->sid) : NULL;
   /* the chosen channel, in the middle */
-  float mw = 470, mx = RX(760, mw), my = top, mh = 790, m0 = R ? mx + mw - 34 : mx + 34, miw = mw - 68; panel_box(mx, my, mw, mh, 22);
+  float mw = 440, mx = RX(760, mw), my = top, mh = 790, m0 = R ? mx + mw - 34 : mx + 34, miw = mw - 68; panel_box(mx, my, mw, mh, 22);
   if (c) { char nm[256]; int q = 0; ch_name(c->name, nm, sizeof nm, &q); char n1[16], ln[64]; snprintf(n1, sizeof n1, "%d", c->num); snprintf(ln, sizeof ln, "%s", T1("Channel {n}", "n", n1));
     text_draw(ln, m0, my + 34, 25, 600, WHITE_A(165), 0, miw, al); { float e = R ? mx + 34 : mx + mw - 34, qb = q ? q_badge(q, e, my + 36, R) + 12 : 0; if (X.bak[X.chIdx]) bak_tag(X.bak[X.chIdx], R ? e + qb : e - qb, my + 36, R); }
-    fit_text(nm, m0 - (R ? miw : 0), my + 80, miw, 110, 40, 28, 900, WHITE_A(255), al);
+    fit_text(nm, m0, my + 80, miw, 110, 40, 28, 900, WHITE_A(255), al);
     gfx_rrect_h(mx + 30, my + 210, mw - 60, 1.5f, 0, GOLD_A(0), GOLD_A(140)); gfx_rrect_h(mx + mw / 2, my + 210, mw / 2 - 30, 1.5f, 0, GOLD_A(140), GOLD_A(0));
     float y = my + 236;
     if (p) { float lh = text_line_height(34) * 1.15f; int nl = text_draw_wrapped(xtg_ar(p->title), m0, y, miw, 2, 34, 800, WHITE_A(255), 0, al, lh); y += (nl > 0 ? nl : 1) * lh + 14;
@@ -357,7 +357,7 @@ static void draw_channels(void) {
     float fy = by + 100; int fav = xt_fav(c->sid); if (f1) gold_focus(bx, fy, bw, 64, 14); else gfx_ring(bx, fy, bw, 64, 14, 1.5f, WHITE_A(40));
     { const char *t = fav ? T("In favorites") : T("Add to my favorites"); float tw = text_width(t, 26, 700, 0), gx = bx + (bw - tw - 38) / 2; icon_draw("star", R ? gx + tw + 8 : gx, fy + 17, 30, fav ? RGB(243, 194, 60) : WHITE_A(220)); text_draw(t, R ? gx : gx + 38, fy + 32 - text_line_height(26) / 2.0f, 26, 700, WHITE_A(240), 0, 0, ALIGN_LEFT); } }
   /* its live picture and the guide, on the far side */
-  float pw = 640, ph = 360, px = RX(1200, pw), py = top;
+  float pw = 620, ph = 349, px = RX(1220, pw), py = top; /* (clear of the middle card) */
   if (c) { Item it; xt_ch_item(c, &it);
     /* its picture only once the remote has rested on it a second (moving down the list, none starts: no load, no
        black between channels); until then its logo on a calm ground, over the last picture as that one fades */
