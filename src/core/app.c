@@ -444,7 +444,7 @@ static void topnav_layout(void) {
   for (int i = 0; i < NAV_NTAB; i++) { int f = chipFocused(NAV_HOME + i) || chipCur(NAV_HOME + i); w[i] = text_width(chipLabel(NAV_HOME + i), 32, f ? 700 : 400, 0) + NAV_TAB_PAD + (NAV_HOME + i == NAV_CIN ? CIN_ICON + 10 : 0); tot += w[i] + 18; }
   (void)tot; /* OUSWISFLIX: from the bar's start, as a streaming service's on a television: the one watching (and its arrow), Search, Settings, then the tabs; the wordmark at the far end */
   #define PUT(i, off, wd) do { topNav.chipX[i] = app_rtl() ? SB_W - (off) - (wd) : (off); topNav.chipW[i] = (wd); } while (0)
-  float off = 56 + CLOCK_FACE + 44;
+  float off = 72 + CLOCK_FACE + 44; /* (OUSWISFLIX, Majid 386: inside the TV's safe area, off its edges) */
   PUT(NAV_SEARCH, off, 72); off += 72; PUT(NAV_SET, off, 72); off += 72 + 20;
   { static const int ORDT[NAV_NTAB] = { NAV_HOME, NAV_DISC, NAV_LIVE, NAV_MOV, NAV_LIB, NAV_CIN }; /* (OUSWISFLIX: Live TV beside Series; Private Cinema after My Space) */
     for (int q = 0; q < NAV_NTAB; q++) { int i = ORDT[q] - NAV_HOME; PUT(NAV_HOME + i, off, w[i]); off += w[i] + 6; } }
@@ -631,7 +631,7 @@ void topnav_draw(void) {
     gfx_rrect_v(0, 0, SB_W, 170, 0, RGBA(0, 0, 0, 170), RGBA(0, 0, 0, 0));
     { static char wu[1100]; if (!wu[0]) { extern const char *plat_asset_dir(void); snprintf(wu, sizeof wu, "file://%s/wordmark.png", plat_asset_dir()); }
       float asp = 0; GLuint wt = img_get(wu, (int)NAV_WORD_W, (int)NAV_WORD_H, &asp); float ww = asp > 0 ? NAV_WORD_H * asp : NAV_WORD_W;
-      if (wt) gfx_image(wt, app_rtl() ? 40 : SB_W - 40 - ww, 50 - NAV_WORD_H / 2, ww, NAV_WORD_H, 0, WHITE_A(255), 0, 0, 1, 1); } }
+      if (wt) gfx_image(wt, app_rtl() ? 72 : SB_W - 72 - ww, 50 - NAV_WORD_H / 2, ww, NAV_WORD_H, 0, WHITE_A(255), 0, 0, 1, 1); } } /* (Majid 386: off the TV's edges) */
   if (!signin) {
     /* its first appearance (the app opening, a sign-in): the capsule opens out of Home, Discover and Library gliding
        out from under it as they come in, Search and Settings just after (an Android app opening from its place) */

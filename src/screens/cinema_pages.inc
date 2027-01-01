@@ -236,7 +236,7 @@ static void gq_answer(int j) { if (G.picked >= 0) return; G.picked = j; G.shownA
 static void guess_draw(void) {
   velvet_cover(); beam(R ? 960 : SB_W - 960, 70, 380, 620, 40); page_ground();
   int lvl = 1 + G.pts / 500; if (lvl > 10) lvl = 10;
-  { char s[120]; snprintf(s, sizeof s, "%s %d/10   |   %s %d", T("Level:"), lvl, T("Points:"), G.pts); float w = text_width(s, 22, 700, 0) + 96, x = X(82, w); gfx_rrect(x, 140, w, 52, 26, INK_A(200)); gfx_ring(x, 140, w, 52, 26, 1.5f, GOLD_A(150)); pic("laurel-raw.png", R ? x + 8 : x + w - 46, 142, 38, 38, 0, 0, 1, 1); text_draw(s, R ? x + w - 24 : x + 24, 140 + (52 - text_line_height(22)) / 2, 22, 700, GOLDL, 0, 0, AL()); } /* (the words from the start edge, the medal at the far end: nothing over them) */
+  { char s[120]; snprintf(s, sizeof s, "%s %d/10   |   %s %d", T("Level:"), lvl, T("Points:"), G.pts); float w = text_width(s, 22, 700, 0) + 96, x = X(120, w); /* (Majid 386: inside the TV's safe area) */ gfx_rrect(x, 140, w, 52, 26, INK_A(200)); gfx_ring(x, 140, w, 52, 26, 1.5f, GOLD_A(150)); pic("laurel-raw.png", R ? x + 8 : x + w - 46, 142, 38, 38, 0, 0, 1, 1); text_draw(s, R ? x + w - 24 : x + 24, 140 + (52 - text_line_height(22)) / 2, 22, 700, GOLDL, 0, 0, AL()); } /* (the words from the start edge, the medal at the far end: nothing over them) */
   { float x = X(243, 404); gfx_rrect(x, 206, 404, 50, 25, INK_A(200)); gfx_ring(x, 206, 404, 50, 25, 1.5f, GOLD_A(150)); for (int i = 0; i < 10; i++) { float cx = R ? x + 404 - 32 - i * 38 : x + 32 + i * 38; int done = G.started && i < G.q, now = G.started && i == G.q;
       if (done) gfx_circle(cx, 231, 13, GOLD); else if (now) { glow_at(cx, 231, 22, 22, GOLDL_A(150)); gfx_circle(cx, 231, 13, CREAM_HI); } gfx_ring(cx - 13, 218, 26, 26, 13, 2, GOLD_A(200)); if (done) icon_draw("check", cx - 9, 222, 18, INK_BTN); } }
   text_draw(T("Guess the movie scene"), XT(1672), 186, 58, 900, GOLDL, 0, 1000, AL());
@@ -389,16 +389,16 @@ static void after_draw(void) {
       else { gfx_rrect_v(x, 620, w, 72, 36, RGBA(44, 34, 20, 230), RGBA(14, 10, 7, 240)); gfx_ring(x, 620, w, 72, 36, 1.5f, GOLD_A(150)); }
       text_draw(t, on ? (R ? x + (w - 36) / 2 : x + 36 + (w - 36) / 2) : x + w / 2, 620 + (72 - text_line_height(27)) / 2, 27, on ? 900 : 800, ink, 0, 0, ALIGN_CENTER); if (A.zone == 0 && A.btn == i) focus_at(x, 620, w, 72, 36); x0 -= w + 16; } }
   /* the film's people (TMDB's): its director, cast and music, under their own name (Majid 379) */
-  { text_draw(T("Behind the film"), XT(xr), 718, 26, 800, GOLDL, 0, 0, AL()); const char *lab[3] = { "Director", "Starring", "Music" }, *val[3] = { A.dirName, A.castNames, A.music }, *ic[3] = { "wn_cast", "wn_people", "xt_music" }; float x0 = xr;
+  { text_draw(T("Behind the film"), XT(xr), 700, 26, 800, GOLDL, 0, 0, AL()); const char *lab[3] = { "Director", "Starring", "Music" }, *val[3] = { A.dirName, A.castNames, A.music }, *ic[3] = { "wn_cast", "wn_people", "xt_music" }; float x0 = xr;
     for (int i = 0; i < 3; i++) { if (!val[i][0]) continue; float vw = text_width(val[i], 21, 600, 0), w = fmaxf(vw, text_width(T(lab[i]), 16, 600, 0)) + 84, x = R ? x0 - w : SB_W - x0; if (w > 520) w = 520;
-      gfx_rrect(x, 758, w, 66, 14, INK_A(190)); gfx_ring(x, 758, w, 66, 14, 1.5f, GOLD_A(130)); icon_draw(ic[i], R ? x + w - 46 : x + 16, 776, 30, GOLD);
-      text_draw(T(lab[i]), R ? x + w - 56 : x + 56, 764, 16, 600, GOLD, 0, 0, AL()); text_draw(val[i], R ? x + w - 56 : x + 56, 788, 21, 600, WHITE_A(240), 0, w - 70, AL()); x0 -= w + 14; } }
+      gfx_rrect(x, 738, w, 66, 14, INK_A(190)); gfx_ring(x, 738, w, 66, 14, 1.5f, GOLD_A(130)); icon_draw(ic[i], R ? x + w - 46 : x + 16, 756, 30, GOLD);
+      text_draw(T(lab[i]), R ? x + w - 56 : x + 56, 744, 16, 600, GOLD, 0, 0, AL()); text_draw(val[i], R ? x + w - 56 : x + 56, 768, 21, 600, WHITE_A(240), 0, w - 70, AL()); x0 -= w + 14; } }
   /* Watch next: three real ones, each why, its own glass colour */
-  { text_draw(T("Watch next"), XT(xr), 838, 30, 800, WHITE_A(250), 0, 0, AL()); static const uint32_t gc[3] = { RGB(240, 212, 156), RGB(200, 70, 70), RGB(60, 170, 140) }, gb[3] = { RGBA(10, 20, 48, 160), RGBA(48, 10, 12, 160), RGBA(8, 40, 34, 160) };
-    for (int i = 0; i < A.nNext; i++) { ANext *n = &A.next[i]; if (!n->it.name[0]) continue; float y = 884, w = 330, h = 140, /* (it ends above the keys' hint) */ x = R ? 1864 - 330 - i * 358 : SB_W - 1864 + i * 358;
+  { text_draw(T("Watch next"), XT(xr), 818, 30, 800, WHITE_A(250), 0, 0, AL()); static const uint32_t gc[3] = { RGB(240, 212, 156), RGB(200, 70, 70), RGB(60, 170, 140) }, gb[3] = { RGBA(10, 20, 48, 160), RGBA(48, 10, 12, 160), RGBA(8, 40, 34, 160) };
+    for (int i = 0; i < A.nNext; i++) { ANext *n = &A.next[i]; if (!n->it.name[0]) continue; float y = 862, w = 330, h = 118, /* (it ends above the keys' hint) */ x = R ? 1864 - 330 - i * 358 : SB_W - 1864 + i * 358;
       GLuint t = img_get_shaped(n->art, (int)w, (int)h, 16, 1); if (t) gfx_image(t, x, y, w, h, 0, WHITE_A(255), 0, 0, 1, 1); else gfx_rrect(x, y, w, h, 16, gb[i]);
       gfx_rrect_v(x, y + h * 0.4f, w, h * 0.6f, 16, INK_A(0), INK_A(230)); int foc = A.zone == 1 && A.btn == i; gfx_ring(x, y, w, h, 16, foc ? 3 : 2, foc ? GOLDL : gc[i]);
-      float tg = text_width(n->tag, 17, 700, 0) + 28, tx = R ? x + w - 14 - tg : x + 14; gfx_rrect(tx, y + 14, tg, 32, 16, gb[i]); gfx_ring(tx, y + 14, tg, 32, 16, 1, GOLD_A(170)); text_draw(n->tag, tx + tg / 2, y + 14 + (32 - text_line_height(17)) / 2, 17, 700, WHITE_A(245), 0, 0, ALIGN_CENTER);
+      float tg = text_width(n->tag, 14, 700, 0) + 22, tx = R ? x + w - 12 - tg : x + 12; gfx_rrect(tx, y + 12, tg, 26, 13, gb[i]); gfx_ring(tx, y + 12, tg, 26, 13, 1, GOLD_A(170)); text_draw(n->tag, tx + tg / 2, y + 12 + (26 - text_line_height(14)) / 2, 14, 700, WHITE_A(245), 0, 0, ALIGN_CENTER); /* (Majid 386: smaller tags) */
       text_fit(title_ar(n->it.name), R ? x + w - 18 : x + 18, y + h - 46, w - 36, 27, 20, 900, WHITE_A(250), AL(), 1); /* (Majid 384: room round the tag and the name) */ if (foc) focus_at(x, y, w, h, 16); } }
   { float dyk = g_dy; offset_off(); g_dy = 0; static const char *ki[3] = { "i-ok.png", "i-arrows.png", "i-back.png" }, *kw[3] = { "Choose", "Move", "Close" }; float tot = 0, iz = 34; /* (his keys' icons, Majid 382) */
     for (int i = 0; i < 3; i++) tot += iz + 8 + text_width(T(kw[i]), 20, 500, 0) + (i < 2 ? 30 : 0); float x = R ? (SB_W + tot) / 2 : (SB_W - tot) / 2, y = SB_H - 46;
@@ -430,9 +430,9 @@ static void subnav_draw(void) {
   for (int i = 0; i < 6; i++) tot += text_width(T(SUBN[i]), 23, i == cur ? 900 : 700, 0) + (i == cur ? 70 : 64) + (i < 5 ? 16 : 0);
   float xr = (SB_W + tot) / 2; /* (the row in the middle, as his design) */
   for (int i = 0; i < 6; i++) { const char *t = T(SUBN[i]); int on = i == cur; float tw = text_width(t, 23, on ? 900 : 700, 0), w = tw + (on ? 70 : 64), x = R ? xr - w : SB_W - xr, iy = y + (h - 46) / 2;
-    if (on) { gfx_shadow(x, iy + 4, w, 46, 23, 20, GOLD_A(120)); gfx_rrect_v(x, iy, w, 46, 23, CREAM_HI, CREAM_LO); gfx_ring(x, iy, w, 46, 23, 1.5f, GOLD_A(230)); }
+    if (on) { gfx_shadow(x, iy + 4, w, 46, 23, 16, GOLD_A(80)); gfx_rrect_v(x, iy, w, 46, 23, RGB(240, 214, 152), RGB(206, 168, 96)); gfx_ring(x, iy, w, 46, 23, 1.5f, GOLD_A(240)); } /* (Majid 386: a deeper gold, the words black) */
     else pic("subnav-slot.png", x - 6, iy - 2, w + 12, 50, 0, 0, 1, 1);
-    text_draw(t, x + w / 2, iy + (46 - text_line_height(23)) / 2, 23, on ? 900 : 700, on ? INK_BTN : WHITE_A(235), 0, 0, ALIGN_CENTER);
+    text_draw(t, x + w / 2, iy + (46 - text_line_height(23)) / 2, 23, on ? 900 : 700, on ? RGB(0, 0, 0) : WHITE_A(235), 0, 0, ALIGN_CENTER);
     if (C.sub && C.subIdx == i && !topNav.active) focus_at(x, iy, w, 46, 23); xr -= w + 16; } }
 static void subnav_open(int i) {
   fprintf(stderr, "[cinema] sub: %s\n", SUBN[i]); C.sub = 0;

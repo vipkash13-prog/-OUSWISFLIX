@@ -237,9 +237,9 @@ static void mood_tile(float x, float y, float w, float h, int i, int lit, int he
 /* the lobby's mood chip (the royal design): black glass, a gold hairline, the mood's gold icon over its name */
 static void mood_chip(float x, float y, float w, float h, int i, int held) {
   gfx_rrect_v(x, y, w, h, 14, RGBA(40, 32, 20, 220), RGBA(14, 11, 8, 235)); gfx_rrect_v(x, y, w, h * 0.5f, 14, GOLDL_A(16), GOLDL_A(0));
-  { char nm[32]; snprintf(nm, sizeof nm, "mood-icon-%d.png", i); float iz = h - 24 < w * 0.32f ? h - 24 : w * 0.32f; pic(nm, R ? x + w - 8 - iz : x + 8, y + (h - iz) / 2, iz, iz, 0, 0, 1, 1); /* (his gold icon before the name, as his design) */
-    const char *t = T(cp_mood_words(i)); float tw = w - iz - 22; int px = 21; while (px > 14 && text_width(t, px, 800, 0) > tw) px--; /* (the whole name, smaller where long) */
-    text_draw(t, R ? x + w - 14 - iz : x + 14 + iz, y + (h - text_line_height(px)) / 2, px, 800, held ? GOLDL : WHITE_A(240), 0, 0, AL()); }
+  { char nm[32]; snprintf(nm, sizeof nm, "mood-icon-%d.png", i); float iz = h - 18; pic(nm, R ? x + w - 14 - iz : x + 14, y + (h - iz) / 2, iz, iz, 0, 0, 1, 1); /* (his gold icon before the name, as his design) */
+    const char *t = T(cp_mood_words(i)); float tw = w - iz - 40; int px = 28; while (px > 18 && text_width(t, px, 800, 0) > tw) px--; /* (the whole name) */
+    text_draw(t, R ? x + w - 28 - iz : x + 28 + iz, y + (h - text_line_height(px)) / 2, px, 800, held ? GOLDL : WHITE_A(245), 0, 0, AL()); }
   gfx_ring(x, y, w, h, 14, held ? 2.5f : 1.2f, held ? GOLD_A(255) : GOLD_A(130)); }
 /* a star's portrait in the lobby's fan: TMDB's picture in a gold frame (the first letter of the name where it has none) */
 static void portrait(const char *img, const char *nm, float cx, float cy, float w, float h, int big) {
@@ -256,12 +256,12 @@ static void portrait(const char *img, const char *nm, float cx, float cy, float 
 #define CARD_H2 410.0f
 #define DOOR_W 760.0f
 #define SJ_W 866.0f /* (OUSWISFLIX, the royal design: Star journey the wider door, Watch mood beside it) */
-#define WM_W 666.0f
+#define WM_W 860.0f /* (Majid 386: from the screen's edge by Discover to Star journey: no gap) */
 static void reel_at(float cx, float cy, float r, uint32_t c);
 static void lobby_draw(void) {
   header(T("Private Cinema"), T("Your private screening room, chosen to your taste"));
   /* Star journey (the royal design: its name and words at the top, the stars' portraits in a fan below) */
-  float ax = X(980, SJ_W), bx = X(266, WM_W);
+  float ax = X(980, SJ_W), bx = X(72, WM_W);
   glass_box(ax, CARD_Y, SJ_W, CARD_H2, 34, 1, 1); ornate_corners(ax, CARD_Y, SJ_W, CARD_H2, 80);
   text_draw(T("Star journey"), XT(1798), CARD_Y + 40, 56, 900, GOLDL, 0, SJ_W - 100, AL());
   text_draw(T("Pick a star and step into their works, directors and co-stars"), XT(1798), CARD_Y + 124, 27, 500, WHITE_A(215), 0, SJ_W - 100, AL());
@@ -281,7 +281,7 @@ static void lobby_draw(void) {
   text_draw(T("Watch mood"), XT(wr), CARD_Y + 40, 56, 900, GOLDL, 0, WM_W - 96, AL());
   text_draw(T("Tell us your mood and we pick one title for it"), XT(wr), CARD_Y + 124, 25, 500, WHITE_A(215), 0, WM_W - 96, AL());
   text_draw(T("No scrolling through lists"), XT(wr), CARD_Y + 166, 23, 400, GOLDL_A(235), 0, WM_W - 96, AL());
-  { float cw = (WM_W - 52 - 4 * 10) / 5, ch = 66, w0 = R ? bx + WM_W - 26 : SB_W - (bx + 26); for (int i = 0; i < CP_NMOODS; i++) { float xr = w0 - (i % 5) * (cw + 10), x = R ? xr - cw : SB_W - xr, y = CARD_Y + 228 + (i / 5) * (ch + 14); /* (Majid 384: the ten moods, two rows of five, the card's whole width) */ /* (six moods, each its gold icon over its name) */
+  { static const int SIX[6] = { 0, 1, 2, 5, 4, 3 }; float cw = (WM_W - 96 - 2 * 18) / 3, ch = 74; for (int k = 0; k < 6; k++) { int i = SIX[k]; float xr = wr - (k % 3) * (cw + 18), x = R ? xr - cw : SB_W - xr, y = CARD_Y + 226 + (k / 3) * (ch + 16); /* (Majid 386: six, as his design: Mystery, Action, Thrill / Epic, Romantic, Funny) */ /* (six moods, each its gold icon over its name) */
       mood_chip(x, y, cw, ch, i, C.held == i); } }
   /* the stars of this taste */
   float lw = text_width(T("Stars from your taste"), 32, 700, 0);
@@ -289,19 +289,19 @@ static void lobby_draw(void) {
   text_draw(T("The ones you watch most"), XT(1848 - lw - 22), 708, 22, 400, WHITE_A(150), 0, 600, AL());
   int n = nstars(), shown = n > 5 ? 5 : n;
   if (!n && S.done) { float mx = X(1454, 392); glass_box(mx, 766, 392, 104, 24, 0, 1); text_draw_wrapped(T("Your stars show here after you watch"), mx + 196, 794, 340, 2, 24, 600, GOLDL_A(235), 0, ALIGN_CENTER, 32); } /* (no dark circles: the words, in a glass box) */
-  for (int i = 0; i < shown; i++) { float cx = R ? 1788 - i * 170 : SB_W - 1788 + i * 170; int lit = C.zone == 1 && C.idx == i && !topNav.active; /* (every star's name under its face) */
-    if (lit) gfx_alpha_tex(gfx_radial_tex(), cx - 110, 710, 220, 220, GOLD_A(80)); pic("laurel-raw.png", cx - 76, 820 - 78, 152, 152, 0, 0, 1, 1); face_n(S.st.s[i].img, star_name(i), cx, 820, 96); star_label(star_name(i), cx, 880, 156, lit); } /* (each face in his laurels) */
+  for (int i = 0; i < shown; i++) { float cx = R ? 1788 - i * 184 : SB_W - 1788 + i * 184; int lit = C.zone == 1 && C.idx == i && !topNav.active; /* (every star's name under its face) */
+    if (lit) gfx_alpha_tex(gfx_radial_tex(), cx - 110, 710, 220, 220, GOLD_A(80)); pic("laurel-raw.png", cx - 76, 820 - 78, 152, 152, 0, 0, 1, 1); face_n(S.st.s[i].img, star_name(i), cx, 820, 96); star_label(star_name(i), cx, 884, 172, lit); } /* (each face in his laurels; Majid 386: names further apart) */
   /* Discover's door and, beside it, the three small ones (Majid 379): the last film watched, Guess the scene, the harvest */
   static const char *const DE[4] = { "door-after.png", "door-guess.png", "door-harvest.png", NULL };
   static const char *const DN[4] = { "Last film you watched", "Guess the scene", "Your harvest", "Discover" }, *const DS[4] = { "Its seal, its story, what next", "Ten scenes, four titles", "Your month in numbers", "Every mood and catalog" }, *const DI[4] = { "cin_clap", "g_star", "d_award", "cin_compass" };
-  for (int d = 0; d < 4; d++) { float dx = X(789 - d * 239, 220); glass_box(dx, 770, 220, 140, 24, 0, 0.85f); picTint = WHITE_A(140); ornate_corners(dx, 770, 220, 140, 40); picTint = 0xffffffffu; /* (Majid 384: the small doors' glow softer) */
-    if (DE[d]) pic(DE[d], R ? dx + 220 - 20 - 46 : dx + 20, 780, 46, 46, 0, 0, 1, 1); else icon_draw(DI[d], R ? dx + 220 - 24 - 36 : dx + 24, 786, 36, GOLDL);
-    text_draw(T(DN[d]), R ? dx + 220 - 22 : dx + 22, 832, 23, 800, GOLDL, 0, 180, AL()); text_draw(T(DS[d]), R ? dx + 220 - 22 : dx + 22, 868, 17, 500, WHITE_A(190), 0, 180, AL()); }
+  for (int d = 0; d < 4; d++) { float dx = X(735 - d * 221, 205); glass_box(dx, 770, 205, 140, 24, 0, 0.85f); picTint = WHITE_A(140); ornate_corners(dx, 770, 205, 140, 40); picTint = 0xffffffffu; /* (Majid 384: the small doors' glow softer) */
+    if (DE[d]) pic(DE[d], R ? dx + 205 - 20 - 46 : dx + 20, 780, 46, 46, 0, 0, 1, 1); else icon_draw(DI[d], R ? dx + 205 - 24 - 36 : dx + 24, 786, 36, GOLDL);
+    text_draw(T(DN[d]), R ? dx + 205 - 20 : dx + 20, 832, 22, 800, GOLDL, 0, 170, AL()); text_draw(T(DS[d]), R ? dx + 205 - 20 : dx + 20, 868, 16, 500, WHITE_A(190), 0, 170, AL()); }
   footer(T("Left and Right between the cards · Down for the stars · OK opens · Back leaves"));
   /* the focus */
   if (C.zone == 0) { if (C.idx == 0) focus_at(ax, CARD_Y, SJ_W, CARD_H2, 34); else focus_at(bx, CARD_Y, WM_W, CARD_H2, 34); }
-  else if (C.idx < shown) { float cx = R ? 1788 - C.idx * 170 : SB_W - 1788 + C.idx * 170; focus_at(cx - 48, 820 - 48, 96, 96, 48); }
-  else { int d = C.idx - shown; float dx = X(789 - d * 239, 220); focus_at(dx, 770, 220, 140, 24); }
+  else if (C.idx < shown) { float cx = R ? 1788 - C.idx * 184 : SB_W - 1788 + C.idx * 184; focus_at(cx - 48, 820 - 48, 96, 96, 48); }
+  else { int d = C.idx - shown; float dx = X(735 - d * 221, 205); focus_at(dx, 770, 205, 140, 24); }
 }
 /* the Discover door sits after the stars in the bottom line (at the line's far end) */
 static int line_n(void) { int n = nstars(); return (n > 5 ? 5 : n) + 4; } /* (the stars, then the last film, Guess the scene, the harvest and Discover) */
@@ -374,7 +374,7 @@ static void mood_draw(void) {
   { const char *g = T("Picked for you"); float gw = text_width(g, 23, 700, 0) + 40, gx = R ? ix + iw - 24 - gw : ix + 24; gfx_shadow(gx, iy + 28, gw, 48, 24, 16, BLACK_A(190)); gfx_rrect_v(gx, iy + 24, gw, 48, 24, GOLDL, GOLD_HI); gfx_ring(gx, iy + 24, gw, 48, 24, 1.5f, RGBA(255, 236, 196, 230)); /* (a bright gold under near-black words) */ text_draw(g, gx + gw / 2, iy + 24 + (48 - text_line_height(23)) / 2, 23, 800, INK_TXT, 0, 0, ALIGN_CENTER); }
   { const char *nm = title_ar(pick_name(it)); /* (Majid 384: a Latin-only title in Arabic letters) */ int px = text_width(nm, 66, 900, -0.5f) > iw - 70 ? 52 : 66; text_draw(nm, XT(1112), iy + ih - 150 + (66 - px), px, 900, GOLDL, -0.5f, iw - 70, AL()); }
   int src = 0, cold = 0; float vote = 0; if (!taste_pick_facts(it->id, &src, &vote, &cold)) { float v = cinefill_vote(it->id); if (v > 0) { vote = v; cold = 1; } } /* (Majid 378: a title of TMDB's fill: among the best rated for the mood) */
-  if (vote > 0) { float bw = 92, bh = bw * 1.0f, bx = R ? rx - 38 : rx + rw - bw + 38, by = ry - 30; /* (Majid 384: at the card's corner, never over the picture's own title) */ pic("rating-raw.png", bx, by, bw, bh, 0, 0, 1, 1); char r[16]; snprintf(r, sizeof r, "%.1f", vote); /* (his empty badge, the real rating written on it) */
+  if (vote > 0) { float bw = 92, bh = bw * 1.0f, bx = R ? rx - bw / 2 : rx + rw - bw / 2, by = ry + 30; /* (Majid 386: on the card's edge, half over it) */ /* (Majid 384: at the card's corner, never over the picture's own title) */ pic("rating-raw.png", bx, by, bw, bh, 0, 0, 1, 1); char r[16]; snprintf(r, sizeof r, "%.1f", vote); /* (his empty badge, the real rating written on it) */
     text_draw(r, bx + bw / 2, by + bh * 0.47f - text_line_height(30) / 2, 30, 900, RGB(58, 38, 10), 0, 0, ALIGN_CENTER); }
   { const char *pt[6]; int np = pick_parts(it, pt); float xr = 1112, cy = iy + ih - 66, chh = 42, lim = iw - 60; /* (the royal design: its facts as chips, its rating and kind first under a gold star) */
     for (int k = 0; k < np; k++) { char t[160]; snprintf(t, sizeof t, "%s", pt[k]); /* (the rating on his badge, over the picture: Majid 382) */
