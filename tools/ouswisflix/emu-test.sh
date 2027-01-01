@@ -344,6 +344,10 @@ cinacctwalk() { # tag
   adb logcat -d | has "\[cinema\] now: after (tt" || { echo "error: $t: the last film's page did not open from its door"; fail=1; }
   adb logcat -d | has "\[cinema\] after: the next one plays" && { echo "error: $t: a key did not stop the count on the last film's page"; fail=1; }
   key BACK 2; snap "$L"; grep -q "\[cinema\] now: lobby" "$L" && echo "$t: Back from the inner pages: the lobby" || { echo "error: $t: Back from the last film's page did not come to the lobby"; fail=1; }
+  # the cinema's own sub-navigation (Majid 382): Up from the lobby's top, its sections; OK opens the one in focus
+  key DPAD_UP 1.5; key DPAD_UP 1.5; shot "$t-188-cinacct-subnav"; key "$fw" 1.5; key DPAD_CENTER 4; shot "$t-189-cinacct-subnav-opened"
+  adb logcat -d | grep -o "\[cinema\] sub: .*" | tail -1 | sed "s/^/$t: /"; adb logcat -d | has "\[cinema\] sub: " || { echo "error: $t: the cinema's sub-navigation opened no section"; fail=1; }
+  key BACK 2
   grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in Private Cinema on a watched account"; fail=1; }
   kill "$sp" 2>/dev/null; adb shell am force-stop "$PKG"
   adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_TEST_SIGNOUT=1'" >/dev/null; sleep 10; adb shell am force-stop "$PKG"   # (signed out of the test account: the walks after it as before)
