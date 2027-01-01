@@ -1,5 +1,6 @@
 /* Taste: marks, quiet signals, starts, the build on a worker thread, the row (see taste.h) */
 #include "core/taste.h"
+#include "core/tastemood.h"
 #include "core/tastegraph.h"
 #include "core/tastectx.h"
 #include "core/store.h"
@@ -200,28 +201,8 @@ static void awards_load(void) { /* assets/awards.json (tools/gen-awards.py): onc
 static int has_g(const unsigned short *g, int n, int x) { for (int i = 0; i < n; i++) if (g[i] == x) return 1; return 0; }
 static int aw_has(const int *v, int n, int x) { int lo = 0, hi = n - 1; while (lo <= hi) { int m = (lo + hi) / 2; if (v[m] == x) return 1; if (v[m] < x) lo = m + 1; else hi = m - 1; } return 0; }
 static unsigned mood_bits(char ty, const unsigned short *gen, int ng, int runtime, float vote, const int *kw, int nkw, const char *imdb) {
-  #define G(x) has_g(gen, ng, x)
-  int series = ty == 's', kids = G(10751) || G(10762), anim = G(16), funny = G(35), horror = G(27), thr = G(53), crime = G(80), myst = G(9648), war = G(10752) || G(10768), drama = G(18), doc = G(99);
-  int sci = G(878) || G(10765), act = G(28) || G(10759), rom = G(10749), adv = G(12) || G(14) || G(10759) || G(10765), hist = G(36) || G(37) || war, light = funny || kids || G(10402) || rom || anim || G(12);
-  int truek = 0; for (int k = 0; k < nkw; k++) truek |= kw[k] == 9672 || kw[k] == 5565; /* (based on a true story, biography) */
-  unsigned m = 1u << TMD_SURPRISE;
-  if (funny && !horror && !doc) m |= 1u << TMD_FUNNY;
-  if ((thr || myst || (crime && act)) && !funny && !kids && !anim) m |= 1u << TMD_THRILL;
-  if (light && !horror && !thr && !crime && !war && !doc && vote >= 6.5f) m |= 1u << TMD_FEELGOOD;
-  if ((crime || horror || war || (thr && drama)) && !funny && !kids && !anim) m |= 1u << TMD_DARK;
-  if ((myst || sci) && (thr || drama || myst) && !kids && !funny && !anim) m |= 1u << TMD_MIND;
-  if (rom) m |= 1u << TMD_ROMANCE;
-  if (horror) m |= 1u << TMD_SCARY;
-  if (truek || doc || G(36)) m |= 1u << TMD_TRUE;
-  if ((adv || hist) && vote >= 7 && (series || runtime >= 125)) m |= 1u << TMD_EPIC;
-  if (act) m |= 1u << TMD_ACTION;
-  if (drama && !horror && !thr && !crime && !myst && !war && vote >= 7) m |= 1u << TMD_HEART;
-  if (crime) m |= 1u << TMD_CRIME;
-  if (sci) m |= 1u << TMD_SCIFI;
-  if (anim) m |= 1u << TMD_ANIM;
-  if (kids && !horror) m |= 1u << TMD_FAMILY;
+  unsigned m = tm_mood_bits(ty, gen, ng, runtime, vote, kw, nkw); /* (the rule: core/tastemood.h, tested) */
   if (imdb && !strncmp(imdb, "tt", 2) && (aw_has(awW, nawW, atoi(imdb + 2)) || aw_has(awN, nawN, atoi(imdb + 2)))) m |= 1u << TMD_AWARD;
-  #undef G
   return m; }
 static void *worker(void *arg) {
   plat_thread_background(15); Job *j = arg; awards_load(); j->in.awW = awW; j->in.nawW = nawW; j->in.awN = awN; j->in.nawN = nawN; Uint32 t0 = SDL_GetTicks(); TgGraph g; tg_init(&g);
@@ -257,7 +238,8 @@ static void pool_load(void) {
     #define N(i) (cJSON_GetArrayItem(o, i)->valuedouble)
     snprintf(p->imdb, sizeof p->imdb, "%s", S(0)); p->ty = S(1)[0]; snprintf(p->name, sizeof p->name, "%s", S(2)); snprintf(p->poster, sizeof p->poster, "%s", S(3)); snprintf(p->back, sizeof p->back, "%s", S(4)); p->ov = *S(5) ? strdup(S(5)) : NULL;
     p->vote = (float)N(6); p->votes = (int)N(7); p->year = (int)N(8); p->runtime = (int)N(9); p->src = (int)N(10); p->score = (float)N(11); p->code = (int)N(12); const cJSON *g; p->ng = 0; cJSON_ArrayForEach(g, cJSON_GetArrayItem(o, 13)) if (p->ng < 6) p->gen[p->ng++] = (unsigned short)g->valueint; snprintf(p->lang, sizeof p->lang, "%s", S(14));
-    p->md = cJSON_GetArraySize(o) > 15 ? (unsigned)N(15) : mood_bits(p->ty, p->gen, p->ng, p->runtime, p->vote, NULL, 0, p->imdb); /* (a pool kept before the moods: from its genres) */
+    p->md = mood_bits(p->ty, p->gen, p->ng, p->runtime, p->vote, NULL, 0, p->imdb); /* (OUSWISFLIX: a kept pool's moods read again by today's rule, its genres kept with it; the keywords' true story kept from its old moods) */
+    if (cJSON_GetArraySize(o) > 15 && ((unsigned)N(15) & (1u << TMD_TRUE)) && !tm_kidsish(p->gen, p->ng)) p->md |= 1u << TMD_TRUE;
     #undef S
     #undef N
   }
@@ -325,11 +307,16 @@ const char *taste_mood_en(int m) { return m >= 0 && m < TMD_N ? MOOD_EN[m] : NUL
 /* how often this profile takes a mood ("tasteMoods" { "3": [count, last] }, halved every 30 days): the line learns */
 static float mood_use(int m) { char k[8]; snprintf(k, sizeof k, "%d", m); const cJSON *e = cJSON_GetObjectItemCaseSensitive(store_node("tasteMoods"), k); if (!cJSON_IsArray(e)) return 0;
   double c = cJSON_GetArrayItem(e, 0)->valuedouble, t = cJSON_GetArrayItem(e, 1)->valuedouble; return (float)(c * pow(0.5, (wall() - t) / (30 * 86400.0))); }
-static void mood_used(int m, float w) { if (m <= TMD_FORYOU || m >= TMD_MORE) return; char k[8]; snprintf(k, sizeof k, "%d", m); const cJSON *cur = store_node("tasteMoods"); cJSON *n = cJSON_IsObject(cur) ? cJSON_Duplicate(cur, 1) : cJSON_CreateObject();
+static void mood_used(int m, float w) { if (m <= TMD_FORYOU || m >= TMD_MORE) return; fprintf(stderr, "[taste] mood counted: %d\n", m); /* (OUSWISFLIX: the Private Cinema's walk reads when one is counted) */ char k[8]; snprintf(k, sizeof k, "%d", m); const cJSON *cur = store_node("tasteMoods"); cJSON *n = cJSON_IsObject(cur) ? cJSON_Duplicate(cur, 1) : cJSON_CreateObject();
   float c = mood_use(m) + w; cJSON_DeleteItemFromObjectCaseSensitive(n, k); cJSON *e = cJSON_AddArrayToObject(n, k); cJSON_AddItemToArray(e, cJSON_CreateNumber(c > 50 ? 50 : c)); cJSON_AddItemToArray(e, cJSON_CreateNumber(wall())); store_set_node("tasteMoods", n); }
 void taste_pick_moment(int m) { if (m == TMD_MORE) return; int v = m > TMD_FORYOU && m < TMD_MORE ? m : -1; if (v == chosenMood) return;
   if (v > 0) { TasteMoment M; taste_moment(&M); int in = 0; for (int i = 0; i < M.nchips; i++) in |= M.chips[i] == v; if (!in) moodFromMore = v; } /* (from More: in the line for the visit) */
   chosenMood = v; mood_used(v, 1); ver++; }
+/* OUSWISFLIX (Private Cinema): the moment put back as it was, uncounted (leaving the cinema is no pick), and a mood's
+   row read without taking the mood (the mood cards' pictures): neither counts as a mood used */
+void taste_moment_quiet(int m) { int v = m > TMD_FORYOU && m < TMD_MORE ? m : -1; if (v == chosenMood) return; chosenMood = v; ver++; }
+void taste_mood_count(int m) { mood_used(m, 1); } /* (a mood chosen with OK: counted once) */
+int taste_row_peek(int m, ItemList *out, int max) { int keep = chosenMood; chosenMood = m > TMD_FORYOU && m < TMD_MORE ? m : -1; int n = taste_row(out, max); chosenMood = keep; return n; }
 /* the picks a row may show (never a card without its name or poster, nor one watched, in the library, Not for me,
    failing to play or resting), in the pool's order */
 static int lib_watched_now(const char *id);
@@ -439,6 +426,17 @@ int taste_row(ItemList *out, int max) {
       const cJSON *mk; cJSON_ArrayForEach(mk, marks()) { if (js_num(mk, "m", 0) != TASTE_LOVE || strcmp(js_str(mk, "ty", ""), "movie")) continue; cJSON *l = lib_get(mk->string); double t; if (!l || !js_str(l, "poster", "")[0] || lib_signal(l, &t) == 0 || !t || now - t < 730 * 86400.0) continue;
         Item it; memset(&it, 0, sizeof it); snprintf(it.id, sizeof it.id, "%s", mk->string); snprintf(it.type, sizeof it.type, "movie"); snprintf(it.name, sizeof it.name, "%s", js_str(l, "name", "")); snprintf(it.poster, sizeof it.poster, "%s", js_str(l, "poster", "")); out->items[out->n++] = it; break; } } }
   free(ti); out->total = out->n; return out->n; }
+/* OUSWISFLIX (Majid 376): a Private Cinema mood with under ten picks of its own, filled after them with the pool's titles of
+   the same kind (core/tastemood.h tm_mood_loose), best first; read only, nothing taken, counted or ranked anew */
+int taste_row_fill(int mood, ItemList *out, int max) {
+  if (!npool || mood <= TMD_FORYOU || mood >= TMD_MORE || out->n >= max) return 0;
+  if (!out->items) { out->items = calloc((size_t)max + 1, sizeof(Item)); if (!out->items) return 0; out->n = 0; }
+  double now = wall(); const cJSON *rest = store_node("tasteRest"); int *ok = malloc(sizeof(int) * (size_t)npool), n = 0, add = 0; if (!ok) return 0;
+  for (int i = 0; i < npool; i++) { const Pick *p = &pool[i]; if (!pick_ok(p, now, rest) || !tm_mood_loose(mood, p->ty, p->gen, p->ng)) continue;
+    int dup = 0; for (int k = 0; k < out->n && !dup; k++) dup = !strcmp(out->items[k].id, p->imdb); if (!dup) ok[n++] = i; }
+  for (int i = 1; i < n; i++) { int v = ok[i], k = i - 1; while (k >= 0 && pick_score(&pool[ok[k]]) < pick_score(&pool[v])) { ok[k + 1] = ok[k]; k--; } ok[k + 1] = v; }
+  for (int i = 0; i < n && out->n < max; i++) { fill_item(&out->items[out->n++], &pool[ok[i]]); add++; }
+  free(ok); out->total = out->n; return add; }
 /* OUSWISFLIX (Private Cinema, screens/cinema.c): what the engine knows of one of its picks, read only: 1 when it is in
    the pool (src as kept: 0 For you, 1-2 Because, 3 gems, 4 new; vote TMDB's; cold the pool's cold start) */
 int taste_pick_facts(const char *id, int *src, float *vote, int *cold) {

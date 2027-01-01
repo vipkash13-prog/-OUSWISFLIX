@@ -68,3 +68,83 @@ int cp_turns(const int *series, int n, int seriesFirst, int *out) {
     if (got < 0) break;
     out[k++] = got; t ^= 1; }
   return k; }
+
+/* ---- a name in Arabic letters (cp_ar_letters) ---- */
+static const char *const CP_AR_KNOWN[][2] = {
+  { "michael", "مايكل" }, { "john", "جون" }, { "james", "جيمس" }, { "robert", "روبرت" }, { "david", "ديفيد" }, { "chris", "كريس" },
+  { "christian", "كريستيان" }, { "christopher", "كريستوفر" }, { "tom", "توم" }, { "thomas", "توماس" }, { "brad", "براد" }, { "will", "ويل" },
+  { "william", "ويليام" }, { "smith", "سميث" }, { "jennifer", "جينيفر" }, { "anna", "آنا" }, { "anne", "آن" }, { "mary", "ماري" },
+  { "elizabeth", "إليزابيث" }, { "george", "جورج" }, { "jack", "جاك" }, { "paul", "بول" }, { "peter", "بيتر" }, { "daniel", "دانيال" },
+  { "jason", "جيسون" }, { "ryan", "رايان" }, { "scarlett", "سكارليت" }, { "emma", "إيما" }, { "emily", "إيميلي" }, { "leonardo", "ليوناردو" },
+  { "aaron", "آرون" }, { "cillian", "كيليان" }, { "keanu", "كيانو" }, { "reeves", "ريفز" }, { "johnny", "جوني" }, { "matthew", "ماثيو" },
+  { "joseph", "جوزيف" }, { "charles", "تشارلز" }, { "richard", "ريتشارد" }, { "kevin", "كيفن" }, { "steve", "ستيف" }, { "steven", "ستيفن" },
+  { "sarah", "سارة" }, { "kate", "كيت" }, { "jessica", "جيسيكا" }, { "natalie", "ناتالي" }, { "margot", "مارغو" }, { "zendaya", "زيندايا" },
+  { "pedro", "بيدرو" }, { "oscar", "أوسكار" }, { "henry", "هنري" }, { "harry", "هاري" }, { "jr", "جونيور" }, { "sr", "الأب" },
+  { "and", "و" }, { "de", "دي" }, { "van", "فان" }, { "von", "فون" }, { "mc", "ماك" },
+};
+static int cp_vowel(char c) { return c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u'; }
+static int cp_put(char *out, int cap, int n, const char *s) { int l = (int)strlen(s); if (n + l >= cap) return n; memcpy(out + n, s, (size_t)l); out[n + l] = 0; return n + l; }
+static int cp_word(const char *w, int L, char *out, int cap, int n) {
+  for (size_t k = 0; k < sizeof CP_AR_KNOWN / sizeof CP_AR_KNOWN[0]; k++) if ((int)strlen(CP_AR_KNOWN[k][0]) == L && !strncmp(CP_AR_KNOWN[k][0], w, (size_t)L)) return cp_put(out, cap, n, CP_AR_KNOWN[k][1]);
+  for (int i = 0; i < L; i++) {
+    char c = w[i], d = i + 1 < L ? w[i + 1] : 0, e = i + 2 < L ? w[i + 2] : 0; int st = i == 0, end = i == L - 1;
+    if (i > 0 && c == w[i - 1] && !cp_vowel(c)) continue; /* (a double consonant: once) */
+    if (c == 't' && d == 'c' && e == 'h') { n = cp_put(out, cap, n, "تش"); i += 2; continue; }
+    if (c == 's' && d == 'c' && e == 'h') { n = cp_put(out, cap, n, "ش"); i += 2; continue; }
+    if (c == 's' && d == 'h') { n = cp_put(out, cap, n, "ش"); i++; continue; }
+    if (c == 'c' && d == 'h') { n = cp_put(out, cap, n, e == 'r' ? "ك" : "تش"); i++; continue; }
+    if (c == 't' && d == 'h') { n = cp_put(out, cap, n, "ث"); i++; continue; }
+    if (c == 'p' && d == 'h') { n = cp_put(out, cap, n, "ف"); i++; continue; }
+    if (c == 'k' && d == 'h') { n = cp_put(out, cap, n, "خ"); i++; continue; }
+    if (c == 'g' && d == 'h') { if (st) n = cp_put(out, cap, n, "غ"); i++; continue; } /* (Hugh, Knight: not said) */
+    if (c == 'c' && d == 'k') { n = cp_put(out, cap, n, "ك"); i++; continue; }
+    if (c == 'q' && d == 'u') { n = cp_put(out, cap, n, "كو"); i++; continue; }
+    if (c == 'w' && d == 'h') { n = cp_put(out, cap, n, "و"); i++; continue; }
+    if (c == 'k' && d == 'n' && st) continue; /* (Knight: the k not said) */
+    if (c == 'e' && d == 's' && i + 2 == L && i > 0 && !cp_vowel(w[i - 1]) && w[i - 1] != 's' && w[i - 1] != 'x' && w[i - 1] != 'z') { n = cp_put(out, cap, n, "ز"); i++; continue; } /* (Jones) */
+    if (cp_vowel(c)) { /* the vowels: long where they sound long, a short e before r and a consonant (Robert) not written */
+      if (c == 'o' && (d == 'u' || d == 'o')) { n = cp_put(out, cap, n, st ? "أو" : "و"); i++; continue; }
+      if (c == 'o' && d == 'w') { n = cp_put(out, cap, n, i + 2 == L ? "و" : "او"); i++; continue; }
+      if ((c == 'e' && (d == 'e' || d == 'a')) || (c == 'i' && d == 'e' && i + 2 == L)) { n = cp_put(out, cap, n, st ? "إي" : "ي"); i++; continue; }
+      if (c == 'e' && d == 'y' && i + 2 == L) { n = cp_put(out, cap, n, "ي"); i++; continue; }
+      if (c == 'a' && (d == 'i' || d == 'y')) { n = cp_put(out, cap, n, st ? "أي" : "اي"); i++; continue; }
+      if (c == 'a' && (d == 'u' || d == 'w')) { n = cp_put(out, cap, n, st ? "أو" : "او"); i++; continue; }
+      if (c == 'o' && d == 'a') { n = cp_put(out, cap, n, st ? "أو" : "و"); i++; continue; }
+      if (c == 'a' && d == 'a') { n = cp_put(out, cap, n, st ? "آ" : "ا"); i++; continue; }
+      int magic = d && !cp_vowel(d) && e == 'e' && i + 3 == L; /* (Kate, Mike, Stone: a vowel before one consonant and a last e) */
+      if (c == 'e') { if (end && L > 2) continue; if (!st && d == 'r' && (i + 2 >= L || !cp_vowel(e))) continue; n = cp_put(out, cap, n, st ? "إ" : "ي"); continue; }
+      if (c == 'a') { n = cp_put(out, cap, n, magic ? "ي" : st ? "أ" : "ا"); continue; }
+      if (c == 'i') { n = cp_put(out, cap, n, magic ? "اي" : st ? "إي" : "ي"); continue; }
+      n = cp_put(out, cap, n, st ? "أو" : "و"); continue; }
+    switch (c) {
+    case 'b': n = cp_put(out, cap, n, "ب"); break; case 'c': n = cp_put(out, cap, n, d == 'e' || d == 'i' || d == 'y' ? "س" : "ك"); break;
+    case 'd': n = cp_put(out, cap, n, "د"); break; case 'f': n = cp_put(out, cap, n, "ف"); break;
+    case 'g': n = cp_put(out, cap, n, d == 'e' || d == 'i' || d == 'y' ? "ج" : "غ"); break;
+    case 'h': if (st || (d && cp_vowel(d) && cp_vowel(w[i - 1]))) n = cp_put(out, cap, n, "ه"); break; /* (a last h, or one after a consonant (Rhea): not said) */
+    case 'j': n = cp_put(out, cap, n, "ج"); break; case 'k': case 'q': n = cp_put(out, cap, n, "ك"); break;
+    case 'l': n = cp_put(out, cap, n, "ل"); break; case 'm': n = cp_put(out, cap, n, "م"); break; case 'n': n = cp_put(out, cap, n, "ن"); break;
+    case 'p': n = cp_put(out, cap, n, "ب"); break; case 'r': n = cp_put(out, cap, n, "ر"); break; case 's': n = cp_put(out, cap, n, "س"); break;
+    case 't': n = cp_put(out, cap, n, "ت"); break; case 'v': n = cp_put(out, cap, n, "ف"); break; case 'w': n = cp_put(out, cap, n, "و"); break;
+    case 'x': n = cp_put(out, cap, n, "كس"); break; case 'z': n = cp_put(out, cap, n, "ز"); break;
+    case 'y': n = cp_put(out, cap, n, st ? "ي" : (d && cp_vowel(d)) ? "ي" : end ? "ي" : "اي"); break;
+    default: break; } }
+  return n; }
+int cp_ar_letters(const char *latin, char *out, int cap) {
+  if (!out || cap < 1) return 0;
+  out[0] = 0; char w[64]; int L = 0, n = 0;
+  if (!latin) return 0;
+  for (const unsigned char *p = (const unsigned char *)latin;; p++) {
+    unsigned char c = *p; char t = 0;
+    if (c >= 'A' && c <= 'Z') t = (char)(c - 'A' + 'a'); else if (c >= 'a' && c <= 'z') t = (char)c;
+    else if (c == 0xc3 && p[1]) { unsigned char x = p[1]; p++; /* (the accented Latin letters: their plain letter) */
+      t = (x >= 0xa0 && x <= 0xa5) || (x >= 0x80 && x <= 0x85) ? 'a' : (x >= 0xa8 && x <= 0xab) || (x >= 0x88 && x <= 0x8b) ? 'e' : (x >= 0xac && x <= 0xaf) || (x >= 0x8c && x <= 0x8f) ? 'i'
+        : (x >= 0xb2 && x <= 0xb6) || x == 0xb8 || (x >= 0x92 && x <= 0x96) || x == 0x98 ? 'o' : (x >= 0xb9 && x <= 0xbc) || (x >= 0x99 && x <= 0x9c) ? 'u' : x == 0xb1 || x == 0x91 ? 'n' : x == 0xa7 || x == 0x87 ? 'c' : 0; }
+    else if (c >= 0x80) { if (c >= 0xd8 && c <= 0xdb && p[1]) { if (L) { n = cp_word(w, L, out, cap, n); L = 0; } char a2[3] = { (char)c, (char)p[1], 0 }; n = cp_put(out, cap, n, a2); p++; } continue; } /* (Arabic already: as it is; other scripts left out) */
+    if (c >= '0' && c <= '9') { if (L) { n = cp_word(w, L, out, cap, n); L = 0; } char dg[2] = { (char)c, 0 }; n = cp_put(out, cap, n, dg); continue; }
+    if (t) { if (L < (int)sizeof w - 1) w[L++] = t; if (L == 2 && w[0] == 'm' && w[1] == 'c' && p[1] >= 'A' && p[1] <= 'Z') { n = cp_word(w, L, out, cap, n); n = cp_put(out, cap, n, " "); L = 0; } continue; } /* (McAvoy: Mc its own) */
+    if (c == '\'') continue;
+    if (L) { n = cp_word(w, L, out, cap, n); L = 0; }
+    if (!c) break;
+    if ((c == ' ' || c == '-' || c == '.') && n && out[n - 1] != ' ') n = cp_put(out, cap, n, " "); }
+  while (n > 0 && out[n - 1] == ' ') out[--n] = 0;
+  return n; }

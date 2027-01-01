@@ -223,9 +223,11 @@ gwalk() { # tag
 
 # a title's ratings and reviews: their own button in the page's list, OK raises them into the page (the score, its
 # spread and the comments, as Settings > Keys shows them), Down through them, Back lets them down, Back again home
-# OUSWISFLIX Private Cinema: its own card under the banner of the Movies and the Series pages (one Down from the
-# banner's buttons), OK on it its lobby; the banner's Genres button its menu only, never Private Cinema; Watch mood (a
-# mood, the next, a pick's «Another one»), Back to the lobby, the Discover door and Back from it, Back out to the page.
+# OUSWISFLIX Private Cinema: its own tab in the top bar after My Space, never a card under the banner of the Movies and
+# the Series pages (two Downs from the bar there: the banner's buttons, then the rows); its tab opens its lobby, Down
+# from the bar its cards, Back from it the page the bar was reached from (never My Space, which the walk along the bar
+# passed); the banner's Genres button its menu only, never Private Cinema; Watch mood (a mood, the next, a pick's
+# «Another one»), Back to the lobby, the Discover door and Back from it, Back out to the page.
 # Every Back is checked by the screen it stands on now: the last "[nav] from -> to" line (SB_NAVLOG: 1 Home's page,
 # 2 Discover, 9 Private Cinema) and Private Cinema's own last "[cinema] now:" line, never by a line from before
 cur_scr() { adb logcat -d | grep -o "\[nav\] [0-9]* -> [0-9]*" | tail -1 | awk '{print $4}'; }
@@ -236,24 +238,28 @@ cin_start() { # type: the Movies or the Series page, as its tab opens it (the fo
   adb shell am force-stop "$PKG"; adb logcat -c
   adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_OPEN=page:$1;SB_NAVLOG=1'" >/dev/null
   for w in $(seq 1 60); do adb logcat -d | has "\[dev\] opened page:$1" && break; sleep 1; done; sleep 6; }
+cin_tab() { local i; for i in 1 2 3 4 5 6 7 8; do key "$fw" 0.6; [ "$(cur_scr)" = 9 ] && break; done; sleep 4; } # (from the page's own tab, forward along the bar to its end: Private Cinema)
 cinwalk() { # tag
   local t="$1" fw=DPAD_RIGHT ty lg nb i; [ "$t" = ar ] && fw=DPAD_LEFT
   for ty in movie series; do
     cin_start "$ty"; shot "$t-160-cinema-page-$ty"
-    key DPAD_DOWN 2; key DPAD_DOWN 2; shot "$t-161-cinema-card-$ty"   # (Down from the bar: the banner's buttons; Down again: the card)
-    adb logcat -d | has "\[home\] cinema card focused" || { echo "error: $t: Down from the banner's buttons did not reach Private Cinema's card ($ty)"; fail=1; }
-    key DPAD_CENTER 5; shot "$t-162-cinema-lobby-$ty"
-    [ "$(cur_scr)" = 9 ] && adb logcat -d | has "\[cinema\] opened ($ty, lobby)" || { echo "error: $t: OK on Private Cinema's card did not open its lobby ($ty; the screen now: $(cur_scr))"; fail=1; }
+    key DPAD_DOWN 2; shot "$t-161-cinema-no-card-$ty"; key DPAD_DOWN 2   # (Down from the bar: the banner's buttons; Down again: the rows, no card between)
+    lg=$(adb logcat -d)
+    ! echo "$lg" | has "\[home\] cinema card" && ! echo "$lg" | has "\[cinema\] opened" && [ "$(cur_scr)" != 9 ] && echo "$t: no Private Cinema card on the $ty page" || { echo "error: $t: the $ty page still has Private Cinema's card (the screen now: $(cur_scr))"; fail=1; }
+    # its tab, after My Space: its lobby; Down its cards; Back the page the bar was reached from
+    cin_start "$ty"; cin_tab; shot "$t-162-cinema-lobby-$ty"
+    [ "$(cur_scr)" = 9 ] && adb logcat -d | has "\[cinema\] opened ($ty, lobby)" || { echo "error: $t: Private Cinema's tab did not open its lobby ($ty; the screen now: $(cur_scr))"; fail=1; }
+    key DPAD_DOWN 2; adb logcat -d | has "\[cinema\] from the bar: the lobby's cards" || { echo "error: $t: Down from Private Cinema's tab did not come to its cards ($ty)"; fail=1; }
     key BACK 3; shot "$t-163-cinema-back-to-page-$ty"
-    [ "$(cur_scr)" = 1 ] || { echo "error: $t: Back from the lobby did not go back to the $ty page (the screen now: $(cur_scr))"; fail=1; }
+    [ "$(cur_scr)" = 1 ] && adb logcat -d | has "\[nav\] Private Cinema over the page the bar was reached from (1)" && echo "$t: Back from the lobby went back to the $ty page" || { echo "error: $t: Back from the lobby did not go back to the $ty page (the screen now: $(cur_scr))"; fail=1; }
     # the banner's Genres button: its menu, nothing of Private Cinema
     cin_start "$ty"; key DPAD_DOWN 2; key "$fw" 1.2; key "$fw" 1.5; shot "$t-164-cinema-genres-button-$ty"
     key DPAD_CENTER 3; shot "$t-165-cinema-genres-menu-$ty"
     lg=$(adb logcat -d)
     echo "$lg" | has "\[home\] genres menu opened ($ty)" && ! echo "$lg" | has "\[cinema\] opened" && [ "$(cur_scr)" = 1 ] && echo "$t: the Genres button opened its menu only ($ty)" || { echo "error: $t: the Genres button did not open its own menu alone ($ty; the screen now: $(cur_scr))"; fail=1; }
     key BACK 2; done
-  # Watch mood, from the Series page's card
-  cin_start series; key DPAD_DOWN 2; key DPAD_DOWN 2; key DPAD_CENTER 5
+  # Watch mood, from the Series page by its tab
+  cin_start series; cin_tab; key DPAD_DOWN 2
   key "$fw" 1.5; shot "$t-166-cinema-mood-card"
   key DPAD_CENTER 6; shot "$t-167-cinema-watch-mood"
   [ "$(cur_cine)" = "watch mood" ] || { echo "error: $t: OK on the Watch mood card did not open it (now: $(cur_cine))"; fail=1; }
@@ -274,6 +280,77 @@ cinwalk() { # tag
   lg=$(adb logcat -d); echo "$lg" > "$OUT/$t-cinema-logcat.txt"
   if echo "$lg" | grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" | grep -v "SB_JAVA" | head -5 | grep .; then echo "error: $t: a crash in Private Cinema"; fail=1; fi
   if alive; then echo "$t: the app is running after Private Cinema"; else echo "error: $t: the app is not running after Private Cinema"; fail=1; fi
+}
+# Private Cinema on a test account with a watch history (OUSWISFLIX, Majid 372; the stand-in for Stremio's server,
+# tools/ouswisflix/stremio-mock.py MOCK_LIB=1: eight films and series watched, never a real account): its stars and
+# moods from what was watched; opening it and looking through its moods counts no mood (only OK counts one) and
+# leaving it puts nothing in Discover's place; the Romantic, Epic and True story picks; Play light with dark words
+cinacctwalk() { # tag
+  local t="$1" fw=DPAD_RIGHT SP=8094 st="$OUT/../cine-acct-state.json" lg L i n0 n1; [ "$t" = ar ] && fw=DPAD_LEFT
+  rm -f "$st"; MOCK_LIB=1 python3 "$(dirname "$0")/stremio-mock.py" "$SP" "$st" > "$OUT/../stremiomock-cine.log" 2>&1 & local sp=$!; sleep 2
+  adb shell am force-stop "$PKG"; adb logcat -c
+  local env="SB_SKIP_LOGIN=1;SB_STREMIO_API=http://10.0.2.2:$SP;SB_TEST_SIGNIN=1;SB_OPEN=page:series;SB_NAVLOG=1"
+  adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" 2>/dev/null; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+  for i in $(seq 1 90); do adb logcat -d | has "\[taste\] built:" && break; sleep 2; done; sleep 4
+  cin_tab; for i in $(seq 1 40); do adb logcat -d | has "\[cinema\] stars: [0-9]* from" && break; sleep 1; done; sleep 6; shot "$t-176-cinacct-lobby"
+  lg=$(adb logcat -d); echo "$lg" | grep -E "\[lib\] sync:|\[taste\] built:|\[cinema\] stars: [0-9]* from|\[cinema\] opened" | head -5 | cut -c1-200
+  echo "$lg" | has "\[cinema\] stars: [1-9][0-9]* from" && echo "$t: Private Cinema on a watched account: its stars from what was watched" || { echo "error: $t: Private Cinema found no stars on an account with a watch history"; fail=1; }
+  # Watch mood: through Romantic, Epic and True story by the arrows (no OK): nothing counted
+  key DPAD_DOWN 2; key "$fw" 1.5; key DPAD_CENTER 6; shot "$t-177-cinacct-mood-first"
+  key DPAD_DOWN 2; key DPAD_DOWN 5; shot "$t-178-cinacct-romantic"; key "$fw" 5; shot "$t-179-cinacct-epic"; key DPAD_DOWN 5; shot "$t-180-cinacct-true-story"
+  L="$OUT/$t-176-cinacct-logcat.txt"; snap "$L"; n0=$(grep -c "\[taste\] mood counted" "$L")
+  grep -E "\[cinema\] mood (Romantic|Epic|True story)" "$L" | cut -c1-240
+  [ "$n0" = 0 ] && echo "$t: opening Private Cinema and looking through its moods counted none" || { echo "error: $t: opening Private Cinema or looking through its moods counted a mood ($n0)"; fail=1; }
+  for m in Romantic Epic; do grep -q "\[cinema\] mood $m: [1-9]" "$L" && echo "$t: the $m mood has picks on a watched account" || { echo "error: $t: the $m mood has no picks on a watched account"; fail=1; }; done
+  grep -q "\[cinema\] mood True story: [1-9]" "$L" || echo "$t: (note) True story has no picks on this account"
+  # OK on a mood: counted once; its pick's buttons, Play first
+  key DPAD_CENTER 4; shot "$t-181-cinacct-play"; snap "$L"; n1=$(grep -c "\[taste\] mood counted" "$L")
+  [ "$n1" = 1 ] && echo "$t: OK on a mood counted it once" || { echo "error: $t: OK on a mood counted $n1, not 1"; fail=1; }
+  # leaving: Discover's moment as it was
+  for i in 1 2 3; do key BACK 2; [ "$(cur_scr)" = 1 ] && break; done; sleep 2; snap "$L"
+  grep -o "\[cinema\] left: the moment [0-9-]* (it was [0-9-]*)" "$L" | tail -1
+  grep -o "\[cinema\] left: the moment [0-9-]* (it was [0-9-]*)" "$L" | tail -1 | awk '{ gsub(/\)/, "", $NF); exit !($5 == $NF) }' && echo "$t: leaving Private Cinema left Discover's mood as it was" || { echo "error: $t: leaving Private Cinema changed Discover's mood"; fail=1; }
+  # every mood (Majid 376: «غيره» silent on Romantic): ten picks at least in each, and «غيره» brings the second
+  local rv=DPAD_LEFT mi nm ln an; [ "$t" = ar ] && rv=DPAD_RIGHT
+  local MW=("Mystery" "Action" "Thrill" "Funny" "Romantic" "Epic" "Scary" "True story" "Feel-good" "Surprise me")
+  adb shell am force-stop "$PKG"; adb logcat -c; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null   # (the app again as at the walk's start, its focus on the page's tab: the bar's way to Private Cinema as before)
+  for i in $(seq 1 90); do adb logcat -d | has "\[taste\] built:" && break; sleep 2; done; sleep 4
+  cin_tab; [ "$(cur_scr)" = 9 ] || { echo "error: $t: Private Cinema's tab did not open again for the ten moods (the screen now: $(cur_scr))"; fail=1; }
+  key DPAD_DOWN 2; key "$fw" 1.5; key DPAD_CENTER 6
+  for mi in 0 1 2 3 4 5 6 7 8 9; do nm="${MW[$mi]}"; sleep 2
+    for i in $(seq 1 25); do ln=$(adb logcat -d | grep "\[cinema\] mood [A-Za-z -]*: [0-9]* picks" | tail -1 | grep -o "mood .*")   # (a mood under ten waits for TMDB's fill: Majid 378)
+      case "$ln" in "mood $nm: "[1-9][0-9]*) break ;; esac; sleep 1; done
+    key DPAD_CENTER 3; key "$fw" 1.5; key DPAD_CENTER 3; shot "$t-182-cinacct-another-$mi"; snap "$L"
+    ln=$(grep "\[cinema\] mood [A-Za-z -]*: [0-9]* picks" "$L" | tail -1 | grep -o "mood .*"); an=$(grep -o "\[cinema\] another one: [0-9]* of [0-9]*" "$L" | tail -1)
+    echo "$t: $ln; $an"
+    case "$ln" in "mood $nm: "*) ;; *) echo "error: $t: the mood in focus is not $nm ($ln)"; fail=1 ;; esac
+    [ "$(echo "$ln" | sed -E 's/.*: ([0-9]+) picks.*/\1/')" -ge 10 ] 2>/dev/null || { echo "error: $t: the $nm mood has under ten picks ($ln)"; fail=1; }
+    echo "$an" | grep -qE "another one: 2 of ([2-9]|[1-9][0-9]+)$" && echo "$t: «غيره» brought another pick on $nm" || { echo "error: $t: «غيره» brought no other pick on $nm ($an)"; fail=1; }   # («غيره» checked on its own; the ten picks above, each mood)
+    key DPAD_UP 1.5; if [ $((mi % 2)) = 0 ]; then key "$fw" 3; else key "$rv" 1.5; key DPAD_DOWN 3; fi; done
+  for i in 1 2 3 4; do key BACK 2; [ "$(cur_scr)" = 1 ] && break; done; snap "$L"
+  # the inner pages (Majid 379), from the lobby's small doors beside Discover: the harvest, Guess the scene, the last film
+  adb shell am force-stop "$PKG"; adb logcat -c; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null
+  for i in $(seq 1 90); do adb logcat -d | has "\[taste\] built:" && break; sleep 2; done; sleep 4
+  cin_tab; key DPAD_DOWN 2; key "$fw" 1.5; key DPAD_DOWN 1.5; key "$rv" 1.5   # (Watch mood, Down: Discover; back one: the harvest)
+  key DPAD_CENTER 8; shot "$t-183-cinacct-harvest"; key DPAD_CENTER 6; shot "$t-183b-cinacct-harvest-year"; key DPAD_CENTER 3
+  adb logcat -d | has "\[cinema\] now: harvest" && adb logcat -d | grep -o "\[cinema\] harvest (month): .*" | tail -1 | sed "s/^/$t: /" || { echo "error: $t: the harvest did not open from its door"; fail=1; }
+  key BACK 2; key "$rv" 1.5; key DPAD_CENTER 3
+  for i in $(seq 1 30); do adb logcat -d | has "\[cinema\] guess: question 1 of 10" && break; sleep 1; done; sleep 5; shot "$t-184-cinacct-guess"
+  adb logcat -d | has "\[cinema\] guess: question 1 of 10" && echo "$t: Guess the scene: its first scene" || { echo "error: $t: Guess the scene showed no scene"; fail=1; }
+  key DPAD_CENTER 1.5; shot "$t-185-cinacct-guess-answered"; adb logcat -d | grep -o "\[cinema\] guess: answered .*" | tail -1 | sed "s/^/$t: /"
+  adb logcat -d | has "\[cinema\] guess: answered" || { echo "error: $t: OK on a title did not answer"; fail=1; }
+  key BACK 2; key "$rv" 1.5; key DPAD_CENTER 6; shot "$t-186-cinacct-after"; key DPAD_DOWN 4; shot "$t-187-cinacct-after-next"   # (a key stops the count before the next one plays)
+  adb logcat -d | grep -o "\[cinema\] now: after ([a-z0-9]*)" | tail -1 | sed "s/^/$t: /"; adb logcat -d | grep -o "\[cinema\] after: .*" | sed "s/^/$t: /" | head -4
+  adb logcat -d | has "\[cinema\] now: after (tt" || { echo "error: $t: the last film's page did not open from its door"; fail=1; }
+  adb logcat -d | has "\[cinema\] after: the next one plays" && { echo "error: $t: a key did not stop the count on the last film's page"; fail=1; }
+  key BACK 2; snap "$L"; grep -q "\[cinema\] now: lobby" "$L" && echo "$t: Back from the inner pages: the lobby" || { echo "error: $t: Back from the last film's page did not come to the lobby"; fail=1; }
+  # the cinema's own sub-navigation (Majid 382): Up from the lobby's top, its sections; OK opens the one in focus
+  key DPAD_UP 1.5; key DPAD_UP 1.5; shot "$t-188-cinacct-subnav"; key "$fw" 1.5; key DPAD_CENTER 4; shot "$t-189-cinacct-subnav-opened"
+  adb logcat -d | grep -o "\[cinema\] sub: .*" | tail -1 | sed "s/^/$t: /"; adb logcat -d | has "\[cinema\] sub: " || { echo "error: $t: the cinema's sub-navigation opened no section"; fail=1; }
+  key BACK 2
+  grep -E "FATAL EXCEPTION|Fatal signal|SIGSEGV|SIGABRT" "$L" | grep -v SB_JAVA | head -3 | grep . && { echo "error: $t: a crash in Private Cinema on a watched account"; fail=1; }
+  kill "$sp" 2>/dev/null; adb shell am force-stop "$PKG"
+  adb shell am start -W -n "$PKG/$ACT" --es env "'SB_SKIP_LOGIN=1;SB_TEST_SIGNOUT=1'" >/dev/null; sleep 10; adb shell am force-stop "$PKG"   # (signed out of the test account: the walks after it as before)
 }
 vwalk() { # tag
   local t="$1"
@@ -1331,13 +1408,13 @@ live_setup() { echo "== Live TV's account, as the walks after it found it"; SHOT
 # episode; Home's rows counted from it), with their checks again, their pictures taken by their own part
 play_setup() { echo "== the films played, as the walks after them found the TV"; SHOTQ=1; pwalk ar; swalk ar; SHOTQ=0; }
 
-# the part of the test this emulator runs: six at once in CI (.github/workflows/build.yml), each on an emulator of its
+# the part of the test this emulator runs: seven at once in CI (.github/workflows/build.yml), each on an emulator of its
 # own; "all" (the default) every walk on one, in the order they always ran
 PART="${3:-all}"; echo "== the test's part: $PART (the long tests: ${HEAVY:-none})"
 case "$PART" in
   all)
     firstrun; english; arabic
-    start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; cinwalk ar; set_lang en; cinwalk en; set_lang ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
+    start; walk ar; pwalk ar; swalk ar; hwalk ar; owalk ar; rwalk ar; gwalk ar; cinwalk ar; cinacctwalk ar; set_lang en; cinwalk en; set_lang ar; vwalk ar; bwalk ar; ardwalk ar; welwalk ar; logwalk ar; lwalk ar; lstart ar; dwalk ar; mwalk ar
     heavy subsrc && twalk ar; kwalk ar; ywalk ar; heavy storynew && storynew; wwalk ar; set_lang en; wwalk en; set_lang ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; acctwalk ar; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; tmdbwalk ar; subfallwalk ar; livesubswalk ar; dubwalk ar
     heavy rows && cwalk ar; heavy guide && gdwalk ar; offwalk ar; guestwalk ar; stylewalk ar ;;
   home-player)     # Home and the player, in English and in Arabic, ratings and reviews, the banner, the Arabic store
@@ -1345,11 +1422,13 @@ case "$PART" in
   live-guide)      # a series in the player, Home's rows and the old layout, Live TV, two channels at once, its full guide
     arabic; start; SHOTQ=1; pwalk ar; SHOTQ=0; swalk ar; hwalk ar; owalk ar; lwalk ar; lstart ar; dwalk ar; heavy guide && gdwalk ar ;;
   story-subs)      # the remote's arrows, the genres, machine Arabic and the subtitle sources
-    arabic; start; play_setup; rwalk ar; gwalk ar; cinwalk ar; set_lang en; cinwalk en; set_lang ar; live_setup; mwalk ar; heavy subsrc && twalk ar; subfallwalk ar; offwalk ar; stylewalk ar; livesubswalk ar ;;
+    arabic; start; play_setup; rwalk ar; gwalk ar; live_setup; mwalk ar; heavy subsrc && twalk ar; subfallwalk ar; offwalk ar; stylewalk ar; livesubswalk ar ;;
   story-world)     # the Story World, the Arabic auto-dub
     arabic; start; play_setup; live_setup; ywalk ar; heavy storynew && storynew; dubwalk ar ;;
   addons-torrent)  # the rows kept, What's new, the torrent lock, the addons
-    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; set_lang en; wwalk en; set_lang ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; acctwalk ar; guestwalk ar ;;
+    arabic; start; play_setup; live_setup; kwalk ar; wwalk ar; set_lang en; wwalk en; set_lang ar; heavy tpin && pinwalk ar; awalk ar; arrwalk ar; guestwalk ar ;;
+  cinema)          # Private Cinema in Arabic and in English, on a watched test account; the addons on a test account
+    arabic; start; cinwalk ar; cinacctwalk ar; set_lang en; cinwalk en; set_lang ar; acctwalk ar ;;
   ai-debrid)       # the AI after Gemini, debrid addons' streams, 200 catalogs
     arabic; start; play_setup; live_setup; aiwalk ar; dbwalk ar; srcwalk ar; samewalk ar; dramawalk ar; tmdbwalk ar; heavy rows && cwalk ar ;;
   *) echo "error: no such part of the test: $PART"; exit 1 ;;
@@ -1360,7 +1439,7 @@ adb exec-out run-as "$PKG" cat files/data/latin.txt > "$OUT/$PART-latin-logcat.t
 echo "lines in English letters alone on the screens (Arabic): $(sort -u "$OUT/$PART-latin-logcat.txt" 2>/dev/null | wc -l)"
 
 # Gemini was only ever the test's stand-in: its questions answered there, none with another key (a part alone keeps its
-# log for the check over all six: some parts never ask it)
+# log for the check over all seven: some parts never ask it)
 gmn=$(grep -c "gemini-mock: .* answered" "$OUT/../geminimock.log" 2>/dev/null); echo "Gemini's stand-in answered ${gmn:-0} questions: $(grep -o 'gemini-mock: [a-z ]* answered' "$OUT/../geminimock.log" | sort | uniq -c | tr -s ' ' | tr '\n' ';')"
 if [ "$PART" = all ]; then [ "${gmn:-0}" -ge 1 ] || { echo "error: Gemini's stand-in was never asked (the app asked elsewhere, or nothing)"; fail=1; }
 else cp "$OUT/../geminimock.log" "$OUT/gemini-mock-$PART.log" 2>/dev/null || : > "$OUT/gemini-mock-$PART.log"; fi

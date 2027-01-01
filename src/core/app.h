@@ -111,9 +111,11 @@ float app_hold_k(double since);        /* 0..1 of a hold begun then, on the same
 #define NAV_MOV 4       /* Movies (Discover, its type movie) */
 #define NAV_LIB 5       /* My List (the Library) */
 #define NAV_LIVE 6      /* OUSWISFLIX: Live TV (the user's own account), beside Series */
-#define NAV_FACE 7      /* the face of the one watching, beside Search (only with profiles: screens/whos.c) */
-#define NAV_NTAB 5      /* the tabs: NAV_HOME .. NAV_LIVE (in the bar: Home, Series, Live TV, Movies, My Space) */
-typedef struct { int idx, active; int want; double swAt; Nudge nudge; Tween px, pw, pill; float pillShown; Tween cornerF[2], cornerS[2], dotK[2]; Tween setRot; float chipX[8], chipW[8]; int laidOut; } TopNav;
+#define NAV_CIN 7       /* OUSWISFLIX: Private Cinema, a page of its own (screens/cinema.c), the last tab, after My Space */
+#define NAV_FACE 8      /* the face of the one watching, beside Search (only with profiles: screens/whos.c) */
+#define NAV_NTAB 6      /* the tabs: NAV_HOME .. NAV_CIN (in the bar: Home, Series, Live TV, Movies, My Space, Private Cinema) */
+#define NAV_LASTTAB NAV_CIN
+typedef struct { int idx, active; int want; double swAt; Nudge nudge; Tween px, pw, pill; float pillShown; Tween cornerF[2], cornerS[2], dotK[2]; Tween setRot; float chipX[9], chipW[9]; int laidOut; } TopNav;
 extern TopNav topNav;
 void topnav_focus(void);
 void topnav_draw(void);

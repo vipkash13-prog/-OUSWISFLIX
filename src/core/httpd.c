@@ -224,6 +224,12 @@ static void trakt_page(Buf *b) {
 
 /* ---- requests ------------------------------------------------------------------------------------ */
 static void sendall(int fd, const char *p, size_t n) { while (n) { ssize_t w = send(fd, p, n, MSG_NOSIGNAL); if (w <= 0) { if (w < 0 && errno == EINTR) continue; return; } p += w; n -= (size_t)w; } }
+static void reply(int fd, int code, const char *extra, const char *body, size_t blen);
+static char sharePath[600];
+void httpd_set_share(const char *path) { pthread_mutex_lock(&mu); snprintf(sharePath, sizeof sharePath, "%s", path ? path : ""); pthread_mutex_unlock(&mu); }
+static void share_reply(int fd) { /* the picture whole (a few MB at most), or 404 while there is none */
+  char p[600]; pthread_mutex_lock(&mu); snprintf(p, sizeof p, "%s", sharePath); pthread_mutex_unlock(&mu); FILE *f = p[0] ? fopen(p, "rb") : NULL; if (!f) { reply(fd, 404, NULL, NULL, 0); return; }
+  fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET); char *b = n > 0 && n < 16 * 1024 * 1024 ? malloc((size_t)n) : NULL; if (b && fread(b, 1, (size_t)n, f) == (size_t)n) reply(fd, 200, "Content-Type: image/png\r\n", b, (size_t)n); else reply(fd, 404, NULL, NULL, 0); free(b); fclose(f); }
 static void reply(int fd, int code, const char *extra, const char *body, size_t blen) {
   const char *st = code == 200 ? "OK" : code == 204 ? "No Content" : code == 302 ? "Found" : code == 400 ? "Bad Request" : code == 404 ? "Not Found" : "Error";
   char h[1024]; int n = snprintf(h, sizeof h, "HTTP/1.1 %d %s\r\n%s%sContent-Length: %zu\r\nConnection: close\r\n\r\n", code, st, code == 404 ? "" : "Cache-Control: no-store\r\n", extra ? extra : "", body ? blen : 0);
@@ -336,6 +342,7 @@ static void handle(int fd) {
     rest = target + 19;
     if (!strcmp(rest, "/logs") || !strcmp(rest, "/logs.txt")) { logs_reply(fd, rest[5] == '.'); return; } /* OUSWISFLIX: Share logs */
     if (!strcmp(rest, "/addon/set")) { char link[2100]; qparam(q, "url", link, sizeof link); pthread_mutex_lock(&mu); int (*fn)(const char *) = addonFn; pthread_mutex_unlock(&mu); reply(fd, fn ? fn(link) : 503, NULL, NULL, 0); return; } /* OUSWISFLIX: a guest's addon */
+    if (!strcmp(rest, "/harvest.png")) { share_reply(fd); return; } /* OUSWISFLIX: Private Cinema's harvest, as a picture */
     if (!strcmp(rest, "/font")) { Buf b = { 0 }; pthread_mutex_lock(&mu); font_page(&b); pthread_mutex_unlock(&mu); reply(fd, 200, "Content-Type: text/html; charset=utf-8\r\n", b.p, b.n); free(b.p); return; } /* OUSWISFLIX: the viewer's own font */
     if (!strcmp(rest, "/addon")) { Buf b = { 0 }; pthread_mutex_lock(&mu); addon_page(&b); pthread_mutex_unlock(&mu); reply(fd, 200, "Content-Type: text/html; charset=utf-8\r\n", b.p, b.n); free(b.p); return; }
     if (*rest && strcmp(rest, "/q") && strcmp(rest, "/p") && strcmp(rest, "/tmdb") && strcmp(rest, "/tmdb/set") && strcmp(rest, "/trakt") && strcmp(rest, "/trakt/set") && strcmp(rest, "/fanart") && strcmp(rest, "/fanart/set") && strcmp(rest, "/xtream") && strcmp(rest, "/xtream/set") && strcmp(rest, "/xtpin") && strcmp(rest, "/xtpin/set") && strcmp(rest, "/xtepg") && strcmp(rest, "/xtepg/set") && strcmp(rest, "/xtcats") && strcmp(rest, "/xtcats/set") && strcmp(rest, "/gemini") && strcmp(rest, "/gemini/set") && strcmp(rest, "/subdl") && strcmp(rest, "/subdl/set") && strcmp(rest, "/subsrc") && strcmp(rest, "/subsrc/set") && strcmp(rest, "/groq") && strcmp(rest, "/groq/set") && strcmp(rest, "/openrouter") && strcmp(rest, "/openrouter/set") && strcmp(rest, "/deepseek") && strcmp(rest, "/deepseek/set") && strcmp(rest, "/ts") && strcmp(rest, "/ts/set") && strcmp(rest, "/note") && strcmp(rest, "/note/set")) rest = NULL; }
