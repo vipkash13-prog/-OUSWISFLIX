@@ -281,16 +281,17 @@ static const char *cat_icon(int i, const char *name) {
     { "series", "xt_tv" }, { "\xd9\x85\xd8\xb3\xd9\x84\xd8\xb3\xd9\x84", "xt_tv" }, { "kid", "xt_kids" }, { "child", "xt_kids" }, { "cartoon", "xt_kids" }, { "\xd8\xa3\xd8\xb7\xd9\x81\xd8\xa7\xd9\x84", "xt_kids" }, { "relig", "xt_mosque" }, { "islam", "xt_mosque" }, { "quran", "xt_mosque" }, { "\xd8\xaf\xd9\x8a\xd9\x86", "xt_mosque" },
     { "music", "xt_music" }, { "\xd9\x85\xd9\x86\xd9\x88\xd8\xb9", "xt_music" }, { "\xd9\x85\xd9\x88\xd8\xb3\xd9\x8a\xd9\x82", "xt_music" } }; /* رياض، أخبار، أفلام، مسلسل، أطفال، دين، منوع، موسيق */
   for (size_t q = 0; q < sizeof M / sizeof M[0]; q++) if (strstr(l, M[q].w)) return M[q].ic; return "xt_tv"; }
-/* the channels (OUSWISFLIX, Majid: his royal black and gold): the list on the reading side under its category's
+/* the channels (OUSWISFLIX, Majid: the app's own colours, the gold is Private Cinema's only: the logo's red for the focus,
+   the buttons and the badges, black and dark grey grounds, clear white words): the list on the reading side under its category's
    title, the chosen channel in the middle with «تشغيل فوري» and «أضف للمفضلة», its live picture and the guide on the
    far side; at the foot the remote's keys and the subscription's end and last update only (never the server) */
-#define GOLD RGB(231, 194, 114)
-#define GOLD_A(a) RGBA(231, 194, 114, a)
-static void panel_box(float x, float y, float w, float h, float r) { gfx_rrect_v(x, y, w, h, r, RGBA(34, 30, 24, 235), RGBA(18, 16, 13, 235)); gfx_ring(x, y, w, h, r, 1.5f, GOLD_A(90)); }
-static void gold_focus(float x, float y, float w, float h, float r) { gfx_shadow(x, y, w, h, r, 30, GOLD_A(90)); gfx_rrect_v(x, y, w, h, r, RGBA(74, 58, 28, 200), RGBA(40, 31, 15, 220)); gfx_ring(x, y, w, h, r, 3, GOLD); }
+#define LRED RGB(229, 9, 20) /* (the logo's red) */
+#define LRED_A(a) RGBA(229, 9, 20, a)
+static void panel_box(float x, float y, float w, float h, float r) { gfx_rrect_v(x, y, w, h, r, RGB(28, 28, 32), RGB(19, 19, 22)); gfx_ring(x, y, w, h, r, 1.5f, WHITE_A(22)); }
+static void red_focus(float x, float y, float w, float h, float r) { gfx_shadow(x, y, w, h, r, 28, LRED_A(80)); gfx_rrect_v(x, y, w, h, r, RGB(58, 20, 22), RGB(36, 14, 16)); gfx_ring(x, y, w, h, r, 3, LRED); }
 static float q_badge(int q, float xEnd, float y, int R) { /* 8K / 4K at the row's far end: its width */
   char t[8]; snprintf(t, sizeof t, "%dK", q); float w = text_width(t, 20, 800, 0) + 22, x = R ? xEnd : xEnd - w;
-  gfx_ring(x, y, w, 34, 8, 1.5f, RGB(210, 173, 98)); text_draw(t, x + w / 2, y + 17 - text_line_height(20) / 2.0f, 20, 800, RGB(236, 208, 142), 0, 0, ALIGN_CENTER); return w; }
+  gfx_rrect(x, y, w, 34, 8, LRED); text_draw(t, x + w / 2, y + 17 - text_line_height(20) / 2.0f, 20, 800, WHITE_A(255), 0, 0, ALIGN_CENTER); return w; } /* (red, white words) */
 static float bak_tag(int n, float xEnd, float y, int R) { /* «احتياطي ١» */
   char a[16], b[24]; snprintf(a, sizeof a, "%d", n); sx(a, b, sizeof b); const char *t = T1("Backup {n}", "n", b); float w = text_width(t, 19, 700, 0) + 22, x = R ? xEnd : xEnd - w;
   gfx_rrect(x, y, w, 34, 17, RGBA(255, 255, 255, 26)); gfx_ring(x, y, w, 34, 17, 1.2f, WHITE_A(60)); text_draw(t, x + w / 2, y + 17 - text_line_height(19) / 2.0f, 19, 700, WHITE_A(230), 0, 0, ALIGN_CENTER); return w; }
@@ -300,27 +301,27 @@ static void fit_text(const char *t, float x, float y, float w, float h, int px, 
   float lh = text_line_height(minPx) * 1.05f; text_draw_wrapped(t, x, y + (h - 2 * lh) / 2, w, 2, minPx, weight, c, 0, al, lh); }
 static void draw_channels(void) {
   int R = rtl(), al = R ? ALIGN_RIGHT : ALIGN_LEFT; float dt = app_dt();
-  gfx_rect(0, 0, SB_W, SB_H, RGB(10, 9, 7));
-  gfx_shadow(R ? SB_W - 1500 : 400, -400, 1100, 800, 500, 300, RGBA(120, 88, 30, 60)); gfx_shadow(R ? -200 : SB_W - 700, SB_H - 300, 900, 600, 450, 300, RGBA(110, 80, 25, 40));
+  gfx_rect(0, 0, SB_W, SB_H, RGB(11, 11, 13));
+  gfx_shadow(R ? SB_W - 1500 : 400, -400, 1100, 800, 500, 300, RGBA(150, 12, 20, 50)); /* (a faint red glow, as the hub) */
   draw_header(T("Channels")); list_make();
   /* the list, on the reading side */
   float lw = 640, lx = RX(80, lw), top = 158;
   { const char *nm = ""; int cnt = 0, lk = 0; cat_id_at(X.catIdx, &nm, &cnt, &lk); int f = X.zone == 0 && !X.panOn;
-    if (f) gold_focus(lx, top, lw, 70, 18); else panel_box(lx, top, lw, 70, 18);
-    float ix = R ? lx + lw - 24 - 34 : lx + 24; icon_draw(lk ? "pf_lock" : cat_icon(X.catIdx, nm), ix, top + 18, 34, X.catIdx == 0 ? RGB(255, 200, 40) : GOLD);
+    if (f) red_focus(lx, top, lw, 70, 18); else panel_box(lx, top, lw, 70, 18);
+    float ix = R ? lx + lw - 24 - 34 : lx + 24; icon_draw(lk ? "pf_lock" : cat_icon(X.catIdx, nm), ix, top + 18, 34, X.catIdx == 0 ? RGB(255, 200, 40) : WHITE_A(235));
     int first = X.catIdx == 0, last = X.catIdx + 1 >= ncats(); float nx = R ? ix - 16 : ix + 50;
-    if (!first) text_draw(R ? "\xe2\x80\xba" : "\xe2\x80\xb9", nx, top + 35 - text_line_height(30) / 2.0f, 30, 800, GOLD, 0, 0, al); /* (the one before: toward the start) */
+    if (!first) text_draw(R ? "\xe2\x80\xba" : "\xe2\x80\xb9", nx, top + 35 - text_line_height(30) / 2.0f, 30, 800, LRED, 0, 0, al); /* (the one before: toward the start) */
     nm = cat_name(nm); int tp = 30; while (tp > 22 && text_width(nm, tp, 800, 0) > lw - 300) tp--; /* (Majid: cleaned as the channels, whole) */
     float tx = R ? nx - 26 : nx + 26; float nw = text_width(nm, tp, 800, 0); if (nw > lw - 300) nw = lw - 300; text_draw(nm, tx, top + 35 - text_line_height(tp) / 2.0f, tp, 800, WHITE_A(255), 0, lw - 300, al);
-    if (!last) text_draw(R ? "\xe2\x80\xb9" : "\xe2\x80\xba", R ? tx - nw - 16 : tx + nw + 16, top + 35 - text_line_height(30) / 2.0f, 30, 800, GOLD, 0, 0, al); /* (the one after) */
+    if (!last) text_draw(R ? "\xe2\x80\xb9" : "\xe2\x80\xba", R ? tx - nw - 16 : tx + nw + 16, top + 35 - text_line_height(30) / 2.0f, 30, 800, LRED, 0, 0, al); /* (the one after) */
     char c1[96]; if (R) ar_count(cnt, "\xd9\x82\xd9\x86\xd8\xa7\xd8\xa9 \xd9\x88\xd8\xa7\xd8\xad\xd8\xaf\xd8\xa9", "\xd9\x82\xd9\x86\xd8\xa7\xd8\xaa\xd8\xa7\xd9\x86", "\xd9\x82\xd9\x86\xd9\x88\xd8\xa7\xd8\xaa", "\xd9\x82\xd9\x86\xd8\xa7\xd8\xa9", c1, sizeof c1); else snprintf(c1, sizeof c1, "%d %s", cnt, cnt == 1 ? "channel" : "channels"); /* قناة واحدة، قناتان، قنوات، قناة */
-    float cw = text_width(c1, 24, 600, 0), cx = R ? lx + 24 : lx + lw - 24 - cw; text_draw(c1, cx, top + 35 - text_line_height(24) / 2.0f, 24, 600, WHITE_A(160), 0, 0, ALIGN_LEFT); gfx_circle(R ? cx + cw + 14 : cx - 14, top + 35, 5, GOLD); }
+    float cw = text_width(c1, 24, 600, 0), cx = R ? lx + 24 : lx + lw - 24 - cw; text_draw(c1, cx, top + 35 - text_line_height(24) / 2.0f, 24, 600, WHITE_A(160), 0, 0, ALIGN_LEFT); gfx_circle(R ? cx + cw + 14 : cx - 14, top + 35, 5, LRED); }
   float rh = 88, rg = 12, ly = top + 88; float wantL = X.chIdx * (rh + rg) - 3 * (rh + rg); if (wantL < 0) wantL = 0; X.chOff += (wantL - X.chOff) * fminf(1, dt * 10);
   { int lk = 0; cat_id_at(X.catIdx, NULL, NULL, &lk); if (lk) { text_draw(T("This category is locked"), lx + lw / 2, ly + 120, 32, 700, WHITE_A(230), 0, lw, ALIGN_CENTER); text_draw(T("OK on it, then the code"), lx + lw / 2, ly + 170, 24, 500, WHITE_A(150), 0, lw, ALIGN_CENTER); }
     else if (!X.nlist) text_draw(X.catIdx == 0 ? T("Hold OK on a channel to add it here") : T("No channels here yet"), lx + lw / 2, ly + 120, 28, 600, WHITE_A(170), 0, lw, ALIGN_CENTER); }
   gfx_clip_push(lx - 20, ly - 10, lw + 40, 962 - ly + 10);
   for (int i = 0; i < X.nlist; i++) { float y = ly + i * (rh + rg) - X.chOff; if (y < ly - rh - rg || y > 962) continue; const XtCh *c = xt_ch(X.list[i]); int f = X.chIdx == i && X.zone == 1 && !X.panOn, sel = X.chIdx == i;
-    if (f) gold_focus(lx, y, lw, rh, 18); else { gfx_rrect(lx, y, lw, rh, 18, sel ? RGBA(255, 255, 255, 20) : RGBA(255, 255, 255, 11)); gfx_ring(lx, y, lw, rh, 18, 1.5f, sel ? GOLD_A(110) : WHITE_A(20)); }
+    if (f) red_focus(lx, y, lw, rh, 18); else { gfx_rrect(lx, y, lw, rh, 18, sel ? RGBA(255, 255, 255, 20) : RGBA(255, 255, 255, 11)); gfx_ring(lx, y, lw, rh, 18, 1.5f, sel ? WHITE_A(70) : WHITE_A(20)); }
     char n1[16]; snprintf(n1, sizeof n1, "%d", c->num); text_draw(n1, R ? lx + lw - 50 : lx + 50, y + rh / 2 - text_line_height(26) / 2.0f, 26, 700, WHITE_A(f ? 240 : 190), 0, 0, ALIGN_CENTER);
     float ls = 60, lgx = R ? lx + lw - 92 - ls : lx + 92; logo_box(c, lgx, y + (rh - ls) / 2, ls, 12, 1);
     char nm[256]; int q = 0; ch_name(c->name, nm, sizeof nm, &q); float endX = R ? lx + 22 : lx + lw - 22, bw = 0;
@@ -330,13 +331,13 @@ static void draw_channels(void) {
   gfx_clip_pop();
   if (X.panOn) { /* the categories' list, over the channels */
     float px = lx, py = top + 82, pw = lw, ph = 962 - py, prh = 76; int nc = ncats();
-    gfx_shadow(px, py, pw, ph, 22, 60, BLACK_A(200)); gfx_rrect_v(px, py, pw, ph, 22, RGB(29, 25, 18), RGB(16, 14, 10)); gfx_ring(px, py, pw, ph, 22, 1.5f, GOLD_A(110));
+    gfx_shadow(px, py, pw, ph, 22, 60, BLACK_A(200)); gfx_rrect_v(px, py, pw, ph, 22, RGB(30, 30, 34), RGB(18, 18, 21)); gfx_ring(px, py, pw, ph, 22, 1.5f, LRED_A(110));
     text_draw(T("Categories"), R ? px + pw - 30 : px + 30, py + 18, 24, 600, WHITE_A(150), 0, 0, al);
     float want = X.panIdx * (prh + 6) - 3 * (prh + 6); if (want < 0) want = 0; X.panOff += (want - X.panOff) * fminf(1, dt * 12);
     gfx_clip_push(px, py + 62, pw, ph - 72);
     for (int i = 0; i < nc; i++) { float y = py + 66 + i * (prh + 6) - X.panOff; if (y < py - prh || y > py + ph) continue; const char *nm = ""; int cnt = 0, lk = 0; cat_id_at(i, &nm, &cnt, &lk);
-      float rx = px + 18, rw = pw - 36; if (i == X.panIdx) gold_focus(rx, y, rw, prh, 14);
-      float ix = R ? rx + rw - 22 - 34 : rx + 22; icon_draw(lk ? "pf_lock" : cat_icon(i, nm), ix, y + 21, 34, i == 0 ? RGB(255, 200, 40) : GOLD);
+      float rx = px + 18, rw = pw - 36; if (i == X.panIdx) red_focus(rx, y, rw, prh, 14);
+      float ix = R ? rx + rw - 22 - 34 : rx + 22; icon_draw(lk ? "pf_lock" : cat_icon(i, nm), ix, y + 21, 34, i == 0 ? RGB(255, 200, 40) : WHITE_A(235));
       nm = cat_name(nm); int tp = 29; while (tp > 22 && text_width(nm, tp, 800, 0) > rw - 180) tp--; text_draw(nm, R ? ix - 18 : ix + 52, y + prh / 2 - text_line_height(tp) / 2.0f, tp, 800, WHITE_A(250), 0, rw - 180, al);
       char c1[24], c2[24]; snprintf(c1, sizeof c1, "%d", cnt); sx(c1, c2, sizeof c2); text_draw(c2, R ? rx + 24 : rx + rw - 24, y + prh / 2 - text_line_height(24) / 2.0f, 24, 600, WHITE_A(150), 0, 0, R ? ALIGN_LEFT : ALIGN_RIGHT); }
     gfx_clip_pop(); }
@@ -346,21 +347,21 @@ static void draw_channels(void) {
   if (c) { char nm[256]; int q = 0; ch_name(c->name, nm, sizeof nm, &q); char n1[16], ln[64]; snprintf(n1, sizeof n1, "%d", c->num); snprintf(ln, sizeof ln, "%s", T1("Channel {n}", "n", n1));
     text_draw(ln, m0, my + 34, 25, 600, WHITE_A(165), 0, miw, al); { float e = R ? mx + 34 : mx + mw - 34, qb = q ? q_badge(q, e, my + 36, R) + 12 : 0; if (X.bak[X.chIdx]) bak_tag(X.bak[X.chIdx], R ? e + qb : e - qb, my + 36, R); }
     fit_text(nm, m0, my + 80, miw, 110, 40, 28, 900, WHITE_A(255), al);
-    gfx_rrect_h(mx + 30, my + 210, mw - 60, 1.5f, 0, GOLD_A(0), GOLD_A(140)); gfx_rrect_h(mx + mw / 2, my + 210, mw / 2 - 30, 1.5f, 0, GOLD_A(140), GOLD_A(0));
+    gfx_rect(mx + 30, my + 210, mw - 60, 1.5f, WHITE_A(30));
     float y = my + 236;
     if (p) { float lh = text_line_height(34) * 1.15f; int nl = text_draw_wrapped(xtg_ar(p->title), m0, y, miw, 2, 34, 800, WHITE_A(255), 0, al, lh); y += (nl > 0 ? nl : 1) * lh + 14;
       if (p->desc[0]) { int dl = text_draw_wrapped(xtg_ar(p->desc), m0, y, miw, 4, 24, 500, WHITE_A(195), 0, al, 38); y += (dl > 0 ? dl : 1) * 38 + 14; }
       char a[32], b[32], tm[96]; hm(p->st, a, sizeof a); hm(p->en, b, sizeof b); snprintf(tm, sizeof tm, " \xe2\x80\xa2 %s \xe2\x80\x93 %s", a, b); const char *lv = T("Live now"); float lvw = text_width(lv, 24, 800, 0);
       gfx_circle(R ? m0 - 6 : m0 + 6, y + text_line_height(24) / 2.0f, 6, RGB(255, 77, 77)); text_draw(lv, R ? m0 - 20 : m0 + 20, y, 24, 800, RGB(255, 77, 77), 0, 0, al); text_draw(tm, R ? m0 - 20 - lvw : m0 + 20 + lvw, y, 24, 500, WHITE_A(190), 0, miw - lvw - 20, al);
-      float by = y + 48, bx0 = mx + 34; gfx_rrect(bx0, by, miw, 10, 5, WHITE_A(30)); float fill = miw * pr; gfx_rrect_h(R ? bx0 + miw - fill : bx0, by, fill, 10, 5, RGB(240, 214, 152), RGB(201, 155, 82)); /* (its progress) */
+      float by = y + 48, bx0 = mx + 34; gfx_rrect(bx0, by, miw, 10, 5, WHITE_A(30)); float fill = miw * pr; gfx_rrect_h(R ? bx0 + miw - fill : bx0, by, fill, 10, 5, RGB(229, 9, 20), RGB(229, 9, 20)); /* (its progress) */
       char pc[24], pd[32], en[96]; snprintf(pc, sizeof pc, "%d", (int)(pr * 100 + 0.5f)); sx(pc, pd, sizeof pd); snprintf(pc, sizeof pc, R ? "%s\xd9\xaa" : "%s%%", pd); snprintf(en, sizeof en, "%s", T1("Ends {t}", "t", b));
       text_draw(pc, R ? mx + 34 : mx + mw - 34, by + 20, 21, 600, WHITE_A(160), 0, 0, R ? ALIGN_LEFT : ALIGN_RIGHT); text_draw(en, m0, by + 20, 21, 600, WHITE_A(160), 0, 0, al); }
     else text_draw_wrapped(T("No guide for this channel"), m0, y, miw, 2, 26, 600, WHITE_A(160), 0, al, 38);
     /* «تشغيل فوري», «أضف للمفضلة» */
     float bw = 330, bx = mx + (mw - bw) / 2, by = my + mh - 196; int f0 = X.zone == 3 && X.btnIdx == 0 && !X.panOn, f1 = X.zone == 3 && X.btnIdx == 1 && !X.panOn;
-    if (f0) gfx_shadow(bx, by, bw, 78, 16, 30, GOLD_A(150)); gfx_rrect_v(bx, by, bw, 78, 16, RGB(243, 220, 162), RGB(201, 155, 82)); if (f0) gfx_ring(bx - 4, by - 4, bw + 8, 86, 20, 3, RGB(255, 243, 207));
-    { const char *t = T("Play instantly"); float tw = text_width(t, 30, 900, 0), gx = bx + (bw - tw - 40) / 2; icon_draw("play", R ? gx + tw + 8 : gx, by + 23, 32, RGB(15, 10, 2)); text_draw(t, R ? gx : gx + 40, by + 39 - text_line_height(30) / 2.0f, 30, 900, RGB(15, 10, 2), 0, 0, ALIGN_LEFT); }
-    float fy = by + 100; int fav = xt_fav(c->sid); if (f1) gold_focus(bx, fy, bw, 64, 14); else gfx_ring(bx, fy, bw, 64, 14, 1.5f, WHITE_A(40));
+    if (f0) gfx_shadow(bx, by, bw, 78, 16, 30, LRED_A(150)); gfx_rrect_v(bx, by, bw, 78, 16, RGB(240, 30, 40), RGB(200, 8, 18)); if (f0) gfx_ring(bx - 4, by - 4, bw + 8, 86, 20, 3, WHITE_A(255));
+    { const char *t = T("Play instantly"); float tw = text_width(t, 30, 900, 0), gx = bx + (bw - tw - 40) / 2; icon_draw("play", R ? gx + tw + 8 : gx, by + 23, 32, WHITE_A(255)); text_draw(t, R ? gx : gx + 40, by + 39 - text_line_height(30) / 2.0f, 30, 900, WHITE_A(255), 0, 0, ALIGN_LEFT); }
+    float fy = by + 100; int fav = xt_fav(c->sid); if (f1) red_focus(bx, fy, bw, 64, 14); else gfx_ring(bx, fy, bw, 64, 14, 1.5f, WHITE_A(40));
     { const char *t = fav ? T("In favorites") : T("Add to my favorites"); float tw = text_width(t, 26, 700, 0), gx = bx + (bw - tw - 38) / 2; icon_draw("star", R ? gx + tw + 8 : gx, fy + 17, 30, fav ? RGB(243, 194, 60) : WHITE_A(220)); text_draw(t, R ? gx : gx + 38, fy + 32 - text_line_height(26) / 2.0f, 26, 700, WHITE_A(240), 0, 0, ALIGN_LEFT); } }
   /* its live picture and the guide, on the far side */
   float pw = 600, ph = 338, px = RX(1240, pw), py = top; /* (Majid: 40 apart from the middle card) */
@@ -373,28 +374,28 @@ static void draw_channels(void) {
     lpk_draw(it.id, "", px, py, pw, ph, 22, 1, RGB(34, 30, 24), RGB(18, 16, 13));
     { static float la; float want = lpk_state(it.id, NULL, 0) == 2 ? 0 : 1; la += (want - la) * fminf(1, app_dt() * (want > la ? 14 : 5)); /* (the logo leaves as the picture comes in, comes back at once on a move) */
       if (la > 0.01f) { float ls = 150; gfx_opacity_push(la); logo_box(c, px + (pw - ls) / 2, py + (ph - ls) / 2, ls, 30, 1); gfx_opacity_pop(); } }
-    gfx_ring(px, py, pw, ph, 22, 1.5f, GOLD_A(120));
+    gfx_ring(px, py, pw, ph, 22, 1.5f, WHITE_A(40));
     float tgx = R ? px + pw - 22 - 70 : px + 22; live_tag(tgx, py + 20); char q[24] = ""; if (lpk_state(it.id, q, sizeof q) == 2 && q[0]) { float qw = text_width(q, 20, 800, 0) + 22, qx = R ? tgx - 12 - qw : tgx + 82; gfx_rrect(qx, py + 20, qw, 30, 6, BLACK_A(160)); text_draw(q, qx + qw / 2, py + 35 - text_line_height(20) / 2.0f, 20, 800, WHITE_A(255), 0, 0, ALIGN_CENTER); }
     float ey = py + ph + 24, eh = my + mh - ey, e0 = R ? px + pw - 28 : px + 28, ew = pw - 56; panel_box(px, ey, pw, eh, 18); /* (Majid: what comes next only) */
     const XtEpg *e = xt_epg(c->sid); const XtProg *up[6]; int nu = 0; for (int q2 = 0; e && e->state == 1 && q2 < e->n && nu < 6; q2++) if (e->p[q2].st >= (p ? p->en : time(NULL))) up[nu++] = &e->p[q2];
     if (!nu && nx) up[nu++] = nx;
-    text_draw(T("Next:"), e0, ey + 18, 26, 800, GOLD, 0, 0, al); int fits = (int)((eh - 70) / 64); if (nu > fits) nu = fits;
+    text_draw(T("Next:"), e0, ey + 18, 26, 800, LRED, 0, 0, al); int fits = (int)((eh - 70) / 64); if (nu > fits) nu = fits;
     for (int r = 0; r < nu; r++) { float yy = ey + 62 + r * 64; if (r) gfx_rect(px + 28, yy, ew, 1.5f, WHITE_A(20)); char t1[32]; hm(up[r]->st, t1, sizeof t1); float t1w = text_width(t1, 26, 600, 0);
-      text_draw(t1, R ? px + 28 : px + pw - 28, yy + 32 - text_line_height(26) / 2.0f, 26, 600, r ? WHITE_A(170) : GOLD, 0, 0, R ? ALIGN_LEFT : ALIGN_RIGHT);
+      text_draw(t1, R ? px + 28 : px + pw - 28, yy + 32 - text_line_height(26) / 2.0f, 26, 600, r ? WHITE_A(170) : WHITE_A(245), 0, 0, R ? ALIGN_LEFT : ALIGN_RIGHT);
       text_draw(xtg_ar(up[r]->title), e0, yy + 32 - text_line_height(28) / 2.0f, 28, 700, WHITE_A(r ? 225 : 250), 0, ew - t1w - 24, al); }
     if (!nu) text_draw(p ? T("Nothing more in the guide") : T("No guide for this channel"), e0, ey + 70, 26, 600, WHITE_A(150), 0, ew, al); }
   /* the foot: the remote's keys, the subscription's end and the last update (never the server) */
-  gfx_rect(0, 982, SB_W, SB_H - 982, RGBA(8, 7, 5, 190)); gfx_rrect_h(0, 982, SB_W, 1.5f, 0, GOLD_A(40), GOLD_A(110));
+  gfx_rect(0, 982, SB_W, SB_H - 982, RGBA(8, 7, 5, 190)); gfx_rect(0, 982, SB_W, 1.5f, WHITE_A(26));
   { XtInfo in; xt_info(&in); char t[200], n[32], m[32], ag[80], d1[120]; if (in.days >= 0) { snprintf(n, sizeof n, "%d", in.days); sx(n, m, sizeof m); snprintf(d1, sizeof d1, "%s", T1("Ends in {n} days", "n", m)); } else snprintf(d1, sizeof d1, "%s", T("No end date"));
     ago(in.updated, ag, sizeof ag); snprintf(t, sizeof t, "%s \xe2\x80\xa2 %s", d1, T1("Last update: {t}", "t", ag));
-    float w = text_width(t, 23, 500, 0) + 70, x = RX(80, w); gfx_ring(x, 1006, w, 50, 25, 1.5f, GOLD_A(90)); gfx_circle(R ? x + w - 28 : x + 28, 1031, 5, GOLD); text_draw(t, R ? x + w - 46 : x + 46, 1031 - text_line_height(23) / 2.0f, 23, 500, WHITE_A(205), 0, 0, al); }
+    float w = text_width(t, 23, 500, 0) + 70, x = RX(80, w); gfx_ring(x, 1006, w, 50, 25, 1.5f, WHITE_A(40)); gfx_circle(R ? x + w - 28 : x + 28, 1031, 5, LRED); text_draw(t, R ? x + w - 46 : x + 46, 1031 - text_line_height(23) / 2.0f, 23, 500, WHITE_A(205), 0, 0, al); }
   static const char *const KK[5][2] = { { "OK", "Full screen" }, { "\xe2\x96\xb2\xe2\x96\xbc", "Switch" }, { "\xe2\x80\xb9 \xe2\x80\xba", "Categories" }, { "Long press", "Favorite" }, { "0-9", "Channel number" } };
   float kx = R ? 80 : SB_W - 80; /* (from the far end, toward the middle) */
   for (int i = 4; i >= 0; i--) { const char *kk = i == 3 ? T(KK[i][0]) : KK[i][0]; char kd[24]; if (i == 4) sx(kk, kd, sizeof kd); else snprintf(kd, sizeof kd, "%s", kk); const char *lb = T(KK[i][1]);
     float kw = text_width(kd, 20, 800, 0) + 22, lbw = text_width(lb, 22, 500, 0), tot = kw + 10 + lbw; float x0 = R ? kx : kx - tot;
     float kxp = R ? x0 + tot - kw : x0; gfx_ring(kxp, 1013, kw, 36, 8, 1.5f, WHITE_A(70)); text_draw(kd, kxp + kw / 2, 1031 - text_line_height(20) / 2.0f, 20, 800, WHITE_A(240), 0, 0, ALIGN_CENTER);
     text_draw(lb, R ? kxp - 10 : kxp + kw + 10, 1031 - text_line_height(22) / 2.0f, 22, 500, WHITE_A(170), 0, 0, al); kx += R ? tot + 30 : -(tot + 30); } }
-#undef GOLD
+#undef LRED
 #undef GOLD_A
 
 static void draw_guide(void) {
