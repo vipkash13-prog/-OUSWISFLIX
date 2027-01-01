@@ -39,7 +39,7 @@ static struct {
   int mode, hubRow, hubCol, recCol;
   int zone, catIdx, chIdx, hdrIdx; /* zone 0 the category's title, 1 channels, 2 the header's buttons, 3 the chosen channel's buttons */
   int btnIdx, panOn, panIdx; float panOff; /* (OUSWISFLIX, Majid: «تشغيل فوري» / «أضف للمفضلة»; the categories' list) */
-  int list[MAXL], nlist; char listCat[24]; unsigned listGen;
+  int list[MAXL], nlist; char listCat[24]; unsigned listGen; short bak[MAXL]; /* (the same name again: its backup number, 0 the first) */
   float catOff, chOff; Tween catY, chY, focK;
   int okPending; double okAt;
   char digits[8]; double digitsAt;
@@ -107,11 +107,12 @@ static void list_make(void) {
   int keepSid = X.nlist && X.chIdx < X.nlist && !strcmp(X.listCat, cid) ? xt_ch(X.list[X.chIdx])->sid : 0;
   snprintf(X.listCat, sizeof X.listCat, "%s", cid); X.listGen = xt_gen();
   int lk = X.catIdx >= 2 && xt_cat_locked(XT_LIVE, cid); X.nlist = lk ? 0 : xt_ch_in_cat(cid, X.list, MAXL);
-  { /* one channel per name shown (OUSWISFLIX, Majid: no repeats): the first of the same name stays */
-    static unsigned long long seen[8192]; memset(seen, 0, sizeof seen); int m = 0;
+  { /* every channel stays (OUSWISFLIX, Majid: never one hidden): the same name again is a backup, numbered */
+    static unsigned long long seen[8192]; static short cnt[8192]; memset(seen, 0, sizeof seen); int nb = 0;
     for (int i = 0; i < X.nlist; i++) { char nm[256]; ch_name(xt_ch(X.list[i])->name, nm, sizeof nm, NULL); unsigned long long h = 1469598103934665603ULL; for (const char *c = nm; *c; c++) { h ^= (unsigned char)tolower((unsigned char)*c); h *= 1099511628211ULL; } if (!h) h = 1;
-      unsigned at = (unsigned)(h & 8191); int dup = 0; while (seen[at]) { if (seen[at] == h) { dup = 1; break; } at = (at + 1) & 8191; } if (dup) continue; if (m < 8000) seen[at] = h; X.list[m++] = X.list[i]; }
-    if (m < X.nlist) fprintf(stderr, "[xlive] %d repeated channels left out\n", X.nlist - m); X.nlist = m; }
+      unsigned at = (unsigned)(h & 8191), tries = 0; while (seen[at] && seen[at] != h && tries++ < 8192) at = (at + 1) & 8191;
+      if (seen[at] == h) { X.bak[i] = (short)(++cnt[at]); nb++; } else { if (!seen[at]) { seen[at] = h; cnt[at] = 0; } X.bak[i] = 0; } }
+    int cc = -1; cat_id_at(X.catIdx, NULL, &cc, NULL); fprintf(stderr, "[xlive] list: %s %d of %d, %d backups\n", cid, X.nlist, lk ? 0 : cc, nb); }
   X.chIdx = 0; if (keepSid) for (int i = 0; i < X.nlist; i++) if (xt_ch(X.list[i])->sid == keepSid) X.chIdx = i; }
 static const XtCh *cur_ch(void) { return X.chIdx >= 0 && X.chIdx < X.nlist ? xt_ch(X.list[X.chIdx]) : NULL; }
 
@@ -288,6 +289,9 @@ static void gold_focus(float x, float y, float w, float h, float r) { gfx_shadow
 static float q_badge(int q, float xEnd, float y, int R) { /* 8K / 4K at the row's far end: its width */
   char t[8]; snprintf(t, sizeof t, "%dK", q); float w = text_width(t, 20, 800, 0) + 22, x = R ? xEnd : xEnd - w;
   gfx_ring(x, y, w, 34, 8, 1.5f, RGB(210, 173, 98)); text_draw(t, x + w / 2, y + 17 - text_line_height(20) / 2.0f, 20, 800, RGB(236, 208, 142), 0, 0, ALIGN_CENTER); return w; }
+static float bak_tag(int n, float xEnd, float y, int R) { /* «احتياطي ١» */
+  char a[16], b[24]; snprintf(a, sizeof a, "%d", n); sx(a, b, sizeof b); const char *t = T1("Backup {n}", "n", b); float w = text_width(t, 19, 700, 0) + 22, x = R ? xEnd : xEnd - w;
+  gfx_rrect(x, y, w, 34, 17, RGBA(255, 255, 255, 26)); gfx_ring(x, y, w, 34, 17, 1.2f, WHITE_A(60)); text_draw(t, x + w / 2, y + 17 - text_line_height(19) / 2.0f, 19, 700, WHITE_A(230), 0, 0, ALIGN_CENTER); return w; }
 static void fit_text(const char *t, float x, float y, float w, float h, int px, int minPx, int weight, uint32_t c, int al) { /* the whole text: smaller, then on two lines */
   int s = px; while (s > minPx && text_width(t, s, weight, 0) > w) s--;
   if (text_width(t, s, weight, 0) <= w) { text_draw(t, x, y + (h - text_line_height(s)) / 2, s, weight, c, 0, 0, al); return; }
@@ -318,6 +322,7 @@ static void draw_channels(void) {
     float ls = 60, lgx = R ? lx + lw - 92 - ls : lx + 92; logo_box(c, lgx, y + (rh - ls) / 2, ls, 12, 1);
     char nm[256]; int q = 0; ch_name(c->name, nm, sizeof nm, &q); float endX = R ? lx + 22 : lx + lw - 22, bw = 0;
     if (q) bw = q_badge(q, endX, y + rh / 2 - 17, R) + 16; if (xt_fav(c->sid)) { icon_draw("star", R ? endX + bw : endX - bw - 28, y + rh / 2 - 14, 28, RGB(243, 194, 60)); bw += 40; }
+    if (X.bak[i]) bw += bak_tag(X.bak[i], R ? endX + bw : endX - bw, y + rh / 2 - 17, R) + 14; /* («احتياطي ١»: the same name again) */
     float tx = R ? lgx - 18 : lgx + ls + 18, tw = lw - 92 - ls - 18 - 22 - bw; fit_text(nm, tx, y, tw, rh, 27, 20, 800, WHITE_A(255), al); }
   gfx_clip_pop();
   if (X.panOn) { /* the categories' list, over the channels */
@@ -336,7 +341,7 @@ static void draw_channels(void) {
   /* the chosen channel, in the middle */
   float mw = 470, mx = RX(760, mw), my = top, mh = 790, m0 = R ? mx + mw - 34 : mx + 34, miw = mw - 68; panel_box(mx, my, mw, mh, 22);
   if (c) { char nm[256]; int q = 0; ch_name(c->name, nm, sizeof nm, &q); char n1[16], ln[64]; snprintf(n1, sizeof n1, "%d", c->num); snprintf(ln, sizeof ln, "%s", T1("Channel {n}", "n", n1));
-    text_draw(ln, m0, my + 34, 25, 600, WHITE_A(165), 0, miw, al); if (q) q_badge(q, R ? mx + 34 : mx + mw - 34, my + 36, R);
+    text_draw(ln, m0, my + 34, 25, 600, WHITE_A(165), 0, miw, al); { float e = R ? mx + 34 : mx + mw - 34, qb = q ? q_badge(q, e, my + 36, R) + 12 : 0; if (X.bak[X.chIdx]) bak_tag(X.bak[X.chIdx], R ? e + qb : e - qb, my + 36, R); }
     fit_text(nm, m0 - (R ? miw : 0), my + 80, miw, 110, 40, 28, 900, WHITE_A(255), al);
     gfx_rrect_h(mx + 30, my + 210, mw - 60, 1.5f, 0, GOLD_A(0), GOLD_A(140)); gfx_rrect_h(mx + mw / 2, my + 210, mw / 2 - 30, 1.5f, 0, GOLD_A(140), GOLD_A(0));
     float y = my + 236;
