@@ -13,6 +13,7 @@
 #include "platform/plat.h"
 #include "stb_image_write.h"
 
+#define INK_BTN RGB(6, 3, 0) /* (OUSWISFLIX, Majid 382: the light buttons' words near-black and heavy: clear on the TV) */
 static const char *ar_count(int n, const char *one, const char *two, const char *few, const char *many) { /* the noun after a number, as Arabic counts */
   int m = n % 100; return n == 1 ? one : n == 2 ? two : (m >= 3 && m <= 10) ? few : many; }
 static const char *count_words(int n, const char *en1, const char *enN, const char *one, const char *two, const char *few, const char *many) { /* "13 ساعة" in Arabic, "13 hours" otherwise */
@@ -32,6 +33,7 @@ static void particles(void) { /* the designs' gold dust: still points, each brea
 static void beam(float cx, float top, float w, float h, int a) { /* a soft beam of light from above */
   for (int i = 0; i < 6; i++) { float k = i / 5.0f, bw = w * (0.35f + 0.65f * k); gfx_rrect_v(cx - bw / 2, top + h * k * 0.15f, bw, h * (1 - k * 0.15f), bw / 2, GOLDL_A(a / 6), GOLDL_A(0)); } }
 static void page_ground(void) { particles(); }
+static void velvet_cover(void) { image_at(asset("bg.jpg"), 0, 0, SB_W, SB_H, WHITE_A(255)); gfx_rrect_v(0, 0, SB_W, 330, 0, BLACK_A(150), BLACK_A(0)); } /* (the velvet over the whole screen: no title's picture behind a question) */
 static void card_box(float x, float y, float w, float h, int lit) { glass_box(x, y, w, h, 22, lit, 1); if (lit) { gfx_ring_out(x, y, w, h, 22, 2.5f, GOLDL_A(240)); gfx_shadow(x - 4, y - 2, w + 8, h + 8, 26, 30, GOLD_A(60)); } }
 static void card_title(const char *icon, const char *t, float xr, float y) { /* a card's name in gold, its icon before it */
   float tw = text_width(t, 27, 800, 0); text_draw(t, XT(xr), y, 27, 800, GOLDL, 0, 600, AL()); if (icon) icon_draw(icon, R ? xr - tw - 40 : SB_W - xr + tw + 10, y + 2, 30, GOLD); }
@@ -91,7 +93,9 @@ static void harvest_build(void) { /* the period's numbers from the account's lib
   if (H.nL > 1) { int r = 0; for (int i = 1; i < H.nL; i++) if (H.L[i].n < H.L[r].n) r = i; /* (the rarest country: its title) */
     cJSON_ArrayForEach(e, store_node("lib")) { if (!e->string || strncmp(e->string, "tt", 2) || !lib_seen(e) || lib_when(e) < from) continue; if (land_of(e->string) == H.L[r].l) { snprintf(H.odd, sizeof H.odd, "%s", js_str(e, "name", "")); break; } } }
   const cJSON *s; cJSON_ArrayForEach(s, store_node("tasteStarts")) { double t = s->string ? atof(s->string) : 0; if (t < from) continue; const cJSON *id0 = cJSON_GetArrayItem(s, 0); cJSON *li = cJSON_IsString(id0) ? lib_get(id0->valuestring) : NULL;
-    if (li && !strcmp(js_str(li, "type", ""), "series")) H.eps++; }
+    if (!li || strcmp(js_str(li, "type", ""), "series")) continue; H.eps++;
+    const Land *l = land_of(id0->valuestring); if (!l && !tmdb_orig_lang(id0->valuestring)) pending = 1; /* (Majid 382: a series' episodes count its country too) */
+    if (l) { int k = 0; while (k < H.nL && H.L[k].l != l) k++; if (k == H.nL && H.nL < 12) { H.L[k].l = l; H.L[k].n = 0; snprintf(H.L[k].poster, sizeof H.L[k].poster, "%s", js_str(li, "poster", "")); H.nL++; } if (k < H.nL) H.L[k].n++; } }
   if (nstars() && S.st.s[0].tid != H.starTid) { H.starTid = S.st.s[0].tid; H.nWorks = 0; char p[80]; snprintf(p, sizeof p, "/person/%d/combined_credits", H.starTid); tmdb_request(p, star_works_cb, (void *)(intptr_t)H.starTid); }
   H.ready = !pending; H.builtAt = app_now();
   fprintf(stderr, "[cinema] harvest (%s): %.0f hours, %d films, %d episodes, %d genres, %d countries%s\n", H.year ? "year" : "month", H.hours, H.films, H.eps, H.nG, H.nL, pending ? " (TMDB still asked)" : ""); }
@@ -109,20 +113,20 @@ static void harvest_shot(void) { /* the page as a picture (the TV's own screen),
   int ok = stbi_write_png(H.shot, w, h, 4, fl, w * 4); free(px); free(fl); if (ok) { httpd_set_share(H.shot); httpd_url("/harvest.png", H.url, sizeof H.url); } fprintf(stderr, "[cinema] harvest picture: %s\n", ok ? "ready for the phone" : "not written"); }
 static void harvest_draw(void) {
   if (app_now() - H.builtAt > 2 && !H.ready) harvest_build();
-  beam(R ? 1600 : SB_W - 1600, 70, 420, 700, 60); page_ground();
+  velvet_cover(); beam(R ? 1600 : SB_W - 1600, 70, 420, 700, 60); page_ground();
   { char sub[200]; time_t now = time(NULL); struct tm lt; localtime_r(&now, &lt); const Profile *pf = profiles_get(profiles_active());
     text_draw(T("Your cinema harvest"), XT(1840), 182, 62, 900, GOLDL, 0, 1000, AL());
     if (H.year) snprintf(sub, sizeof sub, "%d  \u00b7  %s \u00ab%s\u00bb", lt.tm_year + 1900, T("Profile"), pf ? pf->name : ""); else snprintf(sub, sizeof sub, "%s %d  \u00b7  %s \u00ab%s\u00bb", T(MONTHS[lt.tm_mon]), lt.tm_year + 1900, T("Profile"), pf ? pf->name : "");
     float sw = text_width(sub, 26, 500, 0); text_draw(sub, XT(1840), 268, 26, 500, WHITE_A(215), 0, 1000, AL()); icon_draw("d_award", R ? 1840 - sw - 38 : SB_W - 1840 + sw + 8, 272, 28, GOLD); }
   /* the month / the year */
   { float x = X(81, 320); gfx_rrect(x, 200, 320, 60, 30, INK_A(200)); gfx_ring(x, 200, 320, 60, 30, 1.5f, GOLD_A(140)); for (int k = 0; k < 2; k++) { int on = H.year == k; float bx = R ? x + 320 - 5 - 150 - k * 160 : x + 5 + k * 160;
-      if (on) { gfx_rrect_v(bx, 205, 150, 50, 25, CREAM_HI, CREAM_LO); gfx_shadow(bx, 209, 150, 50, 25, 18, GOLD_A(90)); } text_draw(T(k ? "Year" : "Month"), bx + 75, 205 + (50 - text_line_height(26)) / 2, 26, on ? 800 : 500, on ? INK_TXT : WHITE_A(200), 0, 0, ALIGN_CENTER); }
+      if (on) { gfx_rrect_v(bx, 205, 150, 50, 25, CREAM_HI, CREAM_LO); gfx_shadow(bx, 209, 150, 50, 25, 18, GOLD_A(90)); } text_draw(T(k ? "Year" : "Month"), bx + 75, 205 + (50 - text_line_height(26)) / 2, 26, on ? 900 : 600, on ? INK_BTN : WHITE_A(230), 0, 0, ALIGN_CENTER); }
     if (H.zone == 0) focus_at(x, 200, 320, 60, 30); }
   /* the taste (the tall card) */
-  { float x = X(1272, 568), y = 326; card_box(x, y, 568, 600, 1); float xr = 1840 - 32; card_title("tmd_award", T("Your taste this month"), xr, y + 28);
+  { float x = X(1272, 568), y = 326; card_box(x, y, 568, 600, 1); float xr = 1840 - 32; card_title("tmd_award", T(H.year ? "Your taste this year" : "Your taste this month"), xr, y + 28);
     float cx = x + 284, cy = y + 232; donut(cx, cy, 128, 30);
     if (H.nG) { char pc[16]; snprintf(pc, sizeof pc, "%d%%", H.gN[0] * 100 / (H.total ? H.total : 1)); text_draw(pc, cx, cy - 52, 64, 900, GOLDL, 0, 0, ALIGN_CENTER); text_draw(H.gName[0], cx, cy + 22, 28, 800, WHITE_A(240), 0, 220, ALIGN_CENTER); }
-    else text_draw(T("Watch a little this month"), cx, cy - 16, 24, 600, GOLDL_A(220), 0, 220, ALIGN_CENTER);
+    else text_draw(T(H.year ? "Watch a little this year" : "Watch a little this month"), cx, cy - 16, 24, 600, GOLDL_A(220), 0, 220, ALIGN_CENTER);
     for (int k = 0; k < 2 && k < H.nG; k++) { float by = y + 406 + k * 62, bw = k ? 438 : 508, bx = R ? x + 568 - 30 - bw : x + 30; gfx_rrect(bx, by, bw, 50, 12, INK_A(180)); gfx_ring(bx, by, bw, 50, 12, k ? 1.5f : 2.5f, k ? GCOL[1] : GOLDL_A(240));
       if (H.gArt[k][0]) { GLuint t = img_get_shaped(H.gArt[k], 80, 44, 8, 1); if (t) gfx_image(t, R ? bx + bw - 86 : bx + 6, by + 3, 80, 44, 0, WHITE_A(255), 0, 0, 1, 1); }
       char pc[16]; snprintf(pc, sizeof pc, "%d%%", H.gN[k] * 100 / (H.total ? H.total : 1)); text_draw(H.gName[k], R ? bx + bw - 100 : bx + 100, by + (50 - text_line_height(23)) / 2, 23, 700, WHITE_A(240), 0, bw - 200, AL()); text_draw(pc, R ? bx + 16 : bx + bw - 16, by + (50 - text_line_height(23)) / 2, 23, 900, GOLDL, 0, 0, R ? ALIGN_LEFT : ALIGN_RIGHT); }
@@ -168,7 +172,7 @@ static void harvest_draw(void) {
     image_at(asset("star-frame.png"), fcx - 132, fcy - 132, 264, 264, WHITE_A(255)); }
   /* share it, the whole year */
   { const char *b0 = T("Share your harvest"), *b1 = T("The whole year"); float w0 = text_width(b0, 27, 800, 0) + 70, w1 = text_width(b1, 27, 800, 0) + 70, x0 = R ? 1840 - w0 : SB_W - 1840, x1 = R ? 1840 - w0 - 18 - w1 : SB_W - 1840 + w0 + 18;
-    gfx_shadow(x0, 966, w0, 62, 31, 26, GOLD_A(110)); gfx_rrect_v(x0, 960, w0, 62, 31, CREAM_HI, CREAM_LO); gfx_ring(x0, 960, w0, 62, 31, 1.5f, GOLD_A(220)); text_draw(b0, x0 + w0 / 2, 960 + (62 - text_line_height(27)) / 2, 27, 800, INK_TXT, 0, 0, ALIGN_CENTER);
+    gfx_shadow(x0, 966, w0, 62, 31, 26, GOLD_A(110)); gfx_rrect_v(x0, 960, w0, 62, 31, CREAM_HI, CREAM_LO); gfx_ring(x0, 960, w0, 62, 31, 1.5f, GOLD_A(220)); text_draw(b0, x0 + w0 / 2, 960 + (62 - text_line_height(27)) / 2, 27, 900, INK_BTN, 0, 0, ALIGN_CENTER);
     gfx_rrect_v(x1, 960, w1, 62, 31, RGBA(44, 34, 20, 230), RGBA(14, 10, 7, 240)); gfx_ring(x1, 960, w1, 62, 31, 1.5f, GOLD_A(150)); text_draw(b1, x1 + w1 / 2, 960 + (62 - text_line_height(27)) / 2, 27, 800, WHITE_A(240), 0, 0, ALIGN_CENTER);
     if (H.zone == 1) focus_at(H.btn ? x1 : x0, 960, H.btn ? w1 : w0, 62, 31); }
   /* the phone's code: the page's picture from this TV, on the home network */
@@ -190,21 +194,33 @@ static int harvest_key(int k) {
 #define GQ_POOL 60
 typedef struct { int tid, tv, year, rank; char name[160], back[80], scene[80], genre[8]; } GEnt;
 static struct { GEnt e[GQ_POOL]; int n, lists, asked; int q, order[10], opt[4], answer, sel, zone, help, used[3], hidden[2], picked, right, score, pts, started; double qAt, shownAt, extra; char hint[200]; } G;
+static int gq_take(const cJSON *r, int tv, int rank) { /* a title for the game: a picture, a name in the page's language (Arabic letters on the Arabic page), no cartoon, talk, reality or news show */
+  if (G.n >= GQ_POOL) return 0; const char *bp = cJSON_GetStringValue(cJSON_GetObjectItem(r, "backdrop_path")), *nm = cJSON_GetStringValue(cJSON_GetObjectItem(r, tv ? "name" : "title"));
+  int id = (int)cJSON_GetNumberValue(cJSON_GetObjectItem(r, "id")), dup = 0; if (!bp || !nm || !*nm || id <= 0 || (ar_ui() && !has_ar(nm))) return 0;
+  const cJSON *g; cJSON_ArrayForEach(g, cJSON_GetObjectItem(r, "genre_ids")) { int gi = (int)cJSON_GetNumberValue(g); if (gi == 16 || gi == 10762 || gi == 10767 || gi == 10764 || gi == 10763 || gi == 99) return 0; }
+  for (int i = 0; i < G.n && !dup; i++) dup = G.e[i].tid == id && G.e[i].tv == tv; if (dup) return 0;
+  GEnt *e = &G.e[G.n]; memset(e, 0, sizeof *e); e->tid = id; e->tv = tv; e->rank = rank; snprintf(e->name, sizeof e->name, "%s", nm); snprintf(e->back, sizeof e->back, "%s", bp);
+  const char *dt = cJSON_GetStringValue(cJSON_GetObjectItem(r, tv ? "first_air_date" : "release_date")); if (dt) e->year = atoi(dt); G.n++; return 1; }
+static void gq_find_cb(int st, const unsigned char *b, size_t len, void *ud) { /* a title watched: TMDB's record of it, first in the game (easy) */
+  cJSON *d = st == 200 && b ? cJSON_ParseWithLength((const char *)b, len) : NULL; const cJSON *r = cJSON_GetArrayItem(cJSON_GetObjectItem(d, "movie_results"), 0); int tv = 0;
+  if (!r) { r = cJSON_GetArrayItem(cJSON_GetObjectItem(d, "tv_results"), 0); tv = 1; } if (r) gq_take(r, tv, 0); cJSON_Delete(d); G.lists--; }
 static void gq_list_cb(int st, const unsigned char *b, size_t len, void *ud) {
   int tv = (int)(intptr_t)ud; cJSON *d = st == 200 && b ? cJSON_ParseWithLength((const char *)b, len) : NULL; const cJSON *r;
-  cJSON_ArrayForEach(r, cJSON_GetObjectItem(d, "results")) { if (G.n >= GQ_POOL) break; const char *bp = cJSON_GetStringValue(cJSON_GetObjectItem(r, "backdrop_path")), *nm = cJSON_GetStringValue(cJSON_GetObjectItem(r, tv ? "name" : "title"));
-    int id = (int)cJSON_GetNumberValue(cJSON_GetObjectItem(r, "id")), dup = 0; if (!bp || !nm || !*nm || id <= 0) continue; for (int i = 0; i < G.n && !dup; i++) dup = G.e[i].tid == id && G.e[i].tv == tv; if (dup) continue;
-    GEnt *e = &G.e[G.n]; memset(e, 0, sizeof *e); e->tid = id; e->tv = tv; e->rank = G.n; snprintf(e->name, sizeof e->name, "%s", nm); snprintf(e->back, sizeof e->back, "%s", bp);
-    const char *dt = cJSON_GetStringValue(cJSON_GetObjectItem(r, tv ? "first_air_date" : "release_date")); if (dt) e->year = atoi(dt); G.n++; }
+  cJSON_ArrayForEach(r, cJSON_GetObjectItem(d, "results")) { if (G.n >= GQ_POOL) break; if (cJSON_GetNumberValue(cJSON_GetObjectItem(r, "vote_count")) < (tv ? 800 : 3000)) continue; gq_take(r, tv, 12 + G.n); }
   cJSON_Delete(d); G.lists--; }
-static void gq_scene_cb(int st, const unsigned char *b, size_t len, void *ud) { /* a scene of the title: one of TMDB's textless backdrops other than its cover, when it has one */
-  GEnt *e = &G.e[(int)(intptr_t)ud]; cJSON *d = st == 200 && b ? cJSON_ParseWithLength((const char *)b, len) : NULL; const cJSON *bd = cJSON_GetObjectItem(d, "backdrops"); int n = cJSON_GetArraySize(bd);
-  const char *fp = n > 0 ? cJSON_GetStringValue(cJSON_GetObjectItem(cJSON_GetArrayItem(bd, n > 2 ? 2 : n - 1), "file_path")) : NULL; snprintf(e->scene, sizeof e->scene, "%s", fp ? fp : e->back); cJSON_Delete(d); }
-static void gq_fetch(void) { if (G.asked) return; G.asked = 1; const char *lang = app_rtl() ? "ar" : "en-US"; char p[160];
-  const char *L[3] = { "movie/popular", "movie/top_rated", "tv/popular" }; for (int i = 0; i < 3; i++) { snprintf(p, sizeof p, "/%s?language=%s&page=1", L[i], lang); G.lists++; if (!tmdb_request(p, gq_list_cb, (void *)(intptr_t)(i == 2))) G.lists--; } }
+static void gq_scene_cb(int st, const unsigned char *b, size_t len, void *ud) { /* a real scene (Majid 382): a series' episode still; a film's textless wide backdrop, not its cover, the best voted */
+  GEnt *e = &G.e[(int)(intptr_t)ud]; cJSON *d = st == 200 && b ? cJSON_ParseWithLength((const char *)b, len) : NULL; const cJSON *L = cJSON_GetObjectItem(d, "stills"); if (!cJSON_GetArraySize(L)) L = cJSON_GetObjectItem(d, "backdrops");
+  const cJSON *c, *best = NULL; double bv = -1; int i = 0; cJSON_ArrayForEach(c, L) { const char *fp = js_str(c, "file_path", ""); double ar = js_num(c, "aspect_ratio", 0), v = js_num(c, "vote_average", 0) + js_num(c, "vote_count", 0) * 0.01;
+    if (!*fp || ar < 1.6 || !strcmp(fp, e->back) || (cJSON_GetObjectItem(d, "backdrops") == L && i++ == 0)) continue; if (v > bv) { bv = v; best = c; } }
+  snprintf(e->scene, sizeof e->scene, "%s", best ? js_str(best, "file_path", e->back) : e->back); cJSON_Delete(d); }
+static void gq_fetch(void) { /* the titles watched (up to 20) and TMDB's best known films and series */
+  if (G.asked) return; G.asked = 1; const char *lang = app_rtl() ? "ar" : "en-US"; char p[200]; int nw = 0; const cJSON *e;
+  cJSON_ArrayForEach(e, store_node("lib")) { if (nw >= 20) break; if (!e->string || strncmp(e->string, "tt", 2) || !lib_seen(e)) continue; snprintf(p, sizeof p, "/find/%s?external_source=imdb_id&language=%s", e->string, lang); G.lists++; if (tmdb_request(p, gq_find_cb, NULL)) nw++; else G.lists--; }
+  const char *L[4] = { "movie/top_rated?page=1", "movie/popular?page=1", "movie/top_rated?page=2", "tv/top_rated?page=1" };
+  for (int i = 0; i < 4; i++) { snprintf(p, sizeof p, "/%s&language=%s", L[i], lang); G.lists++; if (!tmdb_request(p, gq_list_cb, (void *)(intptr_t)(i == 3))) G.lists--; } }
 static const char *gq_url(const char *path, int w) { static char b[4][200]; static int k; k = (k + 1) % 4; snprintf(b[k], sizeof b[k], "https://image.tmdb.org/t/p/w%d%s", w, path); return b[k]; }
 static void gq_question(void) { /* the next scene: its title and three others of the same kind, in a shuffled order */
-  int a = G.order[G.q]; GEnt *e = &G.e[a]; char p[96]; if (!e->scene[0]) { snprintf(p, sizeof p, "/%s/%d/images?include_image_language=null", e->tv ? "tv" : "movie", e->tid); if (!tmdb_request(p, gq_scene_cb, (void *)(intptr_t)a)) snprintf(e->scene, sizeof e->scene, "%s", e->back); }
+  int a = G.order[G.q]; GEnt *e = &G.e[a]; char p[120]; if (!e->scene[0]) { if (e->tv) snprintf(p, sizeof p, "/tv/%d/season/1/episode/%d/images", e->tid, 1 + rand() % 3); else snprintf(p, sizeof p, "/movie/%d/images?include_image_language=null", e->tid); if (!tmdb_request(p, gq_scene_cb, (void *)(intptr_t)a)) snprintf(e->scene, sizeof e->scene, "%s", e->back); }
   int o[4] = { a, -1, -1, -1 }, k = 1, guard = 0; while (k < 4 && guard++ < 400) { int c = rand() % G.n; int dup = 0; for (int j = 0; j < k; j++) dup |= o[j] == c; if (dup || G.e[c].tv != e->tv) continue; o[k++] = c; }
   for (int j = 0; j < 4; j++) { int s = rand() % 4, t = o[j]; o[j] = o[s]; o[s] = t; } memcpy(G.opt, o, sizeof o); for (int j = 0; j < 4; j++) if (G.opt[j] == a) G.answer = j;
   G.sel = 0; G.zone = 0; G.picked = -1; G.hidden[0] = G.hidden[1] = -1; G.hint[0] = 0; G.extra = 0; G.qAt = app_now(); fprintf(stderr, "[cinema] guess: question %d of 10\n", G.q + 1); }
@@ -212,17 +228,17 @@ static void guess_open(void) {
   C.mode = M_GUESS; fprintf(stderr, "[cinema] now: guess\n"); gq_fetch(); G.started = 0; G.q = 0; G.right = 0; memset(G.used, 0, sizeof G.used); G.pts = atoi(store_get("cineQuizPoints", "0")); }
 static void gq_start(void) { int idx[GQ_POOL]; for (int i = 0; i < G.n; i++) idx[i] = i; srand((unsigned)time(NULL)); for (int i = G.n - 1; i > 0; i--) { int j = rand() % (i + 1), t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
   for (int i = 0; i < 10; i++) G.order[i] = idx[i % G.n]; G.started = 1; G.q = 0; G.right = 0; G.score = 0; memset(G.used, 0, sizeof G.used); gq_question(); }
-static int gq_stars(const GEnt *e) { return e->rank < 12 ? 1 : e->rank < 30 ? 2 : 3; }
+static int gq_stars(const GEnt *e) { return e->rank < 12 ? 1 : e->rank < 36 ? 2 : 3; } /* (a title watched: easy; the best known: medium; the rest: hard) */
 static float gq_left(void) { return G.picked >= 0 ? 0 : 15 + (float)G.extra - (float)(app_now() - G.qAt); }
 static void gq_answer(int j) { if (G.picked >= 0) return; G.picked = j; G.shownAt = app_now(); GEnt *e = &G.e[G.order[G.q]]; int ok = j == G.answer, left = (int)fmaxf(0, 15 + (float)G.extra - (float)(app_now() - G.qAt));
   if (ok) { G.right++; int got = 100 * gq_stars(e) + 10 * left; G.score += got; G.pts += got; char b[24]; snprintf(b, sizeof b, "%d", G.pts); store_set("cineQuizPoints", b); }
   fprintf(stderr, "[cinema] guess: answered %s (%d right)\n", ok ? "right" : j < 0 ? "out of time" : "wrong", G.right); }
 static void guess_draw(void) {
-  beam(R ? 960 : SB_W - 960, 70, 380, 620, 40); page_ground();
+  velvet_cover(); beam(R ? 960 : SB_W - 960, 70, 380, 620, 40); page_ground();
   int lvl = 1 + G.pts / 500; if (lvl > 10) lvl = 10;
   { char s[120]; snprintf(s, sizeof s, "%s %d/10   |   %s %d", T("Level:"), lvl, T("Points:"), G.pts); float w = text_width(s, 22, 700, 0) + 96, x = X(82, w); gfx_rrect(x, 116, w, 52, 26, INK_A(200)); gfx_ring(x, 116, w, 52, 26, 1.5f, GOLD_A(150)); icon_draw("d_award", R ? x + 16 : x + w - 42, 129, 26, GOLD); text_draw(s, R ? x + w - 24 : x + 24, 116 + (52 - text_line_height(22)) / 2, 22, 700, GOLDL, 0, 0, AL()); } /* (the words from the start edge, the medal at the far end: nothing over them) */
   { float x = X(243, 404); gfx_rrect(x, 190, 404, 50, 25, INK_A(200)); gfx_ring(x, 190, 404, 50, 25, 1.5f, GOLD_A(150)); for (int i = 0; i < 10; i++) { float cx = R ? x + 404 - 32 - i * 38 : x + 32 + i * 38; int done = G.started && i < G.q, now = G.started && i == G.q;
-      if (done) gfx_circle(cx, 215, 13, GOLD); else if (now) { glow_at(cx, 215, 22, 22, GOLDL_A(150)); gfx_circle(cx, 215, 13, CREAM_HI); } gfx_ring(cx - 13, 202, 26, 26, 13, 2, GOLD_A(200)); if (done) icon_draw("check", cx - 9, 206, 18, INK_TXT); } }
+      if (done) gfx_circle(cx, 215, 13, GOLD); else if (now) { glow_at(cx, 215, 22, 22, GOLDL_A(150)); gfx_circle(cx, 215, 13, CREAM_HI); } gfx_ring(cx - 13, 202, 26, 26, 13, 2, GOLD_A(200)); if (done) icon_draw("check", cx - 9, 206, 18, INK_BTN); } }
   text_draw(T("Guess the movie scene"), XT(1672), 186, 58, 900, GOLDL, 0, 1000, AL());
   if (!G.started) { gq_fetch(); if (G.n >= 14 && !G.lists) gq_start(); else { text_draw(T("Getting the scenes ready\u2026"), SB_W / 2, 500, 32, 700, GOLDL, 0, 0, ALIGN_CENTER); return; } }
   if (G.q >= 10) { /* the round's end */
@@ -248,7 +264,7 @@ static void guess_draw(void) {
   if (G.hint[0]) text_draw(G.hint, SB_W / 2, 726, 22, 700, GOLDL, 0, 1300, ALIGN_CENTER);
   /* the confirm button and the helps */
   gfx_rect(0, SB_H - 84, SB_W, 84, INK_A(200)); gfx_rect(0, SB_H - 84, SB_W, 1, GOLD_A(90));
-  { const char *c = T("Confirm the answer"); float w = text_width(c, 26, 800, 0) + 70, x = R ? 1838 - w : SB_W - 1838; gfx_shadow(x, 1014, w, 56, 28, 22, GOLD_A(100)); gfx_rrect_v(x, 1008, w, 56, 28, CREAM_HI, CREAM_LO); text_draw(c, x + w / 2, 1008 + (56 - text_line_height(26)) / 2, 26, 800, INK_TXT, 0, 0, ALIGN_CENTER);
+  { const char *c = T("Confirm the answer"); float w = text_width(c, 26, 800, 0) + 70, x = R ? 1838 - w : SB_W - 1838; gfx_shadow(x, 1014, w, 56, 28, 22, GOLD_A(100)); gfx_rrect_v(x, 1008, w, 56, 28, CREAM_HI, CREAM_LO); text_draw(c, x + w / 2, 1008 + (56 - text_line_height(26)) / 2, 26, 900, INK_BTN, 0, 0, ALIGN_CENTER);
     icon_draw("wn_remote", R ? x - 44 : x + w + 14, 1022, 26, GOLD); text_draw(T("Press OK to confirm"), XT(R ? 1838 - w - 56 : 1838 - w - 56), 1022, 21, 500, WHITE_A(200), 0, 0, AL());
     if (G.zone == 1 && G.help == 0) focus_at(x, 1008, w, 56, 28); }
   { const char *hl[3] = { "Quick hint", "Extra time (+10s)", "Remove two (50:50)" }, *ic[3] = { "star", "st_clock", "check" }; float xl = R ? 82 : SB_W - 82;
@@ -341,7 +357,7 @@ static void after_draw(void) {
     { const char *cn = A.land ? T(A.land->name) : "\u2026"; int px = 60; while (px > 36 && text_width(cn, px, 900, 0) > 236) px--; /* (the whole name: smaller, then on two lines) */
       if (text_width(cn, px, 900, 0) <= 236) text_draw(cn, cx, cy - 44 + (60 - px) / 2, px, 900, RGB(247, 223, 166), 0, 0, ALIGN_CENTER); else text_draw_wrapped(cn, cx, cy - 58, 236, 2, 36, 900, RGB(247, 223, 166), 0, ALIGN_CENTER, 42); } gfx_rrect_h(cx - 85, cy + 36, 170, 2, 1, GOLDL_A(200), GOLD_A(0)); text_draw(d, cx, cy + 46, 26, 700, GOLDL, 0, 250, ALIGN_CENTER);
     const char *pb = T("Added to your cinema passport"); float w = text_width(pb, 24, 800, 0) + 80, x = cx - w / 2; gfx_shadow(x, 646, w, 66, 33, 26, GOLD_A(110)); gfx_rrect_v(x, 640, w, 66, 33, CREAM_HI, CREAM_LO); gfx_ring(x, 640, w, 66, 33, 1.5f, GOLD_A(220));
-    icon_draw("cin_grid", R ? x + w - 50 : x + 22, 659, 28, INK_TXT); text_draw(pb, R ? x + w / 2 - 14 : x + w / 2 + 14, 640 + (66 - text_line_height(24)) / 2, 24, 800, INK_TXT, 0, 0, ALIGN_CENTER);
+    icon_draw("cin_grid", R ? x + w - 50 : x + 22, 659, 28, INK_BTN); text_draw(pb, R ? x + w / 2 - 14 : x + w / 2 + 14, 640 + (66 - text_line_height(24)) / 2, 24, 900, INK_BTN, 0, 0, ALIGN_CENTER);
     if (A.zone == 0 && A.btn == 3) focus_at(x, 640, w, 66, 33); }
   /* the countdown to the first of Watch next */
   if (A.nNext && A.next[0].it.id[0]) { float x = X(56, 520), y = 826, left = 10 - (float)(app_now() - A.openAt); if (!A.cdOn) left = 10;
@@ -366,10 +382,10 @@ static void after_draw(void) {
   /* Liked it? */
   { int mk = taste_mark(A.id); const char *lb[3] = { "Loved it", "It was OK", "Didn't like it" }; int mm[3] = { TASTE_LOVE, TASTE_LIKE, TASTE_NO };
     float tw = text_width(T("Liked it?"), 34, 800, 0); text_draw(T("Liked it?"), XT(xr), 626, 34, 800, WHITE_A(250), 0, 0, AL()); float x0 = xr - tw - 24;
-    for (int i = 0; i < 3; i++) { const char *t = T(lb[i]); int on = mk == mm[i]; float w = text_width(t, 27, 800, 0) + (on ? 90 : 64), x = R ? x0 - w : SB_W - x0; uint32_t ink = on ? INK_TXT : WHITE_A(240);
+    for (int i = 0; i < 3; i++) { const char *t = T(lb[i]); int on = mk == mm[i]; float w = text_width(t, 27, 800, 0) + (on ? 90 : 64), x = R ? x0 - w : SB_W - x0; uint32_t ink = on ? INK_BTN : WHITE_A(240);
       if (on) { gfx_shadow(x, 626, w, 72, 36, 24, GOLD_A(110)); gfx_rrect_v(x, 620, w, 72, 36, CREAM_HI, CREAM_LO); gfx_ring(x, 620, w, 72, 36, 3, RGB(158, 36, 51)); icon_draw("check", R ? x + w - 52 : x + 22, 642, 28, RGB(158, 36, 51)); }
       else { gfx_rrect_v(x, 620, w, 72, 36, RGBA(44, 34, 20, 230), RGBA(14, 10, 7, 240)); gfx_ring(x, 620, w, 72, 36, 1.5f, GOLD_A(150)); }
-      text_draw(t, on ? (R ? x + (w - 36) / 2 : x + 36 + (w - 36) / 2) : x + w / 2, 620 + (72 - text_line_height(27)) / 2, 27, 800, ink, 0, 0, ALIGN_CENTER); if (A.zone == 0 && A.btn == i) focus_at(x, 620, w, 72, 36); x0 -= w + 16; } }
+      text_draw(t, on ? (R ? x + (w - 36) / 2 : x + 36 + (w - 36) / 2) : x + w / 2, 620 + (72 - text_line_height(27)) / 2, 27, on ? 900 : 800, ink, 0, 0, ALIGN_CENTER); if (A.zone == 0 && A.btn == i) focus_at(x, 620, w, 72, 36); x0 -= w + 16; } }
   /* the film's people (TMDB's): its director, cast and music, under their own name (Majid 379) */
   { text_draw(T("Behind the film"), XT(xr), 718, 26, 800, GOLDL, 0, 0, AL()); const char *lab[3] = { "Director", "Starring", "Music" }, *val[3] = { A.dirName, A.castNames, A.music }, *ic[3] = { "wn_cast", "wn_people", "xt_music" }; float x0 = xr;
     for (int i = 0; i < 3; i++) { if (!val[i][0]) continue; float vw = text_width(val[i], 21, 600, 0), w = fmaxf(vw, text_width(T(lab[i]), 16, 600, 0)) + 84, x = R ? x0 - w : SB_W - x0; if (w > 520) w = 520;
