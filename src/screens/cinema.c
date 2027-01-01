@@ -372,9 +372,11 @@ static void mood_draw(void) {
   { const char *g = T("Picked for you"); float gw = text_width(g, 23, 700, 0) + 40, gx = R ? ix + iw - 24 - gw : ix + 24; gfx_shadow(gx, iy + 28, gw, 48, 24, 16, BLACK_A(190)); gfx_rrect_v(gx, iy + 24, gw, 48, 24, GOLDL, GOLD_HI); gfx_ring(gx, iy + 24, gw, 48, 24, 1.5f, RGBA(255, 236, 196, 230)); /* (a bright gold under near-black words) */ text_draw(g, gx + gw / 2, iy + 24 + (48 - text_line_height(23)) / 2, 23, 800, INK_TXT, 0, 0, ALIGN_CENTER); }
   { const char *nm = pick_name(it); int px = text_width(nm, 66, 900, -0.5f) > iw - 70 ? 52 : 66; text_draw(nm, XT(1112), iy + ih - 150 + (66 - px), px, 900, GOLDL, -0.5f, iw - 70, AL()); }
   int src = 0, cold = 0; float vote = 0; if (!taste_pick_facts(it->id, &src, &vote, &cold)) { float v = cinefill_vote(it->id); if (v > 0) { vote = v; cold = 1; } } /* (Majid 378: a title of TMDB's fill: among the best rated for the mood) */
+  if (vote > 0) { float bw = 104, bh = bw * 1.0f, bx = R ? ix + 20 : ix + iw - 20 - bw, by = iy + 16; pic("rating-raw.png", bx, by, bw, bh, 0, 0, 1, 1); char r[16]; snprintf(r, sizeof r, "%.1f", vote); /* (his empty badge, the real rating written on it) */
+    text_draw(r, bx + bw / 2, by + bh * 0.47f - text_line_height(30) / 2, 30, 900, RGB(58, 38, 10), 0, 0, ALIGN_CENTER); }
   { const char *pt[6]; int np = pick_parts(it, pt); float xr = 1112, cy = iy + ih - 66, chh = 42, lim = iw - 60; /* (the royal design: its facts as chips, its rating and kind first under a gold star) */
-    for (int k = 0; k < np; k++) { char t[160]; if (k == 0 && vote > 0) snprintf(t, sizeof t, "%.1f  \u00b7  %s", vote, pt[0]); else snprintf(t, sizeof t, "%s", pt[k]);
-      float iz = k == 0 && vote > 0 ? 22 : 0, w = text_width(t, 22, 600, 0) + 32 + (iz ? iz + 8 : 0); if (1112 - xr + w > lim) break; float x = R ? xr - w : SB_W - xr;
+    for (int k = 0; k < np; k++) { char t[160]; snprintf(t, sizeof t, "%s", pt[k]); /* (the rating on his badge, over the picture: Majid 382) */
+      float iz = 0, w = text_width(t, 22, 600, 0) + 32 + (iz ? iz + 8 : 0); if (1112 - xr + w > lim) break; float x = R ? xr - w : SB_W - xr;
       gfx_rrect(x, cy, w, chh, chh / 2, INK_A(170)); gfx_ring(x, cy, w, chh, chh / 2, 1.2f, GOLD_A(130));
       if (iz) icon_draw("star", R ? x + w - 16 - iz : x + 16, cy + (chh - iz) / 2, iz, GOLDL);
       text_draw(t, iz ? (R ? x + (w - iz - 8) / 2 : x + iz + 8 + (w - iz - 8) / 2) : x + w / 2, cy + (chh - text_line_height(22)) / 2, 22, 600, WHITE_A(235), 0, 0, ALIGN_CENTER); xr -= w + 10; } }
