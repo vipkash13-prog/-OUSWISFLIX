@@ -380,7 +380,7 @@ static void after_draw(void) {
   /* Did you know: the design's framed box, the fact the AI was sure of (none: no box) */
   if (A.fact[0]) { float x = X(788, 1076), y = 364, h = 222; gfx_rrect_v(x, y, 1076, h, 14, RGBA(40, 30, 20, 225), RGBA(16, 11, 8, 235)); gfx_ring(x, y, 1076, h, 14, 1.5f, GOLD_A(150));
     ornate_corners(x, y, 1076, h, 120); pic("qemblem-raw.png", x + 538 - 60, y - 34, 120, 70, 0, 0, 1, 1); /* (his frame's corners and its emblem) */
-    text_draw(T("Did you know?"), R ? x + 1076 - 40 : x + 40, y + 40, 32, 900, WHITE_A(250), 0, 0, AL()); text_draw_wrapped(A.fact, R ? x + 1076 - 40 : x + 40, y + 92, 996, 3, 24, 500, WHITE_A(225), 0, AL(), 36); }
+    text_draw(T("Did you know?"), R ? x + 1076 - 118 : x + 118, y + 38, 32, 900, WHITE_A(250), 0, 0, AL()); text_draw_wrapped(A.fact, R ? x + 1076 - 118 : x + 118, y + 88, 1076 - 236, 3, 24, 500, WHITE_A(225), 0, AL(), 36); } /* (Majid 386: the words well inside his corners) */
   /* Liked it? */
   { int mk = taste_mark(A.id); const char *lb[3] = { "Loved it", "It was OK", "Didn't like it" }; int mm[3] = { TASTE_LOVE, TASTE_LIKE, TASTE_NO };
     float tw = text_width(T("Liked it?"), 34, 800, 0); text_draw(T("Liked it?"), XT(xr), 626, 34, 800, WHITE_A(250), 0, 0, AL()); float x0 = xr - tw - 24;
