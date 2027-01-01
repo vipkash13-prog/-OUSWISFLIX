@@ -437,7 +437,7 @@ static float corner_pill_w(void) { float w = clockW() + 2 * CLOCK_PAD + (SCR != 
 static float corner_pill_x(void) { return app_rtl() ? topNav.chipX[NAV_SEARCH] : topNav.chipX[NAV_SET]; }
 #define NAV_TAB_PAD 54.0f /* OUSWISFLIX: a tab's room around its words (80 before Private Cinema's tab; six tabs and the wordmark in one bar) */
 #define CIN_ICON 32.0f /* OUSWISFLIX: Private Cinema's crown before its words in the bar */
-#define NAV_WORD_H 50.0f /* OUSWISFLIX: the wordmark at the start of the bar (assets/wordmark.png, 1274x244: the red word alone) */
+#define NAV_WORD_H 46.0f /* OUSWISFLIX: the wordmark at the start of the bar (assets/wordmark.png, 1274x244: the red word alone) */
 #define NAV_WORD_W (NAV_WORD_H * 1274 / 244.0f)
 static void topnav_layout(void) {
   float w[NAV_NTAB], tot = 0;
@@ -631,7 +631,7 @@ void topnav_draw(void) {
     gfx_rrect_v(0, 0, SB_W, 170, 0, RGBA(0, 0, 0, 170), RGBA(0, 0, 0, 0));
     { static char wu[1100]; if (!wu[0]) { extern const char *plat_asset_dir(void); snprintf(wu, sizeof wu, "file://%s/wordmark.png", plat_asset_dir()); }
       float asp = 0; GLuint wt = img_get(wu, (int)NAV_WORD_W, (int)NAV_WORD_H, &asp); float ww = asp > 0 ? NAV_WORD_H * asp : NAV_WORD_W;
-      if (wt) gfx_image(wt, app_rtl() ? 72 : SB_W - 72 - ww, 50 - NAV_WORD_H / 2, ww, NAV_WORD_H, 0, WHITE_A(255), 0, 0, 1, 1); } } /* (Majid 386: off the TV's edges) */
+      if (wt) gfx_image(wt, app_rtl() ? 60 : SB_W - 60 - ww, 50 - NAV_WORD_H / 2, ww, NAV_WORD_H, 0, WHITE_A(255), 0, 0, 1, 1); } } /* (Majid 386: off the TV's edges) */
   if (!signin) {
     /* its first appearance (the app opening, a sign-in): the capsule opens out of Home, Discover and Library gliding
        out from under it as they come in, Search and Settings just after (an Android app opening from its place) */
