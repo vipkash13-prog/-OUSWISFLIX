@@ -37,18 +37,27 @@ def plain_cut(src, box, name):
     big(src.crop(box).convert("RGB")).save(os.path.join(OUT, name), optimize=True)
 
 def map_cut(src, box, name):
-    """the gold map with the old flags, names, posters and arcs painted out (bright or coloured spots filled from around them)"""
+    """the design's gold map, drawn again clean: its land read from the design (the old flags, names, posters and arcs
+    taken as the land round them), then filled with fine gold dots and a soft light, as the design's"""
     a = np.asarray(src.crop(box).convert("RGB"), float); L = lum(a)
     mx, mn = a.max(axis=2), a.min(axis=2); sat = (mx - mn) / (mx + 1)
-    hue_off = (a[..., 2] > a[..., 1] + 6) | (a[..., 0] > a[..., 1] * 1.6)   # (blue, white-blue or red: never the map's gold)
-    m = (L > 150) | ((sat > 0.45) & hue_off) | ((a[..., 2] > 120) & (sat < 0.2))
-    mk = Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5)); m = np.asarray(mk) > 0
-    f = a.copy()
-    for _ in range(60):  # (filled from around: the hole blurred in from its edges, again and again)
-        b = np.asarray(Image.fromarray(f.astype(np.uint8)).filter(ImageFilter.BoxBlur(3)), float); f[m] = b[m]
-    im = big(Image.fromarray(f.astype(np.uint8))); fa = np.asarray(im, float)
-    al = np.clip((lum(fa) - 34) / 50, 0, 1)
-    Image.fromarray(np.dstack([fa, al * 255]).astype(np.uint8), "RGBA").save(os.path.join(OUT, name), optimize=True)
+    hue_off = (a[..., 2] > a[..., 1] + 6) | (a[..., 0] > a[..., 1] * 1.6) | ((a[..., 1] > a[..., 0] + 14) & (a[..., 1] > a[..., 2] + 10))
+    spot = (L > 150) | ((sat > 0.45) & hue_off) | ((a[..., 2] > 120) & (sat < 0.2))
+    spot = np.asarray(Image.fromarray((spot * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(7))) > 0
+    land = ((L > 58) & ~spot).astype(float); keep = (~spot).astype(float)
+    bl = lambda x, r: np.asarray(Image.fromarray((x * 255).astype(np.uint8)).filter(ImageFilter.BoxBlur(r)), float) / 255
+    guess = bl(land, 16) / np.maximum(bl(keep, 16), 0.05); land = np.where(spot, (guess > 0.38).astype(float), land)
+    land = np.asarray(Image.fromarray((land * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(3)), float) / 255
+    W2, H2 = int(a.shape[1] * K), int(a.shape[0] * K)
+    m = np.asarray(Image.fromarray((land * 255).astype(np.uint8)).resize((W2, H2), Image.BICUBIC).filter(ImageFilter.GaussianBlur(1.5)), float) / 255
+    m = np.clip((m - 0.35) / 0.3, 0, 1)
+    y, x = np.mgrid[0:H2, 0:W2].astype(float)
+    dots = (((x % 5) < 3.6) & ((y % 5) < 3.6)).astype(float)
+    light = np.clip(1 - np.hypot((x - W2 * 0.55) / W2, (y - H2 * 0.35) / H2) * 1.4, 0, 1)
+    t = (0.55 + 0.45 * light)[..., None]; lo, hi = np.array([150, 112, 60.]), np.array([246, 214, 150.])
+    rgb = lo + (hi - lo) * t
+    al = m * (0.62 + 0.38 * dots) * (0.8 + 0.2 * light)
+    Image.fromarray(np.dstack([np.clip(rgb, 0, 255), np.clip(al, 0, 1) * 255]).astype(np.uint8), "RGBA").save(os.path.join(OUT, name), optimize=True)
 
 if __name__ == "__main__":
     after, harvest, passport = (Image.open(p) for p in sys.argv[1:4])

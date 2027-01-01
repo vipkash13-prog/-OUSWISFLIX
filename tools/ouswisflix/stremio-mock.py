@@ -22,7 +22,7 @@ if os.environ.get("MOCK_LIB"):
     for i, (iid, ty, nm) in enumerate([("tt0120338", "movie", "Titanic"), ("tt3783958", "movie", "La La Land"), ("tt1375666", "movie", "Inception"),
                                        ("tt0167260", "movie", "The Lord of the Rings: The Return of the King"), ("tt15239678", "movie", "Dune: Part Two"),
                                        ("tt0944947", "series", "Game of Thrones"), ("tt10850932", "series", "Crash Landing on You"), ("tt0903747", "series", "Breaking Bad")]):
-        t = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() - (8 - i) * 1800))   # (watched in the last hours, the newest last: this month's, for the harvest)
+        t = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() - (8 - i) * 60))   # (watched in the last minutes, the newest last: this month's, for the harvest, even just after midnight)
         LIB[iid] = {"_id": iid, "type": ty, "name": nm, "poster": "", "removed": False, "temp": False, "_ctime": t, "_mtime": t,
                     "state": {"timesWatched": 1, "flaggedWatched": 1, "lastWatched": t, "timeWatched": 6000000, "overallTimeWatched": 6000000, "duration": 6000000, "video_id": iid, "watched": "", "noNotif": False, "season": 0, "episode": 0, "timeOffset": 0}}
 class H(BaseHTTPRequestHandler):

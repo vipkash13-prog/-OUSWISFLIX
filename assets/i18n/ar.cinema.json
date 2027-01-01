@@ -116,12 +116,12 @@
  "seconds": "ثواني",
  "{n} of their works you watched": "{n} أعمال شاهدتها له",
  "Year": "السنة",
- "{n} hours more than the month before": "أكثر من الشهر الماضي بـ {n} ساعات",
- "{n} hours less than the month before": "أقل من الشهر الماضي بـ {n} ساعات",
- "{n} hours more than the year before": "أكثر من السنة الماضية بـ {n} ساعات",
- "{n} hours less than the year before": "أقل من السنة الماضية بـ {n} ساعات",
  "Any key stops the count": "أي زر يوقف العدّ",
  "The count stopped": "العدّ وقف",
  "Move": "تنقّل",
- "Close": "إغلاق"
+ "Close": "إغلاق",
+ "{n} more than the month before": "أكثر من الشهر الماضي بـ {n}",
+ "{n} less than the month before": "أقل من الشهر الماضي بـ {n}",
+ "{n} more than the year before": "أكثر من السنة الماضية بـ {n}",
+ "{n} less than the year before": "أقل من السنة الماضية بـ {n}"
 }
