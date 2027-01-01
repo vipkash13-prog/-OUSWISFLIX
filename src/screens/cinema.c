@@ -73,7 +73,7 @@ static const char *profile_key(void) { return profiles_active(); }
 static int cine_today(void) { time_t t = time(NULL); struct tm lt; localtime_r(&t, &lt); long off = (long)lt.tm_gmtoff; const char *a = getenv("SB_CINE_DAY_ADD");
   return (int)(((long long)t + off) / 86400) + (a ? atoi(a) : 0); }
 static void stars_day(void) {
-  int today = cine_today(); S.day = today; S.st = S.base; if (S.base.n <= 1) return;
+  int today = cine_today(); S.day = today; S.st = S.base; if (S.base.n >= 0) { fprintf(stderr, "[cinema] stars as watched: %d\n", S.st.n); return; } /* (Majid 384: the stars of what was watched, changed as soon as a title is; no day's turn) */
   char key[96]; snprintf(key, sizeof key, "cineStars_%s", S.who); const char *v = store_get(key, "");
   int pday = -1; unsigned pfp = 0; int chosen[8], nc = 0, sT[64], sD[64], ns = 0; const char *p = v;
   if (sscanf(p, "%d|%u|", &pday, &pfp) == 2) { p = strchr(p, '|'); p = p ? strchr(p + 1, '|') : NULL;
@@ -198,7 +198,8 @@ static void face_n(const char *img, const char *nm, float cx, float cy, float d)
   gfx_ring(cx - d / 2 - 4, cy - d / 2 - 4, d + 8, d + 8, d / 2 + 4, 2, GOLD_A(210)); }
 static void face(const char *img, float cx, float cy, float d) { face_n(img, NULL, cx, cy, d); }
 static const char *cine_asset(const char *name) { static char b[8][300]; static int k; extern const char *plat_asset_dir(void); k = (k + 1) % 8; snprintf(b[k], sizeof b[k], "file://%s/cinema/%s", plat_asset_dir(), name); return b[k]; }
-static void pic(const char *name, float x, float y, float w, float h, float u0, float v0, float u1, float v1) { float a; GLuint t = img_get(cine_asset(name), (int)w, (int)h, &a); if (t) gfx_image(t, x, y, w, h, 0, WHITE_A(255), u0, v0, u1, v1); }
+static uint32_t picTint = 0xffffffffu; /* (the ornaments' light: softer on the small doors) */
+static void pic(const char *name, float x, float y, float w, float h, float u0, float v0, float u1, float v1) { float a; GLuint t = img_get(cine_asset(name), (int)w, (int)h, &a); if (t) gfx_image(t, x, y, w, h, 0, picTint, u0, v0, u1, v1); }
 static void ornate_corners(float x, float y, float w, float h, float c) { /* his framed box's gold corner at the four corners (Majid 382: the lobby's cards, as his design) */
   pic("qcorner-raw.png", x - 4, y - 4, c, c * 0.8f, 0, 0, 1, 1); pic("qcorner-raw.png", x + w - c + 4, y - 4, c, c * 0.8f, 1, 0, 0, 1);
   pic("qcorner-raw.png", x - 4, y + h - c * 0.8f + 4, c, c * 0.8f, 0, 1, 1, 0); pic("qcorner-raw.png", x + w - c + 4, y + h - c * 0.8f + 4, c, c * 0.8f, 1, 1, 0, 0); }
@@ -293,7 +294,7 @@ static void lobby_draw(void) {
   /* Discover's door and, beside it, the three small ones (Majid 379): the last film watched, Guess the scene, the harvest */
   static const char *const DE[4] = { "door-after.png", "door-guess.png", "door-harvest.png", NULL };
   static const char *const DN[4] = { "Last film you watched", "Guess the scene", "Your harvest", "Discover" }, *const DS[4] = { "Its seal, its story, what next", "Ten scenes, four titles", "Your month in numbers", "Every mood and catalog" }, *const DI[4] = { "cin_clap", "g_star", "d_award", "cin_compass" };
-  for (int d = 0; d < 4; d++) { float dx = X(789 - d * 239, 220); glass_box(dx, 770, 220, 140, 24, 0, 1); ornate_corners(dx, 770, 220, 140, 44);
+  for (int d = 0; d < 4; d++) { float dx = X(789 - d * 239, 220); glass_box(dx, 770, 220, 140, 24, 0, 0.85f); picTint = WHITE_A(140); ornate_corners(dx, 770, 220, 140, 40); picTint = 0xffffffffu; /* (Majid 384: the small doors' glow softer) */
     if (DE[d]) pic(DE[d], R ? dx + 220 - 20 - 46 : dx + 20, 780, 46, 46, 0, 0, 1, 1); else icon_draw(DI[d], R ? dx + 220 - 24 - 36 : dx + 24, 786, 36, GOLDL);
     text_draw(T(DN[d]), R ? dx + 220 - 22 : dx + 22, 832, 23, 800, GOLDL, 0, 180, AL()); text_draw(T(DS[d]), R ? dx + 220 - 22 : dx + 22, 868, 17, 500, WHITE_A(190), 0, 180, AL()); }
   footer(T("Left and Right between the cards · Down for the stars · OK opens · Back leaves"));
@@ -468,7 +469,7 @@ static void draw(void) {
   { float t = (float)fmod(app_now(), 16.0) / 16.0f, bx = R ? SB_W * 1.2f - t * SB_W * 1.6f : -SB_W * 0.2f + t * SB_W * 1.6f; gfx_glare(bx - 240, 0, 480, SB_H, 0, 0.5f, GOLDL_A(10)); }
   if (C.mode != C.modeWas) { C.modeWas = C.mode; C.modeAt = app_now(); }
   { float k = ease((float)(app_now() - C.modeAt) / 0.45f); gfx_opacity_push(k); gfx_offset_push(0, 24 * (1 - k)); /* (the lobby and the moods' page: each comes in, softly) */
-    g_dy = C.mode == M_LOBBY || C.mode == M_MOOD ? 56 : C.mode == M_AFTER ? 40 : 30; gfx_offset_push(0, g_dy); /* (under the cinema's sub-navigation) */
+    g_dy = C.mode == M_LOBBY || C.mode == M_MOOD ? 68 : C.mode == M_AFTER ? 50 : 40; /* (Majid 384: more room between the app's bar and the cinema's sub-navigation) */ gfx_offset_push(0, g_dy); /* (under the cinema's sub-navigation) */
     if (C.mode == M_MOOD) { mood_draw(); footer(T("Arrows between the moods · OK chooses · «Another one» brings the next pick of the same mood")); } else if (C.mode == M_HARVEST) harvest_draw(); else if (C.mode == M_GUESS) guess_draw(); else if (C.mode == M_AFTER) after_draw(); else lobby_draw();
     gfx_offset_pop(); g_dy = 0; subnav_draw();
     gfx_offset_pop(); gfx_opacity_pop(); }
