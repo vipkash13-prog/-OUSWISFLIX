@@ -434,5 +434,11 @@
  "DeepSeek didn’t accept this key.": "DeepSeek ما قبل هالمفتاح.",
  "Source code": "الكود المصدري",
  "The app’s whole code is open, under GPL-3.0. OK for its code to scan with your phone": "كود التطبيق كامل مفتوح برخصة GPL-3.0. اضغط OK لرمز تصوّره بجوالك",
- "The app’s whole code, open under GPL-3.0: scan with your phone": "كود التطبيق كامل مفتوح برخصة GPL-3.0: صوّر الرمز بجوالك"
+ "The app’s whole code, open under GPL-3.0: scan with your phone": "كود التطبيق كامل مفتوح برخصة GPL-3.0: صوّر الرمز بجوالك",
+ "Play instantly": "تشغيل فوري",
+ "Add to my favorites": "أضف للمفضلة",
+ "In favorites": "في المفضلة",
+ "Channel {n}": "القناة {n}",
+ "Categories": "التصنيفات",
+ "Ends {t}": "تخلص {t}"
 }

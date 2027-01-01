@@ -426,7 +426,7 @@ lwalk() { # tag
   adb logcat -d | has "streams asked for xtl:1101" || { echo "error: $t: the number 101 did not open its channel over the player"; fail=1; }
   adb logcat -c; for i in 1 2 3 4 5; do key BACK 2.5; adb logcat -d | has "\[xlive\] back from the player" && break; done; shot "$t-97-live-back"   # (a channel: Back goes to the channel before, then leaves)
   adb logcat -d | has "\[xlive\] back from the player" || { echo "error: $t: Back did not leave the channel"; fail=1; }
-  key DPAD_UP 1.2; key DPAD_UP 1.5; key DPAD_CENTER 5; shot "$t-98-live-guide"   # Up to the header, its TV guide
+  key DPAD_UP 1.2; key DPAD_UP 1.2; key DPAD_UP 1.5; key DPAD_CENTER 5; shot "$t-98-live-guide"   # Up to the first channel, the category's title, the header: its TV guide
   key BACK 2; key BACK 2; key BACK 3; shot "$t-99-live-hub-recent"
   key DPAD_LEFT 1.5; key DPAD_CENTER 15; shot "$t-100-live-films"   # Films: a row per category
   key DPAD_DOWN 2; key DPAD_CENTER 10; shot "$t-101-live-film-page"
@@ -487,7 +487,11 @@ dwalk() { # tag
   adb shell am force-stop "$PKG"; local env="SB_SKIP_LOGIN=1;SB_OPEN=live"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" || echo "warning: could not write the test settings"
   adb logcat -c; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 25
-  key DPAD_CENTER 8; key $toCats 1.5; key DPAD_DOWN 1.2; key DPAD_DOWN 1.5; key DPAD_CENTER 2; key DPAD_CENTER 14   # Channels, the categories, Sports (past Favourites and Recent), its first channel full screen
+  key DPAD_CENTER 8; key $toCats 1.5                           # Channels, then back to the category's title over the list
+  key DPAD_CENTER 2; shot "$t-109-live-categories"             # OK on it: the list of all the categories
+  adb logcat -d | has "\[xlive\] the categories opened" || { echo "error: $t: OK on the category's title did not open the categories"; fail=1; }
+  key BACK 1.5; key $far 1.2; key $far 1.5; key DPAD_DOWN 2; key DPAD_CENTER 14   # closed; the next category twice: Sports (past Favourites and Recent), its first channel full screen
+  adb logcat -d | has -E "\[xlive\] category: [0-9]+ \([1-9][0-9]* channels\)" || { echo "error: $t: the two channels did not start from a category picked on the channels page's title"; fail=1; }
   adb logcat -d | grep "\[xlive\] a channel full screen" | tail -1
   adb logcat -d | has -E "\[xlive\] a channel full screen \([2-9][0-9]* in its line-up\)" || { echo "error: $t: no channel of a category opened full screen for the two channels"; fail=1; }
   key 186 3; shot "$t-110-dual-pick"                         # the blue key: the picker (the cards of the main one's category)
