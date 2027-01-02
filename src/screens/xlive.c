@@ -295,6 +295,14 @@ static float q_badge(int q, float xEnd, float y, int R) { /* 8K / 4K at the row'
 static float bak_tag(int n, float xEnd, float y, int R) { /* «احتياطي ١» */
   char a[16], b[24]; snprintf(a, sizeof a, "%d", n); sx(a, b, sizeof b); const char *t = T1("Backup {n}", "n", b); float w = text_width(t, 19, 700, 0) + 22, x = R ? xEnd : xEnd - w;
   gfx_rrect(x, y, w, 34, 17, RGBA(255, 255, 255, 26)); gfx_ring(x, y, w, 34, 17, 1.2f, WHITE_A(60)); text_draw(t, x + w / 2, y + 17 - text_line_height(19) / 2.0f, 19, 700, WHITE_A(230), 0, 0, ALIGN_CENTER); return w; }
+static const char *desc_fit(const char *d, float w, int maxL) { /* (Majid: a story cut where its lines end shows «…») */
+  static char out[1400]; static unsigned long long key; static int kL; static float kW; unsigned long long h = 1469598103934665603ULL; for (const char *c = d; *c; c++) { h ^= (unsigned char)*c; h *= 1099511628211ULL; }
+  if (h == key && kL == maxL && kW == w) return out; key = h; kL = maxL; kW = w; snprintf(out, sizeof out, "%s", d);
+  if (text_wrap_count(d, w, 12, 24, 500, 0) <= maxL) return out;
+  size_t L = strlen(out); while (L > 0) { while (L > 0 && out[L - 1] != ' ') L--; while (L > 0 && (out[L - 1] == ' ' || out[L - 1] == ',' || out[L - 1] == '.' || (unsigned char)out[L - 1] == 0x8c)) L--; /* (a word off, and the comma or stop before it) */
+    if (!L) break; if ((unsigned char)out[L - 1] == 0xd8) L--; /* (the «،» whole) */
+    snprintf(out + L, sizeof out - L, "\xe2\x80\xa6"); if (text_wrap_count(out, w, 12, 24, 500, 0) <= maxL) return out; }
+  snprintf(out, sizeof out, "%s", d); return out; }
 static void fit_text(const char *t, float x, float y, float w, float h, int px, int minPx, int weight, uint32_t c, int al) { /* the whole text: smaller, then on two lines */
   int s = px; while (s > minPx && text_width(t, s, weight, 0) > w) s--;
   if (text_width(t, s, weight, 0) <= w) { text_draw(t, x, y + (h - text_line_height(s)) / 2, s, weight, c, 0, 0, al); return; }
@@ -351,7 +359,7 @@ static void draw_channels(void) {
     float y = my + 236;
     if (p) { float lh = text_line_height(34) * 1.15f; int nl = text_draw_wrapped(xtg_ar(p->title), m0, y, miw, 2, 34, 800, WHITE_A(255), 0, al, lh); y += (nl > 0 ? nl : 1) * lh + 14;
       float btnTop = my + mh - 196, room = btnTop - 30 - 104 - y; int maxL = (int)(room / 38); if (maxL > 4) maxL = 4; /* (Majid: «مباشر الآن» and its progress clear above «تشغيل فوري») */
-      if (p->desc[0] && maxL > 0) { int dl = text_draw_wrapped(xtg_ar(p->desc), m0, y, miw, maxL, 24, 500, WHITE_A(195), 0, al, 38); y += (dl > 0 ? dl : 1) * 38 + 14; }
+      if (p->desc[0] && maxL > 0) { int dl = text_draw_wrapped(desc_fit(xtg_ar(p->desc), miw, maxL), m0, y, miw, maxL, 24, 500, WHITE_A(195), 0, al, 38); y += (dl > 0 ? dl : 1) * 38 + 14; }
       char a[32], b[32], tm[96]; hm(p->st, a, sizeof a); hm(p->en, b, sizeof b); snprintf(tm, sizeof tm, " \xe2\x80\xa2 %s \xe2\x80\x93 %s", a, b); const char *lv = T("Live now"); float lvw = text_width(lv, 24, 800, 0);
       gfx_circle(R ? m0 - 6 : m0 + 6, y + text_line_height(24) / 2.0f, 6, RGB(255, 77, 77)); text_draw(lv, R ? m0 - 20 : m0 + 20, y, 24, 800, RGB(255, 77, 77), 0, 0, al); text_draw(tm, R ? m0 - 20 - lvw : m0 + 20 + lvw, y, 24, 500, WHITE_A(190), 0, miw - lvw - 20, al);
       float by = y + 48, bx0 = mx + 34; gfx_rrect(bx0, by, miw, 10, 5, WHITE_A(30)); float fill = miw * pr; gfx_rrect_h(R ? bx0 + miw - fill : bx0, by, fill, 10, 5, RGB(229, 9, 20), RGB(229, 9, 20)); /* (its progress) */
@@ -409,7 +417,9 @@ static void draw_guide(void) {
   int first = X.gRow - 3; if (first < 0) first = 0;
   for (int r = 0; r < 8 && first + r < X.nlist; r++) { int i = first + r; const XtCh *c = xt_ch(X.list[i]); float y = top + r * (rh + 10); int fr = i == X.gRow;
     float cxp = rtl() ? SB_W - 72 - chW : 72; gfx_rrect(cxp, y, chW - 16, rh, 14, fr ? RGBA(255, 255, 255, 34) : RGBA(255, 255, 255, 12)); logo_box(c, rtl() ? cxp + chW - 16 - 16 - 64 : cxp + 16, y + 16, 64, 12, 1);
-    text_draw(c->name, rtl() ? cxp + chW - 16 - 96 : cxp + 96, y + rh / 2 - text_line_height(26) / 2.0f, 26, 700, WHITE_A(240), 0, chW - 130, al);
+    { char nm[256]; int q = 0; ch_name(c->name, nm, sizeof nm, &q); float nw = chW - 130, bw2 = 0; /* (Majid: the name as on the channels page, whole) */
+      if (q) { char qt[8]; snprintf(qt, sizeof qt, "%dK", q); bw2 = text_width(qt, 17, 800, 0) + 16; float qx = rtl() ? cxp + 14 : cxp + chW - 16 - 14 - bw2; gfx_rrect(qx, y + rh / 2 - 14, bw2, 28, 7, RGB(229, 9, 20)); text_draw(qt, qx + bw2 / 2, y + rh / 2 - text_line_height(17) / 2.0f, 17, 800, WHITE_A(255), 0, 0, ALIGN_CENTER); nw -= bw2 + 10; }
+      fit_text(nm, rtl() ? cxp + chW - 16 - 96 : cxp + 96, y, nw, rh, 26, 19, 700, WHITE_A(240), al); }
     const XtEpg *e = xt_epg(c->sid); if (!e || e->state != 1) { gfx_rrect(gx, y, gw, rh, 14, RGBA(255, 255, 255, 8)); text_draw(e && e->state == 0 ? T("Loading\xe2\x80\xa6") : T("No guide"), rtl() ? gx + gw - 20 : gx + 20, y + rh / 2 - text_line_height(22) / 2.0f, 22, 500, WHITE_A(130), 0, 0, al); continue; }
     for (int q = 0; q < e->n; q++) { const XtProg *p = &e->p[q]; double a = difftime(p->st, t0), b = difftime(p->en, t0); if (b <= 0 || a >= span) continue; if (a < 0) a = 0; if (b > span) b = span;
       float x0 = (float)(a / span) * gw, x1 = (float)(b / span) * gw, bx = rtl() ? gx + gw - x1 : gx + x0, bw = x1 - x0 - 6; int f = fr && q == X.gCol; if (bw < 8) continue;
