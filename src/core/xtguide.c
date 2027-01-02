@@ -127,6 +127,10 @@ typedef struct Pass {
   time_t from, until; FILE *tf; uint32_t *toff; Rec **rec; int *nrec, *caprec; int full; long bytes, kept, seen, chans;
   volatile unsigned *genp; unsigned g; int dead;
 } Pass;
+static int other_script(const char *s) { /* (Majid: «كوبا سودامريكانا» with Bengali in it: a translation in a third script is not kept) */
+  for (const unsigned char *p = (const unsigned char *)s; *p; ) { unsigned c = *p; int n = c < 0x80 ? 1 : c < 0xe0 ? 2 : c < 0xf0 ? 3 : 4; unsigned cp = n == 1 ? c : n == 2 ? ((c & 0x1f) << 6) | (p[1] & 0x3f) : n == 3 ? ((c & 0x0f) << 12) | ((p[1] & 0x3f) << 6) | (p[2] & 0x3f) : ((c & 0x07) << 18) | ((p[1] & 0x3f) << 12) | ((p[2] & 0x3f) << 6) | (p[3] & 0x3f);
+    if ((cp >= 0x0370 && cp < 0x0600) || (cp >= 0x0700 && cp < 0x0750) || (cp >= 0x0780 && cp < 0x08a0) || (cp >= 0x0900 && cp < 0x1d00) || (cp >= 0x2e80 && cp < 0xd800) || (cp >= 0xf900 && cp < 0xfb50)) return 1;
+    for (int k = 0; k < n && *p; k++) p++; } return 0; }
 static int has_ar(const char *s) { for (const unsigned char *p = (const unsigned char *)s; *p; p++) if (*p >= 0xd8 && *p <= 0xdb) return 1; return 0; }
 static void put_txt(Pass *x, const char *s, int n) { if (!x->cap) return; for (int i = 0; i < n && x->txl < (int)sizeof x->txt - 1; i++) { char c = s[i]; x->txt[x->txl++] = c == '\n' || c == '\r' || c == '\t' ? ' ' : c; } }
 static void put_cp(Pass *x, unsigned cp, int attr) { char b[4]; int n = 0;
@@ -396,7 +400,7 @@ static void tr_init(void) {
   pthread_t th; if (pthread_create(&th, NULL, tr_loader, NULL) == 0) pthread_detach(th); else loadedReady = 1; }
 static void tr_keep(unsigned long long h, const char *t) { /* in memory and on the TV */
   char c[1600]; size_t o = 0; for (const char *p = t; *p && o + 1 < sizeof c; p++) c[o++] = *p == '\n' || *p == '\r' || *p == '\t' ? ' ' : *p; c[o] = 0;
-  char *s = c; while (*s == ' ' || *s == '"') s++; size_t L = strlen(s); while (L && (s[L - 1] == ' ' || s[L - 1] == '"')) s[--L] = 0; if (!L || !has_ar(s)) return;
+  char *s = c; while (*s == ' ' || *s == '"') s++; size_t L = strlen(s); while (L && (s[L - 1] == ' ' || s[L - 1] == '"')) s[--L] = 0; if (!L || !has_ar(s) || other_script(s)) return;
   if (!tr_put(h, s)) return; if (!trF) trF = fopen(trPath, "ab"); if (trF) { fprintf(trF, "%016llx\t%s\n", h, s); fflush(trF); } }
 static int has_letters(const char *s) { for (const unsigned char *p = (const unsigned char *)s; *p; p++) if (isalpha(*p) || *p >= 0xc0) return 1; return 0; }
 static const char *NOB = "\xd9\x84\xd8\xa7 \xd9\x8a\xd9\x88\xd8\xac\xd8\xaf \xd8\xa8\xd8\xab"; /* لا يوجد بث */
@@ -404,7 +408,7 @@ const char *xtg_ar(const char *s) {
   if (!s || !*s || strcmp(i18n_lang(), "ar")) return s;
   if (xtg_no_broadcast(s)) { static int said; if (!said) { said = 1; fprintf(stderr, "[guide] \"no broadcast\" in another language shown as \xc2\xab%s\xc2\xbb\n", NOB); } return NOB; }
   if (has_ar(s) || !has_letters(s) || strlen(s) > 1500) return s; /* (Arabic already: it stays as it is) */
-  tr_init(); unsigned long long h = h64(s); const char *t = tr_get(h); if (t) return t;
+  tr_init(); unsigned long long h = h64(s); const char *t = tr_get(h); if (t) return other_script(t) ? s : t; /* (one kept before the check: the original) */
   double now = app_now(); Pend *e = NULL, *fr = NULL, *old = NULL;
   for (int i = 0; i < NPEND; i++) { Pend *p = &pend[i]; if (!p->st) { if (!fr) fr = p; continue; } if (p->h == h) { e = p; break; } if (p->st == 1 && (!old || p->at < old->at)) old = p; }
   if (!e) { e = fr ? fr : old; if (!e) return s; free(e->src); memset(e, 0, sizeof *e); e->h = h; e->src = strdup(s); if (!e->src) return s; e->st = 1; }

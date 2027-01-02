@@ -77,23 +77,30 @@ static int cc_code(const char *w, size_t n) {
   static const char *const CC[] = { "AR", "ARA", "ARB", "KSA", "SA", "UAE", "AE", "EG", "QA", "KW", "BH", "OM", "JO", "LB", "SY", "IQ", "MA", "DZ", "TN", "LY", "SD", "YE", "PS",
     "UK", "GB", "US", "USA", "CA", "FR", "DE", "IT", "ES", "PT", "NL", "BE", "TR", "IN", "PK", "IR", "AF", "RU", "BR", "MX", "AU", "EN", "EU", "AFR", "ASIA", "LAT" };
   for (size_t i = 0; i < sizeof CC / sizeof CC[0]; i++) if (strlen(CC[i]) == n && !strncasecmp(w, CC[i], n)) return 1; return 0; }
+static int deco(char c) { return c == '#' || c == '*' || c == '=' || c == '~' || c == '_' || c == '|' || c == ':' || c == '-' || c == '[' || c == ']' || c == '(' || c == ')'; }
+static int res_word(const char *a, size_t n) { /* UHD, 3840P, 2160P, 4320P: what the badge says already */
+  static const char *const W[] = { "UHD", "3840P", "2160P", "4320P" }; for (size_t i = 0; i < sizeof W / sizeof W[0]; i++) if (strlen(W[i]) == n && !strncasecmp(a, W[i], n)) return 1; return 0; }
+static void ch_name_pass(const char *p, char *out, size_t cap, int *q, int dropRes) {
+  size_t o = 0; const char *w = p; if (q) *q = 0;
+  while (*w) { while (*w == ' ') w++; if (!*w) break; const char *e = w; while (*e && *e != ' ') e++;
+    const char *a = w, *b = e; while (a < b && deco(*a)) a++; while (b > a && deco(b[-1])) b--;
+    int k = (b - a == 2 && (a[0] == '8' || a[0] == '4') && (a[1] == 'K' || a[1] == 'k')) ? a[0] - '0' : 0;
+    if (k) { if (q && k > *q) *q = k; } /* (8K / 4K: to the badge) */
+    else if (a == b) { } /* (a word of «#» only: off) */
+    else if (dropRes && res_word(a, (size_t)(b - a))) { }
+    else { if (o && o + 1 < cap) out[o++] = ' '; for (const char *c = a; c < b && o + 1 < cap; c++) out[o++] = *c; } /* (the word without the marks around it) */
+    w = e; }
+  out[o] = 0; while (o && (out[o - 1] == ' ' || deco(out[o - 1]))) out[--o] = 0; }
 static void ch_name(const char *in, char *out, size_t cap, int *q) {
   if (q) *q = 0; out[0] = 0; if (!in) return; const char *p = in;
   for (;;) { /* the prefixes: a country's code before | : - ] */
-    while (*p == ' ' || *p == '|' || *p == '[' || *p == '(' || *p == '-' || *p == ':') p++;
+    while (*p == ' ' || *p == '|' || *p == '[' || *p == '(' || *p == '-' || *p == ':' || *p == '#' || *p == '*') p++;
     size_t n = 0; while (isalpha((unsigned char)p[n])) n++; const char *a = p + n; while (*a == ' ') a++;
     if (n >= 2 && n <= 4 && cc_code(p, n) && (*a == '|' || *a == ':' || *a == ']' || *a == ')' || *a == '-')) { p = a + 1; continue; }
     break; }
-  size_t o = 0; const char *w = p;
-  while (*w) { while (*w == ' ') w++; if (!*w) break; const char *e = w; while (*e && *e != ' ') e++;
-    const char *a = w, *b = e; while (a < b && strchr("|:-[]()", *a)) a++; while (b > a && strchr("|:-[]()", b[-1])) b--;
-    int k = (b - a == 2 && (a[0] == '8' || a[0] == '4') && (a[1] == 'K' || a[1] == 'k')) ? a[0] - '0' : 0;
-    if (k) { if (q && k > *q) *q = k; } /* (8K / 4K: to the badge) */
-    else { if (o && o + 1 < cap) out[o++] = ' '; for (const char *c = w; c < e && o + 1 < cap; c++) out[o++] = *c; }
-    w = e; }
-  out[o] = 0; while (o && strchr(" |:-", out[o - 1])) out[--o] = 0; /* (no separator left at its end) */
-  if (!out[0]) snprintf(out, cap, "%s", in); }
-
+  int qq = 0; ch_name_pass(p, out, cap, &qq, 0); /* (Majid: UHD / 3840P off only beside a 4K / 8K badge, the name never empty) */
+  if (qq) { char t[256]; ch_name_pass(p, t, sizeof t, NULL, 1); if (t[0]) snprintf(out, cap, "%s", t); }
+  if (q) *q = qq; if (!out[0]) snprintf(out, cap, "%s", in); }
 static const char *cat_name(const char *in) { static char o[2][160]; static int w; w ^= 1; int q = 0; ch_name(in, o[w], sizeof o[w], &q); if (q) { size_t L = strlen(o[w]); snprintf(o[w] + L, sizeof o[w] - L, " %dK", q); } return o[w]; }
 
 /* ---- the channels' list for a category ---- */
@@ -144,6 +151,13 @@ static void text_in(const char *t) {
   if (X.pinOn) { for (const char *p = t; *p; p++) if (*p >= '0' && *p <= '9' && strlen(X.pin) < 8) { size_t n = strlen(X.pin); X.pin[n] = *p; X.pin[n + 1] = 0; } else if (*p == '\b' && X.pin[0]) X.pin[strlen(X.pin) - 1] = 0; return; }
   if (X.mode == M_HUB && !xt_ready()) return;
   for (const char *p = t; *p; p++) if (*p >= '0' && *p <= '9' && strlen(X.digits) < 5) { size_t n = strlen(X.digits); X.digits[n] = *p; X.digits[n + 1] = 0; X.digitsAt = app_now(); } }
+static int gvis(const XtEpg *e, int q, time_t *a, time_t *b) { /* (Majid: two programmes at once: never drawn over each other) */
+  time_t prevEnd = 0; for (int i = 0; i <= q; i++) { const XtProg *p = &e->p[i]; time_t st = p->st, en = p->en; if (st < prevEnd) st = prevEnd;
+    if (i + 1 < e->n && e->p[i + 1].st > st && e->p[i + 1].st < en) en = e->p[i + 1].st; int ok = en > st; if (ok) prevEnd = en;
+    if (i == q) { if (a) *a = st; if (b) *b = en; return ok; } } return 0; }
+static int gfirst(int row) { /* the programme on now (else the first to come) of that row */
+  if (row < 0 || row >= X.nlist) return 0; const XtEpg *e = xt_epg(xt_ch(X.list[row])->sid); if (!e || e->state != 1) return 0; time_t now = time(NULL), a, b;
+  for (int q = 0; q < e->n; q++) if (gvis(e, q, &a, &b) && b > now) return q; return 0; }
 static void cat_pick(int i) { /* a category from the list: locked, its code first */
   if (i < 0 || i >= ncats()) return; X.catIdx = i; list_make(); int lk = 0; cat_id_at(i, NULL, NULL, &lk);
   fprintf(stderr, "[xlive] category: %d (%d channels)\n", i, X.nlist); if (lk) { X.zone = 0; ask_pin(i); return; } X.zone = X.nlist ? 1 : 0; sound_play(SND_TAB); }
@@ -161,9 +175,9 @@ static int key(int k) {
     return 0; }
   if (X.mode == M_GUIDE) {
     if (k == K_BACK) { X.mode = M_CH; X.zone = 2; return 1; }
-    if (k == K_UP) { if (X.gRow > 0) { X.gRow--; X.gCol = 0; sound_focus(); } return 1; }
-    if (k == K_DOWN) { if (X.gRow + 1 < X.nlist) { X.gRow++; X.gCol = 0; sound_focus(); } return 1; }
-    if (k == K_LEFT || k == K_RIGHT) { int d = k == K_RIGHT ? 1 : -1; const XtEpg *e = X.gRow < X.nlist ? xt_epg(xt_ch(X.list[X.gRow])->sid) : NULL; int n = e && e->state == 1 ? e->n : 1; int c = X.gCol + d; if (c >= 0 && c < n) { X.gCol = c; sound_focus(); } return 1; }
+    if (k == K_UP) { if (X.gRow > 0) { X.gRow--; X.gCol = gfirst(X.gRow); sound_focus(); } return 1; }
+    if (k == K_DOWN) { if (X.gRow + 1 < X.nlist) { X.gRow++; X.gCol = gfirst(X.gRow); sound_focus(); } return 1; }
+    if (k == K_LEFT || k == K_RIGHT) { int d = k == K_RIGHT ? 1 : -1; const XtEpg *e = X.gRow < X.nlist ? xt_epg(xt_ch(X.list[X.gRow])->sid) : NULL; int n = e && e->state == 1 ? e->n : 1; int c = X.gCol + d; while (e && e->state == 1 && c >= 0 && c < n && !gvis(e, c, NULL, NULL)) c += d; if (c >= 0 && c < n) { X.gCol = c; sound_focus(); } return 1; } /* (past a programme under another) */
     if (k == K_OK) { if (X.gRow < X.nlist) play_list(X.list, X.nlist, X.gRow); return 1; }
     return 1; }
   /* the channels */
@@ -176,7 +190,7 @@ static int key(int k) {
   if (X.zone == 2) { /* the header's buttons: the guide, search */
     if (k == K_DOWN) { X.zone = 0; sound_focus(); return 1; }
     if (k == K_LEFT || k == K_RIGHT) { int c = X.hdrIdx + (k == K_RIGHT ? -1 : 1); if (c >= 0 && c < 2) { X.hdrIdx = c; sound_focus(); } return 1; } /* (they read from the far side) */
-    if (k == K_OK) { if (X.hdrIdx == 0) { X.mode = M_GUIDE; X.gRow = X.chIdx; X.gCol = 0; fprintf(stderr, "[xlive] the TV guide opened (%d channels)\n", X.nlist); } else app_go(SCR_SEARCH, NULL, 0); sound_play(SND_TAB); return 1; }
+    if (k == K_OK) { if (X.hdrIdx == 0) { X.mode = M_GUIDE; X.gRow = X.chIdx; X.gCol = gfirst(X.chIdx); fprintf(stderr, "[xlive] the TV guide opened (%d channels)\n", X.nlist); } else app_go(SCR_SEARCH, NULL, 0); sound_play(SND_TAB); return 1; }
     if (k == K_UP) { topnav_focus(); return 1; }
     return 1; }
   if (X.zone == 0) { /* the category's title over the list: Left / Right the one before / after, OK all of them */
@@ -265,6 +279,7 @@ static void draw_hub(void) {
   /* (no "Recently watched" row here: the owner's call, Channels has it) */ }
 
 static void draw_header(const char *title) {
+  if (topNav.active) return; /* (Majid: the app's tabs up: this header not drawn under them) */
   float asp = 0; char wm[600]; snprintf(wm, sizeof wm, "file://%s/wordmark.png", plat_asset_dir()); GLuint t = img_get(wm, 360, 70, &asp); float wh = 46, ww = asp > 0 ? wh * asp : 240;
   float x = rtl() ? SB_W - 74 - ww : 74; if (t) gfx_image(t, x, 50, ww, wh, 0, WHITE_A(255), 0, 0, 1, 1);
   float tx = rtl() ? x - 34 : x + ww + 34; float tw = text_width(title, 50, 800, 0); text_draw(title, tx, 44, 50, 800, WHITE_A(255), 0, 0, rtl() ? ALIGN_RIGHT : ALIGN_LEFT);
@@ -421,11 +436,11 @@ static void draw_guide(void) {
       if (q) { char qt[8]; snprintf(qt, sizeof qt, "%dK", q); bw2 = text_width(qt, 17, 800, 0) + 16; float qx = rtl() ? cxp + 14 : cxp + chW - 16 - 14 - bw2; gfx_rrect(qx, y + rh / 2 - 14, bw2, 28, 7, RGB(229, 9, 20)); text_draw(qt, qx + bw2 / 2, y + rh / 2 - text_line_height(17) / 2.0f, 17, 800, WHITE_A(255), 0, 0, ALIGN_CENTER); nw -= bw2 + 10; }
       fit_text(nm, rtl() ? cxp + chW - 16 - 96 : cxp + 96, y, nw, rh, 26, 19, 700, WHITE_A(240), al); }
     const XtEpg *e = xt_epg(c->sid); if (!e || e->state != 1) { gfx_rrect(gx, y, gw, rh, 14, RGBA(255, 255, 255, 8)); text_draw(e && e->state == 0 ? T("Loading\xe2\x80\xa6") : T("No guide"), rtl() ? gx + gw - 20 : gx + 20, y + rh / 2 - text_line_height(22) / 2.0f, 22, 500, WHITE_A(130), 0, 0, al); continue; }
-    for (int q = 0; q < e->n; q++) { const XtProg *p = &e->p[q]; double a = difftime(p->st, t0), b = difftime(p->en, t0); if (b <= 0 || a >= span) continue; if (a < 0) a = 0; if (b > span) b = span;
+    for (int q = 0; q < e->n; q++) { const XtProg *p = &e->p[q]; time_t vs, ve; if (!gvis(e, q, &vs, &ve)) continue; double a = difftime(vs, t0), b = difftime(ve, t0); if (b <= 0 || a >= span) continue; if (a < 0) a = 0; if (b > span) b = span;
       float x0 = (float)(a / span) * gw, x1 = (float)(b / span) * gw, bx = rtl() ? gx + gw - x1 : gx + x0, bw = x1 - x0 - 6; int f = fr && q == X.gCol; if (bw < 8) continue;
-      gfx_rrect(bx, y, bw, rh, 12, f ? WHITE_A(255) : p->st <= now && now < p->en ? RGBA(229, 9, 20, 70) : RGBA(255, 255, 255, 20));
-      char a1[32]; hm(p->st, a1, sizeof a1); uint32_t fg = f ? RGB(18, 18, 18) : WHITE_A(240);
-      text_draw(xtg_ar(p->title), rtl() ? bx + bw - 14 : bx + 14, y + 18, 24, 700, fg, 0, bw - 28, al); text_draw(a1, rtl() ? bx + bw - 14 : bx + 14, y + 54, 20, 500, f ? RGB(90, 90, 90) : WHITE_A(150), 0, bw - 28, al); } } }
+      if (f) { gfx_rrect(bx, y, bw, rh, 12, RGB(58, 20, 22)); gfx_ring(bx, y, bw, rh, 12, 3, RGB(229, 9, 20)); } else gfx_rrect(bx, y, bw, rh, 12, p->st <= now && now < p->en ? RGBA(229, 9, 20, 70) : RGBA(255, 255, 255, 20)); /* (Majid: the red focus, its words white and whole on the TV) */
+      char a1[32]; hm(vs, a1, sizeof a1); uint32_t fg = WHITE_A(f ? 255 : 240);
+      text_draw(xtg_ar(p->title), rtl() ? bx + bw - 14 : bx + 14, y + 18, 24, 700, fg, 0, bw - 28, al); text_draw(a1, rtl() ? bx + bw - 14 : bx + 14, y + 54, 20, 500, WHITE_A(f ? 200 : 150), 0, bw - 28, al); } } }
 
 static void draw_pin(void) {
   if (!X.pinOn) return; gfx_rect(0, 0, SB_W, SB_H, BLACK_A(190)); float w = 720, h = 360, x = (SB_W - w) / 2, y = (SB_H - h) / 2;
