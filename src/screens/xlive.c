@@ -53,7 +53,7 @@ static void sx(const char *s, char *out, size_t cap) { /* the digits in Arabic-I
   for (const char *p = s; *p && o + 3 < cap; p++) { if (*p >= '0' && *p <= '9') { out[o++] = (char)0xd9; out[o++] = (char)(0xa0 + (*p - '0')); } else out[o++] = *p; } out[o] = 0; }
 static void numx(long n, char *out, size_t cap) { /* a count with its thousands, "1,248" */
   char t[32]; snprintf(t, sizeof t, "%ld", n); char g[40]; size_t L = strlen(t), o = 0; for (size_t i = 0; i < L; i++) { g[o++] = t[i]; if ((L - i - 1) % 3 == 0 && i + 1 < L) g[o++] = ','; } g[o] = 0;
-  if (app_rtl()) { char r[64]; size_t q = 0; for (size_t i = 0; g[i] && q + 3 < sizeof r; i++) { if (g[i] == ',') { r[q++] = (char)0xd9; r[q++] = (char)0xac; } else { r[q++] = (char)0xd9; r[q++] = (char)(0xa0 + (g[i] - '0')); } } r[q] = 0; snprintf(out, cap, "%s", r); } else snprintf(out, cap, "%s", g); }
+  if (app_rtl()) { char r[64]; size_t q = 0; for (size_t i = 0; g[i] && q + 3 < sizeof r; i++) { if (g[i] == ',') { r[q++] = (char)0xd8; r[q++] = (char)0x8c; } /* (Majid: «٥٧،٠١٨», the Arabic comma: «٬٠» read as «:») */ else { r[q++] = (char)0xd9; r[q++] = (char)(0xa0 + (g[i] - '0')); } } r[q] = 0; snprintf(out, cap, "%s", r); } else snprintf(out, cap, "%s", g); }
 static void hm(time_t t, char *out, size_t cap) { struct tm tm; localtime_r(&t, &tm); int h = tm.tm_hour % 12; if (!h) h = 12; char a[24];
   if (app_rtl()) { snprintf(a, sizeof a, "%d:%02d", h, tm.tm_min); char d[40]; sx(a, d, sizeof d); snprintf(out, cap, "%s %s", d, tm.tm_hour < 12 ? "\xd8\xb5" : "\xd9\x85"); } /* ص / م */
   else snprintf(out, cap, "%d:%02d %s", h, tm.tm_min, tm.tm_hour < 12 ? "AM" : "PM"); }
