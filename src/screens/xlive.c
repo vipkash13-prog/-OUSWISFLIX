@@ -37,8 +37,9 @@ enum { M_HUB, M_CH, M_GUIDE };
 #define MAXL 4000
 static struct {
   int mode, hubRow, hubCol, recCol;
-  int zone, catIdx, chIdx, hdrIdx; /* zone 0 categories, 1 channels, 2 the header's buttons */
-  int list[MAXL], nlist; char listCat[24]; unsigned listGen;
+  int zone, catIdx, chIdx, hdrIdx; /* zone 0 the category's title, 1 channels, 2 the header's buttons, 3 the chosen channel's buttons */
+  int btnIdx, panOn, panIdx; float panOff; /* (OUSWISFLIX, Majid: «تشغيل فوري» / «أضف للمفضلة»; the categories' list) */
+  int list[MAXL], nlist; char listCat[24]; unsigned listGen; short bak[MAXL]; /* (the same name again: its backup number, 0 the first) */
   float catOff, chOff; Tween catY, chY, focK;
   int okPending; double okAt;
   char digits[8]; double digitsAt;
@@ -52,7 +53,7 @@ static void sx(const char *s, char *out, size_t cap) { /* the digits in Arabic-I
   for (const char *p = s; *p && o + 3 < cap; p++) { if (*p >= '0' && *p <= '9') { out[o++] = (char)0xd9; out[o++] = (char)(0xa0 + (*p - '0')); } else out[o++] = *p; } out[o] = 0; }
 static void numx(long n, char *out, size_t cap) { /* a count with its thousands, "1,248" */
   char t[32]; snprintf(t, sizeof t, "%ld", n); char g[40]; size_t L = strlen(t), o = 0; for (size_t i = 0; i < L; i++) { g[o++] = t[i]; if ((L - i - 1) % 3 == 0 && i + 1 < L) g[o++] = ','; } g[o] = 0;
-  if (app_rtl()) { char r[64]; size_t q = 0; for (size_t i = 0; g[i] && q + 3 < sizeof r; i++) { if (g[i] == ',') { r[q++] = (char)0xd9; r[q++] = (char)0xac; } else { r[q++] = (char)0xd9; r[q++] = (char)(0xa0 + (g[i] - '0')); } } r[q] = 0; snprintf(out, cap, "%s", r); } else snprintf(out, cap, "%s", g); }
+  if (app_rtl()) { char r[64]; size_t q = 0; for (size_t i = 0; g[i] && q + 3 < sizeof r; i++) { if (g[i] == ',') { r[q++] = (char)0xd8; r[q++] = (char)0x8c; } /* (Majid: «٥٧،٠١٨», the Arabic comma: «٬٠» read as «:») */ else { r[q++] = (char)0xd9; r[q++] = (char)(0xa0 + (g[i] - '0')); } } r[q] = 0; snprintf(out, cap, "%s", r); } else snprintf(out, cap, "%s", g); }
 static void hm(time_t t, char *out, size_t cap) { struct tm tm; localtime_r(&t, &tm); int h = tm.tm_hour % 12; if (!h) h = 12; char a[24];
   if (app_rtl()) { snprintf(a, sizeof a, "%d:%02d", h, tm.tm_min); char d[40]; sx(a, d, sizeof d); snprintf(out, cap, "%s %s", d, tm.tm_hour < 12 ? "\xd8\xb5" : "\xd9\x85"); } /* ص / م */
   else snprintf(out, cap, "%d:%02d %s", h, tm.tm_min, tm.tm_hour < 12 ? "AM" : "PM"); }
@@ -70,6 +71,38 @@ static void logo_box(const XtCh *c, float x, float y, float s, float r, float a)
   if (t && asp > 0) { gfx_rrect(x, y, s, s, r, RGBA(255, 255, 255, (int)(235 * a))); float m = s * 0.12f, bw = s - 2 * m, bh = bw; float lw = asp >= 1 ? bw : bh * asp, lh = asp >= 1 ? bw / asp : bh; gfx_image(t, x + (s - lw) / 2, y + (s - lh) / 2, lw, lh, 0, WHITE_A((int)(255 * a)), 0, 0, 1, 1); return; }
   gfx_rrect(x, y, s, s, r, (tone & 0xffffff) | ((uint32_t)(255 * a) << 24)); char in[24]; initials(c->name, in, sizeof in); text_draw(in, x + s / 2, y + s / 2 - text_line_height((int)(s * 0.3f)) / 2.0f, (int)(s * 0.3f), 800, WHITE_A((int)(255 * a)), 0, s - 8, ALIGN_CENTER); }
 
+/* ---- a channel's name as shown (OUSWISFLIX, Majid: the whole name): the country's prefix off ("AR | ", "KSA: ",
+   "|AR|", "[UK]"), 8K / 4K out of it to their badge (*q 8 or 4, 0 none) ---- */
+static int cc_code(const char *w, size_t n) {
+  static const char *const CC[] = { "AR", "ARA", "ARB", "KSA", "SA", "UAE", "AE", "EG", "QA", "KW", "BH", "OM", "JO", "LB", "SY", "IQ", "MA", "DZ", "TN", "LY", "SD", "YE", "PS",
+    "UK", "GB", "US", "USA", "CA", "FR", "DE", "IT", "ES", "PT", "NL", "BE", "TR", "IN", "PK", "IR", "AF", "RU", "BR", "MX", "AU", "EN", "EU", "AFR", "ASIA", "LAT" };
+  for (size_t i = 0; i < sizeof CC / sizeof CC[0]; i++) if (strlen(CC[i]) == n && !strncasecmp(w, CC[i], n)) return 1; return 0; }
+static int deco(char c) { return c == '#' || c == '*' || c == '=' || c == '~' || c == '_' || c == '|' || c == ':' || c == '-' || c == '[' || c == ']' || c == '(' || c == ')'; }
+static int res_word(const char *a, size_t n) { /* UHD, 3840P, 2160P, 4320P: what the badge says already */
+  static const char *const W[] = { "UHD", "3840P", "2160P", "4320P" }; for (size_t i = 0; i < sizeof W / sizeof W[0]; i++) if (strlen(W[i]) == n && !strncasecmp(a, W[i], n)) return 1; return 0; }
+static void ch_name_pass(const char *p, char *out, size_t cap, int *q, int dropRes) {
+  size_t o = 0; const char *w = p; if (q) *q = 0;
+  while (*w) { while (*w == ' ') w++; if (!*w) break; const char *e = w; while (*e && *e != ' ') e++;
+    const char *a = w, *b = e; while (a < b && deco(*a)) a++; while (b > a && deco(b[-1])) b--;
+    int k = (b - a == 2 && (a[0] == '8' || a[0] == '4') && (a[1] == 'K' || a[1] == 'k')) ? a[0] - '0' : 0;
+    if (k) { if (q && k > *q) *q = k; } /* (8K / 4K: to the badge) */
+    else if (a == b) { } /* (a word of «#» only: off) */
+    else if (dropRes && res_word(a, (size_t)(b - a))) { }
+    else { if (o && o + 1 < cap) out[o++] = ' '; for (const char *c = a; c < b && o + 1 < cap; c++) out[o++] = *c; } /* (the word without the marks around it) */
+    w = e; }
+  out[o] = 0; while (o && (out[o - 1] == ' ' || deco(out[o - 1]))) out[--o] = 0; }
+static void ch_name(const char *in, char *out, size_t cap, int *q) {
+  if (q) *q = 0; out[0] = 0; if (!in) return; const char *p = in;
+  for (;;) { /* the prefixes: a country's code before | : - ] */
+    while (*p == ' ' || *p == '|' || *p == '[' || *p == '(' || *p == '-' || *p == ':' || *p == '#' || *p == '*') p++;
+    size_t n = 0; while (isalpha((unsigned char)p[n])) n++; const char *a = p + n; while (*a == ' ') a++;
+    if (n >= 2 && n <= 4 && cc_code(p, n) && (*a == '|' || *a == ':' || *a == ']' || *a == ')' || *a == '-')) { p = a + 1; continue; }
+    break; }
+  int qq = 0; ch_name_pass(p, out, cap, &qq, 0); /* (Majid: UHD / 3840P off only beside a 4K / 8K badge, the name never empty) */
+  if (qq) { char t[256]; ch_name_pass(p, t, sizeof t, NULL, 1); if (t[0]) snprintf(out, cap, "%s", t); }
+  if (q) *q = qq; if (!out[0]) snprintf(out, cap, "%s", in); }
+static const char *cat_name(const char *in) { static char o[2][160]; static int w; w ^= 1; int q = 0; ch_name(in, o[w], sizeof o[w], &q); if (q) { size_t L = strlen(o[w]); snprintf(o[w] + L, sizeof o[w] - L, " %dK", q); } return o[w]; }
+
 /* ---- the channels' list for a category ---- */
 static const char *cat_id_at(int i, const char **name, int *count, int *locked) {
   static char nm[96]; if (locked) *locked = 0;
@@ -83,6 +116,12 @@ static void list_make(void) {
   int keepSid = X.nlist && X.chIdx < X.nlist && !strcmp(X.listCat, cid) ? xt_ch(X.list[X.chIdx])->sid : 0;
   snprintf(X.listCat, sizeof X.listCat, "%s", cid); X.listGen = xt_gen();
   int lk = X.catIdx >= 2 && xt_cat_locked(XT_LIVE, cid); X.nlist = lk ? 0 : xt_ch_in_cat(cid, X.list, MAXL);
+  { /* every channel stays (OUSWISFLIX, Majid: never one hidden): the same name again is a backup, numbered */
+    static unsigned long long seen[8192]; static short cnt[8192]; memset(seen, 0, sizeof seen); int nb = 0;
+    for (int i = 0; i < X.nlist; i++) { char nm[256]; ch_name(xt_ch(X.list[i])->name, nm, sizeof nm, NULL); unsigned long long h = 1469598103934665603ULL; for (const char *c = nm; *c; c++) { h ^= (unsigned char)tolower((unsigned char)*c); h *= 1099511628211ULL; } if (!h) h = 1;
+      unsigned at = (unsigned)(h & 8191), tries = 0; while (seen[at] && seen[at] != h && tries++ < 8192) at = (at + 1) & 8191;
+      if (seen[at] == h) { X.bak[i] = (short)(++cnt[at]); nb++; } else { if (!seen[at]) { seen[at] = h; cnt[at] = 0; } X.bak[i] = 0; } }
+    int cc = -1; cat_id_at(X.catIdx, NULL, &cc, NULL); fprintf(stderr, "[xlive] list: %s %d of %d, %d backups\n", cid, X.nlist, lk ? 0 : cc, nb); }
   X.chIdx = 0; if (keepSid) for (int i = 0; i < X.nlist; i++) if (xt_ch(X.list[i])->sid == keepSid) X.chIdx = i; }
 static const XtCh *cur_ch(void) { return X.chIdx >= 0 && X.chIdx < X.nlist ? xt_ch(X.list[X.chIdx]) : NULL; }
 
@@ -112,6 +151,16 @@ static void text_in(const char *t) {
   if (X.pinOn) { for (const char *p = t; *p; p++) if (*p >= '0' && *p <= '9' && strlen(X.pin) < 8) { size_t n = strlen(X.pin); X.pin[n] = *p; X.pin[n + 1] = 0; } else if (*p == '\b' && X.pin[0]) X.pin[strlen(X.pin) - 1] = 0; return; }
   if (X.mode == M_HUB && !xt_ready()) return;
   for (const char *p = t; *p; p++) if (*p >= '0' && *p <= '9' && strlen(X.digits) < 5) { size_t n = strlen(X.digits); X.digits[n] = *p; X.digits[n + 1] = 0; X.digitsAt = app_now(); } }
+static int gvis(const XtEpg *e, int q, time_t *a, time_t *b) { /* (Majid: two programmes at once: never drawn over each other) */
+  time_t prevEnd = 0; for (int i = 0; i <= q; i++) { const XtProg *p = &e->p[i]; time_t st = p->st, en = p->en; if (st < prevEnd) st = prevEnd;
+    if (i + 1 < e->n && e->p[i + 1].st > st && e->p[i + 1].st < en) en = e->p[i + 1].st; int ok = en > st; if (ok) prevEnd = en;
+    if (i == q) { if (a) *a = st; if (b) *b = en; return ok; } } return 0; }
+static int gfirst(int row) { /* the programme on now (else the first to come) of that row */
+  if (row < 0 || row >= X.nlist) return 0; const XtEpg *e = xt_epg(xt_ch(X.list[row])->sid); if (!e || e->state != 1) return 0; time_t now = time(NULL), a, b;
+  for (int q = 0; q < e->n; q++) if (gvis(e, q, &a, &b) && b > now) return q; return 0; }
+static void cat_pick(int i) { /* a category from the list: locked, its code first */
+  if (i < 0 || i >= ncats()) return; X.catIdx = i; list_make(); int lk = 0; cat_id_at(i, NULL, NULL, &lk);
+  fprintf(stderr, "[xlive] category: %d (%d channels)\n", i, X.nlist); if (lk) { X.zone = 0; ask_pin(i); return; } X.zone = X.nlist ? 1 : 0; sound_play(SND_TAB); }
 static int key(int k) {
   if (X.pinOn) { if (k == K_BACK) { X.pinOn = 0; return 1; }
     if (k == K_OK) { if (xt_pin_ok(X.pin)) { X.pinOn = 0; X.listCat[0] = 0; list_make(); toast(T("Adult categories open until the app closes"), 2200, NULL); } else { X.pinBad = app_now(); X.pin[0] = 0; } return 1; }
@@ -126,26 +175,42 @@ static int key(int k) {
     return 0; }
   if (X.mode == M_GUIDE) {
     if (k == K_BACK) { X.mode = M_CH; X.zone = 2; return 1; }
-    if (k == K_UP) { if (X.gRow > 0) { X.gRow--; X.gCol = 0; sound_focus(); } return 1; }
-    if (k == K_DOWN) { if (X.gRow + 1 < X.nlist) { X.gRow++; X.gCol = 0; sound_focus(); } return 1; }
-    if (k == K_LEFT || k == K_RIGHT) { int d = k == K_RIGHT ? 1 : -1; const XtEpg *e = X.gRow < X.nlist ? xt_epg(xt_ch(X.list[X.gRow])->sid) : NULL; int n = e && e->state == 1 ? e->n : 1; int c = X.gCol + d; if (c >= 0 && c < n) { X.gCol = c; sound_focus(); } return 1; }
+    if (k == K_UP) { if (X.gRow > 0) { X.gRow--; X.gCol = gfirst(X.gRow); sound_focus(); } return 1; }
+    if (k == K_DOWN) { if (X.gRow + 1 < X.nlist) { X.gRow++; X.gCol = gfirst(X.gRow); sound_focus(); } return 1; }
+    if (k == K_LEFT || k == K_RIGHT) { int d = k == K_RIGHT ? 1 : -1; const XtEpg *e = X.gRow < X.nlist ? xt_epg(xt_ch(X.list[X.gRow])->sid) : NULL; int n = e && e->state == 1 ? e->n : 1; int c = X.gCol + d; while (e && e->state == 1 && c >= 0 && c < n && !gvis(e, c, NULL, NULL)) c += d; if (c >= 0 && c < n) { X.gCol = c; sound_focus(); } return 1; } /* (past a programme under another) */
     if (k == K_OK) { if (X.gRow < X.nlist) play_list(X.list, X.nlist, X.gRow); return 1; }
     return 1; }
   /* the channels */
+  if (X.panOn) { /* the categories' list (OK on the category's title) */
+    if (k == K_BACK) { X.panOn = 0; sound_focus(); return 1; }
+    if (k == K_UP || k == K_DOWN) { int c = X.panIdx + (k == K_DOWN ? 1 : -1); if (c >= 0 && c < ncats()) { X.panIdx = c; sound_focus(); } return 1; }
+    if (k == K_OK) { X.panOn = 0; cat_pick(X.panIdx); return 1; }
+    return 1; }
   if (k == K_BACK) { if (X.zone != 1) { X.zone = 1; return 1; } X.mode = M_HUB; return 1; }
   if (X.zone == 2) { /* the header's buttons: the guide, search */
-    if (k == K_DOWN) { X.zone = 1; sound_focus(); return 1; }
+    if (k == K_DOWN) { X.zone = 0; sound_focus(); return 1; }
     if (k == K_LEFT || k == K_RIGHT) { int c = X.hdrIdx + (k == K_RIGHT ? -1 : 1); if (c >= 0 && c < 2) { X.hdrIdx = c; sound_focus(); } return 1; } /* (they read from the far side) */
-    if (k == K_OK) { if (X.hdrIdx == 0) { X.mode = M_GUIDE; X.gRow = X.chIdx; X.gCol = 0; fprintf(stderr, "[xlive] the TV guide opened (%d channels)\n", X.nlist); } else app_go(SCR_SEARCH, NULL, 0); sound_play(SND_TAB); return 1; }
+    if (k == K_OK) { if (X.hdrIdx == 0) { X.mode = M_GUIDE; X.gRow = X.chIdx; X.gCol = gfirst(X.chIdx); fprintf(stderr, "[xlive] the TV guide opened (%d channels)\n", X.nlist); } else app_go(SCR_SEARCH, NULL, 0); sound_play(SND_TAB); return 1; }
     if (k == K_UP) { topnav_focus(); return 1; }
     return 1; }
-  if (k == K_LEFT) { if (X.zone == 1) { X.zone = 0; sound_focus(); } return 1; } /* (the keys come in reading order: the categories are at its start, back from the channels) */
-  if (k == K_RIGHT) { if (X.zone == 0) { X.zone = 1; sound_focus(); } return 1; }
+  if (X.zone == 0) { /* the category's title over the list: Left / Right the one before / after, OK all of them */
+    if (k == K_UP) { X.zone = 2; sound_focus(); return 1; }
+    if (k == K_DOWN) { if (X.nlist) { X.zone = 1; sound_focus(); } return 1; }
+    if (k == K_LEFT || k == K_RIGHT) { int c = X.catIdx + (k == K_RIGHT ? 1 : -1); if (c >= 0 && c < ncats()) { X.catIdx = c; list_make(); sound_focus(); fprintf(stderr, "[xlive] category: %d (%d channels)\n", c, X.nlist); } return 1; }
+    if (k == K_OK) { int lk = 0; cat_id_at(X.catIdx, NULL, NULL, &lk); if (lk) ask_pin(X.catIdx); else { X.panOn = 1; X.panIdx = X.catIdx; sound_play(SND_TAB); fprintf(stderr, "[xlive] the categories opened (%d)\n", ncats()); } return 1; }
+    return 1; }
+  if (X.zone == 3) { /* the chosen channel's buttons: play, favourite */
+    if (k == K_LEFT) { X.zone = 1; sound_focus(); return 1; }
+    if (k == K_UP || k == K_DOWN) { int c = X.btnIdx + (k == K_DOWN ? 1 : -1); if (c >= 0 && c < 2) { X.btnIdx = c; sound_focus(); } return 1; }
+    if (k == K_OK) { const XtCh *c = cur_ch(); if (!c) return 1; if (X.btnIdx == 0) play_list(X.list, X.nlist, X.chIdx);
+      else { int on = !xt_fav(c->sid); xt_fav_set(c->sid, on); sound_play(SND_TOGGLE); fprintf(stderr, "[xlive] favourite %s\n", on ? "on" : "off"); toast(on ? T("Added to favorites") : T("Removed from favorites"), 1800, NULL); }
+      return 1; }
+    return 1; }
+  if (k == K_LEFT) { X.zone = 0; sound_focus(); return 1; } /* (back toward the start: the category's title) */
+  if (k == K_RIGHT) { if (cur_ch()) { X.zone = 3; X.btnIdx = 0; sound_focus(); } return 1; } /* (on: the chosen channel's buttons) */
   if (k == K_UP || k == K_DOWN) { int d = k == K_DOWN ? 1 : -1;
-    if (X.zone == 0) { int c = X.catIdx + d; if (c < 0) { X.zone = 2; sound_focus(); return 1; } if (c < ncats()) { X.catIdx = c; list_make(); sound_focus(); } return 1; }
-    int c = X.chIdx + d; if (c < 0) { X.zone = 2; sound_focus(); return 1; } if (c < X.nlist) { X.chIdx = c; sound_focus(); } return 1; }
-  if (k == K_OK) { if (X.zone == 0) { int lk = 0; cat_id_at(X.catIdx, NULL, NULL, &lk); if (lk) ask_pin(X.catIdx); else { X.zone = 1; sound_focus(); } return 1; }
-    if (cur_ch()) { X.okPending = 1; X.okAt = app_now(); } return 1; }
+    int c = X.chIdx + d; if (c < 0) { X.zone = 0; sound_focus(); return 1; } if (c < X.nlist) { X.chIdx = c; sound_focus(); } return 1; }
+  if (k == K_OK) { if (cur_ch()) { X.okPending = 1; X.okAt = app_now(); } return 1; }
   return 1; }
 
 /* ---- drawing ---- */
@@ -206,7 +271,7 @@ static void draw_hub(void) {
   /* the account's facts, under the cards */
   XtInfo in; xt_info(&in); char t[160], n[32], m[32], a1[40]; float cx = rtl() ? SB_W - 74 : 74, py = 750, w = 0;
   #define CHIP(S, D) do { pill(S, cx, py, 54, RGBA(255, 255, 255, 18), WHITE_A(225), 25, &w, D); cx += rtl() ? -(w + 18) : w + 18; } while (0)
-  snprintf(t, sizeof t, "%s", T1("Account: {n}", "n", in.name)); CHIP(t, !strcasecmp(in.status, "Active") || !in.status[0]);
+  /* (no account chip: never the server's address, Majid; its end and its devices only) */
   if (in.days >= 0) { snprintf(n, sizeof n, "%d", in.days); sx(n, m, sizeof m); snprintf(t, sizeof t, "%s", T1("Ends in {n} days", "n", m)); } else snprintf(t, sizeof t, "%s", T("No end date")); CHIP(t, 0);
   if (in.maxc > 0) { snprintf(n, sizeof n, "%d", in.active); sx(n, m, sizeof m); snprintf(a1, sizeof a1, "%d", in.maxc); char a2[40]; sx(a1, a2, sizeof a2); snprintf(t, sizeof t, "%s", T2("Devices: {n} of {m}", "n", m, "m", a2)); CHIP(t, 0); }
   { char ag[80]; ago(in.updated, ag, sizeof ag); snprintf(t, sizeof t, "%s", T1("Last update: {t}", "t", ag)); CHIP(t, 0); }
@@ -214,6 +279,7 @@ static void draw_hub(void) {
   /* (no "Recently watched" row here: the owner's call, Channels has it) */ }
 
 static void draw_header(const char *title) {
+  if (topNav.active) return; /* (Majid: the app's tabs up: this header not drawn under them) */
   float asp = 0; char wm[600]; snprintf(wm, sizeof wm, "file://%s/wordmark.png", plat_asset_dir()); GLuint t = img_get(wm, 360, 70, &asp); float wh = 46, ww = asp > 0 ? wh * asp : 240;
   float x = rtl() ? SB_W - 74 - ww : 74; if (t) gfx_image(t, x, 50, ww, wh, 0, WHITE_A(255), 0, 0, 1, 1);
   float tx = rtl() ? x - 34 : x + ww + 34; float tw = text_width(title, 50, 800, 0); text_draw(title, tx, 44, 50, 800, WHITE_A(255), 0, 0, rtl() ? ALIGN_RIGHT : ALIGN_LEFT);
@@ -230,69 +296,132 @@ static const char *cat_icon(int i, const char *name) {
     { "series", "xt_tv" }, { "\xd9\x85\xd8\xb3\xd9\x84\xd8\xb3\xd9\x84", "xt_tv" }, { "kid", "xt_kids" }, { "child", "xt_kids" }, { "cartoon", "xt_kids" }, { "\xd8\xa3\xd8\xb7\xd9\x81\xd8\xa7\xd9\x84", "xt_kids" }, { "relig", "xt_mosque" }, { "islam", "xt_mosque" }, { "quran", "xt_mosque" }, { "\xd8\xaf\xd9\x8a\xd9\x86", "xt_mosque" },
     { "music", "xt_music" }, { "\xd9\x85\xd9\x86\xd9\x88\xd8\xb9", "xt_music" }, { "\xd9\x85\xd9\x88\xd8\xb3\xd9\x8a\xd9\x82", "xt_music" } }; /* رياض، أخبار، أفلام، مسلسل، أطفال، دين، منوع، موسيق */
   for (size_t q = 0; q < sizeof M / sizeof M[0]; q++) if (strstr(l, M[q].w)) return M[q].ic; return "xt_tv"; }
+/* the channels (OUSWISFLIX, Majid: the app's own colours, the gold is Private Cinema's only: the logo's red for the focus,
+   the buttons and the badges, black and dark grey grounds, clear white words): the list on the reading side under its category's
+   title, the chosen channel in the middle with «تشغيل فوري» and «أضف للمفضلة», its live picture and the guide on the
+   far side; at the foot the remote's keys and the subscription's end and last update only (never the server) */
+#define LRED RGB(229, 9, 20) /* (the logo's red) */
+#define LRED_A(a) RGBA(229, 9, 20, a)
+static void panel_box(float x, float y, float w, float h, float r) { gfx_rrect_v(x, y, w, h, r, RGB(28, 28, 32), RGB(19, 19, 22)); gfx_ring(x, y, w, h, r, 1.5f, WHITE_A(22)); }
+static void red_focus(float x, float y, float w, float h, float r) { gfx_shadow(x, y, w, h, r, 28, LRED_A(80)); gfx_rrect_v(x, y, w, h, r, RGB(58, 20, 22), RGB(36, 14, 16)); gfx_ring(x, y, w, h, r, 3, LRED); }
+static float q_badge(int q, float xEnd, float y, int R) { /* 8K / 4K at the row's far end: its width */
+  char t[8]; snprintf(t, sizeof t, "%dK", q); float w = text_width(t, 20, 800, 0) + 22, x = R ? xEnd : xEnd - w;
+  gfx_rrect(x, y, w, 34, 8, LRED); text_draw(t, x + w / 2, y + 17 - text_line_height(20) / 2.0f, 20, 800, WHITE_A(255), 0, 0, ALIGN_CENTER); return w; } /* (red, white words) */
+static float bak_tag(int n, float xEnd, float y, int R) { /* «احتياطي ١» */
+  char a[16], b[24]; snprintf(a, sizeof a, "%d", n); sx(a, b, sizeof b); const char *t = T1("Backup {n}", "n", b); float w = text_width(t, 19, 700, 0) + 22, x = R ? xEnd : xEnd - w;
+  gfx_rrect(x, y, w, 34, 17, RGBA(255, 255, 255, 26)); gfx_ring(x, y, w, 34, 17, 1.2f, WHITE_A(60)); text_draw(t, x + w / 2, y + 17 - text_line_height(19) / 2.0f, 19, 700, WHITE_A(230), 0, 0, ALIGN_CENTER); return w; }
+static const char *desc_fit(const char *d, float w, int maxL) { /* (Majid: a story cut where its lines end shows «…») */
+  static char out[1400]; static unsigned long long key; static int kL; static float kW; unsigned long long h = 1469598103934665603ULL; for (const char *c = d; *c; c++) { h ^= (unsigned char)*c; h *= 1099511628211ULL; }
+  if (h == key && kL == maxL && kW == w) return out; key = h; kL = maxL; kW = w; snprintf(out, sizeof out, "%s", d);
+  if (text_wrap_count(d, w, 12, 24, 500, 0) <= maxL) return out;
+  size_t L = strlen(out); while (L > 0) { while (L > 0 && out[L - 1] != ' ') L--; while (L > 0 && (out[L - 1] == ' ' || out[L - 1] == ',' || out[L - 1] == '.' || (unsigned char)out[L - 1] == 0x8c)) L--; /* (a word off, and the comma or stop before it) */
+    if (!L) break; if ((unsigned char)out[L - 1] == 0xd8) L--; /* (the «،» whole) */
+    snprintf(out + L, sizeof out - L, "\xe2\x80\xa6"); if (text_wrap_count(out, w, 12, 24, 500, 0) <= maxL) return out; }
+  snprintf(out, sizeof out, "%s", d); return out; }
+static void fit_text(const char *t, float x, float y, float w, float h, int px, int minPx, int weight, uint32_t c, int al) { /* the whole text: smaller, then on two lines */
+  int s = px; while (s > minPx && text_width(t, s, weight, 0) > w) s--;
+  if (text_width(t, s, weight, 0) <= w) { text_draw(t, x, y + (h - text_line_height(s)) / 2, s, weight, c, 0, 0, al); return; }
+  float lh = text_line_height(minPx) * 1.05f; text_draw_wrapped(t, x, y + (h - 2 * lh) / 2, w, 2, minPx, weight, c, 0, al, lh); }
 static void draw_channels(void) {
-  gfx_rect(0, 0, SB_W, SB_H, RGB(11, 11, 16)); draw_header(T("Channels")); list_make(); float dt = app_dt(); int al = rtl() ? ALIGN_RIGHT : ALIGN_LEFT;
-  /* the categories, on the reading side */
-  float cxw = 330, cx = RX(1534 - (rtl() ? 0 : 0), cxw); if (!rtl()) cx = 56; else cx = SB_W - 56 - cxw; float rowH = 78, top = 136;
-  int nc = ncats(); float wantC = X.catIdx * rowH - 3 * rowH; if (wantC < 0) wantC = 0; X.catOff += (wantC - X.catOff) * fminf(1, dt * 10);
-  gfx_clip_push(cx - 10, top - 6, cxw + 20, SB_H - top - 90);
-  for (int i = 0; i < nc; i++) { float y = top + i * rowH - X.catOff; if (y < top - rowH || y > SB_H) continue; const char *nm = ""; int cnt = 0, lk = 0; cat_id_at(i, &nm, &cnt, &lk); int f = X.catIdx == i;
-    if (f) gfx_rrect(cx, y, cxw, 68, 16, X.zone == 0 ? WHITE_A(255) : RGBA(255, 255, 255, 26)); uint32_t fg = f && X.zone == 0 ? RGB(20, 20, 20) : WHITE_A(f ? 255 : 215), sg = f && X.zone == 0 ? RGB(110, 110, 110) : WHITE_A(120);
-    float ix = rtl() ? cx + cxw - 58 : cx + 22; icon_draw(lk ? "pf_lock" : cat_icon(i, nm), ix, y + 17, 36, i == 0 ? RGB(255, 200, 40) : fg);
-    text_draw(nm, rtl() ? ix - 18 : ix + 54, y + 34 - text_line_height(28) / 2.0f, 28, 700, fg, 0, cxw - 150, al);
-    char c1[24], c2[24]; snprintf(c1, sizeof c1, "%d", cnt); sx(c1, c2, sizeof c2); text_draw(c2, rtl() ? cx + 24 : cx + cxw - 24, y + 34 - text_line_height(22) / 2.0f, 22, 500, sg, 0, 0, rtl() ? ALIGN_LEFT : ALIGN_RIGHT); }
+  int R = rtl(), al = R ? ALIGN_RIGHT : ALIGN_LEFT; float dt = app_dt();
+  gfx_rect(0, 0, SB_W, SB_H, RGB(11, 11, 13));
+  gfx_shadow(R ? SB_W - 1500 : 400, -400, 1100, 800, 500, 300, RGBA(150, 12, 20, 50)); /* (a faint red glow, as the hub) */
+  draw_header(T("Channels")); list_make();
+  /* the list, on the reading side */
+  float lw = 640, lx = RX(80, lw), top = 158;
+  { const char *nm = ""; int cnt = 0, lk = 0; cat_id_at(X.catIdx, &nm, &cnt, &lk); int f = X.zone == 0 && !X.panOn;
+    if (f) red_focus(lx, top, lw, 70, 18); else panel_box(lx, top, lw, 70, 18);
+    float ix = R ? lx + lw - 24 - 34 : lx + 24; icon_draw(lk ? "pf_lock" : cat_icon(X.catIdx, nm), ix, top + 18, 34, X.catIdx == 0 ? RGB(255, 200, 40) : WHITE_A(235));
+    int first = X.catIdx == 0, last = X.catIdx + 1 >= ncats(); float nx = R ? ix - 16 : ix + 50;
+    if (!first) text_draw(R ? "\xe2\x80\xba" : "\xe2\x80\xb9", nx, top + 35 - text_line_height(30) / 2.0f, 30, 800, LRED, 0, 0, al); /* (the one before: toward the start) */
+    nm = cat_name(nm); int tp = 30; while (tp > 22 && text_width(nm, tp, 800, 0) > lw - 300) tp--; /* (Majid: cleaned as the channels, whole) */
+    float tx = R ? nx - 26 : nx + 26; float nw = text_width(nm, tp, 800, 0); if (nw > lw - 300) nw = lw - 300; text_draw(nm, tx, top + 35 - text_line_height(tp) / 2.0f, tp, 800, WHITE_A(255), 0, lw - 300, al);
+    if (!last) text_draw(R ? "\xe2\x80\xb9" : "\xe2\x80\xba", R ? tx - nw - 16 : tx + nw + 16, top + 35 - text_line_height(30) / 2.0f, 30, 800, LRED, 0, 0, al); /* (the one after) */
+    char c1[96]; if (R) ar_count(cnt, "\xd9\x82\xd9\x86\xd8\xa7\xd8\xa9 \xd9\x88\xd8\xa7\xd8\xad\xd8\xaf\xd8\xa9", "\xd9\x82\xd9\x86\xd8\xa7\xd8\xaa\xd8\xa7\xd9\x86", "\xd9\x82\xd9\x86\xd9\x88\xd8\xa7\xd8\xaa", "\xd9\x82\xd9\x86\xd8\xa7\xd8\xa9", c1, sizeof c1); else snprintf(c1, sizeof c1, "%d %s", cnt, cnt == 1 ? "channel" : "channels"); /* قناة واحدة، قناتان، قنوات، قناة */
+    float cw = text_width(c1, 24, 600, 0), cx = R ? lx + 24 : lx + lw - 24 - cw; text_draw(c1, cx, top + 35 - text_line_height(24) / 2.0f, 24, 600, WHITE_A(160), 0, 0, ALIGN_LEFT); gfx_circle(R ? cx + cw + 14 : cx - 14, top + 35, 5, LRED); }
+  float rh = 88, rg = 12, ly = top + 88; float wantL = X.chIdx * (rh + rg) - 3 * (rh + rg); if (wantL < 0) wantL = 0; X.chOff += (wantL - X.chOff) * fminf(1, dt * 10);
+  { int lk = 0; cat_id_at(X.catIdx, NULL, NULL, &lk); if (lk) { text_draw(T("This category is locked"), lx + lw / 2, ly + 120, 32, 700, WHITE_A(230), 0, lw, ALIGN_CENTER); text_draw(T("OK on it, then the code"), lx + lw / 2, ly + 170, 24, 500, WHITE_A(150), 0, lw, ALIGN_CENTER); }
+    else if (!X.nlist) text_draw(X.catIdx == 0 ? T("Hold OK on a channel to add it here") : T("No channels here yet"), lx + lw / 2, ly + 120, 28, 600, WHITE_A(170), 0, lw, ALIGN_CENTER); }
+  gfx_clip_push(lx - 20, ly - 10, lw + 40, 962 - ly + 10);
+  for (int i = 0; i < X.nlist; i++) { float y = ly + i * (rh + rg) - X.chOff; if (y < ly - rh - rg || y > 962) continue; const XtCh *c = xt_ch(X.list[i]); int f = X.chIdx == i && X.zone == 1 && !X.panOn, sel = X.chIdx == i;
+    if (f) red_focus(lx, y, lw, rh, 18); else { gfx_rrect(lx, y, lw, rh, 18, sel ? RGBA(255, 255, 255, 20) : RGBA(255, 255, 255, 11)); gfx_ring(lx, y, lw, rh, 18, 1.5f, sel ? WHITE_A(70) : WHITE_A(20)); }
+    char n1[16]; snprintf(n1, sizeof n1, "%d", c->num); text_draw(n1, R ? lx + lw - 50 : lx + 50, y + rh / 2 - text_line_height(26) / 2.0f, 26, 700, WHITE_A(f ? 240 : 190), 0, 0, ALIGN_CENTER);
+    float ls = 60, lgx = R ? lx + lw - 92 - ls : lx + 92; logo_box(c, lgx, y + (rh - ls) / 2, ls, 12, 1);
+    char nm[256]; int q = 0; ch_name(c->name, nm, sizeof nm, &q); float endX = R ? lx + 22 : lx + lw - 22, bw = 0;
+    if (q) bw = q_badge(q, endX, y + rh / 2 - 17, R) + 16; if (xt_fav(c->sid)) { icon_draw("star", R ? endX + bw : endX - bw - 28, y + rh / 2 - 14, 28, RGB(243, 194, 60)); bw += 40; }
+    if (X.bak[i]) bw += bak_tag(X.bak[i], R ? endX + bw : endX - bw, y + rh / 2 - 17, R) + 14; /* («احتياطي ١»: the same name again) */
+    float tx = R ? lgx - 18 : lgx + ls + 18, tw = lw - 92 - ls - 18 - 22 - bw; fit_text(nm, tx, y, tw, rh, 27, 20, 800, WHITE_A(255), al); }
   gfx_clip_pop();
-  /* the channels, in the middle */
-  float lw = 650, lx = rtl() ? cx - 34 - lw : cx + cxw + 34, rh = 104, rg = 12; float wantL = X.chIdx * (rh + rg) - 2 * (rh + rg); if (wantL < 0) wantL = 0; X.chOff += (wantL - X.chOff) * fminf(1, dt * 10);
-  { int lk = 0; cat_id_at(X.catIdx, NULL, NULL, &lk); if (lk) { text_draw(T("This category is locked"), lx + lw / 2, 300, 32, 700, WHITE_A(230), 0, lw, ALIGN_CENTER); text_draw(T("OK on it, then the code"), lx + lw / 2, 350, 24, 500, WHITE_A(150), 0, lw, ALIGN_CENTER); }
-    else if (!X.nlist) text_draw(X.catIdx == 0 ? T("Hold OK on a channel to add it here") : T("No channels here yet"), lx + lw / 2, 300, 28, 600, WHITE_A(170), 0, lw, ALIGN_CENTER); }
-  gfx_clip_push(lx - 14, top - 8, lw + 28, SB_H - top - 90);
-  for (int i = 0; i < X.nlist; i++) { float y = top + i * (rh + rg) - X.chOff; if (y < top - rh - rg || y > SB_H - 80) continue; const XtCh *c = xt_ch(X.list[i]); int f = X.chIdx == i && X.zone == 1;
-    float rx = lx, rw = lw; if (f) { rx -= 10; rw += 20; } gfx_rrect(rx, y - (f ? 6 : 0), rw, rh + (f ? 12 : 0), 18, f ? WHITE_A(255) : RGBA(255, 255, 255, 14));
-    uint32_t fg = f ? RGB(18, 18, 18) : WHITE_A(250), sg = f ? RGB(90, 90, 90) : WHITE_A(140);
-    char n1[16], n2[24]; snprintf(n1, sizeof n1, "%d", c->num); sx(n1, n2, sizeof n2); text_draw(n2, rtl() ? rx + rw - 30 : rx + 30, y + rh / 2 - text_line_height(24) / 2.0f, 24, 600, sg, 0, 0, al);
-    float ls = 76, lgx = rtl() ? rx + rw - 120 - ls : rx + 120; logo_box(c, lgx, y + (rh - ls) / 2, ls, 16, 1);
-    float tx = rtl() ? lgx - 22 : lgx + ls + 22, tw = rw - 120 - ls - 22 - 70; text_draw(c->name, tx, y + 18, 28, 800, fg, 0, tw, al);
-    float pr = 0; const XtProg *p = xt_now(c->sid, &pr); text_draw(p ? xtg_ar(p->title) : "", tx, y + 52, 22, 500, sg, 0, tw, al);
-    float bw = tw, bx = rtl() ? tx - bw : tx; gfx_rrect(bx, y + rh - 22, bw, 5, 2.5f, f ? RGBA(0, 0, 0, 30) : WHITE_A(36)); if (pr > 0) gfx_rrect(rtl() ? bx + bw * (1 - pr) : bx, y + rh - 22, bw * pr, 5, 2.5f, f ? RGB(229, 9, 20) : WHITE_A(220));
-    if (xt_fav(c->sid)) icon_draw("star", rtl() ? rx + 26 : rx + rw - 26 - 30, y + rh / 2 - 15, 30, RGB(255, 196, 0)); }
-  gfx_clip_pop();
-  /* the focused channel: its picture and what is on, on the far side */
-  const XtCh *c = cur_ch(); float pw = 720, ph = 405, px = rtl() ? 72 : SB_W - 72 - pw, py = 140;
+  if (X.panOn) { /* the categories' list, over the channels */
+    float px = lx, py = top + 82, pw = lw, ph = 962 - py, prh = 76; int nc = ncats();
+    gfx_shadow(px, py, pw, ph, 22, 60, BLACK_A(200)); gfx_rrect_v(px, py, pw, ph, 22, RGB(30, 30, 34), RGB(18, 18, 21)); gfx_ring(px, py, pw, ph, 22, 1.5f, LRED_A(110));
+    text_draw(T("Categories"), R ? px + pw - 30 : px + 30, py + 18, 24, 600, WHITE_A(150), 0, 0, al);
+    float want = X.panIdx * (prh + 6) - 3 * (prh + 6); if (want < 0) want = 0; X.panOff += (want - X.panOff) * fminf(1, dt * 12);
+    gfx_clip_push(px, py + 62, pw, ph - 72);
+    for (int i = 0; i < nc; i++) { float y = py + 66 + i * (prh + 6) - X.panOff; if (y < py - prh || y > py + ph) continue; const char *nm = ""; int cnt = 0, lk = 0; cat_id_at(i, &nm, &cnt, &lk);
+      float rx = px + 18, rw = pw - 36; if (i == X.panIdx) red_focus(rx, y, rw, prh, 14);
+      float ix = R ? rx + rw - 22 - 34 : rx + 22; icon_draw(lk ? "pf_lock" : cat_icon(i, nm), ix, y + 21, 34, i == 0 ? RGB(255, 200, 40) : WHITE_A(235));
+      nm = cat_name(nm); int tp = 29; while (tp > 22 && text_width(nm, tp, 800, 0) > rw - 180) tp--; text_draw(nm, R ? ix - 18 : ix + 52, y + prh / 2 - text_line_height(tp) / 2.0f, tp, 800, WHITE_A(250), 0, rw - 180, al);
+      char c1[24], c2[24]; snprintf(c1, sizeof c1, "%d", cnt); sx(c1, c2, sizeof c2); text_draw(c2, R ? rx + 24 : rx + rw - 24, y + prh / 2 - text_line_height(24) / 2.0f, 24, 600, WHITE_A(150), 0, 0, R ? ALIGN_LEFT : ALIGN_RIGHT); }
+    gfx_clip_pop(); }
+  const XtCh *c = cur_ch(); float pr = 0; const XtProg *p = c ? xt_now(c->sid, &pr) : NULL, *nx = c ? xt_next(c->sid) : NULL;
+  /* the chosen channel, in the middle */
+  float mw = 440, mx = RX(760, mw), my = top, mh = 790, m0 = R ? mx + mw - 34 : mx + 34, miw = mw - 68; panel_box(mx, my, mw, mh, 22);
+  if (c) { char nm[256]; int q = 0; ch_name(c->name, nm, sizeof nm, &q); char n1[16], ln[64]; snprintf(n1, sizeof n1, "%d", c->num); snprintf(ln, sizeof ln, "%s", T1("Channel {n}", "n", n1));
+    text_draw(ln, m0, my + 34, 25, 600, WHITE_A(165), 0, miw, al); { float e = R ? mx + 34 : mx + mw - 34, qb = q ? q_badge(q, e, my + 36, R) + 12 : 0; if (X.bak[X.chIdx]) bak_tag(X.bak[X.chIdx], R ? e + qb : e - qb, my + 36, R); }
+    fit_text(nm, m0, my + 80, miw, 110, 40, 28, 900, WHITE_A(255), al);
+    gfx_rect(mx + 30, my + 210, mw - 60, 1.5f, WHITE_A(30));
+    float y = my + 236;
+    if (p) { float lh = text_line_height(34) * 1.15f; int nl = text_draw_wrapped(xtg_ar(p->title), m0, y, miw, 2, 34, 800, WHITE_A(255), 0, al, lh); y += (nl > 0 ? nl : 1) * lh + 14;
+      float btnTop = my + mh - 196, room = btnTop - 30 - 104 - y; int maxL = (int)(room / 38); if (maxL > 4) maxL = 4; /* (Majid: «مباشر الآن» and its progress clear above «تشغيل فوري») */
+      if (p->desc[0] && maxL > 0) { int dl = text_draw_wrapped(desc_fit(xtg_ar(p->desc), miw, maxL), m0, y, miw, maxL, 24, 500, WHITE_A(195), 0, al, 38); y += (dl > 0 ? dl : 1) * 38 + 14; }
+      char a[32], b[32], tm[96]; hm(p->st, a, sizeof a); hm(p->en, b, sizeof b); snprintf(tm, sizeof tm, " \xe2\x80\xa2 %s \xe2\x80\x93 %s", a, b); const char *lv = T("Live now"); float lvw = text_width(lv, 24, 800, 0);
+      gfx_circle(R ? m0 - 6 : m0 + 6, y + text_line_height(24) / 2.0f, 6, RGB(255, 77, 77)); text_draw(lv, R ? m0 - 20 : m0 + 20, y, 24, 800, RGB(255, 77, 77), 0, 0, al); text_draw(tm, R ? m0 - 20 - lvw : m0 + 20 + lvw, y, 24, 500, WHITE_A(190), 0, miw - lvw - 20, al);
+      float by = y + 48, bx0 = mx + 34; gfx_rrect(bx0, by, miw, 10, 5, WHITE_A(30)); float fill = miw * pr; gfx_rrect_h(R ? bx0 + miw - fill : bx0, by, fill, 10, 5, RGB(229, 9, 20), RGB(229, 9, 20)); /* (its progress) */
+      char pc[24], pd[32], en[96]; snprintf(pc, sizeof pc, "%d", (int)(pr * 100 + 0.5f)); sx(pc, pd, sizeof pd); snprintf(pc, sizeof pc, R ? "%s\xd9\xaa" : "%s%%", pd); snprintf(en, sizeof en, "%s", T1("Ends {t}", "t", b));
+      text_draw(pc, R ? mx + 34 : mx + mw - 34, by + 20, 21, 600, WHITE_A(160), 0, 0, R ? ALIGN_LEFT : ALIGN_RIGHT); text_draw(en, m0, by + 20, 21, 600, WHITE_A(160), 0, 0, al); }
+    else text_draw_wrapped(T("No guide for this channel"), m0, y, miw, 2, 26, 600, WHITE_A(160), 0, al, 38);
+    /* «تشغيل فوري», «أضف للمفضلة» */
+    float bw = 330, bx = mx + (mw - bw) / 2, by = my + mh - 196; int f0 = X.zone == 3 && X.btnIdx == 0 && !X.panOn, f1 = X.zone == 3 && X.btnIdx == 1 && !X.panOn;
+    if (f0) gfx_shadow(bx, by, bw, 78, 16, 30, LRED_A(150)); gfx_rrect_v(bx, by, bw, 78, 16, RGB(240, 30, 40), RGB(200, 8, 18)); if (f0) gfx_ring(bx - 4, by - 4, bw + 8, 86, 20, 3, WHITE_A(255));
+    { const char *t = T("Play instantly"); float tw = text_width(t, 30, 900, 0), gx = bx + (bw - tw - 40) / 2; icon_draw("play", R ? gx + tw + 8 : gx, by + 23, 32, WHITE_A(255)); text_draw(t, R ? gx : gx + 40, by + 39 - text_line_height(30) / 2.0f, 30, 900, WHITE_A(255), 0, 0, ALIGN_LEFT); }
+    float fy = by + 100; int fav = xt_fav(c->sid); if (f1) red_focus(bx, fy, bw, 64, 14); else gfx_ring(bx, fy, bw, 64, 14, 1.5f, WHITE_A(40));
+    { const char *t = fav ? T("In favorites") : T("Add to my favorites"); float tw = text_width(t, 26, 700, 0), gx = bx + (bw - tw - 38) / 2; icon_draw("star", R ? gx + tw + 8 : gx, fy + 17, 30, fav ? RGB(243, 194, 60) : WHITE_A(220)); text_draw(t, R ? gx : gx + 38, fy + 32 - text_line_height(26) / 2.0f, 26, 700, WHITE_A(240), 0, 0, ALIGN_LEFT); } }
+  /* its live picture and the guide, on the far side */
+  float pw = 600, ph = 338, px = RX(1240, pw), py = top; /* (Majid: 40 apart from the middle card) */
   if (c) { Item it; xt_ch_item(c, &it);
     /* its picture only once the remote has rested on it a second (moving down the list, none starts: no load, no
        black between channels); until then its logo on a calm ground, over the last picture as that one fades */
     static int dwSid; static double dwAt; if (c->sid != dwSid) { dwSid = c->sid; dwAt = app_now(); }
-    int rested = app_now() - dwAt >= 1.0 && app_idle() >= 0.9;
-    if (rested && !app_overlay && !topNav.active && X.mode == M_CH) lpk_want(&it, px, py, pw, ph);
-    lpk_draw(it.id, "", px, py, pw, ph, 26, 1, RGB(34, 37, 50), RGB(18, 20, 28));
+    int rested = app_now() - dwAt >= 1.0 && app_idle() >= 0.9; static int keepSid; if (rested) keepSid = c->sid; /* (Majid: on «تشغيل فوري» it plays on, the same channel) */
+    if ((rested || keepSid == c->sid) && !app_overlay && !topNav.active && X.mode == M_CH) lpk_want(&it, px, py, pw, ph);
+    lpk_draw(it.id, "", px, py, pw, ph, 22, 1, RGB(34, 30, 24), RGB(18, 16, 13));
     { static float la; float want = lpk_state(it.id, NULL, 0) == 2 ? 0 : 1; la += (want - la) * fminf(1, app_dt() * (want > la ? 14 : 5)); /* (the logo leaves as the picture comes in, comes back at once on a move) */
-      if (la > 0.01f) { float ls = 168; gfx_opacity_push(la); logo_box(c, px + (pw - ls) / 2, py + (ph - ls) / 2 - 10, ls, 34, 1); gfx_opacity_pop(); } }
-    gfx_ring(px, py, pw, ph, 26, 2, WHITE_A(46));
-    float tgx = rtl() ? px + pw - 26 - 70 : px + 26; live_tag(tgx, py + 24); char q[24] = ""; if (lpk_state(it.id, q, sizeof q) == 2 && q[0]) { float qw = text_width(q, 20, 800, 0) + 22, qx = rtl() ? tgx - 12 - qw : tgx + 82; gfx_rrect(qx, py + 24, qw, 30, 6, BLACK_A(160)); text_draw(q, qx + qw / 2, py + 39 - text_line_height(20) / 2.0f, 20, 800, WHITE_A(255), 0, 0, ALIGN_CENTER); }
-    float pr = 0; const XtProg *p = xt_now(c->sid, &pr), *nx = xt_next(c->sid);
-    if (p) { const char *pt = xtg_ar(p->title); float ow = text_width(pt, 26, 700, 0) + 40; if (ow > pw - 60) ow = pw - 60; float ox = rtl() ? px + pw - 24 - ow : px + 24; gfx_rrect(ox, py + ph - 76, ow, 52, 12, BLACK_A(170)); text_draw(pt, ox + ow / 2, py + ph - 50 - text_line_height(26) / 2.0f, 26, 700, WHITE_A(255), 0, ow - 30, ALIGN_CENTER); }
-    float iy = py + ph + 30, ix = rtl() ? px + pw : px; float ls = 52; logo_box(c, rtl() ? ix - ls : ix, iy, ls, 12, 1);
-    char n1[16], n2[24], ln[200]; snprintf(n1, sizeof n1, "%d", c->num); sx(n1, n2, sizeof n2); snprintf(ln, sizeof ln, "%s \xc2\xb7 %s", c->name, n2);
-    text_draw(ln, rtl() ? ix - ls - 16 : ix + ls + 16, iy + 26 - text_line_height(26) / 2.0f, 26, 600, WHITE_A(200), 0, pw - ls - 20, al);
-    text_draw(p ? xtg_ar(p->title) : c->name, rtl() ? ix : ix, iy + 72, 46, 800, WHITE_A(255), -0.3f, pw, al);
-    if (p) { char a[32], b[32]; hm(p->st, a, sizeof a); hm(p->en, b, sizeof b); float ty = iy + 152; float aw = text_width(a, 22, 500, 0), bw = text_width(b, 22, 500, 0);
-      text_draw(a, rtl() ? ix : ix, ty, 22, 500, WHITE_A(200), 0, 0, al); text_draw(b, rtl() ? px : px + pw, ty, 22, 500, WHITE_A(200), 0, 0, rtl() ? ALIGN_LEFT : ALIGN_RIGHT);
-      float bx0 = px + (rtl() ? bw + 20 : aw + 20), bx1 = px + pw - (rtl() ? aw + 20 : bw + 20), by = ty + text_line_height(22) / 2.0f - 3; gfx_rrect(bx0, by, bx1 - bx0, 6, 3, WHITE_A(50)); float fill = (bx1 - bx0) * pr; gfx_rrect(rtl() ? bx1 - fill : bx0, by, fill, 6, 3, RGB(229, 9, 20));
-      if (p->desc[0]) text_draw_wrapped(xtg_ar(p->desc), rtl() ? ix : ix, ty + 46, pw, 2, 24, 500, WHITE_A(190), 0, al, 36); }
-    else text_draw(T("No guide for this channel"), ix, iy + 152, 24, 500, WHITE_A(150), 0, pw, al);
-    float ny = iy + 270; gfx_rrect(px, ny, pw, 120, 18, RGBA(255, 255, 255, 14));
-    if (nx) { char a[32], ln2[220]; hm(nx->st, a, sizeof a); snprintf(ln2, sizeof ln2, "%s %s", T("Next:"), xtg_ar(nx->title)); text_draw(ln2, rtl() ? px + pw - 26 : px + 26, ny + 22, 26, 800, WHITE_A(240), 0, pw - 200, al); text_draw(a, rtl() ? px + 26 : px + pw - 26, ny + 24, 22, 500, WHITE_A(170), 0, 0, rtl() ? ALIGN_LEFT : ALIGN_RIGHT);
-      const XtEpg *e = xt_epg(c->sid); const XtProg *n2p = NULL; for (int q = 0; e && q < e->n; q++) if (e->p[q].st > nx->st) { n2p = &e->p[q]; break; }
-      if (n2p) { hm(n2p->st, a, sizeof a); text_draw(xtg_ar(n2p->title), rtl() ? px + pw - 26 : px + 26, ny + 68, 24, 600, WHITE_A(200), 0, pw - 200, al); text_draw(a, rtl() ? px + 26 : px + pw - 26, ny + 70, 22, 500, WHITE_A(150), 0, 0, rtl() ? ALIGN_LEFT : ALIGN_RIGHT); } }
-    else text_draw(T("Nothing more in the guide"), rtl() ? px + pw - 26 : px + 26, ny + 44, 24, 500, WHITE_A(150), 0, pw - 52, al); }
-  /* the keys, at the foot */
-  static const char *const KK[4][2] = { { "OK", "Full screen" }, { "\xe2\x96\xb2\xe2\x96\xbc", "Switch" }, { "Long press", "Favorite" }, { "0-9", "Channel number" } };
-  float fx = rtl() ? SB_W - 72 : 72; (void)fx; float hx = rtl() ? 72 + 0 : SB_W - 72; (void)hx; float kx = rtl() ? px + pw : px;
-  for (int i = 0; i < 4; i++) { const char *kk = i == 2 ? T(KK[i][0]) : KK[i][0]; char kd[24]; if (i == 3) sx(kk, kd, sizeof kd); else snprintf(kd, sizeof kd, "%s", kk); const char *lb = T(KK[i][1]);
-    float kw = text_width(kd, 19, 700, 0) + 20, lbw = text_width(lb, 20, 500, 0), tot = kw + 10 + lbw; float x0 = rtl() ? kx - tot : kx;
-    float kxp = rtl() ? x0 + tot - kw : x0; gfx_rrect(kxp, SB_H - 64, kw, 34, 8, WHITE_A(30)); gfx_ring(kxp, SB_H - 64, kw, 34, 8, 1.5f, WHITE_A(60)); text_draw(kd, kxp + kw / 2, SB_H - 47 - text_line_height(19) / 2.0f, 19, 700, WHITE_A(230), 0, 0, ALIGN_CENTER);
-    text_draw(lb, rtl() ? kxp - 10 : kxp + kw + 10, SB_H - 47 - text_line_height(20) / 2.0f, 20, 500, WHITE_A(160), 0, 0, al); kx += rtl() ? -(tot + 24) : tot + 24; } }
+      if (la > 0.01f) { float ls = 150; gfx_opacity_push(la); logo_box(c, px + (pw - ls) / 2, py + (ph - ls) / 2, ls, 30, 1); gfx_opacity_pop(); } }
+    gfx_ring(px, py, pw, ph, 22, 1.5f, WHITE_A(40));
+    float tgx = R ? px + pw - 22 - 70 : px + 22; live_tag(tgx, py + 20); char q[24] = ""; if (lpk_state(it.id, q, sizeof q) == 2 && q[0]) { float qw = text_width(q, 20, 800, 0) + 22, qx = R ? tgx - 12 - qw : tgx + 82; gfx_rrect(qx, py + 20, qw, 30, 6, BLACK_A(160)); text_draw(q, qx + qw / 2, py + 35 - text_line_height(20) / 2.0f, 20, 800, WHITE_A(255), 0, 0, ALIGN_CENTER); }
+    float ey = py + ph + 24, room = my + mh - ey, e0 = R ? px + pw - 28 : px + 28, ew = pw - 56; /* (Majid: what comes next only, the box as big as it) */
+    const XtEpg *e = xt_epg(c->sid); const XtProg *up[16]; int nu = 0; time_t from = p ? p->en : time(NULL); for (int q2 = 0; e && e->state == 1 && q2 < e->n && nu < 16; q2++) if (e->p[q2].st >= from) up[nu++] = &e->p[q2];
+    if (!nu && nx) up[nu++] = nx;
+    int fits = (int)((room - 76) / 64); if (nu > fits) nu = fits; float eh = nu ? 66 + nu * 64 + 8 : 130; panel_box(px, ey, pw, eh, 18);
+    text_draw(T("Next:"), e0, ey + 18, 26, 800, LRED, 0, 0, al);
+    for (int r = 0; r < nu; r++) { float yy = ey + 62 + r * 64; if (r) gfx_rect(px + 28, yy, ew, 1.5f, WHITE_A(20)); char t1[32]; hm(up[r]->st, t1, sizeof t1); float t1w = text_width(t1, 26, 600, 0);
+      text_draw(t1, R ? px + 28 : px + pw - 28, yy + 32 - text_line_height(26) / 2.0f, 26, 600, r ? WHITE_A(170) : WHITE_A(245), 0, 0, R ? ALIGN_LEFT : ALIGN_RIGHT);
+      text_draw(xtg_ar(up[r]->title), e0, yy + 32 - text_line_height(28) / 2.0f, 28, 700, WHITE_A(r ? 225 : 250), 0, ew - t1w - 24, al); }
+    if (!nu) text_draw(p ? T("Nothing more in the guide") : T("No guide for this channel"), e0, ey + 70, 26, 600, WHITE_A(150), 0, ew, al); }
+  /* the foot: the remote's keys, the subscription's end and the last update (never the server) */
+  gfx_rect(0, 982, SB_W, SB_H - 982, RGBA(8, 7, 5, 190)); gfx_rect(0, 982, SB_W, 1.5f, WHITE_A(26));
+  { XtInfo in; xt_info(&in); char t[200], n[32], m[32], ag[80], d1[120]; if (in.days >= 0) { snprintf(n, sizeof n, "%d", in.days); sx(n, m, sizeof m); snprintf(d1, sizeof d1, "%s", T1("Ends in {n} days", "n", m)); } else snprintf(d1, sizeof d1, "%s", T("No end date"));
+    ago(in.updated, ag, sizeof ag); snprintf(t, sizeof t, "%s \xe2\x80\xa2 %s", d1, T1("Last update: {t}", "t", ag));
+    float w = text_width(t, 23, 500, 0) + 70, x = RX(80, w); gfx_ring(x, 1006, w, 50, 25, 1.5f, WHITE_A(40)); gfx_circle(R ? x + w - 28 : x + 28, 1031, 5, LRED); text_draw(t, R ? x + w - 46 : x + 46, 1031 - text_line_height(23) / 2.0f, 23, 500, WHITE_A(205), 0, 0, al); }
+  static const char *const KK[5][2] = { { "OK", "Full screen" }, { "\xe2\x96\xb2\xe2\x96\xbc", "Switch" }, { "\xe2\x80\xb9 \xe2\x80\xba", "Categories" }, { "Long press", "Favorite" }, { "0-9", "Channel number" } };
+  float kx = R ? 80 : SB_W - 80; /* (from the far end, toward the middle) */
+  for (int i = 4; i >= 0; i--) { const char *kk = i == 3 ? T(KK[i][0]) : KK[i][0]; char kd[24]; if (i == 4) sx(kk, kd, sizeof kd); else snprintf(kd, sizeof kd, "%s", kk); const char *lb = T(KK[i][1]);
+    float kw = text_width(kd, 20, 800, 0) + 22, lbw = text_width(lb, 22, 500, 0), tot = kw + 10 + lbw; float x0 = R ? kx : kx - tot;
+    float kxp = R ? x0 + tot - kw : x0; gfx_ring(kxp, 1013, kw, 36, 8, 1.5f, WHITE_A(70)); text_draw(kd, kxp + kw / 2, 1031 - text_line_height(20) / 2.0f, 20, 800, WHITE_A(240), 0, 0, ALIGN_CENTER);
+    text_draw(lb, R ? kxp - 10 : kxp + kw + 10, 1031 - text_line_height(22) / 2.0f, 22, 500, WHITE_A(170), 0, 0, al); kx += R ? tot + 30 : -(tot + 30); } }
+#undef LRED
+#undef GOLD_A
 
 static void draw_guide(void) {
   gfx_rect(0, 0, SB_W, SB_H, RGB(11, 11, 16)); draw_header(T("TV guide")); list_make(); int al = rtl() ? ALIGN_RIGHT : ALIGN_LEFT;
@@ -303,13 +432,15 @@ static void draw_guide(void) {
   int first = X.gRow - 3; if (first < 0) first = 0;
   for (int r = 0; r < 8 && first + r < X.nlist; r++) { int i = first + r; const XtCh *c = xt_ch(X.list[i]); float y = top + r * (rh + 10); int fr = i == X.gRow;
     float cxp = rtl() ? SB_W - 72 - chW : 72; gfx_rrect(cxp, y, chW - 16, rh, 14, fr ? RGBA(255, 255, 255, 34) : RGBA(255, 255, 255, 12)); logo_box(c, rtl() ? cxp + chW - 16 - 16 - 64 : cxp + 16, y + 16, 64, 12, 1);
-    text_draw(c->name, rtl() ? cxp + chW - 16 - 96 : cxp + 96, y + rh / 2 - text_line_height(26) / 2.0f, 26, 700, WHITE_A(240), 0, chW - 130, al);
+    { char nm[256]; int q = 0; ch_name(c->name, nm, sizeof nm, &q); float nw = chW - 130, bw2 = 0; /* (Majid: the name as on the channels page, whole) */
+      if (q) { char qt[8]; snprintf(qt, sizeof qt, "%dK", q); bw2 = text_width(qt, 17, 800, 0) + 16; float qx = rtl() ? cxp + 14 : cxp + chW - 16 - 14 - bw2; gfx_rrect(qx, y + rh / 2 - 14, bw2, 28, 7, RGB(229, 9, 20)); text_draw(qt, qx + bw2 / 2, y + rh / 2 - text_line_height(17) / 2.0f, 17, 800, WHITE_A(255), 0, 0, ALIGN_CENTER); nw -= bw2 + 10; }
+      fit_text(nm, rtl() ? cxp + chW - 16 - 96 : cxp + 96, y, nw, rh, 26, 19, 700, WHITE_A(240), al); }
     const XtEpg *e = xt_epg(c->sid); if (!e || e->state != 1) { gfx_rrect(gx, y, gw, rh, 14, RGBA(255, 255, 255, 8)); text_draw(e && e->state == 0 ? T("Loading\xe2\x80\xa6") : T("No guide"), rtl() ? gx + gw - 20 : gx + 20, y + rh / 2 - text_line_height(22) / 2.0f, 22, 500, WHITE_A(130), 0, 0, al); continue; }
-    for (int q = 0; q < e->n; q++) { const XtProg *p = &e->p[q]; double a = difftime(p->st, t0), b = difftime(p->en, t0); if (b <= 0 || a >= span) continue; if (a < 0) a = 0; if (b > span) b = span;
+    for (int q = 0; q < e->n; q++) { const XtProg *p = &e->p[q]; time_t vs, ve; if (!gvis(e, q, &vs, &ve)) continue; double a = difftime(vs, t0), b = difftime(ve, t0); if (b <= 0 || a >= span) continue; if (a < 0) a = 0; if (b > span) b = span;
       float x0 = (float)(a / span) * gw, x1 = (float)(b / span) * gw, bx = rtl() ? gx + gw - x1 : gx + x0, bw = x1 - x0 - 6; int f = fr && q == X.gCol; if (bw < 8) continue;
-      gfx_rrect(bx, y, bw, rh, 12, f ? WHITE_A(255) : p->st <= now && now < p->en ? RGBA(229, 9, 20, 70) : RGBA(255, 255, 255, 20));
-      char a1[32]; hm(p->st, a1, sizeof a1); uint32_t fg = f ? RGB(18, 18, 18) : WHITE_A(240);
-      text_draw(xtg_ar(p->title), rtl() ? bx + bw - 14 : bx + 14, y + 18, 24, 700, fg, 0, bw - 28, al); text_draw(a1, rtl() ? bx + bw - 14 : bx + 14, y + 54, 20, 500, f ? RGB(90, 90, 90) : WHITE_A(150), 0, bw - 28, al); } } }
+      if (f) { gfx_rrect(bx, y, bw, rh, 12, RGB(58, 20, 22)); gfx_ring(bx, y, bw, rh, 12, 3, RGB(229, 9, 20)); } else gfx_rrect(bx, y, bw, rh, 12, p->st <= now && now < p->en ? RGBA(229, 9, 20, 70) : RGBA(255, 255, 255, 20)); /* (Majid: the red focus, its words white and whole on the TV) */
+      char a1[32]; hm(vs, a1, sizeof a1); uint32_t fg = WHITE_A(f ? 255 : 240);
+      text_draw(xtg_ar(p->title), rtl() ? bx + bw - 14 : bx + 14, y + 18, 24, 700, fg, 0, bw - 28, al); text_draw(a1, rtl() ? bx + bw - 14 : bx + 14, y + 54, 20, 500, WHITE_A(f ? 200 : 150), 0, bw - 28, al); } } }
 
 static void draw_pin(void) {
   if (!X.pinOn) return; gfx_rect(0, 0, SB_W, SB_H, BLACK_A(190)); float w = 720, h = 360, x = (SB_W - w) / 2, y = (SB_H - h) / 2;
@@ -331,7 +462,7 @@ static void tick(float dt) {
     else if (app_now() - X.okAt > 0.6) { X.okPending = 0; const XtCh *c = cur_ch(); if (c) { int on = !xt_fav(c->sid); xt_fav_set(c->sid, on); sound_play(SND_TOGGLE); fprintf(stderr, "[xlive] favourite %s\n", on ? "on" : "off"); toast(on ? T("Added to favorites") : T("Removed from favorites"), 1800, NULL); } } } }
 void xlive_ok_held(void) { if (!X.okPending) return; X.okPending = 0; const XtCh *c = cur_ch(); if (!c) return; int on = !xt_fav(c->sid); xt_fav_set(c->sid, on); sound_play(SND_TOGGLE); fprintf(stderr, "[xlive] favourite %s\n", on ? "on" : "off"); toast(on ? T("Added to favorites") : T("Removed from favorites"), 1800, NULL); }
 static void enter(const void *p) { (void)p; xt_watch_frames(); xt_want(); if (!app_came_back()) { X.mode = M_HUB; X.hubRow = 0; X.hubCol = 0; } X.enterAt = app_now(); X.pinOn = 0; board_home_set_type(""); }
-static void leave(void) { X.okPending = 0; X.digits[0] = 0; }
+static void leave(void) { X.okPending = 0; X.digits[0] = 0; X.panOn = 0; }
 int xlive_bar_hidden(void) { return SCR == SCR_LIVE && X.mode != M_HUB; }
 /* a channel number typed: it opens 1.6 s after the last digit, over a channel playing full screen too (the page's own tick rests then) */
 void xlive_digits_tick(void) { if (X.digits[0] && app_now() - X.digitsAt > 1.6) open_digits(); }

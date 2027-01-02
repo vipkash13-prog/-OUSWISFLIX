@@ -417,6 +417,10 @@ lwalk() { # tag
   adb logcat -d | has -E "\[xtream\] [0-9]+ channels.*; [2-9][0-9]* channel names in decorated letters shown plain" || { echo "error: $t: the names in decorated letters (SP⚽RTS, 𝐒𝐏𝐎𝐑𝐓𝐒) were not made plain"; fail=1; }
   key DPAD_CENTER 8; shot "$t-91-live-channels"            # OK on Channels: the categories, the channels, the preview
   key DPAD_DOWN 6; shot "$t-92-live-channel-2"             # the next channel: its picture in the window, what is on
+  # every channel stays (the owner: never one hidden): a category's list as many as its count, the same name again a backup
+  adb logcat -d | grep "\[xlive\] list: " | tail -3
+  adb logcat -d | has -E "\[xlive\] list: 1 84 of 84, 2 backups" || { echo "error: $t: Sports does not show its 84 channels with its 2 backups (the same name twice more)"; fail=1; }
+  if adb logcat -d | grep -E "\[xlive\] list: " | awk '{ for (i = 2; i < NF; i++) if ($i == "of" && $(i - 1) + 0 != $(i + 1) + 0) bad = 1 } END { exit !bad }'; then echo "error: $t: a category's list has not as many channels as its count (above)"; fail=1; fi
   adb shell input keyevent --longpress DPAD_CENTER; sleep 2; shot "$t-93-live-favourite"
   adb logcat -d | has "\[xlive\] favourite on" || { echo "error: $t: a long press did not add the channel to the favourites"; fail=1; }
   key DPAD_CENTER 12; shot "$t-94-live-full"                # OK: full screen
@@ -426,7 +430,7 @@ lwalk() { # tag
   adb logcat -d | has "streams asked for xtl:1101" || { echo "error: $t: the number 101 did not open its channel over the player"; fail=1; }
   adb logcat -c; for i in 1 2 3 4 5; do key BACK 2.5; adb logcat -d | has "\[xlive\] back from the player" && break; done; shot "$t-97-live-back"   # (a channel: Back goes to the channel before, then leaves)
   adb logcat -d | has "\[xlive\] back from the player" || { echo "error: $t: Back did not leave the channel"; fail=1; }
-  key DPAD_UP 1.2; key DPAD_UP 1.5; key DPAD_CENTER 5; shot "$t-98-live-guide"   # Up to the header, its TV guide
+  key DPAD_UP 1.2; key DPAD_UP 1.2; key DPAD_UP 1.5; key DPAD_CENTER 5; shot "$t-98-live-guide"   # Up to the first channel, the category's title, the header: its TV guide
   key BACK 2; key BACK 2; key BACK 3; shot "$t-99-live-hub-recent"
   key DPAD_LEFT 1.5; key DPAD_CENTER 15; shot "$t-100-live-films"   # Films: a row per category
   key DPAD_DOWN 2; key DPAD_CENTER 10; shot "$t-101-live-film-page"
@@ -487,7 +491,14 @@ dwalk() { # tag
   adb shell am force-stop "$PKG"; local env="SB_SKIP_LOGIN=1;SB_OPEN=live"
   adb shell "run-as $PKG sh -c 'echo \"$env\" > files/test.env'" || echo "warning: could not write the test settings"
   adb logcat -c; adb shell am start -W -n "$PKG/$ACT" --es env "'$env'" >/dev/null; sleep 25
-  key DPAD_CENTER 8; key $toCats 1.5; key DPAD_DOWN 1.2; key DPAD_DOWN 1.5; key DPAD_CENTER 2; key DPAD_CENTER 14   # Channels, the categories, Sports (past Favourites and Recent), its first channel full screen
+  key DPAD_CENTER 8; key $toCats 1.5                           # Channels, then back to the category's title over the list
+  key DPAD_CENTER 2; shot "$t-109-live-categories"             # OK on it: the list of all the categories
+  adb logcat -d | has "\[xlive\] the categories opened" || { echo "error: $t: OK on the category's title did not open the categories"; fail=1; }
+  key BACK 1.5; key $far 1.2; key $far 1.5; key DPAD_DOWN 2   # closed; the next category twice: Sports (past Favourites and Recent), its first channel
+  local j; for j in 1 2 3 4 5 6 7 8; do key DPAD_DOWN 0.6; done; sleep 1; shot "$t-109b-live-backups"   # down to its channels of the same name: «احتياطي ١، ٢»
+  for j in 1 2 3 4 5 6 7 8; do key DPAD_UP 0.6; done; key DPAD_CENTER 14   # back up to its first channel: full screen
+  adb logcat -d | has -E "\[xlive\] category: [0-9]+ \([1-9][0-9]* channels\)" || { echo "error: $t: the two channels did not start from a category picked on the channels page's title"; fail=1; }
+  if adb logcat -d | grep -E "\[xlive\] list: " | awk '{ for (i = 2; i < NF; i++) if ($i == "of" && $(i - 1) + 0 != $(i + 1) + 0) bad = 1 } END { exit !bad }'; then echo "error: $t: a category's list has not as many channels as its count"; fail=1; fi
   adb logcat -d | grep "\[xlive\] a channel full screen" | tail -1
   adb logcat -d | has -E "\[xlive\] a channel full screen \([2-9][0-9]* in its line-up\)" || { echo "error: $t: no channel of a category opened full screen for the two channels"; fail=1; }
   key 186 3; shot "$t-110-dual-pick"                         # the blue key: the picker (the cards of the main one's category)

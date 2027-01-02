@@ -199,7 +199,7 @@ gdwalk() { # tag
   for i in $(seq 1 30); do adb logcat -d | has "\[xlive\] development: a category's channels opened" && break; sleep 2; done
   for i in $(seq 1 30); do adb logcat -d | has -E "\[guide\] translation: [1-9][0-9]* of" && break; sleep 2; done; sleep 3; shot "$t-185-guide-channels-arabic"
   key DPAD_DOWN 3; shot "$t-186-guide-channel-2"
-  key DPAD_UP 1.2; key DPAD_UP 1.2; key DPAD_CENTER 6; sleep 4; shot "$t-187-guide-grid-arabic"   # (up to the first channel, then the header's TV guide)
+  key DPAD_UP 1.2; key DPAD_UP 1.2; key DPAD_UP 1.2; key DPAD_CENTER 6; sleep 4; shot "$t-187-guide-grid-arabic"   # (up to the first channel, the category's title, then the header's TV guide)
   adb logcat -d | has "\[xlive\] the TV guide opened" && echo "$t: the TV guide opened" || { echo "error: $t: the TV guide didn't open"; fail=1; }
   key DPAD_DOWN 1.5; key DPAD_LEFT 2; shot "$t-188-guide-grid-moved"; key BACK 2
   adb logcat -d > "$OUT/$1-185-guide-arabic-logcat.txt"; local A="$OUT/$1-185-guide-arabic-logcat.txt"
