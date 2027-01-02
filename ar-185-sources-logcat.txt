@@ -1,0 +1,1429 @@
+--------- beginning of main
+01-02 07:06:36.672   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f478b000 0x3f4f74000]
+01-02 07:06:36.673   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f4f74000 0x3f575d000]
+01-02 07:06:36.678   351   381 W RanchuHwc: presentDisplay display has no layers to compose, flushing client target buffer.
+01-02 07:06:36.679  5131  5131 I A       : onApplyWindowInsets: systemWindowInsets=Insets{left=0, top=48, right=0, bottom=0}
+01-02 07:06:36.679  5131  5131 I A       : onApplyWindowInsets: systemWindowInsets=Insets{left=0, top=48, right=0, bottom=0}
+01-02 07:06:36.706  5131  8771 I OpenGLRenderer: Davey! duration=31312ms; Flags=0, FrameTimelineVsyncId=30355, IntendedVsync=990823764063, Vsync=990823764063, InputEventId=0, HandleInputStart=990828961762, AnimationStart=990828962383, PerformTraversalsStart=990828962523, DrawStart=990831668442, FrameDeadline=990857097395, FrameInterval=990828959699, FrameStartTime=16666666, SyncQueued=990831807779, SyncStart=990833554723, IssueDrawCommandsStart=990833611056, SwapBuffers=990833678777, FrameCompleted=1022137520682, DequeueBufferDuration=22805632, QueueBufferDuration=327657, GpuCompleted=1022137520682, SwapBuffersCompleted=990858760639, DisplayPresentTime=8129822446455881728, 
+01-02 07:06:36.707  4856  4856 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3420 
+01-02 07:06:36.708  4856  4856 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():2002 
+01-02 07:06:36.715  4856  4856 I DeviceUnlockedTag: DeviceUnlockedTag.notifyDeviceLockStatusChanged():31 Notify device unlocked.
+01-02 07:06:36.708 14872 14872 W sh      : type=1400 audit(0.0:230): avc: denied { ioctl } for path="socket:[250550]" dev="sockfs" ino=250550 ioctlcmd=0x5401 scontext=u:r:runas_app:s0:c145,c256,c512,c768 tcontext=u:r:su:s0 tclass=unix_stream_socket permissive=0 app=io.ouswis.flix
+01-02 07:06:36.708 14872 14872 W sh      : type=1400 audit(0.0:231): avc: denied { ioctl } for path="socket:[250552]" dev="sockfs" ino=250552 ioctlcmd=0x5401 scontext=u:r:runas_app:s0:c145,c256,c512,c768 tcontext=u:r:su:s0 tclass=unix_stream_socket permissive=0 app=io.ouswis.flix
+01-02 07:06:36.812 14877 14877 W sh      : type=1400 audit(0.0:232): avc: denied { ioctl } for path="socket:[251039]" dev="sockfs" ino=251039 ioctlcmd=0x5401 scontext=u:r:runas_app:s0:c145,c256,c512,c768 tcontext=u:r:su:s0 tclass=unix_stream_socket permissive=0 app=io.ouswis.flix
+01-02 07:06:36.812 14877 14877 W sh      : type=1400 audit(0.0:233): avc: denied { ioctl } for path="socket:[251041]" dev="sockfs" ino=251041 ioctlcmd=0x5401 scontext=u:r:runas_app:s0:c145,c256,c512,c768 tcontext=u:r:su:s0 tclass=unix_stream_socket permissive=0 app=io.ouswis.flix
+--------- beginning of system
+01-02 07:06:36.845  4260  5912 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.ouswis.flix/app.stremioorigin.tv.MainActivity (has extras)} from uid 0
+01-02 07:06:36.845  4260  5912 W ActivityTaskManager: Can't find TaskDisplayArea to determine support for multi window. Task id=33 attached=false
+01-02 07:06:36.846  4260  5912 D CompatibilityChangeReporter: Compat change id reported: 174042980; UID 10145; state: DISABLED
+01-02 07:06:36.846  4260  5912 D CompatibilityChangeReporter: Compat change id reported: 184838306; UID 10145; state: DISABLED
+01-02 07:06:36.846  4260  5912 D CompatibilityChangeReporter: Compat change id reported: 185004937; UID 10145; state: DISABLED
+01-02 07:06:36.847  4260  5912 D CompatibilityChangeReporter: Compat change id reported: 181136395; UID 10145; state: DISABLED
+01-02 07:06:36.847  4260  5912 D CompatibilityChangeReporter: Compat change id reported: 174042936; UID 10145; state: DISABLED
+01-02 07:06:36.848  4260  5912 D CompatibilityChangeReporter: Compat change id reported: 168419799; UID 10145; state: DISABLED
+01-02 07:06:36.848  4412  4461 D PhoneStartingWindowTypeAlgorithm: preferredStartingWindowType newTask:true taskSwitch:true processRunning:false allowTaskSnapshot:true activityCreated:false useEmptySplashScreen:false legacySplashScreen:false topIsHome:false
+01-02 07:06:36.848  4412  4461 D StartingSurfaceDrawer: addSplashScreen io.ouswis.flix theme=7f0e0025 task=33 suggestType=1
+01-02 07:06:36.849  4412  4462 D StartingSurfaceDrawer: window attributes color: 0 icon null duration 0 brandImage null
+01-02 07:06:36.849  4260  4280 D CompatibilityChangeReporter: Compat change id reported: 135634846; UID 10145; state: DISABLED
+01-02 07:06:36.850  4260  4280 D CompatibilityChangeReporter: Compat change id reported: 177438394; UID 10145; state: DISABLED
+01-02 07:06:36.850  4260  4280 D CompatibilityChangeReporter: Compat change id reported: 135772972; UID 10145; state: DISABLED
+01-02 07:06:36.850  4260  4280 D CompatibilityChangeReporter: Compat change id reported: 135754954; UID 10145; state: ENABLED
+01-02 07:06:36.850  4412  4462 D StartingSurfaceDrawer: The icon is not an AdaptiveIconDrawable
+01-02 07:06:36.851  4260  4293 D CompatibilityChangeReporter: Compat change id reported: 143937733; UID 10145; state: ENABLED
+01-02 07:06:36.853  4412  4462 D SplashScreenView: Build android.window.SplashScreenView{233470b V.E...... ......ID 0,0-0,0}
+01-02 07:06:36.853  4412  4462 D SplashScreenView: Icon: view: android.widget.ImageView{cfcc9e8 V.ED..... ......I. 0,0-0,0 #10204a7 android:id/splashscreen_icon_view} drawable: com.android.wm.shell.startingsurface.SplashscreenIconDrawableFactory$ImmobileIconDrawable@e96d801 size: 320
+01-02 07:06:36.853  4412  4462 D SplashScreenView: Branding: view: android.view.View{dd076a6 G.ED..... ......I. 0,0-0,0 #10204a6 android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+01-02 07:06:36.854  4412  4462 D StartingSurfaceDrawer: fillViewWithIcon surfaceWindowView android.window.SplashScreenView{233470b V.E...... ......ID 0,0-0,0}
+01-02 07:06:36.857  4192  4192 D Zygote  : Forked child process 14884
+01-02 07:06:36.858  4260  4293 I ActivityManager: Start proc 14884:io.ouswis.flix/u0a145 for pre-top-activity {io.ouswis.flix/app.stremioorigin.tv.MainActivity}
+01-02 07:06:36.863 14884 14884 I io.ouswis.flix: Late-enabling -Xcheck:jni
+01-02 07:06:36.870   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f575d000 0x3f5f46000]
+01-02 07:06:36.876 14884 14884 W io.ouswis.flix: Unexpected CPU variant for X86 using defaults: x86_64
+01-02 07:06:36.878   409   409 I BpBinder: onLastStrongRef automatically unlinking death recipients: <uncached descriptor>
+01-02 07:06:36.900   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f1ffe000 0x3f27e7000]
+01-02 07:06:36.911   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f27e7000 0x3f2fd0000]
+01-02 07:06:36.933 14884 14884 I ndk_translation: Initialized NDK translation (aarch64), version 0.2.3
+01-02 07:06:36.956  4933  4933 I GsaVoiceInteractionSrv: Handling ACTION_STOP_HOTWORD
+01-02 07:06:36.957  4933  4933 E HwDetectorWithState: a: 3
+01-02 07:06:37.015  3654  3661 I adbd    : jdwp connection from 14884
+01-02 07:06:37.033 14884 14884 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10145; state: ENABLED
+01-02 07:06:37.056 14884 14884 V GraphicsEnvironment: ANGLE Developer option for 'io.ouswis.flix' set to: 'default'
+01-02 07:06:37.056 14884 14884 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+01-02 07:06:37.057 14884 14884 D NetworkSecurityConfig: No Network Security Config specified, using platform default
+01-02 07:06:37.057 14884 14884 D NetworkSecurityConfig: No Network Security Config specified, using platform default
+01-02 07:06:37.082  5131  5131 I A       : onApplyWindowInsets: systemWindowInsets=Insets{left=0, top=48, right=0, bottom=0}
+01-02 07:06:37.082  5131  5131 I A       : onApplyWindowInsets: systemWindowInsets=Insets{left=0, top=48, right=0, bottom=0}
+01-02 07:06:37.084  4260  4275 W ActivityManager: Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+01-02 07:06:37.086  4260  4275 W RemoteSmartspaceService: could not bind to Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } using flags 67112961
+01-02 07:06:37.086  4260  4260 W ActivityManager: Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@4907838
+01-02 07:06:37.109 14884 14902 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+01-02 07:06:37.110 14884 14902 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+01-02 07:06:37.111 14884 14902 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+01-02 07:06:37.113 14884 14884 I StremioOrigin: [java] open 2027-01-02 07:06:37 · version 1.5.14 (10514)
+01-02 07:06:37.113 14884 14884 I StremioOrigin: [java] Google sdk_gphone64_x86_64 · Android 12 (API 31) · sdk_gphone64_x86_64-userdebug 12 SE1A.220826.008 10564458 dev-keys
+01-02 07:06:37.113 14884 14884 I StremioOrigin: [java] ABIs [x86_64, arm64-v8a] · libraries /data/app/~~yNbbaN0cUxDSNnCndJuwRw==/io.ouswis.flix-sSNh3wygGC6dQ44SZeaQZA==/lib/arm64
+01-02 07:06:37.115  4260  4361 D ConnectivityService: NetReassign [no changes]
+01-02 07:06:37.120 14884 14884 I StremioOrigin: [java] test settings: SB_SKIP_LOGIN=1;SB_TEST_ADDONS=ox-show.json;SB_OPEN=streams:movie:tt1375666
+01-02 07:06:37.121 14884 14884 I StremioOrigin: [java] assets: already copied
+01-02 07:06:37.126 14884 14884 I StremioOrigin: [text] 22 system faces linked
+01-02 07:06:37.126 14884 14884 V SDL     : Device: emulator64_x86_64_arm64
+01-02 07:06:37.126 14884 14884 V SDL     : Model: sdk_gphone64_x86_64
+01-02 07:06:37.126 14884 14884 V SDL     : onCreate()
+01-02 07:06:37.159 14884 14884 V SDL     : nativeSetupJNI()
+01-02 07:06:37.161 14884 14884 V SDL     : AUDIO nativeSetupJNI()
+01-02 07:06:37.162 14884 14884 V SDL     : CONTROLLER nativeSetupJNI()
+01-02 07:06:37.156 14884 14884 W SDLActivity: type=1400 audit(0.0:234): avc: denied { getattr } for path="/dev/pmsg0" dev="tmpfs" ino=347 scontext=u:r:untrusted_app:s0:c145,c256,c512,c768 tcontext=u:object_r:pmsg_device:s0 tclass=chr_file permissive=0 app=io.ouswis.flix
+01-02 07:06:37.170  4260  4275 W ServiceManager: Permission failure: android.permission.HIGH_SAMPLING_RATE_SENSORS from uid=10145 pid=14884
+01-02 07:06:37.175 14884 14884 I StremioOrigin: [usb] no removable drive
+01-02 07:06:37.176 14884 14884 I StremioOrigin: [start] 2 cores, 1968 MB, screen mode 1080 lines: drawing at 1080
+01-02 07:06:37.176 14884 14884 I StremioOrigin: [start] drawing surface 1920x1080 (Java)
+01-02 07:06:37.177  4260  4275 I WifiService: acquireMulticastLock uid=10145
+01-02 07:06:37.178 14884 14884 V SDL     : onStart()
+01-02 07:06:37.180 14884 14884 V SDL     : onResume()
+01-02 07:06:37.183  4260  4275 W WindowManager: Failed looking up window session=Session{c2e5f68 14884:u0a10145} callers=com.android.server.wm.WindowManagerService.windowForClientLocked:5599 com.android.server.wm.Session.insetsModified:629 android.view.IWindowSession$Stub.onTransact:1151 
+01-02 07:06:37.204  4260  4281 D CompatibilityChangeReporter: Compat change id reported: 158002302; UID 10145; state: ENABLED
+01-02 07:06:37.206 14884 14900 D HostConnection: createUnique: call
+01-02 07:06:37.209 14884 14900 D HostConnection: HostConnection::get() New Host Connection established 0x728e6f6d08d0, tid 14900
+01-02 07:06:37.210 14884 14884 V SDL     : surfaceCreated()
+01-02 07:06:37.210 14884 14884 V SDL     : surfaceChanged()
+01-02 07:06:37.210 14884 14884 V SDL     : Window size: 1920x1080
+01-02 07:06:37.210 14884 14884 V SDL     : Device size: 1920x1080
+01-02 07:06:37.210 14884 14884 E SensorManager: sensor or listener is null
+01-02 07:06:37.211 14884 14884 E SensorManager: sensor or listener is null
+01-02 07:06:37.211 14884 14908 V SDL     : Running main function SDL_main from library /data/app/~~yNbbaN0cUxDSNnCndJuwRw==/io.ouswis.flix-sSNh3wygGC6dQ44SZeaQZA==/lib/arm64/libmain.so
+01-02 07:06:37.211 14884 14908 V SDL     : nativeRunMain()
+01-02 07:06:37.214 14884 14900 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_vulkan_queue_submit_with_commands ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+01-02 07:06:37.223   174   174 I hwservicemanager: getTransport: Cannot find entry android.hardware.configstore@1.0::ISurfaceFlingerConfigs/default in either framework or device VINTF manifest.
+01-02 07:06:37.223 14884 14908 E ndk_translation: Unknown fcntl command: 1031
+01-02 07:06:37.223 14884 14900 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+01-02 07:06:37.224 14884 14910 I StremioOrigin: [start] the last session ended without its exit line: the TV ended it (memory) or it stopped answering (its last [mem] lines above say how big it was)
+01-02 07:06:37.224 14884 14900 D EGL_emulation: eglCreateContext: 0x728e6f6cedd0: maj 3 min 0 rcv 3
+01-02 07:06:37.227 14884 14900 D EGL_emulation: eglMakeCurrent: 0x728e6f6cedd0: ver 3 0 (tinfo 0x72908f63e080) (first time)
+01-02 07:06:37.244 14884 14910 I StremioOrigin: [ctx] net wifi, online
+01-02 07:06:37.244 14884 14910 I StremioOrigin: [ctx] audio out speaker (type 2), digital ?, passthrough no
+01-02 07:06:37.246   409   414 E HWComposer: getSupportedContentTypes: getSupportedContentTypes failed for display 4619827259835644672: Unsupported (8)
+01-02 07:06:37.247   174   174 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+01-02 07:06:37.247 14884 14900 I Gralloc4: mapper 4.x is not supported
+01-02 07:06:37.247 14884 14900 D HostConnection: createUnique: call
+01-02 07:06:37.248 14884 14900 D HostConnection: HostConnection::get() New Host Connection established 0x728e6f6cfd90, tid 14900
+01-02 07:06:37.248 14884 14900 D goldfish-address-space: allocate: Ask for block of size 0x100
+01-02 07:06:37.248 14884 14900 D goldfish-address-space: allocate: ioctl allocate returned offset 0x3f1ffc000 size 0x2000
+01-02 07:06:37.251   174   174 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.allocator@4.0::IAllocator/default in either framework or device VINTF manifest.
+01-02 07:06:37.252 14884 14900 W Gralloc4: allocator 4.x is not supported
+01-02 07:06:37.253   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f2fd0000 0x3f37b9000]
+01-02 07:06:37.257 14884 14900 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_vulkan_queue_submit_with_commands ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+01-02 07:06:37.260 14884 14910 I StremioOrigin: [caps] maxRes=1080,hdr=0,dv=0,av1=0,dts=1,truehd=1,hevc10=0 (1080 lines)
+01-02 07:06:37.264 14884 14910 I StremioOrigin: s_glBindAttribLocation: bind attrib 0 name position
+01-02 07:06:37.264 14884 14910 I StremioOrigin: s_glBindAttribLocation: bind attrib 1 name color
+01-02 07:06:37.268 14884 14910 I StremioOrigin: [cast] box: MAC not given by this Android; "pkg":"io.ouswis.flix","api":31,"launch":{"remote":false,"dial":null,"link":"stremioorigin://open"}
+01-02 07:06:37.269 14884 14910 I StremioOrigin: [start] the last session ended: the user, in front, 0 MB, 0 min ago
+01-02 07:06:37.269 14884 14910 I StremioOrigin: [start] Android TV 12 (API 31) Google sdk_gphone64_x86_64, assets /data/user/0/io.ouswis.flix/files/assets, data /data/user/0/io.ouswis.flix/files/data
+01-02 07:06:37.279 14884 14910 I StremioOrigin: [dev] test settings from the file: 3 (skip sign-in: yes)
+01-02 07:06:37.281 14884 14910 I StremioOrigin: [dev] test addons from the file: 6
+01-02 07:06:37.282 14884 14910 I StremioOrigin: [start] stage: the window
+01-02 07:06:37.283 14884 14910 I StremioOrigin: [ctx] tv maxRes=? hdr=? dv=? dts=untested truehd=? av1=? | dv lessons: 8.1 in HLS ?, 5 in HLS ?, HEVC in HLS ? | dtsMode=auto dv7Convert=true
+01-02 07:06:37.284 14884 14910 I StremioOrigin: [ctx] sink the TV's own configs: ?
+01-02 07:06:37.284 14884 14910 I StremioOrigin: [ctx] picture the TV's own configs: ? · no film yet
+01-02 07:06:37.285 14884 14910 I StremioOrigin: [start] 1968 MB of RAM, drawing size full
+01-02 07:06:37.293 14884 14908 V SDL     : setOrientation() requestedOrientation=6 width=1920 height=1080 resizable=false hint=LandscapeLeft LandscapeRight
+01-02 07:06:37.295 14884 14908 D HostConnection: createUnique: call
+01-02 07:06:37.296 14884 14908 D HostConnection: HostConnection::get() New Host Connection established 0x728e6f6d5910, tid 14908
+01-02 07:06:37.390 14884 14908 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_vulkan_queue_submit_with_commands ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+01-02 07:06:37.391   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f37b9000 0x3f3fa2000]
+01-02 07:06:37.398   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3fa75a000 0x3faf43000]
+01-02 07:06:37.406  4412  4461 D StartingSurfaceDrawer: Task start finish, remove starting surface for task 33
+01-02 07:06:37.406  4412  4461 V StartingSurfaceDrawer: Removing splash screen window for task: 33
+01-02 07:06:37.407 14884 14908 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBA8888 (1), got SDL_PIXELFORMAT_RGBA8888 (1)
+01-02 07:06:37.407 14884 14910 I StremioOrigin: INFO: pixel format wanted SDL_PIXELFORMAT_RGBA8888 (1), got SDL_PIXELFORMAT_RGBA8888 (1)
+01-02 07:06:37.407  4260  4277 W system_server: Failed to determine oat file name for dex location /data/app/~~yNbbaN0cUxDSNnCndJuwRw==/io.ouswis.flix-sSNh3wygGC6dQ44SZeaQZA==/base.apk: Dalvik cache directory does not exist
+01-02 07:06:37.408  4260  4277 I ActivityTaskManager: Displayed io.ouswis.flix/app.stremioorigin.tv.MainActivity: +561ms
+01-02 07:06:37.434 14884 14884 V SDL     : onWindowFocusChanged(): true
+01-02 07:06:37.436  4260  6188 W InputManager-JNI: Input channel object '9b5bc8f Splash Screen io.ouswis.flix (client)' was disposed without first being removed with the input manager!
+--------- beginning of kernel
+01-02 07:06:37.647     0     0 I logd    : logdr: UID=0 GID=0 PID=14917 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:06:37.909 14884 14884 V SDL     : nativeFocusChanged()
+01-02 07:06:37.910 14884 14908 D EGL_emulation: eglCreateContext: 0x728e6f6d5850: maj 3 min 0 rcv 3
+01-02 07:06:37.910 14884 14908 D EGL_emulation: eglMakeCurrent: 0x728e6f6d5850: ver 3 0 (tinfo 0x72908f63e100) (first time)
+01-02 07:06:37.911 14884 14910 I StremioOrigin: [pace] panel 60 Hz, the app at 60
+01-02 07:06:37.911 14884 14910 I StremioOrigin: [pace] display 60 Hz: steps 16.7 / 33.3 / 50.0 ms
+01-02 07:06:37.911 14884 14910 I StremioOrigin: [start] Android TV 12 (API 31) Google sdk_gphone64_x86_64 window 1920x1080 drawable 1920x1080
+01-02 07:06:37.912 14884 14910 I StremioOrigin: [start] stage: the GPU programs
+01-02 07:06:37.916  4856  4856 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3420 
+01-02 07:06:37.916  4856  4856 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():2002 
+01-02 07:06:37.917  4856  4856 I DeviceUnlockedTag: DeviceUnlockedTag.notifyDeviceLockStatusChanged():31 Notify device unlocked.
+01-02 07:06:37.931   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f3fa2000 0x3f478b000]
+01-02 07:06:37.945   351   381 W RanchuHwc: presentDisplay display has no layers to compose, flushing client target buffer.
+01-02 07:06:37.956 14884 14910 I StremioOrigin: [gfx] Google (Google Inc.) | Android Emulator OpenGL ES Translator (Google SwiftShader) | OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)
+01-02 07:06:37.957 14884 14910 I StremioOrigin: [perf] GPU Android Emulator OpenGL ES Translator (Google SwiftShader) -> drawing at 1920x1080 into a 1920x1080 surface (full size: every box but the really cheap ones)
+01-02 07:06:37.960 14884 14910 I StremioOrigin: [perf] pictures to the GPU at 4062 KB/ms -> 3072 KB a frame
+01-02 07:06:37.962   351   381 W RanchuHwc: presentDisplay display has no layers to compose, flushing client target buffer.
+01-02 07:06:37.965 14884 14910 I StremioOrigin: [net] tls: no OpenSSL 1.0 loaded (nothing to lock)
+01-02 07:06:37.967 14884 14910 I StremioOrigin: [net] libcurl 8.11.1 (mbedTLS/3.6.2): one cache of TLS sessions and DNS for every thread
+01-02 07:06:37.970 14884 14910 I StremioOrigin: [cache] 5178 MB free: the cache kept under 400 MB
+01-02 07:06:38.009 14884 14910 I StremioOrigin: [i18n] TV language: ar-SA
+01-02 07:06:38.009 14884 14910 I StremioOrigin: [i18n] the app's language: ar (chosen: ar; the TV's: ar)
+01-02 07:06:38.009 14884 14910 I StremioOrigin: [start] stage: the fonts (/data/user/0/io.ouswis.flix/files/assets/fonts)
+01-02 07:06:38.009 14884 14910 I StremioOrigin: [text] 258 flag pictures
+01-02 07:06:38.052 14884 14910 I StremioOrigin: [cast] receiver: discovery on, control on, mac unknown
+01-02 07:06:38.040 14884 14884 W SDLThread: type=1400 audit(0.0:235): avc: denied { search } for name="net" dev="sysfs" ino=6423 scontext=u:r:untrusted_app:s0:c145,c256,c512,c768 tcontext=u:object_r:sysfs_net:s0 tclass=dir permissive=0 app=io.ouswis.flix
+01-02 07:06:38.040 14884 14884 W SDLThread: type=1400 audit(0.0:236): avc: denied { search } for name="net" dev="sysfs" ino=6423 scontext=u:r:untrusted_app:s0:c145,c256,c512,c768 tcontext=u:object_r:sysfs_net:s0 tclass=dir permissive=0 app=io.ouswis.flix
+01-02 07:06:38.059 14884 14910 I StremioOrigin: [xtream] 1 account on this TV, one in use; nothing read from it as the app opens
+01-02 07:06:38.063 14884 14910 I StremioOrigin: [home] the addons' catalogs on Home: «البث المباشر» 0 of 3 (others need a search or a choice)
+01-02 07:06:38.040 14884 14884 W SDLThread: type=1400 audit(0.0:237): avc: denied { search } for name="net" dev="sysfs" ino=6423 scontext=u:r:untrusted_app:s0:c145,c256,c512,c768 tcontext=u:object_r:sysfs_net:s0 tclass=dir permissive=0 app=io.ouswis.flix
+01-02 07:06:38.068 14884 14910 I StremioOrigin: [home] genre art: Drama
+01-02 07:06:38.071 14884 14910 I StremioOrigin: [home] genre art: Action
+01-02 07:06:38.072 14884 14910 I StremioOrigin: [home] genre art: Comedy
+01-02 07:06:38.072 14884 14910 I StremioOrigin: [home] genre art: Romance
+01-02 07:06:38.073 14884 14910 I StremioOrigin: [home] genre art: Thriller
+01-02 07:06:38.073 14884 14910 I StremioOrigin: [home] genre art: Horror
+01-02 07:06:38.074 14884 14910 I StremioOrigin: [home] genre art: Animation
+01-02 07:06:38.075 14884 14910 I StremioOrigin: [home] genre art: Crime
+01-02 07:06:38.040 14884 14884 W SDLThread: type=1400 audit(0.0:238): avc: denied { search } for name="net" dev="sysfs" ino=6423 scontext=u:r:untrusted_app:s0:c145,c256,c512,c768 tcontext=u:object_r:sysfs_net:s0 tclass=dir permissive=0 app=io.ouswis.flix
+01-02 07:06:38.075 14884 14910 I StremioOrigin: [prev] the library can make previews
+01-02 07:06:38.076 14884 14910 I StremioOrigin: [home] genre art: Sci-Fi
+01-02 07:06:38.076 14884 14910 I StremioOrigin: [home] genre art: Documentary
+01-02 07:06:38.076 14884 14910 I StremioOrigin: [home] genre art: Family
+01-02 07:06:38.077 14884 14910 I StremioOrigin: [home] genre art: Mystery
+01-02 07:06:38.078 14884 14910 I StremioOrigin: [board] Home's rows: 13 catalog rows made, 0 of them the addons', of 16 rows in all (the most: 512)
+01-02 07:06:38.080 14884 14910 I StremioOrigin: [home] rows asked as the focus comes: 8 now, 8 of 13 catalog rows (the focus on row 0 of 16)
+01-02 07:06:38.082 14884 14910 I StremioOrigin: [board] Home made: 13 catalog rows (addons cc41d204)
+01-02 07:06:38.103 14884 14910 I StremioOrigin: [loop] start, signed in: 0
+01-02 07:06:38.104 14884 14910 I StremioOrigin: [ev] type=512 sc=0 sym=0 win=10
+01-02 07:06:38.104 14884 14910 I StremioOrigin: [ev] type=512 sc=0 sym=0 win=12
+01-02 07:06:38.105 14884 14910 I StremioOrigin: [ev] type=512 sc=0 sym=0 win=6
+01-02 07:06:38.106 14884 14910 I StremioOrigin: [ctx] usb none
+01-02 07:06:38.106 14884 14910 I StremioOrigin: [ctx] storage no torrent window yet · RAM ?, CPUs ? · moved 0 time(s)
+01-02 07:06:38.113 14884 14910 I StremioOrigin: [gfx] vertices from the app's memory (client arrays)
+01-02 07:06:38.117  4196 14966 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+01-02 07:06:38.117  4196 14966 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+01-02 07:06:38.117  4196 14968 D resolv  : doQuery: (1, 28)
+01-02 07:06:38.117  4196 14968 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+01-02 07:06:38.117  4196 14968 D resolv  : res_nsend
+01-02 07:06:38.117  4196 14968 I resolv  : resolv_cache_lookup: lookup
+01-02 07:06:38.118  4196 14968 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a2428117090
+01-02 07:06:38.118  4196 14968 D resolv  : doQuery: rcode=0, ancount=8
+01-02 07:06:38.122  4196 14967 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+01-02 07:06:38.122  4196 14967 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+01-02 07:06:38.122  4196 14969 D resolv  : doQuery: (1, 1)
+01-02 07:06:38.122  4196 14969 D resolv  : res_nmkquery: (QUERY, IN, A)
+01-02 07:06:38.122  4196 14969 D resolv  : res_nsend
+01-02 07:06:38.122  4196 14969 I resolv  : resolv_cache_lookup: lookup
+01-02 07:06:38.122  4196 14969 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a2408116230
+01-02 07:06:38.123  4196 14969 D resolv  : doQuery: rcode=0, ancount=4
+01-02 07:06:38.123  4196 14971 D resolv  : doQuery: (1, 1)
+01-02 07:06:38.123  4196 14971 D resolv  : res_nmkquery: (QUERY, IN, A)
+01-02 07:06:38.123  4196 14971 D resolv  : res_nsend
+01-02 07:06:38.123  4196 14971 I resolv  : resolv_cache_lookup: lookup
+01-02 07:06:38.123  4196 14971 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a23f8109850
+01-02 07:06:38.123  4196 14971 D resolv  : doQuery: rcode=0, ancount=2
+01-02 07:06:38.126  4196 14970 D resolv  : doQuery: (1, 28)
+01-02 07:06:38.126  4196 14970 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+01-02 07:06:38.126  4196 14970 D resolv  : res_nsend
+01-02 07:06:38.126  4196 14970 I resolv  : resolv_cache_lookup: lookup
+01-02 07:06:38.126  4196 14970 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a2408117790
+01-02 07:06:38.126  4196 14970 D resolv  : doQuery: rcode=0, ancount=2
+01-02 07:06:38.259 14884 14910 I StremioOrigin: [gfx] blur program made in 93 ms
+01-02 07:06:38.261 14884 14910 I StremioOrigin: [guide] what's new: 5 notes, in Arabic
+01-02 07:06:38.281 14884 14910 I StremioOrigin: [home] banner: a new title as Home shows: tt13918446 (9 of 31)
+01-02 07:06:38.445  4196 14976 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+01-02 07:06:38.445  4196 14976 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+01-02 07:06:38.446  4196 14978 D resolv  : doQuery: (1, 1)
+01-02 07:06:38.446  4196 14978 D resolv  : res_nmkquery: (QUERY, IN, A)
+01-02 07:06:38.446  4196 14978 D resolv  : res_nsend
+01-02 07:06:38.446  4196 14978 I resolv  : resolv_cache_lookup: lookup
+01-02 07:06:38.446  4196 14978 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a23f8107710
+01-02 07:06:38.446  4196 14978 D resolv  : doQuery: rcode=0, ancount=2
+01-02 07:06:38.446  4196 14977 D resolv  : doQuery: (1, 28)
+01-02 07:06:38.446  4196 14977 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+01-02 07:06:38.446  4196 14977 D resolv  : res_nsend
+01-02 07:06:38.447  4196 14977 I resolv  : resolv_cache_lookup: lookup
+01-02 07:06:38.447  4196 14977 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a2408111b50
+01-02 07:06:38.447  4196 14977 D resolv  : doQuery: rcode=0, ancount=2
+01-02 07:06:38.668     0     0 I logd    : logdr: UID=0 GID=0 PID=14979 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:06:38.558 14884 14910 I StremioOrigin: [ai] after Gemini: Groq key: the app's; OpenRouter key: the app's; DeepSeek key: your own
+01-02 07:06:38.575 14884 14910 I StremioOrigin: [img] jpeg: Android's own decoder, scaled (first: 1280x720 for a 1824x770 box)
+01-02 07:06:38.598 14884 14910 I StremioOrigin: [keys] the remote has no colour keys
+01-02 07:06:38.823   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f478b000 0x3f4f74000]
+01-02 07:06:38.825 14884 14910 I StremioOrigin: [start] stage: the first frame is on the screen
+01-02 07:06:38.825 14884 14910 I StremioOrigin: [frame] pictures: 0 queued, 16 to upload
+01-02 07:06:38.825 14884 14910 I StremioOrigin: [frame] 1 drawn, 0 fps, 0 MB of pictures, cpu 497.0 ms (pumps 7.0 tick 154.0 draw 341.0 flush 2.0 evict 0.0), swap 216.0 ms, 26 calls 430 quads
+01-02 07:06:38.825 14884 14910 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 0.0 p50 0.0 p95 0.0 worst 0.0 | late 0 (longest run 0) | steps down 0 up 0 | 0 frames
+01-02 07:06:38.825 14884 14910 I StremioOrigin: [frame] gl flushes 1.0 ms per frame; text: lines 11.0 ms, widths 32.0 ms, 2 rasterised, 20 shaped, 20 lookups (per frame over 1)
+01-02 07:06:38.826 14884 14910 I StremioOrigin: [mem] app 231 MB (swap 16) · TV free 797 MB · pictures 0 of 128 MB · textures 1 MB in 6 (kept for reuse 0 MB) · home
+01-02 07:06:38.826 14884 14910 I StremioOrigin: [img] fetches 0 (new connections 0) · decoded from net 0, kept original 3, kept thumbnail 15 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 0 ms p95 0 ms (0)
+01-02 07:06:38.826 14884 14910 I StremioOrigin: [guide] the TV's copy: 7721 channels have a schedule (read 0 h ago)
+01-02 07:06:38.840 14884 14910 I StremioOrigin: [soon] 16 coming films asked
+01-02 07:06:38.841 14884 14910 I StremioOrigin: [home] «New Releases»: the addon answered with an empty list (not shown on Home)
+01-02 07:06:38.841 14884 14910 I StremioOrigin: [ctx] usb none · seen: /data/user/0/io.ouswis.flix/files/usb: not readable
+01-02 07:06:38.841 14884 14910 I StremioOrigin: [home] rows asked as the focus comes: 1 now, 9 of 13 catalog rows (the focus on row 0 of 16)
+01-02 07:06:38.918   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f4f74000 0x3f575d000]
+01-02 07:06:39.294 14884 14910 I StremioOrigin: [soon] 16 coming films
+01-02 07:06:39.387 14884 14910 I StremioOrigin: [frame] pictures: 20 queued, 17 to upload
+01-02 07:06:39.387 14884 14910 I StremioOrigin: [frame] 10 drawn, 6 fps, 3 MB of pictures, cpu 12.4 ms (pumps 3.9 tick 7.3 draw 4.3 flush 0.8 evict 0.0), swap 44.9 ms, 30 calls 350 quads
+01-02 07:06:39.387 14884 14910 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 62.5 p50 59.1 p95 100.3 worst 100.3 | late 9 (longest run 9) | steps down 0 up 0 | 9 frames
+01-02 07:06:39.388 14884 14910 I StremioOrigin: [frame] gl flushes 0.0 ms per frame; text: lines 2.2 ms, widths 4.7 ms, 23 rasterised, 67 shaped, 219 lookups (per frame over 9)
+01-02 07:06:39.730     0     0 I logd    : logdr: UID=0 GID=0 PID=14983 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:06:39.561 14884 14910 I StremioOrigin: [start] the splash picture shows (1510 ms after the splash began)
+01-02 07:06:39.783 14884 14910 I StremioOrigin: [meta] movie tt1375666: cinemeta answered its page in 857 ms
+01-02 07:06:39.985 14884 14908 D EGL_emulation: app_time_stats: avg=70.74ms min=39.44ms max=176.34ms count=16
+01-02 07:06:40.076 14884 14910 I StremioOrigin: [meta] movie tt27369017: cinemeta answered its page in 647 ms
+01-02 07:06:40.152 14884 14910 I StremioOrigin: [meta] series tt0903747: cinemeta answered its page in 722 ms
+01-02 07:06:40.803     0     0 I logd    : logdr: UID=0 GID=0 PID=14987 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:06:41.051 14884 14908 D EGL_emulation: app_time_stats: avg=73.51ms min=52.18ms max=91.56ms count=14
+01-02 07:06:41.090 14884 14910 I StremioOrigin: [gfx] glare program made in 28 ms
+01-02 07:06:41.160 14884 14910 I StremioOrigin: [gfx] liquid program made in 21 ms
+01-02 07:06:41.560 14884 14910 I StremioOrigin: [start] ready in 3513 ms
+01-02 07:06:41.623 14884 14910 I StremioOrigin: [guide] what's new: 5 notes, in Arabic
+01-02 07:06:41.906     0     0 I logd    : logdr: UID=0 GID=0 PID=14990 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:06:42.064 14884 14908 D EGL_emulation: app_time_stats: avg=66.55ms min=54.70ms max=78.20ms count=14
+01-02 07:06:43.063     0     0 I logd    : logdr: UID=0 GID=0 PID=14993 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:06:43.092 14884 14908 D EGL_emulation: app_time_stats: avg=53.49ms min=42.46ms max=67.95ms count=18
+01-02 07:06:43.166 14884 14910 I StremioOrigin: [disc] * Popular (2 catalogs)
+01-02 07:06:44.189     0     0 I logd    : logdr: UID=0 GID=0 PID=14996 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:06:44.139 14884 14908 D EGL_emulation: app_time_stats: avg=48.02ms min=33.70ms max=69.40ms count=20
+01-02 07:06:44.510     0     0 W healthd : battery none chg=a
+01-02 07:06:45.306     0     0 I logd    : logdr: UID=0 GID=0 PID=14999 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:06:45.163 14884 14908 D EGL_emulation: app_time_stats: avg=49.96ms min=35.79ms max=65.91ms count=19
+01-02 07:06:45.294  4196 15002 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+01-02 07:06:45.294  4196 15002 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+01-02 07:06:45.301  4196 15004 D resolv  : doQuery: (1, 1)
+01-02 07:06:45.301  4196 15004 D resolv  : res_nmkquery: (QUERY, IN, A)
+01-02 07:06:45.301  4196 15004 D resolv  : res_nsend
+01-02 07:06:45.301  4196 15004 I resolv  : resolv_cache_lookup: lookup
+01-02 07:06:45.301  4196 15004 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a23d810d000
+01-02 07:06:45.301  4196 15004 D resolv  : doQuery: rcode=0, ancount=1
+01-02 07:06:45.332  4196 15003 D resolv  : doQuery: (1, 28)
+01-02 07:06:45.332  4196 15003 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+01-02 07:06:45.332  4196 15003 D resolv  : res_nsend
+01-02 07:06:45.332  4196 15003 I resolv  : resolv_cache_lookup: lookup
+01-02 07:06:45.332  4196 15003 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a2408117af0
+01-02 07:06:45.332  4196 15003 D resolv  : doQuery: rcode=0, ancount=0
+01-02 07:06:45.333  4196 15002 I ResolverController: No valid NAT64 prefix (100, <unspecified>/0)
+01-02 07:06:45.398 14884 14910 I StremioOrigin: [home] the TV's home screen: 3 titles
+01-02 07:06:45.830 14884 14910 I StremioOrigin: [meta] series tt8962124: cinemeta answered its page in 1008 ms
+01-02 07:06:45.888 14884 14910 I StremioOrigin: [warm] Discover ready in 2.7 s
+01-02 07:06:45.991 14884 14910 I StremioOrigin: [update] up to date
+01-02 07:06:46.139 14884 14910 I StremioOrigin: [detail] open
+01-02 07:06:46.140 14884 14910 I StremioOrigin: [detail] the page in ar: "استهلال", its description "يُعرض على (كوب)، وهو لصٌ بار�", its logo the TMDB one in the app's language
+01-02 07:06:46.159 14884 14910 I StremioOrigin: [dev] opened streams:movie:tt1375666
+01-02 07:06:46.375     0     0 I logd    : logdr: UID=0 GID=0 PID=15008 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:06:46.247 14884 14908 D EGL_emulation: app_time_stats: avg=52.95ms min=37.21ms max=109.73ms count=19
+01-02 07:06:46.701 14884 14910 I StremioOrigin: [warm] Home ready in 0.0 s
+01-02 07:06:47.265 14884 14908 D EGL_emulation: app_time_stats: avg=37.54ms min=21.58ms max=53.06ms count=24
+01-02 07:06:47.266 14884 14910 I StremioOrigin: [warm] Library ready in 0.3 s
+01-02 07:06:47.480     0     0 I logd    : logdr: UID=0 GID=0 PID=15011 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:06:48.300 14884 14908 D EGL_emulation: app_time_stats: avg=34.54ms min=22.45ms max=48.69ms count=26
+01-02 07:06:48.548     0     0 I logd    : logdr: UID=0 GID=0 PID=15015 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:06:49.336 14884 14908 D EGL_emulation: app_time_stats: avg=34.02ms min=23.01ms max=54.82ms count=26
+01-02 07:06:49.595     0     0 I logd    : logdr: UID=0 GID=0 PID=15018 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:06:50.357 14884 14908 D EGL_emulation: app_time_stats: avg=35.15ms min=21.82ms max=49.71ms count=26
+01-02 07:06:50.719     0     0 I logd    : logdr: UID=0 GID=0 PID=15022 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:06:51.388 14884 14908 D EGL_emulation: app_time_stats: avg=35.56ms min=24.66ms max=55.15ms count=25
+01-02 07:06:51.850     0     0 I logd    : logdr: UID=0 GID=0 PID=15025 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:06:52.321 14884 14910 I StremioOrigin: [resume] tt1375666_tt1375666: the remembered stream (StremThru Torz) is not this account's, or its addon is gone or set up again since: not used
+01-02 07:06:52.331 14884 14910 I StremioOrigin: [text] fallback font /data/user/0/io.ouswis.flix/files/fonts/NotoColorEmoji.ttf (colour, as a mask)
+01-02 07:06:52.332 14884 14910 I StremioOrigin: [text] fallback font /data/user/0/io.ouswis.flix/files/fonts/NotoColorEmojiFlags.ttf (colour, as a mask)
+01-02 07:06:52.333 14884 14910 I StremioOrigin: [text] fallback font /data/user/0/io.ouswis.flix/files/fonts/NotoSansArmenian-VF.ttf
+01-02 07:06:52.334 14884 14910 I StremioOrigin: [text] fallback font /data/user/0/io.ouswis.flix/files/fonts/NotoSansBengali-VF.ttf
+01-02 07:06:52.334 14884 14910 I StremioOrigin: [text] fallback font /data/user/0/io.ouswis.flix/files/fonts/NotoSansCJK-Regular.ttc
+01-02 07:06:52.335 14884 14910 I StremioOrigin: [text] fallback font /data/user/0/io.ouswis.flix/files/fonts/NotoSansDevanagari-VF.ttf
+01-02 07:06:52.335 14884 14910 I StremioOrigin: [text] fallback font /data/user/0/io.ouswis.flix/files/fonts/NotoSansEthiopic-VF.ttf
+01-02 07:06:52.335 14884 14910 I StremioOrigin: [text] fallback font /data/user/0/io.ouswis.flix/files/fonts/NotoSansGeorgian-VF.ttf
+01-02 07:06:52.335 14884 14910 I StremioOrigin: [text] fallback font /data/user/0/io.ouswis.flix/files/fonts/NotoSansGujarati-Regular.ttf
+01-02 07:06:52.335 14884 14910 I StremioOrigin: [text] fallback font /data/user/0/io.ouswis.flix/files/fonts/NotoSansGurmukhi-VF.ttf
+01-02 07:06:52.335 14884 14910 I StremioOrigin: [text] fallback font /data/user/0/io.ouswis.flix/files/fonts/NotoSansHebrew-Regular.ttf
+01-02 07:06:52.336 14884 14910 I StremioOrigin: [text] fallback font /data/user/0/io.ouswis.flix/files/fonts/NotoSansKannada-VF.ttf
+01-02 07:06:52.336 14884 14910 I StremioOrigin: [text] fallback font /data/user/0/io.ouswis.flix/files/fonts/NotoSansMalayalam-VF.ttf
+01-02 07:06:52.336 14884 14910 I StremioOrigin: [text] fallback font /data/user/0/io.ouswis.flix/files/fonts/NotoSansSymbols-Regular-Subsetted.ttf
+01-02 07:06:52.408 14884 14908 D EGL_emulation: app_time_stats: avg=39.65ms min=22.95ms max=116.53ms count=23
+01-02 07:06:52.409 14884 14910 I StremioOrigin: [addon] streams from Store | RD: 1 (87 ms)
+01-02 07:06:52.412 14884 14910 I StremioOrigin: [streams] Store | RD: 1 of its 1 streams on the sheet
+01-02 07:06:52.412 14884 14910 I StremioOrigin: [addon] streams from Torrentio: 1 (91 ms)
+01-02 07:06:52.415 14884 14910 I StremioOrigin: [streams] Torrentio: 1 of its 1 streams on the sheet
+01-02 07:06:52.415 14884 14910 I StremioOrigin: [addon] streams from Torrentio RD: 1 (94 ms)
+01-02 07:06:52.416 14884 14910 I StremioOrigin: [streams] Torrentio RD: 1 of its 1 streams on the sheet
+01-02 07:06:52.420 14884 14910 I StremioOrigin: [addon] streams from StremThru Torz: 1 (99 ms)
+01-02 07:06:52.421 14884 14910 I StremioOrigin: [streams] StremThru Torz: 1 of its 1 streams on the sheet
+01-02 07:06:52.421 14884 14910 I StremioOrigin: [addon] streams from Comet RD: 1 (100 ms)
+01-02 07:06:52.421 14884 14910 I StremioOrigin: [streams] Comet RD: 1 of its 1 streams on the sheet
+01-02 07:06:52.422 14884 14910 I StremioOrigin: [streams] the addons: Torrentio RD: 1 · Store | RD: 1 · StremThru Torz: 1 · Comet RD: 1 · Torrentio: 1
+01-02 07:06:52.422 14884 14910 I StremioOrigin: [streams] the list: 5 streams, sorted by Best, filter 0
+01-02 07:06:52.422 14884 14910 I StremioOrigin: [streams] 1) 1080p HEVC ready ar-dub ar-subs plat:Shahid · Store | RD
+01-02 07:06:52.422 14884 14910 I StremioOrigin: [streams] 2) 1080p x264 ready plat:Netflix · StremThru Torz
+01-02 07:06:52.422 14884 14910 I StremioOrigin: [streams] 3) 4K HEVC ready ar-subs plat:Blu-ray DV · Torrentio RD
+01-02 07:06:52.422 14884 14910 I StremioOrigin: [streams] 4) 720p x264 not-ready plat:Amazon · Comet RD
+01-02 07:06:52.422 14884 14910 I StremioOrigin: [streams] 5) ? cam few-seeds torrent · Torrentio
+01-02 07:06:52.426 14884 14910 I StremioOrigin: [streams] the automatic best stream is the first card that plays here: yes
+01-02 07:06:52.435 14884 14910 I StremioOrigin: [tpin] the torrent lock: the code is asked for
+01-02 07:06:52.916     0     0 I logd    : logdr: UID=0 GID=0 PID=15028 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:06:53.452 14884 14908 D EGL_emulation: app_time_stats: avg=55.43ms min=36.71ms max=85.68ms count=18
+01-02 07:06:54.044 14884 14910 I StremioOrigin: [frame] pictures: 0 queued, 0 to upload
+01-02 07:06:54.045 14884 14910 I StremioOrigin: [frame] 300 drawn, 18 fps, 46 MB of pictures, cpu 2.6 ms (pumps 0.8 tick 0.7 draw 1.6 flush 0.3 evict 0.0), swap 46.8 ms, 46 calls 1404 quads
+01-02 07:06:54.045 14884 14910 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 50.5 p50 47.6 p95 77.7 worst 182.6 | late 289 (longest run 213) | steps down 0 up 0 | 290 frames
+01-02 07:06:54.045 14884 14910 I StremioOrigin: [frame] gl flushes 0.1 ms per frame; text: lines 0.1 ms, widths 0.1 ms, 69 rasterised, 99 shaped, 8891 lookups (per frame over 290)
+01-02 07:06:54.474 14884 14908 D EGL_emulation: app_time_stats: avg=48.96ms min=37.14ms max=69.22ms count=19
+01-02 07:06:54.883 14884 15036 W libOpenSLES: class OutputMix interface 0 requested but unavailable MPH=43
+01-02 07:06:54.935 14884 15036 D io.ouswis.flix: PlayerBase::PlayerBase()
+01-02 07:06:54.935 14884 15036 D io.ouswis.flix: TrackPlayerBase::TrackPlayerBase()
+01-02 07:06:54.935 14884 15036 I libOpenSLES: Emulating old channel mask behavior (ignoring positional mask 0x1, using default mask 0x1 based on channel count of 1)
+01-02 07:06:54.936  4193  4375 W AudioFlinger: createTrack_l(): mismatch between requested flags (00000104) and output flags (00000002)
+01-02 07:06:54.936  4193  4375 D AudioFlinger: Client defaulted notificationFrames to 882 for frameCount 1956
+01-02 07:06:54.940  4193  4375 D AF::TrackHandle: OpPlayAudio: track:89 usage:1 not muted
+01-02 07:06:54.941 14884 15036 D AudioTrack: createTrack_l(0): AUDIO_OUTPUT_FLAG_FAST denied by server; frameCount 0 -> 1956
+01-02 07:06:54.943 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:06:54.943 14884 15037 D AudioTrack: stop(49): called with 0 frames delivered
+01-02 07:06:54.954 14884 14910 I StremioOrigin: [sound] on (openslES)
+01-02 07:06:54.955 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:06:54.955 14884 15037 D AudioTrack: stop(49): called with 1024 frames delivered
+01-02 07:06:54.955 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:06:54.955 14884 15037 D AudioTrack: stop(49): called with 1024 frames delivered
+01-02 07:06:54.978  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:06:54.978 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:06:54.978 14884 15037 D AudioTrack: stop(49): called with 2048 frames delivered
+01-02 07:06:55.028  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(1)
+01-02 07:06:55.059  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(6)
+01-02 07:06:55.254  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(10)
+01-02 07:06:55.482 14884 14908 D EGL_emulation: app_time_stats: avg=47.74ms min=37.12ms max=68.25ms count=19
+01-02 07:06:55.520  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(19)
+01-02 07:06:55.677  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(5)
+01-02 07:06:55.910  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:06:55.910  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:06:55.962  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(27)
+01-02 07:06:56.157  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(3)
+01-02 07:06:56.184  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(4)
+01-02 07:06:56.262 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:06:56.262 14884 15037 D AudioTrack: stop(49): called with 57344 frames delivered
+01-02 07:06:56.516  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(28)
+01-02 07:06:56.523 14884 14908 D EGL_emulation: app_time_stats: avg=46.76ms min=36.32ms max=58.24ms count=20
+01-02 07:06:56.893  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:06:56.893  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:06:56.936  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(21)
+01-02 07:06:56.941 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:06:56.941 14884 15037 D AudioTrack: stop(49): called with 26624 frames delivered
+01-02 07:06:57.003  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(36)
+01-02 07:06:57.551 14884 14908 D EGL_emulation: app_time_stats: avg=46.54ms min=33.07ms max=72.15ms count=20
+01-02 07:06:57.552  4260  4278 D AutofillManagerService: onBackKeyPressed()
+01-02 07:06:57.552  4260  4278 E RemoteAugmentedAutofillService: Bad service name for flags 1048704: com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiAugmentedAutofillService
+01-02 07:06:57.553 14884 14910 I StremioOrigin: [streams] Back: up to the filters
+01-02 07:06:57.645  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(12)
+01-02 07:06:57.935  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(6)
+01-02 07:06:58.273 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:06:58.273 14884 15037 D AudioTrack: stop(49): called with 60416 frames delivered
+01-02 07:06:58.576 14884 14908 D EGL_emulation: app_time_stats: avg=47.48ms min=40.22ms max=60.61ms count=20
+01-02 07:06:58.577  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(6)
+01-02 07:06:58.663  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(29)
+01-02 07:06:59.000     0     0 I logd    : logdr: UID=0 GID=0 PID=15050 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:06:58.970 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:06:58.970 14884 15037 D AudioTrack: stop(49): called with 30720 frames delivered
+01-02 07:06:59.305  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(41)
+01-02 07:06:59.419  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(10)
+01-02 07:06:59.625 14884 14908 D EGL_emulation: app_time_stats: avg=50.48ms min=37.14ms max=66.03ms count=19
+01-02 07:06:59.822 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:06:59.822 14884 15037 D AudioTrack: stop(49): called with 36864 frames delivered
+01-02 07:06:59.968  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(7)
+01-02 07:07:00.040 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:00.041 14884 15037 D AudioTrack: stop(49): called with 9216 frames delivered
+01-02 07:07:00.060  4412  4478 D EGL_emulation: app_time_stats: avg=27051.79ms min=27051.79ms max=27051.79ms count=1
+01-02 07:07:00.146  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(13)
+01-02 07:07:00.256  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(31)
+01-02 07:07:00.421  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(22)
+01-02 07:07:00.421 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:00.421 14884 15037 D AudioTrack: stop(49): called with 16384 frames delivered
+01-02 07:07:00.422   458 10308 D AudioAnalytics: gc(1700, 2000): log size:1700 item map size:26, item map items:1700
+01-02 07:07:00.586 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:00.587 14884 15037 D AudioTrack: stop(49): called with 7168 frames delivered
+01-02 07:07:00.628 14884 14908 D EGL_emulation: app_time_stats: avg=47.86ms min=35.50ms max=66.17ms count=19
+01-02 07:07:01.101     0     0 I logd    : logdr: UID=0 GID=0 PID=15053 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:00.942  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(5)
+01-02 07:07:01.157     0     0 I logd    : logdr: UID=0 GID=0 PID=15056 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:00.987  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(12)
+01-02 07:07:01.263  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:01.317  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:01.317  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:01.369 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:01.370 14884 15037 D AudioTrack: stop(49): called with 33792 frames delivered
+01-02 07:07:01.408  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(74)
+01-02 07:07:01.524 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:01.524 14884 15037 D AudioTrack: stop(49): called with 6144 frames delivered
+01-02 07:07:01.542  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(39)
+01-02 07:07:01.634 14884 14908 D EGL_emulation: app_time_stats: avg=47.72ms min=36.51ms max=58.98ms count=19
+01-02 07:07:01.634  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(9)
+01-02 07:07:01.673  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(18)
+01-02 07:07:01.960  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(41)
+01-02 07:07:02.052  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:02.052  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:02.183  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(2)
+01-02 07:07:02.206 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:02.206 14884 15037 D AudioTrack: stop(49): called with 31744 frames delivered
+01-02 07:07:02.269  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:02.269  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:02.403  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(68)
+01-02 07:07:02.425 14884 14910 I StremioOrigin: [streams] the list: 3 streams, sorted by Best, filter 1
+01-02 07:07:02.426 14884 14910 I StremioOrigin: [streams] 1) 1080p HEVC ready ar-dub ar-subs plat:Shahid · Store | RD
+01-02 07:07:02.426 14884 14910 I StremioOrigin: [streams] 2) 1080p x264 ready plat:Netflix · StremThru Torz
+01-02 07:07:02.426 14884 14910 I StremioOrigin: [streams] 3) 4K HEVC ready ar-subs plat:Blu-ray DV · Torrentio RD
+01-02 07:07:02.536  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(27)
+01-02 07:07:02.673 14884 14908 D EGL_emulation: app_time_stats: avg=48.21ms min=35.73ms max=61.38ms count=20
+01-02 07:07:02.673  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:02.673  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:02.784  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(21)
+01-02 07:07:02.817 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:02.817 14884 15037 D AudioTrack: stop(49): called with 26624 frames delivered
+01-02 07:07:02.846  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(38)
+01-02 07:07:03.355  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(4)
+01-02 07:07:03.709  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(2)
+01-02 07:07:03.725 14884 14908 D EGL_emulation: app_time_stats: avg=45.41ms min=34.20ms max=61.00ms count=21
+01-02 07:07:03.762  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:03.762  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:03.798 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:03.799 14884 15037 D AudioTrack: stop(49): called with 44032 frames delivered
+01-02 07:07:03.820  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(23)
+01-02 07:07:04.042  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(6)
+01-02 07:07:04.572  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(17)
+01-02 07:07:04.842     0     0 I logd    : logdr: UID=0 GID=0 PID=15070 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:04.734 14884 14908 D EGL_emulation: app_time_stats: avg=45.54ms min=31.86ms max=58.71ms count=20
+01-02 07:07:05.103  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(1)
+01-02 07:07:05.276  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(8)
+01-02 07:07:05.276 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:05.276 14884 15037 D AudioTrack: stop(49): called with 64512 frames delivered
+01-02 07:07:05.303  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(7)
+01-02 07:07:05.375  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:05.375  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:05.529  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(69)
+01-02 07:07:05.738 14884 14908 D EGL_emulation: app_time_stats: avg=46.25ms min=32.93ms max=64.29ms count=20
+01-02 07:07:05.775 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:05.775 14884 15037 D AudioTrack: stop(49): called with 22528 frames delivered
+01-02 07:07:05.861  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(3)
+01-02 07:07:06.259  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(72)
+01-02 07:07:06.416  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(19)
+01-02 07:07:06.746 14884 14908 D EGL_emulation: app_time_stats: avg=45.93ms min=32.99ms max=66.61ms count=20
+01-02 07:07:06.749  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(5)
+01-02 07:07:06.914     0     0 I logd    : logdr: UID=0 GID=0 PID=15073 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:06.790  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(15)
+01-02 07:07:06.914  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:06.914  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:07.155     0     0 I logd    : logdr: UID=0 GID=0 PID=15077 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:07.123  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:07.345  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(16)
+01-02 07:07:07.567  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(33)
+01-02 07:07:07.705  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(16)
+01-02 07:07:07.751  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:07.754 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:07.754 14884 15037 D AudioTrack: stop(49): called with 86016 frames delivered
+01-02 07:07:07.759 14884 14908 D EGL_emulation: app_time_stats: avg=46.62ms min=32.17ms max=61.62ms count=20
+01-02 07:07:07.809  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(30)
+01-02 07:07:08.096  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(12)
+01-02 07:07:08.365 14884 14910 I StremioOrigin: [streams] the list: 1 streams, sorted by Best, filter 2
+01-02 07:07:08.366 14884 14910 I StremioOrigin: [streams] 1) 4K HEVC ready ar-subs plat:Blu-ray DV · Torrentio RD
+01-02 07:07:08.582 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:08.582 14884 15037 D AudioTrack: stop(49): called with 36864 frames delivered
+01-02 07:07:08.759 14884 14908 D EGL_emulation: app_time_stats: avg=43.56ms min=28.38ms max=63.21ms count=21
+01-02 07:07:08.854 14884 14910 I StremioOrigin: [mem] app 234 MB (swap 15) · TV free 798 MB · pictures 46 of 128 MB · textures 57 MB in 88 (kept for reuse 0 MB) · title
+01-02 07:07:08.854 14884 14910 I StremioOrigin: [img] fetches 0 (new connections 0) · decoded from net 0, kept original 4, kept thumbnail 66 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 719 ms p95 1239 ms (25)
+01-02 07:07:08.893  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(14)
+01-02 07:07:09.026  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(3)
+01-02 07:07:09.266  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(48)
+01-02 07:07:09.270 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:09.270 14884 15037 D AudioTrack: stop(49): called with 29696 frames delivered
+01-02 07:07:09.336  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(34)
+01-02 07:07:09.423 14884 14910 I StremioOrigin: [frame] pictures: 0 queued, 0 to upload
+01-02 07:07:09.423 14884 14910 I StremioOrigin: [frame] 600 drawn, 22 fps, 46 MB of pictures, cpu 2.4 ms (pumps 0.2 tick 0.5 draw 1.4 flush 0.5 evict 0.0), swap 48.5 ms, 46 calls 780 quads
+01-02 07:07:09.424 14884 14910 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 51.3 p50 50.9 p95 64.6 worst 73.7 | late 300 (longest run 385) | steps down 0 up 0 | 300 frames
+01-02 07:07:09.424 14884 14910 I StremioOrigin: [frame] gl flushes 0.2 ms per frame; text: lines 0.1 ms, widths 0.0 ms, 0 rasterised, 0 shaped, 21692 lookups (per frame over 300)
+01-02 07:07:09.491  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(4)
+01-02 07:07:09.754 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:09.755 14884 15037 D AudioTrack: stop(49): called with 22528 frames delivered
+01-02 07:07:09.800  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(26)
+01-02 07:07:09.801 14884 14908 D EGL_emulation: app_time_stats: avg=42.46ms min=34.01ms max=58.49ms count=22
+01-02 07:07:10.398  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(18)
+01-02 07:07:10.509  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(15)
+01-02 07:07:10.788     0     0 I logd    : logdr: UID=0 GID=0 PID=15090 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:10.686  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(55)
+01-02 07:07:10.813 14884 14908 D EGL_emulation: app_time_stats: avg=40.92ms min=30.28ms max=55.36ms count=22
+01-02 07:07:10.841  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(5)
+01-02 07:07:11.553  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(37)
+01-02 07:07:11.561  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:11.561  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:11.835 14884 14908 D EGL_emulation: app_time_stats: avg=41.36ms min=27.47ms max=57.57ms count=22
+01-02 07:07:12.037  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(20)
+01-02 07:07:12.861     0     0 I logd    : logdr: UID=0 GID=0 PID=15093 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:12.924     0     0 I logd    : logdr: UID=0 GID=0 PID=15096 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:12.854 14884 14908 D EGL_emulation: app_time_stats: avg=40.75ms min=28.54ms max=62.62ms count=22
+01-02 07:07:12.943  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(3)
+01-02 07:07:13.038  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(16)
+01-02 07:07:13.741  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(88)
+01-02 07:07:13.858 14884 14908 D EGL_emulation: app_time_stats: avg=41.29ms min=30.05ms max=59.13ms count=22
+01-02 07:07:14.100 14884 14910 I StremioOrigin: [streams] the list: 2 streams, sorted by Best, filter 3
+01-02 07:07:14.100 14884 14910 I StremioOrigin: [streams] 1) 1080p HEVC ready ar-dub ar-subs plat:Shahid · Store | RD
+01-02 07:07:14.100 14884 14910 I StremioOrigin: [streams] 2) 1080p x264 ready plat:Netflix · StremThru Torz
+01-02 07:07:14.149  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:14.149  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:14.231  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(44)
+01-02 07:07:14.232 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:14.232 14884 15037 D AudioTrack: stop(49): called with 194560 frames delivered
+01-02 07:07:14.266  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:14.323  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(6)
+01-02 07:07:14.361  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(19)
+01-02 07:07:14.908 14884 14908 D EGL_emulation: app_time_stats: avg=40.42ms min=30.68ms max=62.52ms count=22
+01-02 07:07:14.992  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:14.992  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:15.037  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(66)
+01-02 07:07:15.109  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(13)
+01-02 07:07:15.558 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:15.559 14884 15037 D AudioTrack: stop(49): called with 57344 frames delivered
+01-02 07:07:15.952 14884 14908 D EGL_emulation: app_time_stats: avg=42.14ms min=28.14ms max=60.93ms count=22
+01-02 07:07:16.305  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:16.531     0     0 I logd    : logdr: UID=0 GID=0 PID=15110 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:16.442 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:16.442 14884 15037 D AudioTrack: stop(49): called with 38912 frames delivered
+01-02 07:07:16.658  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(1)
+01-02 07:07:16.810  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(2)
+01-02 07:07:16.962 14884 14908 D EGL_emulation: app_time_stats: avg=42.49ms min=30.37ms max=69.85ms count=21
+01-02 07:07:17.031  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(4)
+01-02 07:07:17.142  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(8)
+01-02 07:07:17.245 14884 14910 I StremioOrigin: [perf] low frame rate on detail: 22 fps against 60 for 10 s
+01-02 07:07:17.285  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:17.285  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:17.362  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(22)
+01-02 07:07:17.622  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(99)
+01-02 07:07:17.622 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:17.622 14884 15037 D AudioTrack: stop(49): called with 47104 frames delivered
+01-02 07:07:17.689  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(37)
+01-02 07:07:18.004 14884 14908 D EGL_emulation: app_time_stats: avg=42.77ms min=31.61ms max=56.65ms count=22
+01-02 07:07:18.163  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:18.220 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:18.221 14884 15037 D AudioTrack: stop(49): called with 27648 frames delivered
+01-02 07:07:18.571     0     0 I logd    : logdr: UID=0 GID=0 PID=15113 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:18.427  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(19)
+01-02 07:07:18.447  4260  4334 W libprocessgroup: Failed to open /sys/fs/cgroup/./frozen/cgroup.procs: No such file or directory
+01-02 07:07:18.447  4260  4334 W libprocessgroup: Failed to apply Frozen process profile: No such file or directory
+01-02 07:07:18.447  4260  4334 D ActivityManager: froze 11381 com.google.android.projection.gearhead:shared
+01-02 07:07:18.626     0     0 I logd    : logdr: UID=0 GID=0 PID=15116 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:18.464  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(14)
+01-02 07:07:18.496  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:18.496  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:18.708  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(2)
+01-02 07:07:18.891  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:18.891  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:19.030 14884 14908 D EGL_emulation: app_time_stats: avg=43.34ms min=31.97ms max=59.90ms count=21
+01-02 07:07:19.132  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(10)
+01-02 07:07:19.132 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:19.132 14884 15037 D AudioTrack: stop(49): called with 38912 frames delivered
+01-02 07:07:19.175  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(17)
+01-02 07:07:20.082 14884 14908 D EGL_emulation: app_time_stats: avg=45.03ms min=32.03ms max=63.67ms count=21
+01-02 07:07:20.083  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:20.083  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:20.603 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:20.603 14884 15037 D AudioTrack: stop(49): called with 65536 frames delivered
+01-02 07:07:20.632  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(15)
+01-02 07:07:20.761 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:20.761 14884 15037 D AudioTrack: stop(49): called with 5120 frames delivered
+01-02 07:07:21.112 14884 14908 D EGL_emulation: app_time_stats: avg=47.37ms min=32.65ms max=68.16ms count=20
+01-02 07:07:21.307 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:21.307 14884 15037 D AudioTrack: stop(49): called with 21504 frames delivered
+01-02 07:07:21.334 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:21.335 14884 15037 D AudioTrack: stop(49): called with 2048 frames delivered
+01-02 07:07:21.345 14884 15039 E libOpenSLES: frameworks/wilhelm/src/itf/IBufferQueue.cpp:56: pthread_mutex_lock_timeout_np returned 110
+01-02 07:07:21.365  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(41)
+01-02 07:07:22.024  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:22.090  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:22.092 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:22.092 14884 15037 D AudioTrack: stop(49): called with 31744 frames delivered
+01-02 07:07:22.134 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:22.134 14884 15037 D AudioTrack: stop(49): called with 2048 frames delivered
+01-02 07:07:22.134 14884 14908 D EGL_emulation: app_time_stats: avg=47.48ms min=32.21ms max=70.02ms count=20
+01-02 07:07:22.142  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(25)
+01-02 07:07:22.188  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:22.189  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:22.441 14884 14910 I StremioOrigin: [streams] the list: 1 streams, sorted by Best, filter 4
+01-02 07:07:22.445 14884 14910 I StremioOrigin: [streams] 1) 1080p x264 ready plat:Netflix · StremThru Torz
+01-02 07:07:22.799  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(8)
+01-02 07:07:23.064  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(4)
+01-02 07:07:23.088  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:23.155 14884 14908 D EGL_emulation: app_time_stats: avg=45.12ms min=31.18ms max=63.82ms count=21
+01-02 07:07:23.175 14884 15039 E libOpenSLES: frameworks/wilhelm/src/itf/IBufferQueue.cpp:56: pthread_mutex_lock_timeout_np returned 110
+01-02 07:07:23.191 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:23.191 14884 15037 D AudioTrack: stop(49): called with 45056 frames delivered
+01-02 07:07:23.330  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(21)
+01-02 07:07:23.836 14884 14910 I StremioOrigin: [frame] pictures: 0 queued, 0 to upload
+01-02 07:07:23.837 14884 14910 I StremioOrigin: [frame] 900 drawn, 22 fps, 46 MB of pictures, cpu 2.0 ms (pumps 0.2 tick 0.5 draw 1.2 flush 0.3 evict 0.0), swap 45.8 ms, 46 calls 740 quads
+01-02 07:07:23.837 14884 14910 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 48.0 p50 47.8 p95 62.6 worst 71.3 | late 300 (longest run 685) | steps down 0 up 0 | 300 frames
+01-02 07:07:23.837 14884 14910 I StremioOrigin: [frame] gl flushes 0.1 ms per frame; text: lines 0.1 ms, widths 0.0 ms, 7 rasterised, 9 shaped, 16461 lookups (per frame over 300)
+01-02 07:07:24.018  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:24.018  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:24.166 14884 14908 D EGL_emulation: app_time_stats: avg=44.80ms min=31.80ms max=62.49ms count=21
+01-02 07:07:24.889     0     0 I logd    : logdr: UID=0 GID=0 PID=15139 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:24.702  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(1)
+01-02 07:07:25.204 14884 14908 D EGL_emulation: app_time_stats: avg=42.36ms min=31.38ms max=60.48ms count=22
+01-02 07:07:25.359 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:25.359 14884 15037 D AudioTrack: stop(49): called with 97280 frames delivered
+01-02 07:07:25.366  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(4)
+01-02 07:07:26.233 14884 14908 D EGL_emulation: app_time_stats: avg=41.34ms min=31.02ms max=58.05ms count=22
+01-02 07:07:26.958     0     0 I logd    : logdr: UID=0 GID=0 PID=15142 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:26.864  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(22)
+01-02 07:07:27.068     0     0 I logd    : logdr: UID=0 GID=0 PID=15145 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:26.902  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:27.043  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:27.043  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:27.063  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(78)
+01-02 07:07:27.275 14884 14908 D EGL_emulation: app_time_stats: avg=41.78ms min=28.93ms max=62.42ms count=22
+01-02 07:07:27.351  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(7)
+01-02 07:07:27.882  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:27.883  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:27.948  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(3)
+01-02 07:07:28.128  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(1)
+01-02 07:07:28.243 14884 14910 I StremioOrigin: [streams] the list: 1 streams, sorted by Best, filter 5
+01-02 07:07:28.244 14884 14910 I StremioOrigin: [streams] 1) 1080p HEVC ready ar-dub ar-subs plat:Shahid · Store | RD
+01-02 07:07:28.283 14884 14908 D EGL_emulation: app_time_stats: avg=40.67ms min=30.01ms max=55.78ms count=22
+01-02 07:07:28.378  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:28.378  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:28.436  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(23)
+01-02 07:07:28.706  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(7)
+01-02 07:07:29.106 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:29.107 14884 15037 D AudioTrack: stop(49): called with 164864 frames delivered
+01-02 07:07:29.155  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(1)
+01-02 07:07:29.173 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:29.173 14884 15037 D AudioTrack: stop(49): called with 2048 frames delivered
+01-02 07:07:29.210  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(23)
+01-02 07:07:29.298 14884 14908 D EGL_emulation: app_time_stats: avg=42.80ms min=26.04ms max=62.79ms count=22
+01-02 07:07:29.303 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:29.303 14884 15037 D AudioTrack: stop(49): called with 5120 frames delivered
+01-02 07:07:29.309   458 10090 D AudioAnalytics: gc(1700, 2000): log size:1700 item map size:24, item map items:1700
+01-02 07:07:29.326 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:29.326 14884 15037 D AudioTrack: stop(49): called with 2048 frames delivered
+01-02 07:07:29.343  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(16)
+01-02 07:07:29.556  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:29.586  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(4)
+01-02 07:07:29.896  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(5)
+01-02 07:07:30.158  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:30.158  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:30.183 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:30.184 14884 15037 D AudioTrack: stop(49): called with 36864 frames delivered
+01-02 07:07:30.210  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:30.237 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:30.237 14884 15037 D AudioTrack: stop(49): called with 3072 frames delivered
+01-02 07:07:30.295  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:30.295  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:30.337 14884 14908 D EGL_emulation: app_time_stats: avg=43.55ms min=29.90ms max=62.63ms count=22
+01-02 07:07:30.341 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:30.341 14884 15037 D AudioTrack: stop(49): called with 5120 frames delivered
+01-02 07:07:30.494  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(13)
+01-02 07:07:30.681     0     0 I logd    : logdr: UID=0 GID=0 PID=15158 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:30.623  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(4)
+01-02 07:07:30.704  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(19)
+01-02 07:07:30.705 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:30.705 14884 15037 D AudioTrack: stop(49): called with 14336 frames delivered
+01-02 07:07:30.759  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(26)
+01-02 07:07:30.936  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(13)
+01-02 07:07:31.268  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(21)
+01-02 07:07:31.346 14884 14908 D EGL_emulation: app_time_stats: avg=42.02ms min=31.80ms max=62.10ms count=22
+01-02 07:07:31.468  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(22)
+01-02 07:07:31.558  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(1)
+01-02 07:07:31.559 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:31.559 14884 15037 D AudioTrack: stop(49): called with 38912 frames delivered
+01-02 07:07:31.569 14884 15039 E libOpenSLES: frameworks/wilhelm/src/itf/IBufferQueue.cpp:56: pthread_mutex_lock_timeout_np returned 110
+01-02 07:07:31.699  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(4)
+01-02 07:07:31.700 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:31.700 14884 15037 D AudioTrack: stop(49): called with 6144 frames delivered
+01-02 07:07:31.742 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:31.750 14884 15037 D AudioTrack: stop(49): called with 2048 frames delivered
+01-02 07:07:32.369 14884 14908 D EGL_emulation: app_time_stats: avg=38.54ms min=30.15ms max=54.55ms count=23
+01-02 07:07:32.369  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(41)
+01-02 07:07:32.397  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(6)
+01-02 07:07:32.530  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(3)
+01-02 07:07:32.752     0     0 I logd    : logdr: UID=0 GID=0 PID=15161 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:32.855     0     0 I logd    : logdr: UID=0 GID=0 PID=15164 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:32.988 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:32.989 14884 15037 D AudioTrack: stop(49): called with 54272 frames delivered
+01-02 07:07:33.016  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(16)
+01-02 07:07:33.149  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(17)
+01-02 07:07:33.254  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:33.254 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:33.254 14884 15037 D AudioTrack: stop(49): called with 12288 frames delivered
+01-02 07:07:33.355  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(32)
+01-02 07:07:33.402 14884 14908 D EGL_emulation: app_time_stats: avg=41.40ms min=29.07ms max=56.18ms count=22
+01-02 07:07:33.526 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:33.526 14884 15037 D AudioTrack: stop(49): called with 12288 frames delivered
+01-02 07:07:34.065 14884 14910 I StremioOrigin: [streams] the list: 2 streams, sorted by Best, filter 6
+01-02 07:07:34.065 14884 14910 I StremioOrigin: [streams] 1) 1080p HEVC ready ar-dub ar-subs plat:Shahid · Store | RD
+01-02 07:07:34.066 14884 14910 I StremioOrigin: [streams] 2) 4K HEVC ready ar-subs plat:Blu-ray DV · Torrentio RD
+01-02 07:07:34.297  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:34.297  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:34.436 14884 14908 D EGL_emulation: app_time_stats: avg=41.56ms min=29.93ms max=57.49ms count=22
+01-02 07:07:34.576  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:34.678  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(35)
+01-02 07:07:34.724  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(14)
+01-02 07:07:34.810  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(4)
+01-02 07:07:34.932  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:34.965  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:34.983 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:34.983 14884 15037 D AudioTrack: stop(49): called with 63488 frames delivered
+01-02 07:07:34.993 14884 15039 E libOpenSLES: frameworks/wilhelm/src/itf/IBufferQueue.cpp:56: pthread_mutex_lock_timeout_np returned 110
+01-02 07:07:35.008  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(2)
+01-02 07:07:35.119  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(27)
+01-02 07:07:35.185  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(3)
+01-02 07:07:35.299  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(14)
+01-02 07:07:35.436 14884 14908 D EGL_emulation: app_time_stats: avg=43.24ms min=33.00ms max=57.39ms count=21
+01-02 07:07:35.436  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:35.436  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:35.486  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:35.486 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:35.486 14884 15037 D AudioTrack: stop(49): called with 20480 frames delivered
+01-02 07:07:35.526 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:35.529 14884 15037 D AudioTrack: stop(49): called with 2048 frames delivered
+01-02 07:07:35.539  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(27)
+01-02 07:07:35.938  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(2)
+01-02 07:07:35.938 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:35.938 14884 15037 D AudioTrack: stop(49): called with 18432 frames delivered
+01-02 07:07:35.988 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:35.989 14884 15037 D AudioTrack: stop(49): called with 3072 frames delivered
+01-02 07:07:36.481     0     0 I logd    : logdr: UID=0 GID=0 PID=15178 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:36.377  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(7)
+01-02 07:07:36.377 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:36.377 14884 15037 D AudioTrack: stop(49): called with 15360 frames delivered
+01-02 07:07:36.426  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(27)
+01-02 07:07:36.465 14884 14908 D EGL_emulation: app_time_stats: avg=44.24ms min=28.82ms max=60.65ms count=21
+01-02 07:07:36.561 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:36.561 14884 15037 D AudioTrack: stop(49): called with 10240 frames delivered
+01-02 07:07:36.762  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(7)
+01-02 07:07:36.801  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(12)
+01-02 07:07:36.826 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:36.826 14884 15037 D AudioTrack: stop(49): called with 11264 frames delivered
+01-02 07:07:37.266 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:37.266 14884 15037 D AudioTrack: stop(49): called with 19456 frames delivered
+01-02 07:07:37.466 14884 14908 D EGL_emulation: app_time_stats: avg=44.22ms min=36.25ms max=63.25ms count=20
+01-02 07:07:37.849 14884 14910 I StremioOrigin: [perf] a hiccup: 20 fps at the lowest, 30 s, detail
+01-02 07:07:37.947 14884 14910 I StremioOrigin: [frame] pictures: 0 queued, 0 to upload
+01-02 07:07:37.947 14884 14910 I StremioOrigin: [frame] 1200 drawn, 21 fps, 46 MB of pictures, cpu 2.1 ms (pumps 0.2 tick 0.6 draw 1.3 flush 0.3 evict 0.0), swap 44.7 ms, 46 calls 940 quads
+01-02 07:07:37.948 14884 14910 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 47.0 p50 46.7 p95 59.8 worst 67.2 | late 300 (longest run 985) | steps down 0 up 0 | 300 frames
+01-02 07:07:37.948 14884 14910 I StremioOrigin: [frame] gl flushes 0.1 ms per frame; text: lines 0.1 ms, widths 0.0 ms, 0 rasterised, 0 shaped, 15312 lookups (per frame over 300)
+01-02 07:07:38.234  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:38.234  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:38.236 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:38.236 14884 15037 D AudioTrack: stop(49): called with 41984 frames delivered
+01-02 07:07:38.571     0     0 I logd    : logdr: UID=0 GID=0 PID=15181 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:38.613     0     0 I logd    : logdr: UID=0 GID=0 PID=15184 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:38.492 14884 14908 D EGL_emulation: app_time_stats: avg=44.11ms min=33.55ms max=65.15ms count=21
+01-02 07:07:38.792 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:38.792 14884 15037 D AudioTrack: stop(49): called with 23552 frames delivered
+01-02 07:07:38.890 14884 14910 I StremioOrigin: [mem] app 236 MB (swap 15) · TV free 795 MB · pictures 46 of 128 MB · textures 57 MB in 88 (kept for reuse 0 MB) · title
+01-02 07:07:38.890 14884 14910 I StremioOrigin: [img] fetches 0 (new connections 0) · decoded from net 0, kept original 4, kept thumbnail 66 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 719 ms p95 1239 ms (25)
+01-02 07:07:39.021  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(86)
+01-02 07:07:39.022 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:39.022 14884 15037 D AudioTrack: stop(49): called with 11264 frames delivered
+01-02 07:07:39.242  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:39.504 14884 14908 D EGL_emulation: app_time_stats: avg=43.86ms min=31.50ms max=60.29ms count=21
+01-02 07:07:40.550 14884 14908 D EGL_emulation: app_time_stats: avg=43.84ms min=30.51ms max=65.69ms count=21
+01-02 07:07:40.597 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:40.597 14884 15037 D AudioTrack: stop(49): called with 69632 frames delivered
+01-02 07:07:40.674  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(9)
+01-02 07:07:40.842  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(6)
+01-02 07:07:40.895  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(25)
+01-02 07:07:41.078  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:41.078  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:41.316  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(7)
+01-02 07:07:41.471  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(7)
+01-02 07:07:41.588 14884 14908 D EGL_emulation: app_time_stats: avg=45.94ms min=31.45ms max=68.68ms count=21
+01-02 07:07:41.737 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:41.745 14884 15037 D AudioTrack: stop(49): called with 50176 frames delivered
+01-02 07:07:41.803  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:41.803  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:41.938  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:41.980  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(14)
+01-02 07:07:42.175  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(3)
+01-02 07:07:42.310  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(36)
+01-02 07:07:42.342  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(10)
+01-02 07:07:42.619 14884 14908 D EGL_emulation: app_time_stats: avg=44.81ms min=34.37ms max=60.47ms count=21
+01-02 07:07:42.674  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:42.750  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(19)
+01-02 07:07:42.824  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(27)
+01-02 07:07:43.110  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:43.197  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(40)
+01-02 07:07:43.197 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:43.197 14884 15037 D AudioTrack: stop(49): called with 63488 frames delivered
+01-02 07:07:43.222  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(10)
+01-02 07:07:43.298 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:43.298 14884 15037 D AudioTrack: stop(49): called with 5120 frames delivered
+01-02 07:07:43.383  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(14)
+01-02 07:07:43.557 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:43.557 14884 15037 D AudioTrack: stop(49): called with 11264 frames delivered
+01-02 07:07:43.667 14884 14908 D EGL_emulation: app_time_stats: avg=42.52ms min=31.42ms max=58.60ms count=22
+01-02 07:07:43.687 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:43.687 14884 15037 D AudioTrack: stop(49): called with 5120 frames delivered
+01-02 07:07:43.732  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(12)
+01-02 07:07:43.870  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(15)
+01-02 07:07:43.934  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(6)
+01-02 07:07:44.086 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:44.086 14884 15037 D AudioTrack: stop(49): called with 18432 frames delivered
+01-02 07:07:44.513     0     0 W healthd : battery none chg=a
+01-02 07:07:44.564 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:44.570 14884 15037 D AudioTrack: stop(49): called with 20480 frames delivered
+01-02 07:07:44.615  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(3)
+01-02 07:07:44.663  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:44.705 14884 14908 D EGL_emulation: app_time_stats: avg=39.93ms min=30.70ms max=56.36ms count=22
+01-02 07:07:44.710  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(13)
+01-02 07:07:45.215  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(19)
+01-02 07:07:45.235  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:45.235  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:45.279  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(2)
+01-02 07:07:45.729 14884 14908 D EGL_emulation: app_time_stats: avg=42.67ms min=28.94ms max=56.36ms count=21
+01-02 07:07:45.931  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:45.931  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:45.934 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:45.934 14884 15037 D AudioTrack: stop(49): called with 60416 frames delivered
+01-02 07:07:46.030  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:46.030 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:46.031 14884 15037 D AudioTrack: stop(49): called with 3072 frames delivered
+01-02 07:07:46.115  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(32)
+01-02 07:07:46.115 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:46.115 14884 15037 D AudioTrack: stop(49): called with 4096 frames delivered
+01-02 07:07:46.125 14884 15039 E libOpenSLES: frameworks/wilhelm/src/itf/IBufferQueue.cpp:56: pthread_mutex_lock_timeout_np returned 110
+01-02 07:07:46.167  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(30)
+01-02 07:07:46.277  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(23)
+01-02 07:07:46.280 14884 14910 I StremioOrigin: [streams] the list: 5 streams, sorted by Best, filter 0
+01-02 07:07:46.280 14884 14910 I StremioOrigin: [streams] 1) 1080p HEVC ready ar-dub ar-subs plat:Shahid · Store | RD
+01-02 07:07:46.280 14884 14910 I StremioOrigin: [streams] 2) 1080p x264 ready plat:Netflix · StremThru Torz
+01-02 07:07:46.280 14884 14910 I StremioOrigin: [streams] 3) 4K HEVC ready ar-subs plat:Blu-ray DV · Torrentio RD
+01-02 07:07:46.280 14884 14910 I StremioOrigin: [streams] 4) 720p x264 not-ready plat:Amazon · Comet RD
+01-02 07:07:46.280 14884 14910 I StremioOrigin: [streams] 5) ? cam few-seeds torrent · Torrentio
+01-02 07:07:46.285 14884 14910 I StremioOrigin: [streams] the automatic best stream is the first card that plays here: yes
+01-02 07:07:46.676  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:46.676  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:46.770 14884 14908 D EGL_emulation: app_time_stats: avg=48.57ms min=32.03ms max=67.06ms count=20
+01-02 07:07:46.801  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(40)
+01-02 07:07:46.867  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(34)
+01-02 07:07:46.984  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:47.022  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(20)
+01-02 07:07:47.205  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(6)
+01-02 07:07:47.317 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:47.317 14884 15037 D AudioTrack: stop(49): called with 52224 frames delivered
+01-02 07:07:47.350  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(63)
+01-02 07:07:47.491  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(5)
+01-02 07:07:47.807 14884 14908 D EGL_emulation: app_time_stats: avg=47.06ms min=38.30ms max=67.19ms count=20
+01-02 07:07:47.885  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:48.218  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(29)
+01-02 07:07:48.372  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(4)
+01-02 07:07:48.700     0     0 I logd    : logdr: UID=0 GID=0 PID=15222 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:48.761  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:48.761  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:48.816 14884 14908 D EGL_emulation: app_time_stats: avg=47.68ms min=38.74ms max=65.74ms count=19
+01-02 07:07:48.921  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:48.921  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:48.974  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(27)
+01-02 07:07:49.181 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:49.182 14884 15037 D AudioTrack: stop(49): called with 81920 frames delivered
+01-02 07:07:49.825 14884 14908 D EGL_emulation: app_time_stats: avg=47.30ms min=36.10ms max=65.90ms count=19
+01-02 07:07:49.869  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:49.869  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:49.873 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:49.873 14884 15037 D AudioTrack: stop(49): called with 29696 frames delivered
+01-02 07:07:50.006 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:50.006 14884 15037 D AudioTrack: stop(49): called with 3072 frames delivered
+01-02 07:07:50.007  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(25)
+01-02 07:07:50.051  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:50.075 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:50.077 14884 15037 D AudioTrack: stop(49): called with 3072 frames delivered
+01-02 07:07:50.262  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(6)
+01-02 07:07:50.283 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:50.283 14884 15037 D AudioTrack: stop(49): called with 10240 frames delivered
+01-02 07:07:50.341  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:50.341  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:50.499  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(34)
+01-02 07:07:50.826     0     0 I logd    : logdr: UID=0 GID=0 PID=15225 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:50.873     0     0 I logd    : logdr: UID=0 GID=0 PID=15228 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:07:50.709  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(79)
+01-02 07:07:50.732 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:50.732 14884 15037 D AudioTrack: stop(49): called with 19456 frames delivered
+01-02 07:07:50.749  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:50.796 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:50.796 14884 15037 D AudioTrack: stop(49): called with 3072 frames delivered
+01-02 07:07:50.830 14884 14908 D EGL_emulation: app_time_stats: avg=47.67ms min=38.83ms max=60.38ms count=19
+01-02 07:07:50.926  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(1)
+01-02 07:07:51.054  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:51.089  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(5)
+01-02 07:07:51.336  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:51.336  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:51.337  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:51.371  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:51.374 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:51.374 14884 15037 D AudioTrack: stop(49): called with 22528 frames delivered
+01-02 07:07:51.443 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:51.444 14884 15037 D AudioTrack: stop(49): called with 4096 frames delivered
+01-02 07:07:51.479  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(42)
+01-02 07:07:51.723  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(1)
+01-02 07:07:51.860 14884 14908 D EGL_emulation: app_time_stats: avg=46.08ms min=36.10ms max=58.73ms count=20
+01-02 07:07:52.763   458 10874 D AudioAnalytics: gc(1700, 2000): log size:1700 item map size:21, item map items:1700
+01-02 07:07:52.785  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(27)
+01-02 07:07:52.874  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(3)
+01-02 07:07:52.896 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:52.896 14884 15037 D AudioTrack: stop(49): called with 64512 frames delivered
+01-02 07:07:52.905 14884 14908 D EGL_emulation: app_time_stats: avg=50.29ms min=36.00ms max=65.04ms count=19
+01-02 07:07:52.951 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:52.952 14884 15037 D AudioTrack: stop(49): called with 2048 frames delivered
+01-02 07:07:52.965  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(2)
+01-02 07:07:53.134  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:53.134  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:53.140 14884 14910 I StremioOrigin: [frame] pictures: 0 queued, 0 to upload
+01-02 07:07:53.141 14884 14910 I StremioOrigin: [frame] 1500 drawn, 20 fps, 46 MB of pictures, cpu 1.9 ms (pumps 0.1 tick 0.4 draw 1.1 flush 0.4 evict 0.0), swap 48.6 ms, 56 calls 1498 quads
+01-02 07:07:53.141 14884 14910 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 50.6 p50 49.8 p95 64.3 worst 71.0 | late 300 (longest run 1285) | steps down 0 up 0 | 300 frames
+01-02 07:07:53.141 14884 14910 I StremioOrigin: [frame] gl flushes 0.1 ms per frame; text: lines 0.1 ms, widths 0.0 ms, 9 rasterised, 2 shaped, 20664 lookups (per frame over 300)
+01-02 07:07:53.248  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:53.248  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:53.310  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:53.310  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:53.377 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:53.377 14884 15037 D AudioTrack: stop(49): called with 16384 frames delivered
+01-02 07:07:53.470  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:53.470  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:53.599  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(33)
+01-02 07:07:53.656  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:53.690  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:53.945 14884 14908 D EGL_emulation: app_time_stats: avg=52.86ms min=38.13ms max=66.89ms count=18
+01-02 07:07:54.200  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(39)
+01-02 07:07:54.225  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:54.225  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:54.237 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:54.237 14884 15037 D AudioTrack: stop(49): called with 26624 frames delivered
+01-02 07:07:54.374 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:54.375 14884 15037 D AudioTrack: stop(49): called with 5120 frames delivered
+01-02 07:07:54.578  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(1)
+01-02 07:07:54.728  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(70)
+01-02 07:07:54.957 14884 14908 D EGL_emulation: app_time_stats: avg=52.64ms min=37.16ms max=66.71ms count=18
+01-02 07:07:54.960  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:54.982 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:54.982 14884 15037 D AudioTrack: stop(49): called with 24576 frames delivered
+01-02 07:07:55.049  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(34)
+01-02 07:07:55.177  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(10)
+01-02 07:07:55.177 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:55.177 14884 15037 D AudioTrack: stop(49): called with 8192 frames delivered
+01-02 07:07:55.226  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(27)
+01-02 07:07:55.565  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:55.565  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:55.569  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(4)
+01-02 07:07:55.626  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:55.679  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:55.740  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(14)
+01-02 07:07:55.817  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(8)
+01-02 07:07:55.817 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:55.817 14884 15037 D AudioTrack: stop(49): called with 26624 frames delivered
+01-02 07:07:55.890  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(31)
+01-02 07:07:55.963 14884 14908 D EGL_emulation: app_time_stats: avg=49.19ms min=38.24ms max=64.11ms count=18
+01-02 07:07:56.073  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(33)
+01-02 07:07:56.113  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:56.183  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(34)
+01-02 07:07:56.461 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:56.461 14884 15037 D AudioTrack: stop(49): called with 29696 frames delivered
+01-02 07:07:57.009 14884 14908 D EGL_emulation: app_time_stats: avg=49.32ms min=40.79ms max=64.86ms count=19
+01-02 07:07:57.112   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f575d000 0x3f5f46000]
+01-02 07:07:57.207  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:57.207  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:57.216   174   174 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+01-02 07:07:57.218 15268 15269 I Gralloc4: mapper 4.x is not supported
+01-02 07:07:57.226 15268 15269 D HostConnection: createUnique: call
+01-02 07:07:57.229 15268 15269 D HostConnection: HostConnection::get() New Host Connection established 0x7e7c759865d0, tid 15269
+01-02 07:07:57.229 15268 15269 D goldfish-address-space: allocate: Ask for block of size 0x100
+01-02 07:07:57.229 15268 15269 D goldfish-address-space: allocate: ioctl allocate returned offset 0x3f1ffc000 size 0x2000
+01-02 07:07:57.240 15268 15269 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_vulkan_queue_submit_with_commands ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+01-02 07:07:57.306  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(33)
+01-02 07:07:57.404 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:57.404 14884 15037 D AudioTrack: stop(49): called with 38912 frames delivered
+01-02 07:07:57.436  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:57.437 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:57.437 14884 15037 D AudioTrack: stop(49): called with 2048 frames delivered
+01-02 07:07:57.572  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:07:57.572  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:07:57.644  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:07:57.692  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(21)
+01-02 07:07:57.731  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(9)
+01-02 07:07:57.768 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:57.768 14884 15037 D AudioTrack: stop(49): called with 10240 frames delivered
+01-02 07:07:58.018 14884 14908 D EGL_emulation: app_time_stats: avg=58.49ms min=38.73ms max=79.11ms count=16
+01-02 07:07:58.127 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:58.127 14884 15037 D AudioTrack: stop(49): called with 15360 frames delivered
+01-02 07:07:58.646 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:58.647 14884 15037 D AudioTrack: stop(49): called with 23552 frames delivered
+01-02 07:07:58.685 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:58.687 14884 15037 D AudioTrack: stop(49): called with 2048 frames delivered
+01-02 07:07:58.902 14884 14910 I StremioOrigin: [streams] the list: 1 streams, sorted by Best, filter 0, add-on Torrentio RD
+01-02 07:07:58.903 14884 14910 I StremioOrigin: [streams] 1) 4K HEVC ready ar-subs plat:Blu-ray DV · Torrentio RD
+01-02 07:07:58.905 14884 14910 I StremioOrigin: [streams] the automatic best stream is the first card that plays here: none plays
+01-02 07:07:59.057 14884 14908 D EGL_emulation: app_time_stats: avg=53.85ms min=36.64ms max=74.88ms count=18
+01-02 07:07:59.674  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(3)
+01-02 07:07:59.716 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:07:59.716 14884 15037 D AudioTrack: stop(49): called with 45056 frames delivered
+01-02 07:07:59.720  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(12)
+01-02 07:07:59.986  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(12)
+01-02 07:08:00.084 14884 14908 D EGL_emulation: app_time_stats: avg=40.76ms min=30.48ms max=57.26ms count=23
+01-02 07:08:00.088  4412  4478 D EGL_emulation: app_time_stats: avg=60028.01ms min=60028.01ms max=60028.01ms count=1
+01-02 07:08:00.131 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:00.137 14884 15037 D AudioTrack: stop(49): called with 16384 frames delivered
+01-02 07:08:00.221  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(50)
+01-02 07:08:00.515 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:00.515 14884 15037 D AudioTrack: stop(49): called with 18432 frames delivered
+01-02 07:08:00.619 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:00.619 14884 15037 D AudioTrack: stop(49): called with 5120 frames delivered
+01-02 07:08:00.862 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:00.862 14884 15037 D AudioTrack: stop(49): called with 10240 frames delivered
+01-02 07:08:00.883  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(15)
+01-02 07:08:00.930  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:08:00.930  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:08:00.977  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:08:01.174     0     0 I logd    : logdr: UID=0 GID=0 PID=15276 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:08:01.018 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:01.018 14884 15037 D AudioTrack: stop(49): called with 5120 frames delivered
+01-02 07:08:01.041  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(13)
+01-02 07:08:01.119 14884 14908 D EGL_emulation: app_time_stats: avg=42.07ms min=28.63ms max=59.10ms count=22
+01-02 07:08:01.256  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(44)
+01-02 07:08:01.258 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:01.259 14884 15037 D AudioTrack: stop(49): called with 11264 frames delivered
+01-02 07:08:01.350  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(27)
+01-02 07:08:01.397  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(8)
+01-02 07:08:01.678 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:01.678 14884 15037 D AudioTrack: stop(49): called with 18432 frames delivered
+01-02 07:08:01.707  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(1)
+01-02 07:08:01.980  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(10)
+01-02 07:08:02.141 14884 14908 D EGL_emulation: app_time_stats: avg=42.19ms min=31.51ms max=58.33ms count=22
+01-02 07:08:02.438  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(22)
+01-02 07:08:02.486  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(13)
+01-02 07:08:02.661  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(52)
+01-02 07:08:02.703  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(14)
+01-02 07:08:02.950  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(31)
+01-02 07:08:03.275     0     0 I logd    : logdr: UID=0 GID=0 PID=15279 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:08:03.162 14884 14908 D EGL_emulation: app_time_stats: avg=41.65ms min=28.25ms max=69.65ms count=22
+01-02 07:08:03.361     0     0 I logd    : logdr: UID=0 GID=0 PID=15282 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:08:03.280 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:03.280 14884 15037 D AudioTrack: stop(49): called with 69632 frames delivered
+01-02 07:08:03.485     0     0 I logd    : logdr: UID=0 GID=0 PID=15285 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:08:03.372 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:03.372 14884 15037 D AudioTrack: stop(49): called with 5120 frames delivered
+01-02 07:08:03.498  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(29)
+01-02 07:08:03.499 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:03.499 14884 15037 D AudioTrack: stop(49): called with 5120 frames delivered
+01-02 07:08:03.509 14884 15039 E libOpenSLES: frameworks/wilhelm/src/itf/IBufferQueue.cpp:56: pthread_mutex_lock_timeout_np returned 110
+01-02 07:08:03.525  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(10)
+01-02 07:08:03.830  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(6)
+01-02 07:08:03.891  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(12)
+01-02 07:08:03.943  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(10)
+01-02 07:08:04.123  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(25)
+01-02 07:08:04.222 14884 14908 D EGL_emulation: app_time_stats: avg=44.48ms min=28.93ms max=62.62ms count=22
+01-02 07:08:04.276  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(22)
+01-02 07:08:04.344  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(35)
+01-02 07:08:04.478  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(5)
+01-02 07:08:04.631  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(9)
+01-02 07:08:04.652 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:04.653 14884 15037 D AudioTrack: stop(49): called with 50176 frames delivered
+01-02 07:08:04.954  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(2)
+01-02 07:08:05.042  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(9)
+01-02 07:08:05.125  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(14)
+01-02 07:08:05.169  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:08:05.191 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:05.191 14884 15037 D AudioTrack: stop(49): called with 23552 frames delivered
+01-02 07:08:05.251 14884 14908 D EGL_emulation: app_time_stats: avg=40.54ms min=30.27ms max=60.40ms count=23
+01-02 07:08:05.299  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(16)
+01-02 07:08:05.300 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:05.300 14884 15037 D AudioTrack: stop(49): called with 4096 frames delivered
+01-02 07:08:05.611  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(47)
+01-02 07:08:05.616 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:05.616 14884 15037 D AudioTrack: stop(49): called with 13312 frames delivered
+01-02 07:08:05.659  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(17)
+01-02 07:08:05.659 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:05.659 14884 15037 D AudioTrack: stop(49): called with 3072 frames delivered
+01-02 07:08:06.052 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:06.052 14884 15037 D AudioTrack: stop(49): called with 16384 frames delivered
+01-02 07:08:06.187 14884 14910 I StremioOrigin: [streams] the list: 1 streams, sorted by Best, filter 1, add-on Torrentio RD
+01-02 07:08:06.188 14884 14910 I StremioOrigin: [streams] 1) 4K HEVC ready ar-subs plat:Blu-ray DV · Torrentio RD
+01-02 07:08:06.284 14884 14908 D EGL_emulation: app_time_stats: avg=39.55ms min=27.20ms max=52.09ms count=23
+01-02 07:08:06.293  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(18)
+01-02 07:08:06.559 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:06.559 14884 15037 D AudioTrack: stop(49): called with 23552 frames delivered
+01-02 07:08:06.698 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:06.698 14884 15037 D AudioTrack: stop(49): called with 5120 frames delivered
+01-02 07:08:07.066 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:07.066 14884 15037 D AudioTrack: stop(49): called with 14336 frames delivered
+01-02 07:08:07.163  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(44)
+01-02 07:08:07.213  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(22)
+01-02 07:08:07.273  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(14)
+01-02 07:08:07.286 14884 14908 D EGL_emulation: app_time_stats: avg=41.02ms min=28.20ms max=57.17ms count=22
+01-02 07:08:08.112 14884 14910 I StremioOrigin: [frame] pictures: 0 queued, 0 to upload
+01-02 07:08:08.112 14884 14910 I StremioOrigin: [frame] 1800 drawn, 22 fps, 46 MB of pictures, cpu 1.9 ms (pumps 0.1 tick 0.5 draw 1.1 flush 0.4 evict 0.0), swap 47.8 ms, 46 calls 780 quads
+01-02 07:08:08.112 14884 14910 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 49.9 p50 48.4 p95 67.2 worst 99.0 | late 300 (longest run 1585) | steps down 0 up 0 | 300 frames
+01-02 07:08:08.112 14884 14910 I StremioOrigin: [frame] gl flushes 0.1 ms per frame; text: lines 0.1 ms, widths 0.0 ms, 2 rasterised, 2 shaped, 18800 lookups (per frame over 300)
+01-02 07:08:08.146  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(1)
+01-02 07:08:08.325 14884 14908 D EGL_emulation: app_time_stats: avg=38.99ms min=28.27ms max=55.71ms count=23
+01-02 07:08:08.350  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:08:08.350  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:08:08.695     0     0 I logd    : logdr: UID=0 GID=0 PID=15303 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:08:08.740  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(48)
+01-02 07:08:08.846  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(17)
+01-02 07:08:08.920 14884 14910 I StremioOrigin: [mem] app 236 MB (swap 15) · TV free 793 MB · pictures 46 of 128 MB · textures 57 MB in 88 (kept for reuse 0 MB) · title
+01-02 07:08:08.921 14884 14910 I StremioOrigin: [img] fetches 0 (new connections 0) · decoded from net 0, kept original 4, kept thumbnail 66 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 719 ms p95 1239 ms (25)
+01-02 07:08:08.948  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:08:08.948  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:08:09.287  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:08:09.347 14884 14908 D EGL_emulation: app_time_stats: avg=42.00ms min=29.63ms max=58.73ms count=22
+01-02 07:08:09.625  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:08:09.663  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(19)
+01-02 07:08:10.039  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(20)
+01-02 07:08:10.298  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(58)
+01-02 07:08:10.379  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(5)
+01-02 07:08:10.405 14884 14908 D EGL_emulation: app_time_stats: avg=39.89ms min=29.93ms max=58.04ms count=23
+01-02 07:08:10.590  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:08:10.590  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:08:10.600  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(1)
+01-02 07:08:10.877     0     0 I logd    : logdr: UID=0 GID=0 PID=15306 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:08:10.940     0     0 I logd    : logdr: UID=0 GID=0 PID=15309 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:08:11.134  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:08:11.134  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:08:11.194  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:08:11.194  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:08:11.218  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(33)
+01-02 07:08:11.289  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(44)
+01-02 07:08:11.402  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(4)
+01-02 07:08:11.408 14884 14908 D EGL_emulation: app_time_stats: avg=40.32ms min=30.21ms max=64.84ms count=22
+01-02 07:08:12.124 14884 14910 I StremioOrigin: [streams] the list: 1 streams, sorted by Best, filter 0, add-on Torrentio RD
+01-02 07:08:12.125 14884 14910 I StremioOrigin: [streams] 1) 4K HEVC ready ar-subs plat:Blu-ray DV · Torrentio RD
+01-02 07:08:12.125 14884 14910 I StremioOrigin: [streams] the automatic best stream is the first card that plays here: none plays
+01-02 07:08:12.326  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(22)
+01-02 07:08:12.432 14884 14908 D EGL_emulation: app_time_stats: avg=39.39ms min=29.86ms max=53.41ms count=23
+01-02 07:08:12.562  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:08:12.562  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:08:12.658  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(10)
+01-02 07:08:12.791  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(6)
+01-02 07:08:12.901  4412  4478 D EGL_emulation: app_time_stats: avg=12812.95ms min=12812.95ms max=12812.95ms count=1
+01-02 07:08:12.962 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:12.962 14884 15037 D AudioTrack: stop(49): called with 259072 frames delivered
+01-02 07:08:12.990  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(16)
+01-02 07:08:13.329  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:08:13.329  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:08:13.423  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(28)
+01-02 07:08:13.455 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:13.455 14884 15037 D AudioTrack: stop(49): called with 21504 frames delivered
+01-02 07:08:13.474 14884 14908 D EGL_emulation: app_time_stats: avg=41.42ms min=30.43ms max=54.39ms count=22
+01-02 07:08:13.482  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(24)
+01-02 07:08:13.505 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:13.505 14884 15037 D AudioTrack: stop(49): called with 3072 frames delivered
+01-02 07:08:13.722  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(1)
+01-02 07:08:13.916  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(9)
+01-02 07:08:13.965  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(3)
+01-02 07:08:14.007  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(10)
+01-02 07:08:14.050 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:14.050 14884 15037 D AudioTrack: stop(49): called with 21504 frames delivered
+01-02 07:08:14.070  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(10)
+01-02 07:08:14.135  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(31)
+01-02 07:08:14.208  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(14)
+01-02 07:08:14.281 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:14.281 14884 15037 D AudioTrack: stop(49): called with 12288 frames delivered
+01-02 07:08:14.527     0     0 I logd    : logdr: UID=0 GID=0 PID=15322 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:08:14.362  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(15)
+01-02 07:08:14.504 14884 14908 D EGL_emulation: app_time_stats: avg=39.19ms min=27.67ms max=54.18ms count=23
+01-02 07:08:14.760   458 10308 D AudioAnalytics: gc(1700, 2000): log size:1700 item map size:15, item map items:1700
+01-02 07:08:14.866  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(55)
+01-02 07:08:14.917  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(29)
+01-02 07:08:14.982  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(2)
+01-02 07:08:15.160  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(26)
+01-02 07:08:15.319 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:15.319 14884 15037 D AudioTrack: stop(49): called with 46080 frames delivered
+01-02 07:08:15.336  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(3)
+01-02 07:08:15.469  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(1)
+01-02 07:08:15.518 14884 14908 D EGL_emulation: app_time_stats: avg=42.47ms min=28.05ms max=62.29ms count=21
+01-02 07:08:15.708  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:08:15.749  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(6)
+01-02 07:08:15.756 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:15.756 14884 15037 D AudioTrack: stop(49): called with 18432 frames delivered
+01-02 07:08:16.427  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(34)
+01-02 07:08:16.617     0     0 I logd    : logdr: UID=0 GID=0 PID=15325 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:08:16.514 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:16.514 14884 15037 D AudioTrack: stop(49): called with 31744 frames delivered
+01-02 07:08:16.536  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(22)
+01-02 07:08:16.560 14884 14908 D EGL_emulation: app_time_stats: avg=42.38ms min=29.04ms max=59.49ms count=22
+01-02 07:08:16.823     0     0 I logd    : logdr: UID=0 GID=0 PID=15328 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:08:16.727  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(9)
+01-02 07:08:16.757  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(3)
+01-02 07:08:16.792  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:08:16.792  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:08:17.163  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(110)
+01-02 07:08:17.209  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(16)
+01-02 07:08:17.294 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:17.294 14884 15037 D AudioTrack: stop(49): called with 31744 frames delivered
+01-02 07:08:17.301  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(8)
+01-02 07:08:17.305 14884 15039 E libOpenSLES: frameworks/wilhelm/src/itf/IBufferQueue.cpp:56: pthread_mutex_lock_timeout_np returned 110
+01-02 07:08:17.325 14884 15039 E libOpenSLES: frameworks/wilhelm/src/itf/IBufferQueue.cpp:56: pthread_mutex_lock_timeout_np returned 110
+01-02 07:08:17.567 14884 14908 D EGL_emulation: app_time_stats: avg=40.06ms min=29.03ms max=56.77ms count=22
+01-02 07:08:17.711 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:17.711 14884 15037 D AudioTrack: stop(49): called with 18432 frames delivered
+01-02 07:08:17.756  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(65)
+01-02 07:08:17.914 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:17.915 14884 15037 D AudioTrack: stop(49): called with 9216 frames delivered
+01-02 07:08:18.178 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:18.178 14884 15037 D AudioTrack: stop(49): called with 12288 frames delivered
+01-02 07:08:18.310  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(12)
+01-02 07:08:18.481 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:18.481 14884 15037 D AudioTrack: stop(49): called with 12288 frames delivered
+01-02 07:08:18.509  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(6)
+01-02 07:08:18.592 14884 14908 D EGL_emulation: app_time_stats: avg=42.40ms min=29.60ms max=65.34ms count=21
+01-02 07:08:18.688 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:18.688 14884 15037 D AudioTrack: stop(49): called with 9216 frames delivered
+01-02 07:08:18.906 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:18.906 14884 15037 D AudioTrack: stop(49): called with 8192 frames delivered
+01-02 07:08:18.952  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(32)
+01-02 07:08:19.114  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(10)
+01-02 07:08:19.173 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:19.173 14884 15037 D AudioTrack: stop(49): called with 12288 frames delivered
+01-02 07:08:19.182  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(35)
+01-02 07:08:19.301 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:19.301 14884 15037 D AudioTrack: stop(49): called with 5120 frames delivered
+01-02 07:08:19.612 14884 14908 D EGL_emulation: app_time_stats: avg=46.56ms min=35.81ms max=58.12ms count=20
+01-02 07:08:19.623  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(3)
+01-02 07:08:19.702 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:19.702 14884 15037 D AudioTrack: stop(49): called with 17408 frames delivered
+01-02 07:08:19.724  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:08:19.724  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:08:19.762  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(18)
+01-02 07:08:19.800  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(18)
+01-02 07:08:19.882  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:08:19.882  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:08:19.955 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:19.956 14884 15037 D AudioTrack: stop(49): called with 12288 frames delivered
+01-02 07:08:20.079  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:08:20.079  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:08:20.166  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:08:20.450  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(6)
+01-02 07:08:20.497  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(10)
+01-02 07:08:20.498  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:08:20.498  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:08:20.603  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(54)
+01-02 07:08:20.642 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:20.642 14884 15037 D AudioTrack: stop(49): called with 29696 frames delivered
+01-02 07:08:20.643 14884 14908 D EGL_emulation: app_time_stats: avg=47.43ms min=34.02ms max=64.27ms count=20
+01-02 07:08:20.650  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:08:20.650  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:08:20.949  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(22)
+01-02 07:08:21.007  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:08:21.102  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:08:21.173  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(31)
+01-02 07:08:21.233 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:21.233 14884 15037 D AudioTrack: stop(49): called with 21504 frames delivered
+01-02 07:08:21.271  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:08:21.271  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:08:21.283 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:21.283 14884 15037 D AudioTrack: stop(49): called with 3072 frames delivered
+01-02 07:08:21.412  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(8)
+01-02 07:08:21.490  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:08:21.490  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:08:21.550  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:08:21.632  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(44)
+01-02 07:08:21.635 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:21.635 14884 15037 D AudioTrack: stop(49): called with 12288 frames delivered
+01-02 07:08:21.677 14884 14908 D EGL_emulation: app_time_stats: avg=45.49ms min=33.11ms max=67.78ms count=20
+01-02 07:08:21.706  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(33)
+01-02 07:08:21.731  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:08:21.841  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(16)
+01-02 07:08:21.905  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(2)
+01-02 07:08:21.916 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:21.916 14884 15037 D AudioTrack: stop(49): called with 13312 frames delivered
+01-02 07:08:22.020  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:08:22.020  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:08:22.183  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(10)
+01-02 07:08:22.175 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:22.183 14884 15037 D AudioTrack: stop(49): called with 9216 frames delivered
+01-02 07:08:22.239  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(2)
+01-02 07:08:22.299 14884 14910 I StremioOrigin: [streams] the list: 5 streams, sorted by Best, filter 0
+01-02 07:08:22.299 14884 14910 I StremioOrigin: [streams] 1) 1080p HEVC ready ar-dub ar-subs plat:Shahid · Store | RD
+01-02 07:08:22.299 14884 14910 I StremioOrigin: [streams] 2) 1080p x264 ready plat:Netflix · StremThru Torz
+01-02 07:08:22.299 14884 14910 I StremioOrigin: [streams] 3) 4K HEVC ready ar-subs plat:Blu-ray DV · Torrentio RD
+01-02 07:08:22.299 14884 14910 I StremioOrigin: [streams] 4) 720p x264 not-ready plat:Amazon · Comet RD
+01-02 07:08:22.299 14884 14910 I StremioOrigin: [streams] 5) ? cam few-seeds torrent · Torrentio
+01-02 07:08:22.300 14884 14910 I StremioOrigin: [streams] the automatic best stream is the first card that plays here: yes
+01-02 07:08:22.305  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(20)
+01-02 07:08:22.393 14884 14910 I StremioOrigin: [frame] pictures: 0 queued, 0 to upload
+01-02 07:08:22.393 14884 14910 I StremioOrigin: [frame] 2100 drawn, 20 fps, 46 MB of pictures, cpu 1.7 ms (pumps 0.2 tick 0.4 draw 0.9 flush 0.3 evict 0.0), swap 45.7 ms, 46 calls 1176 quads
+01-02 07:08:22.393 14884 14910 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 47.6 p50 47.0 p95 60.2 worst 77.4 | late 300 (longest run 1885) | steps down 0 up 0 | 300 frames
+01-02 07:08:22.393 14884 14910 I StremioOrigin: [frame] gl flushes 0.1 ms per frame; text: lines 0.1 ms, widths 0.0 ms, 2 rasterised, 2 shaped, 15493 lookups (per frame over 300)
+01-02 07:08:22.662  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:08:22.704  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:08:22.718 14884 14908 D EGL_emulation: app_time_stats: avg=44.03ms min=35.32ms max=59.78ms count=21
+01-02 07:08:22.782  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(14)
+01-02 07:08:22.838  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(22)
+01-02 07:08:22.839 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:22.839 14884 15037 D AudioTrack: stop(49): called with 29696 frames delivered
+01-02 07:08:22.879  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(16)
+01-02 07:08:23.678  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:08:23.738 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:23.738 14884 15037 D AudioTrack: stop(49): called with 37888 frames delivered
+01-02 07:08:23.743 14884 14908 D EGL_emulation: app_time_stats: avg=45.32ms min=30.60ms max=57.67ms count=20
+01-02 07:08:23.866  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(10)
+01-02 07:08:23.896  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(2)
+01-02 07:08:23.934 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:23.934 14884 15037 D AudioTrack: stop(49): called with 8192 frames delivered
+01-02 07:08:24.169  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(9)
+01-02 07:08:24.209  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(22)
+01-02 07:08:24.493 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:24.493 14884 15037 D AudioTrack: stop(49): called with 24576 frames delivered
+01-02 07:08:24.709     0     0 I logd    : logdr: UID=0 GID=0 PID=15366 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:08:24.761 14884 14908 D EGL_emulation: app_time_stats: avg=46.62ms min=34.64ms max=73.66ms count=20
+01-02 07:08:24.862  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(10)
+01-02 07:08:24.954  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(24)
+01-02 07:08:25.057  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(22)
+01-02 07:08:25.154  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(45)
+01-02 07:08:25.212  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(5)
+01-02 07:08:25.303  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(8)
+01-02 07:08:25.325 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:25.325 14884 15037 D AudioTrack: stop(49): called with 34816 frames delivered
+01-02 07:08:25.336 14884 15039 E libOpenSLES: frameworks/wilhelm/src/itf/IBufferQueue.cpp:56: pthread_mutex_lock_timeout_np returned 110
+01-02 07:08:25.344  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(13)
+01-02 07:08:25.403  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:08:25.403  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:08:25.476  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(9)
+01-02 07:08:25.476 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:25.476 14884 15037 D AudioTrack: stop(49): called with 4096 frames delivered
+01-02 07:08:25.486 14884 15039 E libOpenSLES: frameworks/wilhelm/src/itf/IBufferQueue.cpp:56: pthread_mutex_lock_timeout_np returned 110
+01-02 07:08:25.507 14884 15039 E libOpenSLES: frameworks/wilhelm/src/itf/IBufferQueue.cpp:56: pthread_mutex_lock_timeout_np returned 110
+01-02 07:08:25.571  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(30)
+01-02 07:08:25.631  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(26)
+01-02 07:08:25.762 14884 14908 D EGL_emulation: app_time_stats: avg=46.81ms min=37.68ms max=61.19ms count=20
+01-02 07:08:25.810  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:08:25.963  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(66)
+01-02 07:08:26.361  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(16)
+01-02 07:08:26.558  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(55)
+01-02 07:08:26.586 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:26.586 14884 15037 D AudioTrack: stop(49): called with 48128 frames delivered
+01-02 07:08:26.597 14884 15039 E libOpenSLES: frameworks/wilhelm/src/itf/IBufferQueue.cpp:56: pthread_mutex_lock_timeout_np returned 110
+01-02 07:08:26.617 14884 15039 E libOpenSLES: frameworks/wilhelm/src/itf/IBufferQueue.cpp:56: pthread_mutex_lock_timeout_np returned 110
+01-02 07:08:26.620  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(22)
+01-02 07:08:26.832     0     0 I logd    : logdr: UID=0 GID=0 PID=15369 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:08:26.780 14884 14908 D EGL_emulation: app_time_stats: avg=45.51ms min=32.33ms max=64.41ms count=20
+01-02 07:08:26.988     0     0 I logd    : logdr: UID=0 GID=0 PID=15372 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:08:26.878  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:08:26.878  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:08:26.940  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(38)
+01-02 07:08:26.964 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:26.964 14884 15037 D AudioTrack: stop(49): called with 14336 frames delivered
+01-02 07:08:26.991  4260  4278 D AutofillManagerService: onBackKeyPressed()
+01-02 07:08:26.992  4260  4278 E RemoteAugmentedAutofillService: Bad service name for flags 1048704: com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiAugmentedAutofillService
+01-02 07:08:26.993 14884 14910 I StremioOrigin: [streams] the sheet closed
+01-02 07:08:27.050 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:27.050 14884 15037 D AudioTrack: stop(49): called with 4096 frames delivered
+01-02 07:08:27.106 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:27.107 14884 15037 D AudioTrack: stop(49): called with 3072 frames delivered
+01-02 07:08:27.516  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(58)
+01-02 07:08:27.799 14884 14908 D EGL_emulation: app_time_stats: avg=40.90ms min=22.11ms max=64.58ms count=23
+01-02 07:08:27.870  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:08:27.870  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:08:27.891 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:27.892 14884 15037 D AudioTrack: stop(49): called with 34816 frames delivered
+01-02 07:08:28.420     0     0 I logd    : logdr: UID=0 GID=0 PID=15380 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:08:28.710  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(9)
+01-02 07:08:28.814 14884 14908 D EGL_emulation: app_time_stats: avg=35.56ms min=20.92ms max=50.56ms count=25
+01-02 07:08:29.290  4198 15038 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 07:08:29.290  4198 15038 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 07:08:29.343  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(6)
+01-02 07:08:29.393  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(28)
+01-02 07:08:29.516 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:29.522 14884 15037 D AudioTrack: stop(49): called with 71680 frames delivered
+01-02 07:08:29.531  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(6)
+01-02 07:08:29.818 14884 14908 D EGL_emulation: app_time_stats: avg=34.22ms min=20.33ms max=56.55ms count=25
+01-02 07:08:29.979  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 07:08:30.245 14884 15037 D io.ouswis.flix: PlayerBase::stop() from IPlayer
+01-02 07:08:30.245 14884 15037 D AudioTrack: stop(49): called with 31744 frames delivered
+01-02 07:08:30.577     0     0 I logd    : logdr: UID=0 GID=0 PID=15383 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 07:08:30.673     0     0 I logd    : logdr: UID=0 GID=0 PID=15386 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns

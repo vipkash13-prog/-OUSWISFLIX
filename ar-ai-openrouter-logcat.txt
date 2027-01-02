@@ -1,0 +1,896 @@
+--------- beginning of main
+01-02 06:58:38.274   472   499 D BufferPoolAccessor2.0: Destruction - bufferpool2 0x781970e4e848 cached: 0/0M, 0/0% in use; allocs: 842, 99% recycled; transfers: 842, 99% unfetched
+01-02 06:58:38.274  4260  5172 I MediaFocusControl: AudioFocus  removeFocusStackEntryOnDeath(): removing entry for android.os.BinderProxy@f4bccfd
+01-02 06:58:38.274  4195  6063 E mediaserver: unlinkToDeath: removed reference to death recipient but unlink failed.
+01-02 06:58:38.274  4195  6063 E IPCThreadState: attemptIncStrongHandle(2): Not supported
+--------- beginning of kernel
+01-02 06:58:38.473     0     0 I binder  : undelivered transaction 832718, process died.
+01-02 06:58:38.474     0     0 I binder  : undelivered transaction 832781, process died.
+01-02 06:58:38.278   409   409 E BpTransactionCompletedListener: Failed to transact (-32)
+01-02 06:58:38.278   409   409 E BpTransactionCompletedListener: Failed to transact (-32)
+01-02 06:58:38.279   409   409 E BpTransactionCompletedListener: Failed to transact (-32)
+01-02 06:58:38.296 11756 11756 W sh      : type=1400 audit(0.0:110): avc: denied { ioctl } for path="socket:[192134]" dev="sockfs" ino=192134 ioctlcmd=0x5401 scontext=u:r:runas_app:s0:c145,c256,c512,c768 tcontext=u:r:su:s0 tclass=unix_stream_socket permissive=0 app=io.ouswis.flix
+01-02 06:58:38.296 11756 11756 W sh      : type=1400 audit(0.0:111): avc: denied { ioctl } for path="socket:[192136]" dev="sockfs" ino=192136 ioctlcmd=0x5401 scontext=u:r:runas_app:s0:c145,c256,c512,c768 tcontext=u:r:su:s0 tclass=unix_stream_socket permissive=0 app=io.ouswis.flix
+--------- beginning of system
+01-02 06:58:38.324  4260  5172 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=io.ouswis.flix/app.stremioorigin.tv.MainActivity (has extras)} from uid 0
+01-02 06:58:38.325  4260  5172 W ActivityTaskManager: Can't find TaskDisplayArea to determine support for multi window. Task id=17 attached=false
+01-02 06:58:38.325  4260  5172 D CompatibilityChangeReporter: Compat change id reported: 174042980; UID 10145; state: DISABLED
+01-02 06:58:38.325  4260  5172 D CompatibilityChangeReporter: Compat change id reported: 184838306; UID 10145; state: DISABLED
+01-02 06:58:38.326  4260  5172 D CompatibilityChangeReporter: Compat change id reported: 185004937; UID 10145; state: DISABLED
+01-02 06:58:38.326  4260  5172 D CompatibilityChangeReporter: Compat change id reported: 181136395; UID 10145; state: DISABLED
+01-02 06:58:38.326  4260  5172 D CompatibilityChangeReporter: Compat change id reported: 174042936; UID 10145; state: DISABLED
+01-02 06:58:38.327  4260  5172 D CompatibilityChangeReporter: Compat change id reported: 168419799; UID 10145; state: DISABLED
+01-02 06:58:38.327  4412  4461 D PhoneStartingWindowTypeAlgorithm: preferredStartingWindowType newTask:true taskSwitch:true processRunning:false allowTaskSnapshot:true activityCreated:false useEmptySplashScreen:false legacySplashScreen:false topIsHome:false
+01-02 06:58:38.327  4412  4461 D StartingSurfaceDrawer: addSplashScreen io.ouswis.flix theme=7f0e0025 task=17 suggestType=1
+01-02 06:58:38.328  4260  4280 D CompatibilityChangeReporter: Compat change id reported: 135634846; UID 10145; state: DISABLED
+01-02 06:58:38.328  4260  4280 D CompatibilityChangeReporter: Compat change id reported: 177438394; UID 10145; state: DISABLED
+01-02 06:58:38.328  4260  4280 D CompatibilityChangeReporter: Compat change id reported: 135772972; UID 10145; state: DISABLED
+01-02 06:58:38.328  4260  4280 D CompatibilityChangeReporter: Compat change id reported: 135754954; UID 10145; state: ENABLED
+01-02 06:58:38.329  4412  4462 D StartingSurfaceDrawer: window attributes color: 0 icon null duration 0 brandImage null
+01-02 06:58:38.330  4412  4462 D StartingSurfaceDrawer: The icon is not an AdaptiveIconDrawable
+01-02 06:58:38.338  4260  4293 D CompatibilityChangeReporter: Compat change id reported: 143937733; UID 10145; state: ENABLED
+01-02 06:58:38.346   409   409 I BpBinder: onLastStrongRef automatically unlinking death recipients: <uncached descriptor>
+01-02 06:58:38.349  4192  4192 D Zygote  : Forked child process 11764
+01-02 06:58:38.352  4412  4462 D SplashScreenView: Build android.window.SplashScreenView{729886b V.E...... ......ID 0,0-0,0}
+01-02 06:58:38.352  4412  4462 D SplashScreenView: Icon: view: android.widget.ImageView{201dfc8 V.ED..... ......I. 0,0-0,0 #10204a7 android:id/splashscreen_icon_view} drawable: com.android.wm.shell.startingsurface.SplashscreenIconDrawableFactory$ImmobileIconDrawable@9ab6861 size: 320
+01-02 06:58:38.352  4412  4462 D SplashScreenView: Branding: view: android.view.View{3cf2f86 G.ED..... ......I. 0,0-0,0 #10204a6 android:id/splashscreen_branding_view} drawable: null size w: 0 h: 0
+01-02 06:58:38.352  4260  4293 I ActivityManager: Start proc 11764:io.ouswis.flix/u0a145 for pre-top-activity {io.ouswis.flix/app.stremioorigin.tv.MainActivity}
+01-02 06:58:38.353  4412  4462 D StartingSurfaceDrawer: fillViewWithIcon surfaceWindowView android.window.SplashScreenView{729886b V.E...... ......ID 0,0-0,0}
+01-02 06:58:38.356   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f1ffe000 0x3f27e7000]
+01-02 06:58:38.381 11764 11764 I io.ouswis.flix: Late-enabling -Xcheck:jni
+01-02 06:58:38.412 11764 11764 W io.ouswis.flix: Unexpected CPU variant for X86 using defaults: x86_64
+01-02 06:58:38.436  4933  4933 I GsaVoiceInteractionSrv: Handling ACTION_STOP_HOTWORD
+01-02 06:58:38.443  4933  4933 E HwDetectorWithState: a: 3
+01-02 06:58:38.451   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f27e7000 0x3f2fd0000]
+01-02 06:58:38.472 11764 11764 I ndk_translation: Initialized NDK translation (aarch64), version 0.2.3
+01-02 06:58:38.523  3654  3661 I adbd    : jdwp connection from 11764
+01-02 06:58:38.527   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f2fd0000 0x3f37b9000]
+01-02 06:58:38.544 11764 11764 D CompatibilityChangeReporter: Compat change id reported: 171979766; UID 10145; state: ENABLED
+01-02 06:58:38.551  4260  6978 W ActivityManager: Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+01-02 06:58:38.551  4260  6978 W RemoteSmartspaceService: could not bind to Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } using flags 67112961
+01-02 06:58:38.590  4260  4260 W ActivityManager: Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@8717db4
+01-02 06:58:38.597  5131  5131 I A       : onApplyWindowInsets: systemWindowInsets=Insets{left=0, top=48, right=0, bottom=0}
+01-02 06:58:38.597  5131  5131 I A       : onApplyWindowInsets: systemWindowInsets=Insets{left=0, top=48, right=0, bottom=0}
+01-02 06:58:38.677 11764 11764 V GraphicsEnvironment: ANGLE Developer option for 'io.ouswis.flix' set to: 'default'
+01-02 06:58:38.677 11764 11764 V GraphicsEnvironment: Neither updatable production driver nor prerelease driver is supported.
+01-02 06:58:38.678 11764 11764 D NetworkSecurityConfig: No Network Security Config specified, using platform default
+01-02 06:58:38.679 11764 11764 D NetworkSecurityConfig: No Network Security Config specified, using platform default
+01-02 06:58:38.708 11764 11764 I StremioOrigin: [java] open 2027-01-02 06:58:38 · version 1.5.14 (10514)
+01-02 06:58:38.708 11764 11764 I StremioOrigin: [java] Google sdk_gphone64_x86_64 · Android 12 (API 31) · sdk_gphone64_x86_64-userdebug 12 SE1A.220826.008 10564458 dev-keys
+01-02 06:58:38.708 11764 11764 I StremioOrigin: [java] ABIs [x86_64, arm64-v8a] · libraries /data/app/~~yNbbaN0cUxDSNnCndJuwRw==/io.ouswis.flix-sSNh3wygGC6dQ44SZeaQZA==/lib/arm64
+01-02 06:58:38.710 11764 11783 D libEGL  : loaded /vendor/lib64/egl/libEGL_emulation.so
+01-02 06:58:38.710  4260  4361 D ConnectivityService: NetReassign [no changes]
+01-02 06:58:38.711 11764 11783 D libEGL  : loaded /vendor/lib64/egl/libGLESv1_CM_emulation.so
+01-02 06:58:38.714 11764 11783 D libEGL  : loaded /vendor/lib64/egl/libGLESv2_emulation.so
+01-02 06:58:38.716 11764 11764 I StremioOrigin: [java] test settings: SB_SKIP_LOGIN=1;SB_PLAY=https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4;SB_PLAY_TITLE=Sample;SB_PLAY_VID=tt27369017;SB_PLAY_SUBS=https://raw.githubusercontent.com/vipkash13-prog/-OUSWISFLIX/8ae8855170fa8d99e9d15448a73ae980c452ba11/tools/ouswisflix/fixtures/sample-en.srt
+01-02 06:58:38.717 11764 11764 I StremioOrigin: [java] assets: already copied
+01-02 06:58:38.723 11764 11764 I StremioOrigin: [text] 22 system faces linked
+01-02 06:58:38.724 11764 11764 V SDL     : Device: emulator64_x86_64_arm64
+01-02 06:58:38.724 11764 11764 V SDL     : Model: sdk_gphone64_x86_64
+01-02 06:58:38.724 11764 11764 V SDL     : onCreate()
+01-02 06:58:38.760 11764 11764 V SDL     : nativeSetupJNI()
+01-02 06:58:38.763 11764 11764 V SDL     : AUDIO nativeSetupJNI()
+01-02 06:58:38.763 11764 11764 V SDL     : CONTROLLER nativeSetupJNI()
+01-02 06:58:38.756 11764 11764 W SDLActivity: type=1400 audit(0.0:112): avc: denied { getattr } for path="/dev/pmsg0" dev="tmpfs" ino=347 scontext=u:r:untrusted_app:s0:c145,c256,c512,c768 tcontext=u:object_r:pmsg_device:s0 tclass=chr_file permissive=0 app=io.ouswis.flix
+01-02 06:58:38.773  4260  6978 W ServiceManager: Permission failure: android.permission.HIGH_SAMPLING_RATE_SENSORS from uid=10145 pid=11764
+01-02 06:58:38.777 11764 11764 I StremioOrigin: [usb] no removable drive
+01-02 06:58:38.778 11764 11764 I StremioOrigin: [start] 2 cores, 1968 MB, screen mode 1080 lines: drawing at 1080
+01-02 06:58:38.778 11764 11764 I StremioOrigin: [start] drawing surface 1920x1080 (Java)
+01-02 06:58:38.779  4260  6978 I WifiService: acquireMulticastLock uid=10145
+01-02 06:58:38.781 11764 11764 V SDL     : onStart()
+01-02 06:58:38.783 11764 11764 V SDL     : onResume()
+01-02 06:58:38.805  4260  4281 D CompatibilityChangeReporter: Compat change id reported: 158002302; UID 10145; state: ENABLED
+01-02 06:58:38.807 11764 11781 D HostConnection: createUnique: call
+01-02 06:58:38.811 11764 11781 D HostConnection: HostConnection::get() New Host Connection established 0x728e6f6d4dd0, tid 11781
+01-02 06:58:38.815 11764 11764 V SDL     : surfaceCreated()
+01-02 06:58:38.815 11764 11764 V SDL     : surfaceChanged()
+01-02 06:58:38.815 11764 11764 V SDL     : Window size: 1920x1080
+01-02 06:58:38.815 11764 11764 V SDL     : Device size: 1920x1080
+01-02 06:58:38.816 11764 11764 E SensorManager: sensor or listener is null
+01-02 06:58:38.816 11764 11764 E SensorManager: sensor or listener is null
+01-02 06:58:38.816 11764 11781 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_vulkan_queue_submit_with_commands ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+01-02 06:58:38.820 11764 11789 V SDL     : Running main function SDL_main from library /data/app/~~yNbbaN0cUxDSNnCndJuwRw==/io.ouswis.flix-sSNh3wygGC6dQ44SZeaQZA==/lib/arm64/libmain.so
+01-02 06:58:38.821 11764 11789 V SDL     : nativeRunMain()
+01-02 06:58:38.821   174   174 I hwservicemanager: getTransport: Cannot find entry android.hardware.configstore@1.0::ISurfaceFlingerConfigs/default in either framework or device VINTF manifest.
+01-02 06:58:38.821 11764 11781 W OpenGLRenderer: Failed to initialize 101010-2 format, error = EGL_SUCCESS
+01-02 06:58:38.822 11764 11781 D EGL_emulation: eglCreateContext: 0x728e6f6d3e10: maj 3 min 0 rcv 3
+01-02 06:58:38.823 11764 11781 D EGL_emulation: eglMakeCurrent: 0x728e6f6d3e10: ver 3 0 (tinfo 0x72908f4f6080) (first time)
+01-02 06:58:38.841   409   638 E HWComposer: getSupportedContentTypes: getSupportedContentTypes failed for display 4619827259835644672: Unsupported (8)
+01-02 06:58:38.841   174   174 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+01-02 06:58:38.841 11764 11781 I Gralloc4: mapper 4.x is not supported
+01-02 06:58:38.842 11764 11781 D HostConnection: createUnique: call
+01-02 06:58:38.842 11764 11781 D HostConnection: HostConnection::get() New Host Connection established 0x728e6f6d38d0, tid 11781
+01-02 06:58:38.842 11764 11781 D goldfish-address-space: allocate: Ask for block of size 0x100
+01-02 06:58:38.842 11764 11781 D goldfish-address-space: allocate: ioctl allocate returned offset 0x3f1ffc000 size 0x2000
+01-02 06:58:38.846   174   174 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.allocator@4.0::IAllocator/default in either framework or device VINTF manifest.
+01-02 06:58:38.847 11764 11781 W Gralloc4: allocator 4.x is not supported
+01-02 06:58:38.847   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f37b9000 0x3f3fa2000]
+01-02 06:58:38.852 11764 11781 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_vulkan_queue_submit_with_commands ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+01-02 06:58:38.856 11764 11789 E ndk_translation: Unknown fcntl command: 1031
+01-02 06:58:38.868 11764 11790 I StremioOrigin: s_glBindAttribLocation: bind attrib 0 name position
+01-02 06:58:38.868 11764 11790 I StremioOrigin: s_glBindAttribLocation: bind attrib 1 name color
+01-02 06:58:38.868 11764 11790 I StremioOrigin: [start] the last session ended without its exit line: the TV ended it (memory) or it stopped answering (its last [mem] lines above say how big it was)
+01-02 06:58:38.868 11764 11790 I StremioOrigin: [ctx] net wifi, online
+01-02 06:58:38.868 11764 11790 I StremioOrigin: [ctx] audio out speaker (type 2), digital ?, passthrough no
+01-02 06:58:38.895 11764 11790 I StremioOrigin: [caps] maxRes=1080,hdr=0,dv=0,av1=0,dts=1,truehd=1,hevc10=0 (1080 lines)
+01-02 06:58:38.896 11764 11790 I StremioOrigin: [cast] box: MAC not given by this Android; "pkg":"io.ouswis.flix","api":31,"launch":{"remote":false,"dial":null,"link":"stremioorigin://open"}
+01-02 06:58:38.899 11764 11790 I StremioOrigin: [start] the last session ended: the user, in front, 0 MB, 0 min ago
+01-02 06:58:38.899 11764 11790 I StremioOrigin: [start] Android TV 12 (API 31) Google sdk_gphone64_x86_64, assets /data/user/0/io.ouswis.flix/files/assets, data /data/user/0/io.ouswis.flix/files/data
+01-02 06:58:38.911 11764 11790 I StremioOrigin: [dev] test settings from the file: 5 (skip sign-in: yes)
+01-02 06:58:38.912 11764 11790 I StremioOrigin: [start] stage: the window
+01-02 06:58:38.914 11764 11790 I StremioOrigin: [ctx] tv maxRes=? hdr=? dv=? dts=untested truehd=? av1=? | dv lessons: 8.1 in HLS ?, 5 in HLS ?, HEVC in HLS ? | dtsMode=auto dv7Convert=true
+01-02 06:58:38.915 11764 11790 I StremioOrigin: [ctx] sink the TV's own configs: ?
+01-02 06:58:38.917 11764 11790 I StremioOrigin: [ctx] picture the TV's own configs: ? · no film yet
+01-02 06:58:38.919 11764 11790 I StremioOrigin: [start] 1968 MB of RAM, drawing size full
+01-02 06:58:38.921 11764 11789 V SDL     : setOrientation() requestedOrientation=6 width=1920 height=1080 resizable=false hint=LandscapeLeft LandscapeRight
+01-02 06:58:38.923 11764 11789 D HostConnection: createUnique: call
+01-02 06:58:38.924 11764 11789 D HostConnection: HostConnection::get() New Host Connection established 0x728e6f6d47d0, tid 11789
+01-02 06:58:38.944 11764 11789 D HostConnection: HostComposition ext ANDROID_EMU_CHECKSUM_HELPER_v1 ANDROID_EMU_native_sync_v2 ANDROID_EMU_dma_v1 ANDROID_EMU_direct_mem ANDROID_EMU_host_composition_v1 ANDROID_EMU_host_composition_v2 ANDROID_EMU_vulkan ANDROID_EMU_deferred_vulkan_commands ANDROID_EMU_vulkan_null_optional_strings ANDROID_EMU_vulkan_create_resources_with_requirements ANDROID_EMU_YUV_Cache ANDROID_EMU_vulkan_ignored_handles ANDROID_EMU_has_shared_slots_host_memory_allocator ANDROID_EMU_vulkan_free_memory_sync ANDROID_EMU_vulkan_shader_float16_int8 ANDROID_EMU_vulkan_async_queue_submit ANDROID_EMU_vulkan_queue_submit_with_commands ANDROID_EMU_sync_buffer_data ANDROID_EMU_vulkan_async_qsri ANDROID_EMU_read_color_buffer_dma ANDROID_EMU_hwc_color_transform ANDROID_EMU_hwc_display_power_mode GL_OES_EGL_image_external_essl3 GL_OES_vertex_array_object GL_KHR_texture_compression_astc_ldr ANDROID_EMU_host_side_tracing ANDROID_EMU_gles_max_version_3_0 
+01-02 06:58:38.949   348   424 D goldfish-address-space: claimShared: Ask to claim region [0x3f3fa2000 0x3f478b000]
+01-02 06:58:38.951   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f478b000 0x3f4f74000]
+01-02 06:58:38.955 11764 11789 I SDL/APP : pixel format wanted SDL_PIXELFORMAT_RGBA8888 (1), got SDL_PIXELFORMAT_RGBA8888 (1)
+01-02 06:58:38.955 11764 11790 I StremioOrigin: INFO: pixel format wanted SDL_PIXELFORMAT_RGBA8888 (1), got SDL_PIXELFORMAT_RGBA8888 (1)
+01-02 06:58:38.956  4260  4277 W system_server: Failed to determine oat file name for dex location /data/app/~~yNbbaN0cUxDSNnCndJuwRw==/io.ouswis.flix-sSNh3wygGC6dQ44SZeaQZA==/base.apk: Dalvik cache directory does not exist
+01-02 06:58:38.956  4412  4461 D StartingSurfaceDrawer: Task start finish, remove starting surface for task 17
+01-02 06:58:38.956  4412  4461 V StartingSurfaceDrawer: Removing splash screen window for task: 17
+01-02 06:58:38.956  4260  4277 I ActivityTaskManager: Displayed io.ouswis.flix/app.stremioorigin.tv.MainActivity: +631ms
+01-02 06:58:38.976  4260  5172 W InputManager-JNI: Input channel object '45c10bb Splash Screen io.ouswis.flix (client)' was disposed without first being removed with the input manager!
+01-02 06:58:38.976 11764 11764 V SDL     : onWindowFocusChanged(): true
+01-02 06:58:39.460 11764 11764 V SDL     : nativeFocusChanged()
+01-02 06:58:39.461 11764 11789 D EGL_emulation: eglCreateContext: 0x728e6f6d5910: maj 3 min 0 rcv 3
+01-02 06:58:39.461 11764 11789 D EGL_emulation: eglMakeCurrent: 0x728e6f6d5910: ver 3 0 (tinfo 0x72908f4f6100) (first time)
+01-02 06:58:39.462 11764 11790 I StremioOrigin: [pace] panel 60 Hz, the app at 60
+01-02 06:58:39.463 11764 11790 I StremioOrigin: [pace] display 60 Hz: steps 16.7 / 33.3 / 50.0 ms
+01-02 06:58:39.463 11764 11790 I StremioOrigin: [start] Android TV 12 (API 31) Google sdk_gphone64_x86_64 window 1920x1080 drawable 1920x1080
+01-02 06:58:39.464  4856  4856 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3420 
+01-02 06:58:39.464  4856  4856 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():2002 
+01-02 06:58:39.464 11764 11790 I StremioOrigin: [start] stage: the GPU programs
+01-02 06:58:39.465  4856  4856 I DeviceUnlockedTag: DeviceUnlockedTag.notifyDeviceLockStatusChanged():31 Notify device unlocked.
+01-02 06:58:39.477   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f4f74000 0x3f575d000]
+01-02 06:58:39.495   351   381 W RanchuHwc: presentDisplay display has no layers to compose, flushing client target buffer.
+01-02 06:58:39.504 11764 11790 I StremioOrigin: [gfx] Google (Google Inc.) | Android Emulator OpenGL ES Translator (Google SwiftShader) | OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)
+01-02 06:58:39.504 11764 11790 I StremioOrigin: [perf] GPU Android Emulator OpenGL ES Translator (Google SwiftShader) -> drawing at 1920x1080 into a 1920x1080 surface (full size: every box but the really cheap ones)
+01-02 06:58:39.508 11764 11790 I StremioOrigin: [perf] pictures to the GPU at 4364 KB/ms -> 3072 KB a frame
+01-02 06:58:39.512   351   381 W RanchuHwc: presentDisplay display has no layers to compose, flushing client target buffer.
+01-02 06:58:39.512 11764 11790 I StremioOrigin: [net] tls: no OpenSSL 1.0 loaded (nothing to lock)
+01-02 06:58:39.515 11764 11790 I StremioOrigin: [net] libcurl 8.11.1 (mbedTLS/3.6.2): one cache of TLS sessions and DNS for every thread
+01-02 06:58:39.518 11764 11790 I StremioOrigin: [cache] 5195 MB free: the cache kept under 400 MB
+01-02 06:58:39.556 11764 11790 I StremioOrigin: [i18n] TV language: ar-SA
+01-02 06:58:39.556 11764 11790 I StremioOrigin: [i18n] the app's language: ar (chosen: ar; the TV's: ar)
+01-02 06:58:39.556 11764 11790 I StremioOrigin: [start] stage: the fonts (/data/user/0/io.ouswis.flix/files/assets/fonts)
+01-02 06:58:39.556 11764 11790 I StremioOrigin: [text] 258 flag pictures
+01-02 06:58:39.594 11764 11790 I StremioOrigin: [cast] receiver: discovery on, control on, mac unknown
+01-02 06:58:39.595 11764 11790 I StremioOrigin: [xtream] 1 account on this TV, one in use; nothing read from it as the app opens
+01-02 06:58:39.597 11764 11790 I StremioOrigin: [home] the addons' catalogs on Home: «البث المباشر» 0 of 3 (others need a search or a choice)
+01-02 06:58:39.588 11764 11764 W SDLThread: type=1400 audit(0.0:113): avc: denied { search } for name="net" dev="sysfs" ino=6423 scontext=u:r:untrusted_app:s0:c145,c256,c512,c768 tcontext=u:object_r:sysfs_net:s0 tclass=dir permissive=0 app=io.ouswis.flix
+01-02 06:58:39.599 11764 11790 I StremioOrigin: [home] genre art: Drama
+01-02 06:58:39.600 11764 11790 I StremioOrigin: [home] genre art: Action
+01-02 06:58:39.600 11764 11790 I StremioOrigin: [home] genre art: Comedy
+01-02 06:58:39.600 11764 11790 I StremioOrigin: [home] genre art: Romance
+01-02 06:58:39.601 11764 11790 I StremioOrigin: [home] genre art: Thriller
+01-02 06:58:39.601 11764 11790 I StremioOrigin: [home] genre art: Horror
+01-02 06:58:39.601 11764 11790 I StremioOrigin: [home] genre art: Animation
+01-02 06:58:39.602 11764 11790 I StremioOrigin: [home] genre art: Crime
+01-02 06:58:39.602 11764 11790 I StremioOrigin: [home] genre art: Sci-Fi
+01-02 06:58:39.602 11764 11790 I StremioOrigin: [home] genre art: Documentary
+01-02 06:58:39.602 11764 11790 I StremioOrigin: [home] genre art: Family
+01-02 06:58:39.603 11764 11790 I StremioOrigin: [home] genre art: Mystery
+01-02 06:58:39.588 11764 11764 W SDLThread: type=1400 audit(0.0:114): avc: denied { search } for name="net" dev="sysfs" ino=6423 scontext=u:r:untrusted_app:s0:c145,c256,c512,c768 tcontext=u:object_r:sysfs_net:s0 tclass=dir permissive=0 app=io.ouswis.flix
+01-02 06:58:39.606 11764 11790 I StremioOrigin: [board] Home's rows: 13 catalog rows made, 0 of them the addons', of 16 rows in all (the most: 512)
+01-02 06:58:39.608 11764 11790 I StremioOrigin: [home] rows asked as the focus comes: 8 now, 8 of 13 catalog rows (the focus on row 0 of 16)
+01-02 06:58:39.608 11764 11790 I StremioOrigin: [board] Home made: 13 catalog rows (addons 2fe4d563)
+01-02 06:58:39.588 11764 11764 W SDLThread: type=1400 audit(0.0:115): avc: denied { search } for name="net" dev="sysfs" ino=6423 scontext=u:r:untrusted_app:s0:c145,c256,c512,c768 tcontext=u:object_r:sysfs_net:s0 tclass=dir permissive=0 app=io.ouswis.flix
+01-02 06:58:39.619 11764 11790 I StremioOrigin: [prev] the library can make previews
+01-02 06:58:39.588 11764 11764 W SDLThread: type=1400 audit(0.0:116): avc: denied { search } for name="net" dev="sysfs" ino=6423 scontext=u:r:untrusted_app:s0:c145,c256,c512,c768 tcontext=u:object_r:sysfs_net:s0 tclass=dir permissive=0 app=io.ouswis.flix
+01-02 06:58:39.626 11764 11790 I StremioOrigin: [loop] start, signed in: 0
+01-02 06:58:39.627 11764 11790 I StremioOrigin: [ev] type=512 sc=0 sym=0 win=10
+01-02 06:58:39.627 11764 11790 I StremioOrigin: [ev] type=512 sc=0 sym=0 win=12
+01-02 06:58:39.627 11764 11790 I StremioOrigin: [ev] type=512 sc=0 sym=0 win=6
+01-02 06:58:39.629 11764 11790 I StremioOrigin: [ctx] usb none
+01-02 06:58:39.629 11764 11790 I StremioOrigin: [ctx] storage no torrent window yet · RAM ?, CPUs ? · moved 0 time(s)
+01-02 06:58:39.635 11764 11790 I StremioOrigin: [gfx] vertices from the app's memory (client arrays)
+01-02 06:58:39.640  4196 11844 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+01-02 06:58:39.641  4196 11844 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+01-02 06:58:39.641  4196 11847 D resolv  : doQuery: (1, 1)
+01-02 06:58:39.641  4196 11847 D resolv  : res_nmkquery: (QUERY, IN, A)
+01-02 06:58:39.641  4196 11847 D resolv  : res_nsend
+01-02 06:58:39.641  4196 11847 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:39.641  4196 11847 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a23f8109850
+01-02 06:58:39.641  4196 11847 D resolv  : doQuery: rcode=0, ancount=2
+01-02 06:58:39.641  4196 11846 D resolv  : doQuery: (1, 28)
+01-02 06:58:39.642  4196 11846 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+01-02 06:58:39.642  4196 11846 D resolv  : res_nsend
+01-02 06:58:39.642  4196 11846 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:39.642  4196 11846 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a2408117790
+01-02 06:58:39.642  4196 11846 D resolv  : doQuery: rcode=0, ancount=2
+01-02 06:58:39.647  4196 11845 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+01-02 06:58:39.647  4196 11845 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+01-02 06:58:39.648  4196 11848 D resolv  : doQuery: (1, 28)
+01-02 06:58:39.648  4196 11849 D resolv  : doQuery: (1, 1)
+01-02 06:58:39.648  4196 11848 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+01-02 06:58:39.648  4196 11849 D resolv  : res_nmkquery: (QUERY, IN, A)
+01-02 06:58:39.648  4196 11848 D resolv  : res_nsend
+01-02 06:58:39.648  4196 11849 D resolv  : res_nsend
+01-02 06:58:39.648  4196 11849 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:39.649  4196 11848 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:39.649  4196 11849 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a2408117310
+01-02 06:58:39.649  4196 11849 D resolv  : doQuery: rcode=0, ancount=4
+01-02 06:58:39.649  4196 11848 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a2428117090
+01-02 06:58:39.649  4196 11848 D resolv  : doQuery: rcode=0, ancount=8
+01-02 06:58:39.734 11764 11790 I StremioOrigin: [gfx] blur program made in 59 ms
+01-02 06:58:39.737 11764 11790 I StremioOrigin: [guide] what's new: 5 notes, in Arabic
+01-02 06:58:39.753 11764 11790 I StremioOrigin: [home] banner: a new title as Home shows: tt9813792 (12 of 31)
+01-02 06:58:39.964 11764 11790 I StremioOrigin: [ai] after Gemini: Groq key: the app's; OpenRouter key: the app's; DeepSeek key: none
+01-02 06:58:39.975  4196 11854 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+01-02 06:58:39.975  4196 11854 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+01-02 06:58:39.975  4196 11856 D resolv  : doQuery: (1, 1)
+01-02 06:58:39.975  4196 11856 D resolv  : res_nmkquery: (QUERY, IN, A)
+01-02 06:58:39.975  4196 11856 D resolv  : res_nsend
+01-02 06:58:39.975  4196 11856 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:39.976  4196 11856 I resolv  : resolv_cache_lookup: NOT IN CACHE (STALE ENTRY 0x7a24081154b0DISCARDED)
+01-02 06:58:39.976  4196 11856 I resolv  : _cache_remove_p: entry 139 removed (count=84)
+01-02 06:58:39.976  4196 11856 I resolv  : resolv_populate_res_for_net: netid=100
+01-02 06:58:39.977  4196 11855 D resolv  : doQuery: (1, 28)
+01-02 06:58:39.978  4196 11856 I resolv  : res_stats_usable_server: NS stats: S 64 + E 0 + T 0 + I 0 = 64, rtt = 54, min_samples = 8
+01-02 06:58:39.978  4196 11856 I resolv  : res_stats_usable_server: success rate 100
+01-02 06:58:39.978  4196 11856 D resolv  : res_nsend: Querying server (# 1) address = 10.0.2.3:53
+01-02 06:58:39.978  4196 11856 D resolv  : send_dg: new DG socket
+01-02 06:58:39.978  4196 11856 I resolv  : get_timeout: using timeout of 5000 msec
+01-02 06:58:39.978  4196 11856 I resolv  : retrying_poll: 56 retrying_poll
+01-02 06:58:39.980  4196 11855 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+01-02 06:58:39.980  4196 11855 D resolv  : res_nsend
+01-02 06:58:39.980  4196 11855 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:39.980  4196 11855 I resolv  : resolv_cache_lookup: NOT IN CACHE (STALE ENTRY 0x7a2408116b30DISCARDED)
+01-02 06:58:39.980  4196 11855 I resolv  : _cache_remove_p: entry 140 removed (count=83)
+01-02 06:58:39.980  4196 11855 I resolv  : resolv_populate_res_for_net: netid=100
+01-02 06:58:39.980  4196 11855 I resolv  : res_stats_usable_server: NS stats: S 64 + E 0 + T 0 + I 0 = 64, rtt = 54, min_samples = 8
+01-02 06:58:39.980  4196 11855 I resolv  : res_stats_usable_server: success rate 100
+01-02 06:58:39.980  4196 11855 D resolv  : res_nsend: Querying server (# 1) address = 10.0.2.3:53
+01-02 06:58:39.980  4196 11855 D resolv  : send_dg: new DG socket
+01-02 06:58:39.981  4196 11855 I resolv  : get_timeout: using timeout of 5000 msec
+01-02 06:58:39.981  4196 11855 I resolv  : retrying_poll: 57 retrying_poll
+01-02 06:58:39.989  4196 11857 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+01-02 06:58:39.989  4196 11857 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+01-02 06:58:39.989  4196 11858 D resolv  : doQuery: (1, 28)
+01-02 06:58:39.989  4196 11858 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+01-02 06:58:39.989  4196 11858 D resolv  : res_nsend
+01-02 06:58:39.989  4196 11858 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:39.989  4196 11858 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a2408111b50
+01-02 06:58:39.989  4196 11858 D resolv  : doQuery: rcode=0, ancount=2
+01-02 06:58:39.990  4196 11859 D resolv  : doQuery: (1, 1)
+01-02 06:58:39.990  4196 11859 D resolv  : res_nmkquery: (QUERY, IN, A)
+01-02 06:58:39.990  4196 11859 D resolv  : res_nsend
+01-02 06:58:39.990  4196 11859 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:39.990  4196 11859 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a23f8107710
+01-02 06:58:39.990  4196 11859 D resolv  : doQuery: rcode=0, ancount=2
+01-02 06:58:40.032  4196 11855 I resolv  : retrying_poll: 57 retrying_poll returning 1
+01-02 06:58:40.033  4196 11855 I resolv  : res_nsend: used send_dg 106 terrno: 0
+01-02 06:58:40.033  4196 11855 I resolv  : res_stats_set_sample: rcode = 0, sec = 51
+01-02 06:58:40.033  4196 11855 I resolv  : res_cache_add_stats_sample_locked: adding sample to stats, next = 28, count = 64
+01-02 06:58:40.033  4196 11855 D resolv  : res_nsend: got answer:
+01-02 06:58:40.033  4196 11855 I resolv  : answer_getTTL: TTL = 30
+01-02 06:58:40.033  4196 11855 I resolv  : _cache_add_p: entry 152 added (count=84)
+01-02 06:58:40.033  4196 11855 I resolv  : cache_dump_mru_locked: MRU LIST (84):  152 126 125 138 137 122 121 78 145 151 150 149 148 147 146 144 143 106 105 142 141 120 119 118 117 136 135 134 133 132 131 116 115 114 113 112 111 108 110 107 109 51 52 95 94 58 59 85 86 73 74 81 83 36 37 77 75 9 69 64 4 63 62 61 60 23 31 24 30 56 55 14 13 12 11 28 27 26 25 22 21 10 5 3
+01-02 06:58:40.033  4196 11855 D resolv  : doQuery: rcode=0, ancount=2
+01-02 06:58:40.039 11764 11790 I StremioOrigin: [keys] the remote has no colour keys
+01-02 06:58:40.060  4196 11856 I resolv  : retrying_poll: 56 retrying_poll returning 1
+01-02 06:58:40.060  4196 11856 I resolv  : res_nsend: used send_dg 94 terrno: 0
+01-02 06:58:40.060  4196 11856 I resolv  : res_stats_set_sample: rcode = 0, sec = 82
+01-02 06:58:40.060  4196 11856 I resolv  : res_cache_add_stats_sample_locked: adding sample to stats, next = 29, count = 64
+01-02 06:58:40.060  4196 11856 D resolv  : res_nsend: got answer:
+01-02 06:58:40.060  4196 11856 I resolv  : answer_getTTL: TTL = 30
+01-02 06:58:40.060  4196 11856 I resolv  : _cache_add_p: entry 153 added (count=85)
+01-02 06:58:40.060  4196 11856 I resolv  : cache_dump_mru_locked: MRU LIST (85):  153 152 126 125 138 137 122 121 78 145 151 150 149 148 147 146 144 143 106 105 142 141 120 119 118 117 136 135 134 133 132 131 116 115 114 113 112 111 108 110 107 109 51 52 95 94 58 59 85 86 73 74 81 83 36 37 77 75 9 69 64 4 63 62 61 60 23 31 24 30 56 55 14 13 12 11 28 27 26 25 22 21 10 5 3
+01-02 06:58:40.060  4196 11856 D resolv  : doQuery: rcode=0, ancount=2
+01-02 06:58:40.236 11764 11790 I StremioOrigin: [img] jpeg: Android's own decoder, scaled (first: 1280x720 for a 1280x720 box)
+01-02 06:58:40.244   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f575d000 0x3f5f46000]
+01-02 06:58:40.254 11764 11790 I StremioOrigin: [start] stage: the first frame is on the screen
+01-02 06:58:40.255 11764 11790 I StremioOrigin: [frame] pictures: 0 queued, 14 to upload
+01-02 06:58:40.258 11764 11790 I StremioOrigin: [frame] 1 drawn, 0 fps, 0 MB of pictures, cpu 412.0 ms (pumps 6.0 tick 117.0 draw 293.0 flush 2.0 evict 0.0), swap 198.0 ms, 22 calls 366 quads
+01-02 06:58:40.258 11764 11790 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 0.0 p50 0.0 p95 0.0 worst 0.0 | late 0 (longest run 0) | steps down 0 up 0 | 0 frames
+01-02 06:58:40.258 11764 11790 I StremioOrigin: [frame] gl flushes 0.0 ms per frame; text: lines 19.0 ms, widths 44.0 ms, 2 rasterised, 34 shaped, 19 lookups (per frame over 1)
+01-02 06:58:40.258 11764 11790 I StremioOrigin: [mem] app 226 MB (swap 16) · TV free 671 MB · pictures 0 of 128 MB · textures 1 MB in 6 (kept for reuse 0 MB) · home
+01-02 06:58:40.258 11764 11790 I StremioOrigin: [img] fetches 0 (new connections 0) · decoded from net 0, kept original 2, kept thumbnail 13 · failures skipped 0 · let go 0, asked again within 10 s 0 · on-screen wait p50 0 ms p95 0 ms (0)
+01-02 06:58:40.258 11764 11790 I StremioOrigin: [guide] the TV's copy: 7721 channels have a schedule (read 0 h ago)
+01-02 06:58:40.258 11764 11790 I StremioOrigin: [soon] 16 coming films asked
+01-02 06:58:40.258 11764 11790 I StremioOrigin: [ai] mtrans: answered by openrouter (z-ai/glm-5.3:free) after every Gemini model resting (on the app's server)
+01-02 06:58:40.258 11764 11790 I StremioOrigin: [ctx] usb none · seen: /data/user/0/io.ouswis.flix/files/usb: not readable
+01-02 06:58:40.344   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f1ffe000 0x3f27e7000]
+01-02 06:58:40.355 11764 11790 I StremioOrigin: [home] «New Releases»: the addon answered with an empty list (not shown on Home)
+01-02 06:58:40.365 11764 11790 I StremioOrigin: [home] rows asked as the focus comes: 1 now, 9 of 13 catalog rows (the focus on row 0 of 16)
+01-02 06:58:40.516 11764 11790 I StremioOrigin: [soon] 16 coming films
+01-02 06:58:40.619  4198 11673 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 06:58:40.619  4198 11673 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 06:58:40.803 11764 11790 I StremioOrigin: [frame] pictures: 16 queued, 14 to upload
+01-02 06:58:40.804 11764 11790 I StremioOrigin: [frame] 10 drawn, 8 fps, 4 MB of pictures, cpu 9.8 ms (pumps 6.3 tick 3.6 draw 5.6 flush 0.7 evict 0.0), swap 45.2 ms, 28 calls 366 quads
+01-02 06:58:40.804 11764 11790 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 61.6 p50 58.0 p95 102.9 worst 102.9 | late 9 (longest run 9) | steps down 0 up 0 | 9 frames
+01-02 06:58:40.804 11764 11790 I StremioOrigin: [frame] gl flushes 0.1 ms per frame; text: lines 2.1 ms, widths 3.7 ms, 24 rasterised, 37 shaped, 200 lookups (per frame over 9)
+01-02 06:58:40.919 11764 11790 I StremioOrigin: [start] the splash picture shows (1325 ms after the splash began)
+01-02 06:58:41.100 11764 11790 I StremioOrigin: [meta] movie tt27369017: cinemeta answered its page in 744 ms
+01-02 06:58:41.395 11764 11789 D EGL_emulation: app_time_stats: avg=60.69ms min=45.70ms max=99.32ms count=18
+01-02 06:58:41.853 11764 11790 I StremioOrigin: [meta] series tt0903747: cinemeta answered its page in 989 ms
+01-02 06:58:42.259 11764 11790 I StremioOrigin: [gfx] glare program made in 19 ms
+01-02 06:58:42.307 11764 11790 I StremioOrigin: [gfx] liquid program made in 5 ms
+01-02 06:58:42.417 11764 11789 D EGL_emulation: app_time_stats: avg=64.91ms min=48.39ms max=135.21ms count=15
+01-02 06:58:42.948 11764 11790 I StremioOrigin: [start] ready in 3355 ms
+01-02 06:58:43.028 11764 11790 I StremioOrigin: [guide] what's new: 5 notes, in Arabic
+01-02 06:58:43.448 11764 11789 D EGL_emulation: app_time_stats: avg=70.42ms min=46.63ms max=127.27ms count=14
+01-02 06:58:43.603   472   798 D BufferPoolAccessor2.0: evictor expired: 1, evicted: 0
+01-02 06:58:44.525     0     0 W healthd : battery none chg=a
+01-02 06:58:44.486 11764 11789 D EGL_emulation: app_time_stats: avg=49.63ms min=32.27ms max=80.03ms count=19
+01-02 06:58:44.554 11764 11790 I StremioOrigin: [disc] * Popular (2 catalogs)
+01-02 06:58:45.214  4196  4196 I netd    : setProcSysNet(4, 2, wlan0, retrans_time_ms, 750) <0.08ms>
+01-02 06:58:45.214  4196  4196 I netd    : setProcSysNet(4, 2, wlan0, ucast_solicit, 10) <0.01ms>
+01-02 06:58:45.218  4196  4196 I netd    : setProcSysNet(6, 2, wlan0, retrans_time_ms, 750) <0.03ms>
+01-02 06:58:45.218  4196  4196 I netd    : setProcSysNet(6, 2, wlan0, ucast_solicit, 10) <0.01ms>
+01-02 06:58:45.514 11764 11789 D EGL_emulation: app_time_stats: avg=46.28ms min=32.64ms max=68.08ms count=20
+01-02 06:58:45.660 11764 11790 I StremioOrigin: [tpin] not a torrent: it plays without the code
+01-02 06:58:45.661 11764 11790 I StremioOrigin: [video] speed 1.00x
+01-02 06:58:45.667 11764 11790 I StremioOrigin: [video] ev load (film)
+01-02 06:58:45.667 11764 11790 I StremioOrigin: [video] load https://archive.org/download/BigBuckBunny_124/Content/big_buck_bunny_720p_surround.mp4
+01-02 06:58:45.669 11764 11790 I StremioOrigin: [video] subtitle view: #ffffff on #000000 (brightness 100%), 8% up
+01-02 06:58:45.670 11764 11790 I StremioOrigin: [seekprev] off: no duration yet
+01-02 06:58:45.688 11764 11790 I StremioOrigin: [best] no answer on the panel from the TV: 1080 lines from SDL; asked again next start
+01-02 06:58:45.688  4196 11864 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+01-02 06:58:45.688  4196 11864 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+01-02 06:58:45.688  4196 11865 D resolv  : doQuery: (1, 28)
+01-02 06:58:45.689 11764 11790 I StremioOrigin: [best] TV: 1080p, HDR 0, Dolby Vision 0, AV1 0, DTS 1, TrueHD 1 (webOS 0)
+01-02 06:58:45.689  4196 11865 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+01-02 06:58:45.689  4196 11865 D resolv  : res_nsend
+01-02 06:58:45.689  4196 11865 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:45.689  4196 11865 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a23f81085f0
+01-02 06:58:45.689  4196 11865 D resolv  : doQuery: rcode=0, ancount=0
+01-02 06:58:45.692 11764 11790 I StremioOrigin: [video] player buffer 76 MB (1968 MB of RAM, 765 MB free, Java heap 192 MB)
+01-02 06:58:45.694  4196 11866 D resolv  : doQuery: (1, 1)
+01-02 06:58:45.694  4196 11866 D resolv  : res_nmkquery: (QUERY, IN, A)
+01-02 06:58:45.694  4196 11866 D resolv  : res_nsend
+01-02 06:58:45.694  4196 11866 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:45.694  4196 11866 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a23d81094e0
+01-02 06:58:45.694  4196 11866 D resolv  : doQuery: rcode=0, ancount=1
+01-02 06:58:45.694  4196 11864 I ResolverController: No valid NAT64 prefix (100, <unspecified>/0)
+01-02 06:58:45.705 11764 11764 I ExoPlayerImpl: Init 23a82da [AndroidXMedia3/1.8.0] [emulator64_x86_64_arm64, sdk_gphone64_x86_64, Google, 31]
+01-02 06:58:45.715 11764 11764 I DefaultRenderersFactory: Loaded FfmpegVideoRenderer.
+01-02 06:58:45.717 11764 11764 W io.ouswis.flix: Accessing hidden method Landroid/media/AudioTrack;->getLatency()I (unsupported, reflection, allowed)
+01-02 06:58:45.719 11764 11764 I DefaultRenderersFactory: Loaded FfmpegAudioRenderer.
+01-02 06:58:45.727  4196 11870 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+01-02 06:58:45.727  4196 11870 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+01-02 06:58:45.728  4196 11872 D resolv  : doQuery: (1, 1)
+01-02 06:58:45.728  4196 11872 D resolv  : res_nmkquery: (QUERY, IN, A)
+01-02 06:58:45.728  4196 11872 D resolv  : res_nsend
+01-02 06:58:45.728  4196 11872 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:45.728  4196 11872 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a23d81094e0
+01-02 06:58:45.728  4196 11872 D resolv  : doQuery: rcode=0, ancount=1
+01-02 06:58:45.734  4196 11871 D resolv  : doQuery: (1, 28)
+01-02 06:58:45.734  4196 11871 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+01-02 06:58:45.734  4196 11871 D resolv  : res_nsend
+01-02 06:58:45.734  4196 11871 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:45.735  4196 11871 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a23f81085f0
+01-02 06:58:45.735  4196 11871 D resolv  : doQuery: rcode=0, ancount=0
+01-02 06:58:45.735  4196 11870 I ResolverController: No valid NAT64 prefix (100, <unspecified>/0)
+01-02 06:58:45.742 11764 11790 I StremioOrigin: [video] ev buffering at 0.0 s (0 ms ahead)
+01-02 06:58:45.744 11764 11790 I StremioOrigin: [video] place box 0,0 1920x1080 frame 0,0 1920x1080 (root 1920x1080, video 0x0)
+01-02 06:58:45.744 11764 11790 I StremioOrigin: [mem] a film: the pages' pictures let go (a small box)
+01-02 06:58:45.745 11764 11790 I StremioOrigin: [video] place box 0,0 1920x1080 frame 0,0 1920x1080 (root 1920x1080, video 0x0)
+01-02 06:58:45.755  4260  6103 I MediaFocusControl: requestAudioFocus() from uid/pid 10145/11764 AA=USAGE_MEDIA/CONTENT_TYPE_MOVIE clientId=android.media.AudioManager@7609f3dandroidx.media3.exoplayer.AudioFocusManager$$ExternalSyntheticLambda0@ad69332 callingPack=io.ouswis.flix req=1 flags=0x0 sdk=35
+01-02 06:58:45.756  4260  6103 I AudioService.FadeOutManager: unfadeOutUid() uid:10145
+01-02 06:58:45.804 11764 11781 D EGL_emulation: app_time_stats: avg=2283.21ms min=20.02ms max=6302.29ms count=3
+01-02 06:58:45.838  4196 11875 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+01-02 06:58:45.838  4196 11875 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+01-02 06:58:45.842  4196 11877 D resolv  : doQuery: (1, 1)
+01-02 06:58:45.842  4196 11877 D resolv  : res_nmkquery: (QUERY, IN, A)
+01-02 06:58:45.842  4196 11877 D resolv  : res_nsend
+01-02 06:58:45.842  4196 11877 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:45.843  4196 11877 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a23d81094e0
+01-02 06:58:45.843  4196 11877 D resolv  : doQuery: rcode=0, ancount=1
+01-02 06:58:45.843  4196 11876 D resolv  : doQuery: (1, 28)
+01-02 06:58:45.843  4196 11876 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+01-02 06:58:45.843  4196 11876 D resolv  : res_nsend
+01-02 06:58:45.843  4196 11876 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:45.843  4196 11876 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a23f81085f0
+01-02 06:58:45.843  4196 11876 D resolv  : doQuery: rcode=0, ancount=0
+01-02 06:58:45.843  4196 11875 I ResolverController: No valid NAT64 prefix (100, <unspecified>/0)
+01-02 06:58:45.845 11764 11790 I StremioOrigin: [ctx] tv maxRes=1080 hdr=no dv=no dts=untested truehd=yes av1=no | dv lessons: 8.1 in HLS ?, 5 in HLS ?, HEVC in HLS ? | dtsMode=auto dv7Convert=true
+01-02 06:58:46.258  4196 11880 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+01-02 06:58:46.258  4196 11880 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+01-02 06:58:46.259  4196 11881 D resolv  : doQuery: (1, 28)
+01-02 06:58:46.259  4196 11881 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+01-02 06:58:46.259  4196 11881 D resolv  : res_nsend
+01-02 06:58:46.259  4196 11881 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:46.259  4196 11881 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a2408115390
+01-02 06:58:46.259  4196 11881 D resolv  : doQuery: rcode=0, ancount=0
+01-02 06:58:46.261  4196 11882 D resolv  : doQuery: (1, 1)
+01-02 06:58:46.262  4196 11882 D resolv  : res_nmkquery: (QUERY, IN, A)
+01-02 06:58:46.262  4196 11882 D resolv  : res_nsend
+01-02 06:58:46.262  4196 11882 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:46.262  4196 11882 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a23f8107a90
+01-02 06:58:46.262  4196 11882 D resolv  : doQuery: rcode=0, ancount=1
+01-02 06:58:46.266  4196 11880 I ResolverController: No valid NAT64 prefix (100, <unspecified>/0)
+01-02 06:58:46.275  4196 11883 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+01-02 06:58:46.275  4196 11883 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+01-02 06:58:46.276  4196 11884 D resolv  : doQuery: (1, 28)
+01-02 06:58:46.276  4196 11884 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+01-02 06:58:46.276  4196 11884 D resolv  : res_nsend
+01-02 06:58:46.276  4196 11884 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:46.276  4196 11884 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a2408115390
+01-02 06:58:46.276  4196 11884 D resolv  : doQuery: rcode=0, ancount=0
+01-02 06:58:46.287  4196 11885 D resolv  : doQuery: (1, 1)
+01-02 06:58:46.288  4196 11885 D resolv  : res_nmkquery: (QUERY, IN, A)
+01-02 06:58:46.288  4196 11885 D resolv  : res_nsend
+01-02 06:58:46.288  4196 11885 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:46.288  4196 11885 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a23f8107a90
+01-02 06:58:46.288  4196 11885 D resolv  : doQuery: rcode=0, ancount=1
+01-02 06:58:46.288  4196 11883 I ResolverController: No valid NAT64 prefix (100, <unspecified>/0)
+01-02 06:58:46.298  4196 11886 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+01-02 06:58:46.298  4196 11886 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+01-02 06:58:46.298  4196 11888 D resolv  : doQuery: (1, 1)
+01-02 06:58:46.299  4196 11888 D resolv  : res_nmkquery: (QUERY, IN, A)
+01-02 06:58:46.299  4196 11888 D resolv  : res_nsend
+01-02 06:58:46.299  4196 11888 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:46.299  4196 11888 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a23f8107a90
+01-02 06:58:46.299  4196 11888 D resolv  : doQuery: rcode=0, ancount=1
+01-02 06:58:46.299  4196 11887 D resolv  : doQuery: (1, 28)
+01-02 06:58:46.299  4196 11887 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+01-02 06:58:46.299  4196 11887 D resolv  : res_nsend
+01-02 06:58:46.299  4196 11887 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:46.299  4196 11887 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a2408115390
+01-02 06:58:46.299  4196 11887 D resolv  : doQuery: rcode=0, ancount=0
+01-02 06:58:46.299  4196 11886 I ResolverController: No valid NAT64 prefix (100, <unspecified>/0)
+01-02 06:58:46.585 11764 11789 D EGL_emulation: app_time_stats: avg=62.64ms min=32.67ms max=152.65ms count=16
+01-02 06:58:46.910 11764 11790 I StremioOrigin: [home] the TV's home screen: 2 titles
+01-02 06:58:47.069 11764 11790 I StremioOrigin: [range] the link redirects: read straight from where it led (1389 ms through it)
+01-02 06:58:47.072 11764 11790 I StremioOrigin: [mkv] no embedded subtitles from the file here (notmkv)
+01-02 06:58:47.462  4198  4198 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/primary_device.cpp:getParameters:234 failure: Result::NOT_SUPPORTED
+01-02 06:58:47.506 11764 11869 I DMCodecAdapterFactory: Creating an asynchronous MediaCodec adapter for track type video
+01-02 06:58:47.528 11764 11893 D CCodec  : allocate(c2.goldfish.h264.decoder)
+01-02 06:58:47.537 11764 11893 I Codec2Client: Available Codec2 services: "default" "software"
+01-02 06:58:47.538 11764 11893 I CCodec  : setting up 'default' as default (vendor) store
+01-02 06:58:47.539   353 10151 I GoldfishComponentStore: in init
+01-02 06:58:47.539   353 10151 I GoldfishComponentStore: loading dll of path libcodec2_goldfish_avcdec.so
+01-02 06:58:47.539   353 10151 I GoldfishComponentStore: Create()
+01-02 06:58:47.540   353 10151 I GoldfishComponentStore: created interface
+01-02 06:58:47.540   353 10151 I GoldfishComponentStore: created component
+01-02 06:58:47.541 11764 11893 I CCodec  : Created component [c2.goldfish.h264.decoder]
+01-02 06:58:47.541 11764 11893 D CCodecConfig: read media type: video/avc
+01-02 06:58:47.542 11764 11790 I StremioOrigin: [video] 0x0 none 24.000 fps
+01-02 06:58:47.560 11764 11893 D ReflectedParamUpdater: extent() != 1 for single value type: algo.buffers.max-count.values
+01-02 06:58:47.564 11764 11893 D ReflectedParamUpdater: extent() != 1 for single value type: output.subscribed-indices.values
+01-02 06:58:47.565 11764 11893 D ReflectedParamUpdater: extent() != 1 for single value type: input.buffers.allocator-ids.values
+01-02 06:58:47.565 11764 11893 D ReflectedParamUpdater: extent() != 1 for single value type: output.buffers.allocator-ids.values
+01-02 06:58:47.566 11764 11893 D ReflectedParamUpdater: extent() != 1 for single value type: algo.buffers.allocator-ids.values
+01-02 06:58:47.566 11764 11893 D ReflectedParamUpdater: extent() != 1 for single value type: output.buffers.pool-ids.values
+01-02 06:58:47.566 11764 11893 D ReflectedParamUpdater: extent() != 1 for single value type: algo.buffers.pool-ids.values
+01-02 06:58:47.576 11764 11893 D ReflectedParamUpdater: ignored struct field coded.color-format.locations
+01-02 06:58:47.576 11764 11893 D CCodecConfig: ignoring local param raw.size (0xd2001800) as it is already supported
+01-02 06:58:47.576 11764 11893 D CCodecConfig: ignoring local param default.color (0x5200180b) as it is already supported
+01-02 06:58:47.576 11764 11893 D ReflectedParamUpdater: ignored struct field raw.hdr-static-info.mastering
+01-02 06:58:47.577 11764 11893 I CCodecConfig: query failed after returning 12 values (BAD_INDEX)
+01-02 06:58:47.577 11764 11893 D CCodecConfig: c2 config diff is Dict {
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 coded.pl.level = 20496
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 coded.pl.profile = 20481
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 coded.vui.color.matrix = 0
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 coded.vui.color.primaries = 0
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 coded.vui.color.range = 2
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 coded.vui.color.transfer = 0
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 default.color.matrix = 0
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 default.color.primaries = 0
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 default.color.range = 0
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 default.color.transfer = 0
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 input.buffers.max-size.value = 2097152
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 input.delay.value = 0
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   string input.media-type.value = "video/avc"
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 output.delay.value = 8
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   string output.media-type.value = "video/raw"
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 raw.color.matrix = 0
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 raw.color.primaries = 0
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 raw.color.range = 2
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 raw.color.transfer = 0
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 raw.max-size.height = 240
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 raw.max-size.width = 320
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 raw.pixel-format.value = 35
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::i32 raw.rotation.flip = 0
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::i32 raw.rotation.value = 0
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 raw.sar.height = 1
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 raw.sar.width = 1
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 raw.size.height = 240
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2::u32 raw.size.width = 320
+01-02 06:58:47.577 11764 11893 D CCodecConfig:   c2:
+01-02 06:58:47.578 11764 11893 W ColorUtils: expected specified color aspects (2:0:0:0)
+01-02 06:58:47.589 11764 11892 I MediaCodec: MediaCodec will operate in async mode
+01-02 06:58:47.589 11764 11892 D SurfaceUtils: connecting to surface 0x728f5f713430, reason connectToSurface
+01-02 06:58:47.589 11764 11892 I MediaCodec: [c2.goldfish.h264.decoder] setting surface generation to 12046337
+01-02 06:58:47.589 11764 11892 D SurfaceUtils: disconnecting from surface 0x728f5f713430, reason connectToSurface(reconnect)
+01-02 06:58:47.589 11764 11892 D SurfaceUtils: connecting to surface 0x728f5f713430, reason connectToSurface(reconnect)
+01-02 06:58:47.589 11764 11893 D CCodec  : [c2.goldfish.h264.decoder] buffers are bound to CCodec for this session
+01-02 06:58:47.589 11764 11789 D EGL_emulation: app_time_stats: avg=51.89ms min=29.42ms max=73.32ms count=18
+01-02 06:58:47.590 11764 11893 D CCodecConfig: no c2 equivalents for csd-1
+01-02 06:58:47.590 11764 11893 D CCodecConfig: no c2 equivalents for log-session-id
+01-02 06:58:47.590 11764 11893 D CCodecConfig: no c2 equivalents for native-window
+01-02 06:58:47.590 11764 11893 D CCodecConfig: no c2 equivalents for flags
+01-02 06:58:47.590 11764 11893 D CCodecConfig: config failed => CORRUPTED
+01-02 06:58:47.590 11764 11893 D CCodecConfig: c2 config diff is   c2::u32 raw.max-size.height = 360
+01-02 06:58:47.590 11764 11893 D CCodecConfig:   c2::u32 raw.max-size.width = 640
+01-02 06:58:47.590 11764 11893 D CCodecConfig:   c2::u32 raw.size.height = 360
+01-02 06:58:47.590 11764 11893 D CCodecConfig:   c2::u32 raw.size.width = 640
+01-02 06:58:47.591 11764 11893 W Codec2Client: query -- param skipped: index = 1107298332.
+01-02 06:58:47.591 11764 11893 D CCodec  : client requested max input size 138780, which is smaller than what component recommended (2097152); overriding with component recommendation.
+01-02 06:58:47.591 11764 11893 W CCodec  : This behavior is subject to change. It is recommended that app developers double check whether the requested max input size is in reasonable range.
+01-02 06:58:47.591 11764 11893 D CCodec  : setup formats input: AMessage(what = 0x00000000) = {
+01-02 06:58:47.591 11764 11893 D CCodec  :   int32_t height = 360
+01-02 06:58:47.591 11764 11893 D CCodec  :   int32_t level = 65536
+01-02 06:58:47.591 11764 11893 D CCodec  :   int32_t max-input-size = 2097152
+01-02 06:58:47.591 11764 11893 D CCodec  :   string mime = "video/avc"
+01-02 06:58:47.591 11764 11893 D CCodec  :   int32_t profile = 65536
+01-02 06:58:47.591 11764 11893 D CCodec  :   int32_t width = 640
+01-02 06:58:47.591 11764 11893 D CCodec  :   Rect crop(0, 0, 639, 359)
+01-02 06:58:47.591 11764 11893 D CCodec  : }
+01-02 06:58:47.591 11764 11893 D CCodec  : setup formats output: AMessage(what = 0x00000000) = {
+01-02 06:58:47.591 11764 11893 D CCodec  :   int32_t android._color-format = 2135033992
+01-02 06:58:47.591 11764 11893 D CCodec  :   int32_t android._video-scaling = 1
+01-02 06:58:47.591 11764 11893 D CCodec  :   int32_t rotation-degrees = 0
+01-02 06:58:47.591 11764 11893 D CCodec  :   int32_t color-standard = 4
+01-02 06:58:47.591 11764 11893 D CCodec  :   int32_t color-range = 2
+01-02 06:58:47.591 11764 11893 D CCodec  :   int32_t color-transfer = 3
+01-02 06:58:47.591 11764 11893 D CCodec  :   int32_t sar-height = 1
+01-02 06:58:47.591 11764 11893 D CCodec  :   int32_t sar-width = 1
+01-02 06:58:47.591 11764 11893 D CCodec  :   Rect crop(0, 0, 639, 359)
+01-02 06:58:47.591 11764 11893 D CCodec  :   int32_t width = 640
+01-02 06:58:47.591 11764 11893 D CCodec  :   int32_t height = 360
+01-02 06:58:47.591 11764 11893 D CCodec  :   int32_t max-height = 360
+01-02 06:58:47.591 11764 11893 D CCodec  :   int32_t max-width = 640
+01-02 06:58:47.591 11764 11893 D CCodec  :   string mime = "video/raw"
+01-02 06:58:47.591 11764 11893 D CCodec  :   int32_t android._dataspace = 259
+01-02 06:58:47.591 11764 11893 D CCodec  :   int32_t color-format = 2130708361
+01-02 06:58:47.591 11764 11893 D CCodec  : }
+01-02 06:58:47.591 11764 11893 I CCodecConfig: query failed after returning 12 values (BAD_INDEX)
+01-02 06:58:47.591 11764 11869 D MediaCodec: keep callback message for reclaim
+01-02 06:58:47.592 11764 11893 W Codec2Client: query -- param skipped: index = 1342179345.
+01-02 06:58:47.592 11764 11893 W Codec2Client: query -- param skipped: index = 2415921170.
+01-02 06:58:47.592 11764 11893 W Codec2Client: query -- param skipped: index = 1610614798.
+01-02 06:58:47.592 11764 11893 W Codec2Client: query -- param skipped: index = 2684356609.
+01-02 06:58:47.592 11764 11893 D C2Store : Using DMABUF Heaps
+01-02 06:58:47.593 11764 11893 D CCodecBufferChannel: [c2.goldfish.h264.decoder#108] Created input block pool with allocatorID 16 => poolID 17 - OK (0)
+01-02 06:58:47.593 11764 11893 D CCodecBufferChannel: [c2.goldfish.h264.decoder#108] Query output surface allocator returned 0 params => BAD_INDEX (6)
+01-02 06:58:47.593 11764 11893 I CCodecBufferChannel: [c2.goldfish.h264.decoder#108] Created output block pool with allocatorID 18 => poolID 28 - OK
+01-02 06:58:47.593 11764 11893 D CCodecBufferChannel: [c2.goldfish.h264.decoder#108] Configured output block pool ids 28 => OK
+01-02 06:58:47.593 11764 11893 D Codec2-OutputBufferQueue: remote graphic buffer migration 0/0
+01-02 06:58:47.594 11764 11893 D Codec2Client: setOutputSurface -- failed to set consumer usage (6/BAD_INDEX)
+01-02 06:58:47.595 11764 11893 D Codec2Client: setOutputSurface -- generation=12046337 consumer usage=0x900
+01-02 06:58:47.596 11764 11790 I StremioOrigin: [seekprev] off: switched off
+01-02 06:58:47.623   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f5f46000 0x3f5fb7000]
+01-02 06:58:47.649   353 10151 D C2BqBuffer: local generation change 12046337 , bqId: 50525995270146 migrated buffers # 0
+01-02 06:58:47.649 11764 11893 D Codec2Client: Surface configure completed
+01-02 06:58:47.650  4195  6063 W ResourceManagerService: Ignoring request to add new resource entry with value <= 0
+01-02 06:58:47.650 11764 11893 I DMABUFHEAPS: Using DMA-BUF heap named: system
+01-02 06:58:47.651 11764 11869 I DMCodecAdapterFactory: Creating an asynchronous MediaCodec adapter for track type audio
+01-02 06:58:47.652 11764 11901 D CCodec  : allocate(c2.android.aac.decoder)
+01-02 06:58:47.652 11764 11901 I CCodec  : setting up 'default' as default (vendor) store
+01-02 06:58:47.652 11764 11790 I StremioOrigin: [video] decoder c2.goldfish.h264.decoder (ready in 145 ms)
+01-02 06:58:47.653   472   499 V C2Store : in init
+01-02 06:58:47.653   472   499 V C2Store : loading dll
+01-02 06:58:47.654   353 11898 D SimpleC2Component: Using output block pool with poolID 28 => got 28 - 0
+01-02 06:58:47.654   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f5f46000 0x3f5f9b000]
+01-02 06:58:47.655 11764 11901 I CCodec  : Created component [c2.android.aac.decoder]
+01-02 06:58:47.656 11764 11901 D CCodecConfig: read media type: audio/mp4a-latm
+01-02 06:58:47.656 11764 11901 D ReflectedParamUpdater: extent() != 1 for single value type: algo.buffers.max-count.values
+01-02 06:58:47.656 11764 11901 D ReflectedParamUpdater: extent() != 1 for single value type: output.subscribed-indices.values
+01-02 06:58:47.656 11764 11901 D ReflectedParamUpdater: extent() != 1 for single value type: input.buffers.allocator-ids.values
+01-02 06:58:47.656 11764 11901 D ReflectedParamUpdater: extent() != 1 for single value type: output.buffers.allocator-ids.values
+01-02 06:58:47.656 11764 11901 D ReflectedParamUpdater: extent() != 1 for single value type: algo.buffers.allocator-ids.values
+01-02 06:58:47.656 11764 11901 D ReflectedParamUpdater: extent() != 1 for single value type: output.buffers.pool-ids.values
+01-02 06:58:47.656 11764 11901 D ReflectedParamUpdater: extent() != 1 for single value type: algo.buffers.pool-ids.values
+01-02 06:58:47.657 11764 11901 I CCodecConfig: query failed after returning 19 values (BAD_INDEX)
+01-02 06:58:47.657 11764 11901 D CCodecConfig: c2 config diff is Dict {
+01-02 06:58:47.657 11764 11901 D CCodecConfig:   c2::u32 coded.aac-packaging.value = 0
+01-02 06:58:47.657 11764 11901 D CCodecConfig:   c2::u32 coded.bitrate.value = 64000
+01-02 06:58:47.657 11764 11901 D CCodecConfig:   c2::u32 coded.pl.level = 0
+01-02 06:58:47.657 11764 11901 D CCodecConfig:   c2::u32 coded.pl.profile = 8192
+01-02 06:58:47.657 11764 11901 D CCodecConfig:   c2::i32 coding.drc.album-mode.value = 0
+01-02 06:58:47.657 11764 11901 D CCodecConfig:   c2::float coding.drc.attenuation-factor.value = 1
+01-02 06:58:47.657 11764 11901 D CCodecConfig:   c2::float coding.drc.boost-factor.value = 1
+01-02 06:58:47.657 11764 11901 D CCodecConfig:   c2::i32 coding.drc.compression-mode.value = 3
+01-02 06:58:47.657 11764 11901 D CCodecConfig:   c2::i32 coding.drc.effect-type.value = 3
+01-02 06:58:47.657 11764 11901 D CCodecConfig:   c2::float coding.drc.encoded-level.value = 0.25
+01-02 06:58:47.657 11764 11901 D CCodecConfig:   c2::float coding.drc.reference-level.value = -16
+01-02 06:58:47.657 11764 11901 D CCodecConfig:   c2::u32 input.buffers.max-size.value = 8192
+01-02 06:58:47.657 11764 11901 D CCodecConfig:   c2::u32 input.delay.value = 0
+01-02 06:58:47.657 11764 11901 D CCodecConfig:   string input.media-type.value = "audio/mp4a-latm"
+01-02 06:58:47.657 11764 11901 D CCodecConfig:   c2::u32 output.delay.value = 2
+01-02 06:58:47.657 11764 11901 D CCodecConfig:   c2::float output.drc.output-loudness.value = 0.25
+01-02 06:58:47.657 11764 11901 D CCodecConfig:   string output.media-type.value = "audio/raw"
+01-02 06:58:47.657 11764 11901 D CCodecConfig:   c2::u32 raw.channel-count.value = 1
+01-02 06:58:47.657 11764 11901 D CCodecConfig:   c2::u32 raw.max-channel-count.value = 8
+01-02 06:58:47.657 11764 11901 D CCodecConfig:   c2::u32 raw.sample-rate.value = 44100
+01-02 06:58:47.657 11764 11901 D CCodecConfig: }
+01-02 06:58:47.662 11764 11901 I MediaCodec: MediaCodec will operate in async mode
+01-02 06:58:47.662 11764 11901 D CCodec  : [c2.android.aac.decoder] buffers are bound to CCodec for this session
+01-02 06:58:47.662 11764 11901 D CCodecConfig: no c2 equivalents for log-session-id
+01-02 06:58:47.662 11764 11901 D CCodecConfig: no c2 equivalents for flags
+01-02 06:58:47.711 11764 11901 D CCodecConfig: config failed => CORRUPTED
+01-02 06:58:47.712 11764 11901 D CCodecConfig: c2 config diff is   c2::u32 raw.channel-count.value = 2
+01-02 06:58:47.712 11764 11901 W Codec2Client: query -- param skipped: index = 1107298332.
+01-02 06:58:47.712 11764 11901 D CCodec  : client requested max input size 643, which is smaller than what component recommended (8192); overriding with component recommendation.
+01-02 06:58:47.712 11764 11901 W CCodec  : This behavior is subject to change. It is recommended that app developers double check whether the requested max input size is in reasonable range.
+01-02 06:58:47.712 11764 11901 D CCodec  : setup formats input: AMessage(what = 0x00000000) = {
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t aac-drc-album-mode = 0
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t aac-drc-boost-level = 127
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t aac-drc-cut-level = 127
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t aac-drc-effect-type = 3
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t aac-encoded-target-level = -1
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t aac-max-output-channel_count = 8
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t aac-target-ref-level = 64
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t bitrate = 64000
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t channel-count = 2
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t level = 0
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t max-input-size = 8192
+01-02 06:58:47.712 11764 11901 D CCodec  :   string mime = "audio/mp4a-latm"
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t profile = 2
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t sample-rate = 44100
+01-02 06:58:47.712 11764 11901 D CCodec  : }
+01-02 06:58:47.712 11764 11901 D CCodec  : setup formats output: AMessage(what = 0x00000000) = {
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t aac-drc-album-mode = 0
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t aac-drc-boost-level = 127
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t aac-drc-cut-level = 127
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t aac-drc-effect-type = 3
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t aac-drc-output-loudness = -1
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t aac-encoded-target-level = -1
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t aac-max-output-channel_count = 8
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t aac-target-ref-level = 64
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t channel-count = 2
+01-02 06:58:47.712 11764 11901 D CCodec  :   string mime = "audio/raw"
+01-02 06:58:47.712 11764 11901 D CCodec  :   int32_t sample-rate = 44100
+01-02 06:58:47.712 11764 11901 D CCodec  : }
+01-02 06:58:47.712 11764 11901 I CCodecConfig: query failed after returning 19 values (BAD_INDEX)
+01-02 06:58:47.714 11764 11869 D MediaCodec: keep callback message for reclaim
+01-02 06:58:47.744 11764 11901 W Codec2Client: query -- param skipped: index = 1342179345.
+01-02 06:58:47.744 11764 11901 W Codec2Client: query -- param skipped: index = 2415921170.
+01-02 06:58:47.744 11764 11901 W Codec2Client: query -- param skipped: index = 1610614798.
+01-02 06:58:47.745 11764 11901 D CCodecBufferChannel: [c2.android.aac.decoder#639] Created input block pool with allocatorID 16 => poolID 18 - OK (0)
+01-02 06:58:47.745 11764 11901 I CCodecBufferChannel: [c2.android.aac.decoder#639] Created output block pool with allocatorID 16 => poolID 46 - OK
+01-02 06:58:47.745 11764 11901 D CCodecBufferChannel: [c2.android.aac.decoder#639] Configured output block pool ids 46 => OK
+01-02 06:58:47.745   472 11902 D SimpleC2Component: Using output block pool with poolID 46 => got 46 - 0
+01-02 06:58:47.799   472 11902 I C2SoftAacDec: Reconfiguring decoder: 0->44100 Hz, 0->2 channels
+01-02 06:58:47.844  4193  6499 W AudioFlinger: createTrack_l(): mismatch between requested flags (00000008) and output flags (00000002)
+01-02 06:58:47.845  4193  6499 D AudioFlinger: Client defaulted notificationFrames to 5512 for frameCount 11025
+01-02 06:58:47.847  4193  6499 D AF::TrackHandle: OpPlayAudio: track:74 usage:1 not muted
+01-02 06:58:47.851 11764 11893 D CCodecConfig: c2 config diff is   c2::u32 raw.crop.height = 360
+01-02 06:58:47.851 11764 11893 D CCodecConfig:   c2::u32 raw.crop.left = 0
+01-02 06:58:47.851 11764 11893 D CCodecConfig:   c2::u32 raw.crop.top = 0
+01-02 06:58:47.851 11764 11893 D CCodecConfig:   c2::u32 raw.crop.width = 640
+01-02 06:58:47.856   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f5f9b000 0x3f5ff0000]
+01-02 06:58:47.867 11764 11892 W MediaCodec: mapFormat: no mediaType information
+01-02 06:58:47.890 11764 11790 I StremioOrigin: [video] place box 0,0 1920x1080 frame 0,0 1920x1080 (root 1920x1080, video 640x360)
+01-02 06:58:47.890 11764 11790 I StremioOrigin: [video] ev first picture after 2226 ms
+01-02 06:58:47.894 11764 11790 I StremioOrigin: [video] ev buffering done after 2152 ms
+01-02 06:58:47.952   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f27e7000 0x3f283c000]
+01-02 06:58:48.008   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f283c000 0x3f2891000]
+01-02 06:58:48.015 11764 11790 I StremioOrigin: [video] ev buffering at 116.8 s (0 ms ahead)
+01-02 06:58:48.016 11764 11790 I StremioOrigin: [video] waiting for data at 116.8 s (0 ms buffered)
+01-02 06:58:48.017 11764 11790 I StremioOrigin: [audio] Original: no ko track in this file, its own stays
+01-02 06:58:48.019 11764 11790 I StremioOrigin: [subs] 0 embedded track(s) from the TV:
+01-02 06:58:48.021 11764 11790 I StremioOrigin: [subs] chose external https://raw.githubusercontent.com/vipkash13-prog/-OUSWISFLIX/8ae8855170fa8d99e9d15448a73ae980c452ba11/tools/ouswisflix/fixtures/sample-en.srt (eng, )
+01-02 06:58:48.022 11764 11893 D CCodecBufferChannel: [c2.goldfish.h264.decoder#108] Discard frames from previous generation.
+01-02 06:58:48.022 11764 11869 D MediaCodec: keep callback message for reclaim
+01-02 06:58:48.028 11764 11790 I StremioOrigin: [subs] machine Arabic on (by itself), from eng
+01-02 06:58:48.068   353 11898 D SimpleC2Component: work form old generation: was 1 now 0
+01-02 06:58:48.152  4198 11873 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 06:58:48.152  4198 11873 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 06:58:48.155 11764 11892 I CCodecConfig: query failed after returning 12 values (BAD_INDEX)
+01-02 06:58:48.155 11764 11892 W Codec2Client: query -- param skipped: index = 1342179345.
+01-02 06:58:48.155 11764 11892 W Codec2Client: query -- param skipped: index = 2415921170.
+01-02 06:58:48.155 11764 11892 W Codec2Client: query -- param skipped: index = 1610614798.
+01-02 06:58:48.158 11764 11893 D CCodecBufferChannel: [c2.goldfish.h264.decoder#108] flushed work; ignored.
+01-02 06:58:48.158 11764 11893 D CCodecBufferChannel: [c2.goldfish.h264.decoder#108] Discard frames from previous generation.
+01-02 06:58:48.164  4196 11907 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+01-02 06:58:48.164  4196 11907 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+01-02 06:58:48.164  4196 11909 D resolv  : doQuery: (1, 1)
+01-02 06:58:48.164  4196 11909 D resolv  : res_nmkquery: (QUERY, IN, A)
+01-02 06:58:48.164  4196 11909 D resolv  : res_nsend
+01-02 06:58:48.164  4196 11909 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:48.164  4196 11909 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a2408116fb0
+01-02 06:58:48.164  4196 11909 D resolv  : doQuery: rcode=0, ancount=4
+01-02 06:58:48.172  4196 11908 D resolv  : doQuery: (1, 28)
+01-02 06:58:48.172  4196 11908 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+01-02 06:58:48.173  4196 11908 D resolv  : res_nsend
+01-02 06:58:48.173  4196 11908 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:48.173  4196 11908 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a24181148d0
+01-02 06:58:48.173  4196 11908 D resolv  : doQuery: rcode=0, ancount=4
+01-02 06:58:48.177 11764 11869 D MediaCodec: keep callback message for reclaim
+01-02 06:58:48.178 11764 11901 I CCodecConfig: query failed after returning 19 values (BAD_INDEX)
+01-02 06:58:48.178 11764 11901 W Codec2Client: query -- param skipped: index = 1342179345.
+01-02 06:58:48.178 11764 11901 W Codec2Client: query -- param skipped: index = 2415921170.
+01-02 06:58:48.178 11764 11901 W Codec2Client: query -- param skipped: index = 1610614798.
+01-02 06:58:48.211  4196 11911 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+01-02 06:58:48.211  4196 11911 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+01-02 06:58:48.211  4196 11913 D resolv  : doQuery: (1, 1)
+01-02 06:58:48.212  4196 11913 D resolv  : res_nmkquery: (QUERY, IN, A)
+01-02 06:58:48.212  4196 11913 D resolv  : res_nsend
+01-02 06:58:48.212  4196 11913 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:48.212  4196 11913 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a23d81094e0
+01-02 06:58:48.212  4196 11913 D resolv  : doQuery: rcode=0, ancount=1
+01-02 06:58:48.212  4196 11912 D resolv  : doQuery: (1, 28)
+01-02 06:58:48.212  4196 11912 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+01-02 06:58:48.212  4196 11912 D resolv  : res_nsend
+01-02 06:58:48.212  4196 11912 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:48.213  4196 11912 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a23f81085f0
+01-02 06:58:48.213  4196 11912 D resolv  : doQuery: rcode=0, ancount=0
+01-02 06:58:48.213  4196 11911 I ResolverController: No valid NAT64 prefix (100, <unspecified>/0)
+01-02 06:58:48.230  4196  4196 I netd    : trafficSwapActiveStatsMap() <66.43ms>
+01-02 06:58:48.238  4196  4196 I netd    : tetherGetStats() -> {[]} <4.03ms>
+01-02 06:58:48.295  4196  4196 I netd    : bandwidthSetGlobalAlert(2097152) <0.17ms>
+01-02 06:58:48.330  4196  4196 I netd    : bandwidthRemoveInterfaceQuota(eth0) <0.53ms>
+01-02 06:58:48.332  4196  4196 I netd    : bandwidthSetInterfaceQuota(eth0, 9223372036854775807) <0.28ms>
+01-02 06:58:48.477  4196 11914 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+01-02 06:58:48.477  4196 11914 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+01-02 06:58:48.478  4196 11916 D resolv  : doQuery: (1, 1)
+01-02 06:58:48.478  4196 11916 D resolv  : res_nmkquery: (QUERY, IN, A)
+01-02 06:58:48.478  4196 11916 D resolv  : res_nsend
+01-02 06:58:48.478  4196 11916 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:48.478  4196 11916 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a23f8107a90
+01-02 06:58:48.478  4196 11916 D resolv  : doQuery: rcode=0, ancount=1
+01-02 06:58:48.482  4196 11915 D resolv  : doQuery: (1, 28)
+01-02 06:58:48.482  4196 11915 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+01-02 06:58:48.482  4196 11915 D resolv  : res_nsend
+01-02 06:58:48.482  4196 11915 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:48.482  4196 11915 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a2408115390
+01-02 06:58:48.482  4196 11915 D resolv  : doQuery: rcode=0, ancount=0
+01-02 06:58:48.482  4196 11914 I ResolverController: No valid NAT64 prefix (100, <unspecified>/0)
+01-02 06:58:48.590 11764 11789 D EGL_emulation: app_time_stats: avg=67.39ms min=37.41ms max=147.70ms count=14
+01-02 06:58:48.681 11764 11790 I StremioOrigin: [subs] external: 25 lines read in 0.7 s
+01-02 06:58:48.682 11764 11790 I StremioOrigin: [subtr] on: 25 lines, 25 to translate, 0 kept on the device
+01-02 06:58:48.730 11764 11790 I StremioOrigin: [ai] subtr: answered by openrouter (z-ai/glm-5.3:free) after every Gemini model resting (on the app's server)
+01-02 06:58:48.735 11764 11790 I StremioOrigin: [subtr] first lines in Arabic (gemini-2.5-flash-lite): "سطر مترجم تجريبي ١"
+01-02 06:58:48.735 11764 11790 I StremioOrigin: [subtr] 21 of 25 lines in Arabic
+01-02 06:58:48.962   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f2891000 0x3f28e6000]
+01-02 06:58:49.285  4193 10153 W AudioFlinger: createTrack_l(): mismatch between requested flags (00000008) and output flags (00000002)
+01-02 06:58:49.285  4193 10153 D AudioFlinger: Client defaulted notificationFrames to 5512 for frameCount 11025
+01-02 06:58:49.285  4193 10153 D AF::TrackHandle: OpPlayAudio: track:75 usage:1 not muted
+01-02 06:58:49.350  4198 11873 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 06:58:49.350  4198 11873 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 06:58:49.627 11764 11789 D EGL_emulation: app_time_stats: avg=62.65ms min=31.06ms max=126.42ms count=16
+01-02 06:58:49.676 11764 11790 I StremioOrigin: [wait] line 1 over "": استعداد للفيلم الرئيسي…
+01-02 06:58:49.732   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f28e6000 0x3f293b000]
+01-02 06:58:50.645 11764 11789 D EGL_emulation: app_time_stats: avg=54.98ms min=32.11ms max=85.27ms count=16
+01-02 06:58:51.023  4196  4196 I netd    : trafficSwapActiveStatsMap() <13.55ms>
+01-02 06:58:51.028  4196  4196 I netd    : tetherGetStats() -> {[]} <0.33ms>
+01-02 06:58:51.077  4196  4196 I netd    : bandwidthSetGlobalAlert(2097152) <0.08ms>
+01-02 06:58:51.138  4196  4196 I netd    : bandwidthRemoveInterfaceQuota(eth0) <0.47ms>
+01-02 06:58:51.139  4196  4196 I netd    : bandwidthSetInterfaceQuota(eth0, 9223372036854775807) <0.28ms>
+01-02 06:58:51.659 11764 11789 D EGL_emulation: app_time_stats: avg=57.78ms min=34.63ms max=93.99ms count=16
+01-02 06:58:51.725 11764 11790 I StremioOrigin: [video] ev buffering done after 3711 ms
+01-02 06:58:51.726   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f293b000 0x3f2990000]
+01-02 06:58:51.727 11764 11869 D AudioTrack: getTimestamp_l(35): device stall time corrected using current time 557173089246
+01-02 06:58:51.804   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f2990000 0x3f29e5000]
+01-02 06:58:51.970  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(57)
+01-02 06:58:52.064   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f29e5000 0x3f2a3a000]
+01-02 06:58:52.071  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(34)
+01-02 06:58:52.217  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(62)
+01-02 06:58:52.276 11764 11790 I StremioOrigin: [notice] guide: 3 reasons
+01-02 06:58:52.276 11764 11790 I StremioOrigin: [player] picture running after 4.3 s
+01-02 06:58:52.276 11764 11790 I StremioOrigin: [ctx] playing movie · mp4 · 1080p · AAC 2.0 · direct
+01-02 06:58:52.276 11764 11790 I StremioOrigin: [toast] الاستئناف من 1:56
+01-02 06:58:52.294  4196 11920 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+01-02 06:58:52.294  4196 11920 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+01-02 06:58:52.302  4196 11919 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+01-02 06:58:52.302  4196 11919 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+01-02 06:58:52.303  4196 11921 D resolv  : doQuery: (1, 28)
+01-02 06:58:52.303  4196 11921 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+01-02 06:58:52.303  4196 11921 D resolv  : res_nsend
+01-02 06:58:52.303  4196 11921 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:52.303  4196 11921 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a23f810bb50
+01-02 06:58:52.303  4196 11921 D resolv  : doQuery: rcode=0, ancount=2
+01-02 06:58:52.303  4196 11924 D resolv  : doQuery: (1, 1)
+01-02 06:58:52.303  4196 11924 D resolv  : res_nmkquery: (QUERY, IN, A)
+01-02 06:58:52.303  4196 11924 D resolv  : res_nsend
+01-02 06:58:52.303  4196 11924 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:52.303  4196 11924 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a23e8110250
+01-02 06:58:52.303  4196 11924 D resolv  : doQuery: rcode=0, ancount=1
+01-02 06:58:52.303  4196 11923 D resolv  : doQuery: (1, 28)
+01-02 06:58:52.303  4196 11923 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+01-02 06:58:52.303  4196 11923 D resolv  : res_nsend
+01-02 06:58:52.303  4196 11923 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:52.303  4196 11923 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a24081128d0
+01-02 06:58:52.303  4196 11923 D resolv  : doQuery: rcode=0, ancount=0
+01-02 06:58:52.303  4196 11919 I ResolverController: No valid NAT64 prefix (100, <unspecified>/0)
+01-02 06:58:52.307 11764 11773 I io.ouswis.flix: Background concurrent copying GC freed 41893(2754KB) AllocSpace objects, 20(13MB) LOS objects, 49% free, 11MB/22MB, paused 3.814ms,12us total 712.599ms
+01-02 06:58:52.338  4196 11922 D resolv  : doQuery: (1, 1)
+01-02 06:58:52.338  4196 11922 D resolv  : res_nmkquery: (QUERY, IN, A)
+01-02 06:58:52.339  4196 11922 D resolv  : res_nsend
+01-02 06:58:52.339  4196 11922 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:52.339  4196 11922 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a23f81094d0
+01-02 06:58:52.339  4196 11922 D resolv  : doQuery: rcode=0, ancount=2
+01-02 06:58:52.345   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f2a3a000 0x3f2a8f000]
+01-02 06:58:52.394   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f2a8f000 0x3f2ae4000]
+01-02 06:58:52.456 11764 11790 I StremioOrigin: [subs] first line on screen 4.4 s after the choice: "Don't worry, it's only the wind."
+01-02 06:58:52.476  4196 11926 D resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10145 0}
+01-02 06:58:52.476  4196 11926 D resolv  : resolv_getaddrinfo: explore_fqdn(): ai_family=0 ai_socktype=1 ai_protocol=6
+01-02 06:58:52.480  4196 11928 D resolv  : doQuery: (1, 1)
+01-02 06:58:52.480  4196 11928 D resolv  : res_nmkquery: (QUERY, IN, A)
+01-02 06:58:52.482  4196 11928 D resolv  : res_nsend
+01-02 06:58:52.482  4196 11928 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:52.482  4196 11928 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a23f8107a90
+01-02 06:58:52.482  4196 11928 D resolv  : doQuery: rcode=0, ancount=1
+01-02 06:58:52.484  4196 11927 D resolv  : doQuery: (1, 28)
+01-02 06:58:52.484  4196 11927 D resolv  : res_nmkquery: (QUERY, IN, AAAA)
+01-02 06:58:52.484  4196 11927 D resolv  : res_nsend
+01-02 06:58:52.484  4196 11927 I resolv  : resolv_cache_lookup: lookup
+01-02 06:58:52.484  4196 11927 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x7a2408115390
+01-02 06:58:52.484  4196 11927 D resolv  : doQuery: rcode=0, ancount=0
+01-02 06:58:52.484  4196 11926 I ResolverController: No valid NAT64 prefix (100, <unspecified>/0)
+01-02 06:58:52.524  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(95)
+01-02 06:58:52.530   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f2ae4000 0x3f2b39000]
+01-02 06:58:52.534 11764 11790 I StremioOrigin: [mem] the film closed: pictures as before
+01-02 06:58:52.669 11764 11789 D EGL_emulation: app_time_stats: avg=144.15ms min=96.53ms max=278.04ms count=7
+01-02 06:58:52.670 11764 11790 I StremioOrigin: [notice] rating "R" -> age 16
+01-02 06:58:52.767  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(26)
+01-02 06:58:52.958 11764 11897 D BufferPoolAccessor2.0: bufferpool2 0x728ebf7b5688 : 5(40960 size) total buffers - 5(40960 size) used buffers - 85/90 (recycle/alloc) - 12/84 (fetch/transfer)
+01-02 06:58:52.958   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f2b39000 0x3f2b8e000]
+01-02 06:58:53.043 11764 11897 D BufferPoolAccessor2.0: bufferpool2 0x728ebf7b6218 : 5(10485760 size) total buffers - 5(10485760 size) used buffers - 145/150 (recycle/alloc) - 5/150 (fetch/transfer)
+01-02 06:58:53.145  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(30)
+01-02 06:58:53.218   472 11902 D BufferPoolAccessor2.0: bufferpool2 0x781970e4dcb8 : 6(24576 size) total buffers - 1(4096 size) used buffers - 74/80 (recycle/alloc) - 6/79 (fetch/transfer)
+01-02 06:58:53.320  4196  4196 I netd    : trafficSwapActiveStatsMap() <84.68ms>
+01-02 06:58:53.325  4196  4196 I netd    : tetherGetStats() -> {[]} <3.71ms>
+01-02 06:58:53.346 11764 11790 I StremioOrigin: [mem] a film: the pages' pictures let go (a small box)
+01-02 06:58:53.354  4196  4196 I netd    : bandwidthSetGlobalAlert(2097152) <0.08ms>
+01-02 06:58:53.361  4196  4196 I netd    : bandwidthRemoveInterfaceQuota(eth0) <0.53ms>
+01-02 06:58:53.377  4196  4196 I netd    : bandwidthSetInterfaceQuota(eth0, 9223372036854775807) <15.92ms>
+01-02 06:58:53.428  4198 11918 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 06:58:53.428  4198 11918 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 06:58:53.584  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(66)
+01-02 06:58:53.632  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(25)
+01-02 06:58:53.703 11764 11789 D EGL_emulation: app_time_stats: avg=103.05ms min=35.56ms max=233.64ms count=10
+01-02 06:58:53.716 11764 11790 I StremioOrigin: [ai] subtr: answered by openrouter (z-ai/glm-5.3:free) after every Gemini model resting (on the app's server)
+01-02 06:58:53.721 11764 11790 I StremioOrigin: [subtr] 25 of 25 lines in Arabic
+01-02 06:58:53.742   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f2b8e000 0x3f2be3000]
+01-02 06:58:53.845   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f2be3000 0x3f2c38000]
+01-02 06:58:53.902  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(33)
+01-02 06:58:54.010   348   348 D goldfish-address-space: claimShared: Ask to claim region [0x3f2c38000 0x3f2c8d000]
+01-02 06:58:54.051  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(31)
+01-02 06:58:54.052 11764 11790 I StremioOrigin: [range] 1587 ms for 65536 B at 0, direct: 0 (HTTP 206) · new connections 1, connect 99 ms, tls 1255 ms, first byte 1521 ms
+01-02 06:58:54.190  4198 11918 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 06:58:54.190  4198 11918 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 06:58:54.224  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(11)
+01-02 06:58:54.339  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(38)
+01-02 06:58:54.405  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(34)
+01-02 06:58:54.771 11764 11789 D EGL_emulation: app_time_stats: avg=35.98ms min=11.93ms max=106.32ms count=22
+01-02 06:58:54.884 11764 11790 I StremioOrigin: [mp4] chapters: 0 (6 reads)
+01-02 06:58:55.787 11764 11789 D EGL_emulation: app_time_stats: avg=26.16ms min=8.71ms max=47.55ms count=26
+01-02 06:58:55.844  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(14)
+01-02 06:58:56.168 11764 11790 I StremioOrigin: [player] skips from 1 sources: intro 0-67 recap -1-0 credits -1-0
+01-02 06:58:56.543  4198 11918 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 06:58:56.543  4198 11918 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 06:58:56.576  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(2)
+01-02 06:58:56.804 11764 11789 D EGL_emulation: app_time_stats: avg=31.59ms min=11.23ms max=76.10ms count=22
+01-02 06:58:57.002  4198 11918 E android.hardware.audio@6.0-impl.ranchu: pcmWrite:203 pcm_write failed with  (-5)
+01-02 06:58:57.002  4198 11918 E android.hardware.audio@6.0-impl.ranchu: device/generic/goldfish/audio/talsa.cpp:pcmWrite:204 failure: false
+01-02 06:58:57.083  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(51)
+01-02 06:58:57.357 11764 11790 I StremioOrigin: [home] the TV's home screen: 2 titles
+01-02 06:58:57.461  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(10)
+01-02 06:58:57.551  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(5)
+01-02 06:58:57.771 11764 11790 I StremioOrigin: [subtr] every line done: 25 of 25 in Arabic
+01-02 06:58:57.795  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(52)
+01-02 06:58:57.808 11764 11789 D EGL_emulation: app_time_stats: avg=30.41ms min=9.22ms max=66.44ms count=23
+01-02 06:58:58.073 11764 11790 I StremioOrigin: [frame] pictures: 0 queued, 0 to upload
+01-02 06:58:58.073 11764 11790 I StremioOrigin: [frame] 300 drawn, 22 fps, 16 MB of pictures, cpu 4.0 ms (pumps 0.9 tick 1.8 draw 1.3 flush 0.5 evict 0.3), swap 54.3 ms, 6 calls 184 quads
+01-02 06:58:58.074 11764 11790 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 59.6 p50 54.2 p95 107.2 worst 278.1 | late 283 (longest run 146) | steps down 0 up 0 | 290 frames
+01-02 06:58:58.077 11764 11790 I StremioOrigin: [frame] gl flushes 0.0 ms per frame; text: lines 0.2 ms, widths 0.0 ms, 8 rasterised, 21 shaped, 3172 lookups (per frame over 290)
+01-02 06:58:58.237 11764 11901 D BufferPoolAccessor2.0: bufferpool2 0x728ebf7b5688 : 5(40960 size) total buffers - 1(8192 size) used buffers - 308/313 (recycle/alloc) - 12/307 (fetch/transfer)
+01-02 06:58:58.242   472 11902 D BufferPoolAccessor2.0: bufferpool2 0x781970e4dcb8 : 6(24576 size) total buffers - 1(4096 size) used buffers - 296/302 (recycle/alloc) - 6/301 (fetch/transfer)
+01-02 06:58:58.368 11764 11892 D BufferPoolAccessor2.0: bufferpool2 0x728ebf7b6218 : 5(10485760 size) total buffers - 1(2097152 size) used buffers - 268/273 (recycle/alloc) - 5/273 (fetch/transfer)
+01-02 06:58:58.544  4193  4241 D AudioFlinger: mixer(0x70cbeb02fa70) throttle end: throttle time(33)
+01-02 06:59:00.024  4412  4478 D EGL_emulation: app_time_stats: avg=59971.20ms min=59971.20ms max=59971.20ms count=1
+01-02 06:59:01.348 11764 11789 D EGL_emulation: app_time_stats: avg=139.04ms min=13.86ms max=2554.37ms count=24
+01-02 06:59:03.559 11764 11790 I StremioOrigin: [frame] pictures: 0 queued, 0 to upload
+01-02 06:59:03.560 11764 11790 I StremioOrigin: [frame] 600 drawn, 60 fps, 16 MB of pictures, cpu 0.8 ms (pumps 0.1 tick 0.5 draw 0.2 flush 0.0 evict 0.0), swap 2.3 ms, 1 calls 9 quads
+01-02 06:59:03.560 11764 11790 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 18.3 p50 16.7 p95 30.2 worst 70.0 | late 18 (longest run 60) | steps down 0 up 0 | 300 frames
+01-02 06:59:03.560 11764 11790 I StremioOrigin: [frame] gl flushes 0.0 ms per frame; text: lines 0.0 ms, widths 0.0 ms, 1 rasterised, 2 shaped, 2233 lookups (per frame over 300)
+01-02 06:59:03.644 11764 11901 D BufferPoolAccessor2.0: bufferpool2 0x728ebf7b5688 : 5(40960 size) total buffers - 1(8192 size) used buffers - 541/546 (recycle/alloc) - 12/540 (fetch/transfer)
+01-02 06:59:03.752   472 11902 D BufferPoolAccessor2.0: bufferpool2 0x781970e4dcb8 : 6(24576 size) total buffers - 1(4096 size) used buffers - 534/540 (recycle/alloc) - 6/539 (fetch/transfer)
+01-02 06:59:03.954 11764 11892 D BufferPoolAccessor2.0: bufferpool2 0x728ebf7b6218 : 5(10485760 size) total buffers - 1(2097152 size) used buffers - 399/404 (recycle/alloc) - 5/404 (fetch/transfer)
+01-02 06:59:06.406 11764 11790 I StremioOrigin: [home] the TV's home screen: 2 titles
+01-02 06:59:08.606 11764 11790 I StremioOrigin: [frame] pictures: 0 queued, 0 to upload
+01-02 06:59:08.606 11764 11790 I StremioOrigin: [frame] 900 drawn, 60 fps, 16 MB of pictures, cpu 0.5 ms (pumps 0.2 tick 0.4 draw 0.1 flush 0.0 evict 0.0), swap 0.0 ms, 1 calls 9 quads
+01-02 06:59:08.607 11764 11790 I StremioOrigin: [frame] pace 16.7 ms (fixed) | period avg 16.8 p50 16.7 p95 16.7 worst 27.5 | late 2 (longest run 1) | steps down 0 up 0 | 300 frames
+01-02 06:59:08.607 11764 11790 I StremioOrigin: [frame] gl flushes 0.0 ms per frame; text: lines 0.0 ms, widths 0.0 ms, 0 rasterised, 0 shaped, 2700 lookups (per frame over 300)
+01-02 06:59:09.182     0     0 I logd    : logdr: UID=0 GID=0 PID=11931 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 06:59:09.214     0     0 I logd    : logdr: UID=0 GID=0 PID=11934 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+01-02 06:59:09.229     0     0 I logd    : logdr: UID=0 GID=0 PID=11937 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
