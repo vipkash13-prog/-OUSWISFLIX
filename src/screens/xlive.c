@@ -257,7 +257,7 @@ static void draw_hub(void) {
   /* the account's facts, under the cards */
   XtInfo in; xt_info(&in); char t[160], n[32], m[32], a1[40]; float cx = rtl() ? SB_W - 74 : 74, py = 750, w = 0;
   #define CHIP(S, D) do { pill(S, cx, py, 54, RGBA(255, 255, 255, 18), WHITE_A(225), 25, &w, D); cx += rtl() ? -(w + 18) : w + 18; } while (0)
-  snprintf(t, sizeof t, "%s", T1("Account: {n}", "n", in.name)); CHIP(t, !strcasecmp(in.status, "Active") || !in.status[0]);
+  /* (no account chip: never the server's address, Majid; its end and its devices only) */
   if (in.days >= 0) { snprintf(n, sizeof n, "%d", in.days); sx(n, m, sizeof m); snprintf(t, sizeof t, "%s", T1("Ends in {n} days", "n", m)); } else snprintf(t, sizeof t, "%s", T("No end date")); CHIP(t, 0);
   if (in.maxc > 0) { snprintf(n, sizeof n, "%d", in.active); sx(n, m, sizeof m); snprintf(a1, sizeof a1, "%d", in.maxc); char a2[40]; sx(a1, a2, sizeof a2); snprintf(t, sizeof t, "%s", T2("Devices: {n} of {m}", "n", m, "m", a2)); CHIP(t, 0); }
   { char ag[80]; ago(in.updated, ag, sizeof ag); snprintf(t, sizeof t, "%s", T1("Last update: {t}", "t", ag)); CHIP(t, 0); }
@@ -350,7 +350,8 @@ static void draw_channels(void) {
     gfx_rect(mx + 30, my + 210, mw - 60, 1.5f, WHITE_A(30));
     float y = my + 236;
     if (p) { float lh = text_line_height(34) * 1.15f; int nl = text_draw_wrapped(xtg_ar(p->title), m0, y, miw, 2, 34, 800, WHITE_A(255), 0, al, lh); y += (nl > 0 ? nl : 1) * lh + 14;
-      if (p->desc[0]) { int dl = text_draw_wrapped(xtg_ar(p->desc), m0, y, miw, 4, 24, 500, WHITE_A(195), 0, al, 38); y += (dl > 0 ? dl : 1) * 38 + 14; }
+      float btnTop = my + mh - 196, room = btnTop - 30 - 104 - y; int maxL = (int)(room / 38); if (maxL > 4) maxL = 4; /* (Majid: «مباشر الآن» and its progress clear above «تشغيل فوري») */
+      if (p->desc[0] && maxL > 0) { int dl = text_draw_wrapped(xtg_ar(p->desc), m0, y, miw, maxL, 24, 500, WHITE_A(195), 0, al, 38); y += (dl > 0 ? dl : 1) * 38 + 14; }
       char a[32], b[32], tm[96]; hm(p->st, a, sizeof a); hm(p->en, b, sizeof b); snprintf(tm, sizeof tm, " \xe2\x80\xa2 %s \xe2\x80\x93 %s", a, b); const char *lv = T("Live now"); float lvw = text_width(lv, 24, 800, 0);
       gfx_circle(R ? m0 - 6 : m0 + 6, y + text_line_height(24) / 2.0f, 6, RGB(255, 77, 77)); text_draw(lv, R ? m0 - 20 : m0 + 20, y, 24, 800, RGB(255, 77, 77), 0, 0, al); text_draw(tm, R ? m0 - 20 - lvw : m0 + 20 + lvw, y, 24, 500, WHITE_A(190), 0, miw - lvw - 20, al);
       float by = y + 48, bx0 = mx + 34; gfx_rrect(bx0, by, miw, 10, 5, WHITE_A(30)); float fill = miw * pr; gfx_rrect_h(R ? bx0 + miw - fill : bx0, by, fill, 10, 5, RGB(229, 9, 20), RGB(229, 9, 20)); /* (its progress) */
@@ -376,10 +377,11 @@ static void draw_channels(void) {
       if (la > 0.01f) { float ls = 150; gfx_opacity_push(la); logo_box(c, px + (pw - ls) / 2, py + (ph - ls) / 2, ls, 30, 1); gfx_opacity_pop(); } }
     gfx_ring(px, py, pw, ph, 22, 1.5f, WHITE_A(40));
     float tgx = R ? px + pw - 22 - 70 : px + 22; live_tag(tgx, py + 20); char q[24] = ""; if (lpk_state(it.id, q, sizeof q) == 2 && q[0]) { float qw = text_width(q, 20, 800, 0) + 22, qx = R ? tgx - 12 - qw : tgx + 82; gfx_rrect(qx, py + 20, qw, 30, 6, BLACK_A(160)); text_draw(q, qx + qw / 2, py + 35 - text_line_height(20) / 2.0f, 20, 800, WHITE_A(255), 0, 0, ALIGN_CENTER); }
-    float ey = py + ph + 24, eh = my + mh - ey, e0 = R ? px + pw - 28 : px + 28, ew = pw - 56; panel_box(px, ey, pw, eh, 18); /* (Majid: what comes next only) */
-    const XtEpg *e = xt_epg(c->sid); const XtProg *up[6]; int nu = 0; for (int q2 = 0; e && e->state == 1 && q2 < e->n && nu < 6; q2++) if (e->p[q2].st >= (p ? p->en : time(NULL))) up[nu++] = &e->p[q2];
+    float ey = py + ph + 24, room = my + mh - ey, e0 = R ? px + pw - 28 : px + 28, ew = pw - 56; /* (Majid: what comes next only, the box as big as it) */
+    const XtEpg *e = xt_epg(c->sid); const XtProg *up[16]; int nu = 0; time_t from = p ? p->en : time(NULL); for (int q2 = 0; e && e->state == 1 && q2 < e->n && nu < 16; q2++) if (e->p[q2].st >= from) up[nu++] = &e->p[q2];
     if (!nu && nx) up[nu++] = nx;
-    text_draw(T("Next:"), e0, ey + 18, 26, 800, LRED, 0, 0, al); int fits = (int)((eh - 70) / 64); if (nu > fits) nu = fits;
+    int fits = (int)((room - 76) / 64); if (nu > fits) nu = fits; float eh = nu ? 66 + nu * 64 + 8 : 130; panel_box(px, ey, pw, eh, 18);
+    text_draw(T("Next:"), e0, ey + 18, 26, 800, LRED, 0, 0, al);
     for (int r = 0; r < nu; r++) { float yy = ey + 62 + r * 64; if (r) gfx_rect(px + 28, yy, ew, 1.5f, WHITE_A(20)); char t1[32]; hm(up[r]->st, t1, sizeof t1); float t1w = text_width(t1, 26, 600, 0);
       text_draw(t1, R ? px + 28 : px + pw - 28, yy + 32 - text_line_height(26) / 2.0f, 26, 600, r ? WHITE_A(170) : WHITE_A(245), 0, 0, R ? ALIGN_LEFT : ALIGN_RIGHT);
       text_draw(xtg_ar(up[r]->title), e0, yy + 32 - text_line_height(28) / 2.0f, 28, 700, WHITE_A(r ? 225 : 250), 0, ew - t1w - 24, al); }

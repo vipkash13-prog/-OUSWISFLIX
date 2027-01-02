@@ -524,7 +524,10 @@ unsigned xt_gen(void) { return gen; }
 unsigned xt_addon_gen(void) { return addonGen; }
 unsigned xt_acc_gen(void) { return accGen; }
 int xt_accounts(void) { return nacc; }
-const char *xt_acc_name(int i) { return i >= 0 && i < nacc ? acc[i].name : ""; }
+const char *xt_acc_name(int i) { /* OUSWISFLIX (Majid): never the server's address on screen: a name the user gave, else «حساب ١» */
+  if (i < 0 || i >= nacc) return ""; char h[160]; host_of(acc[i].server, h, sizeof h);
+  if (acc[i].name[0] && strcasecmp(acc[i].name, h) && !strchr(acc[i].name, '.') && !strstr(acc[i].name, "://")) return acc[i].name;
+  static char o[4][64]; static int w; w = (w + 1) & 3; char n[16]; snprintf(n, sizeof n, "%d", i + 1); snprintf(o[w], sizeof o[w], "%s", T1("Account {n}", "n", n)); return o[w]; }
 int xt_active(void) { return active; }
 int xt_has(void) { return active >= 0 && active < nacc; }
 int xt_ready(void) { return S != NULL; }
